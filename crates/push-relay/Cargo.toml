@@ -1,0 +1,49 @@
+[package]
+name = "dumbmonit-push-relay"
+description = "Relais de notifications DumbMonit : reçoit un Web Push chiffré et le remet à Firebase Cloud Messaging."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# Distribué par image Docker, jamais sur crates.io.
+publish = false
+
+[lib]
+name = "dumbmonit_push_relay"
+path = "src/lib.rs"
+
+[[bin]]
+name = "dumbmonit-push-relay"
+path = "src/main.rs"
+
+# Uniquement des crates déjà compilées pour le serveur, aux mêmes versions :
+# rien de neuf dans le verrou ni dans le contrôle des licences.
+[dependencies]
+anyhow.workspace = true
+async-trait.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+axum = "0.8"
+# Envoi vers FCM et échange du jeton OAuth2 : rustls, racines du système
+# (l'image embarque le bundle Mozilla), comme le serveur.
+reqwest = { version = "0.13", default-features = false, features = ["json", "form", "rustls"] }
+# Scellement des adresses d'abonnement.
+aes-gcm = "0.11"
+rand = "0.10"
+base64 = "0.23"
+# Vérification de la signature VAPID (ES256) des serveurs DumbMonit.
+p256 = { version = "0.13", features = ["ecdsa"] }
+# Assertion RS256 du compte de service Google (OAuth2 « JWT bearer »), avec le
+# moteur aws-lc-rs que rustls compile déjà.
+jsonwebtoken = { version = "11", default-features = false, features = ["use_pem", "aws_lc_rs"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+# `oneshot` appelle le routeur sans ouvrir de socket.
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"

@@ -251,5 +251,6 @@ nav:
       - Assurance case: development/assurance-case.md
       - Reproducible builds: development/reproducible-builds.md
       - Signing the agent binaries: development/agent-signing.md
+      - Push relay for the mobile app: development/push-relay.md
       - PostgreSQL plan: development/postgresql-plan.md
   - FAQ: faq.md
