@@ -504,6 +504,7 @@ pub const MANAGE_TARGET_ROUTES: &[(&str, &str)] = &[
     ("PUT", "/targets/*"),
     ("DELETE", "/targets/*"),
     ("POST", "/targets/*/probe"),
+    ("POST", "/targets/*/browser/run"),
     ("POST", "/targets"),
     ("PATCH", "/targets/bulk"),
     // SLO : le gestionnaire exige `manage` sur chacun des moniteurs couverts.

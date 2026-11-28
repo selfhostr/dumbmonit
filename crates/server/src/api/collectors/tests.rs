@@ -135,6 +135,7 @@ const KINDS_ENREGISTRES: &[&str] = &[
     "snmp_oid",
     "radius",
     "grpc",
+    "browser",
 ];
 
 #[test]
@@ -883,6 +884,10 @@ fn chaque_option_est_coherente_avec_son_type_de_champ() {
                 }
                 // L'éditeur d'étapes d'un scénario HTTP : un tableau JSON, sans défaut.
                 "steps" => assert!(option.default.is_empty(), "{contexte} : défaut sur des étapes"),
+                // L'éditeur d'étapes du navigateur : même forme, autre schéma.
+                "browser_steps" => {
+                    assert!(option.default.is_empty(), "{contexte} : défaut sur des étapes")
+                }
                 other => panic!("{contexte} : type de champ inconnu « {other} »"),
             }
         }
@@ -1861,4 +1866,26 @@ fn les_defauts_des_sondes_applicatives_sont_ceux_des_collecteurs() {
     }
     assert_eq!(defaut("mqtt", "tls"), "false");
     assert_eq!(defaut("mqtt", "expect_message"), "false");
+}
+
+/// Les défauts du formulaire du navigateur sont ceux de `browser/mod.rs`, et
+/// la forme `web_login` se relit en `Credential::WebLogin`.
+#[test]
+fn le_formulaire_du_navigateur_suit_le_collecteur() {
+    use crate::browser;
+    let view = describe("browser");
+    let default =
+        |key: &str| view.options.iter().find(|o| o.key == key).map(|o| o.default).expect("option");
+    assert_eq!(default("timeout_seconds"), browser::DEFAULT_TIMEOUT_SECS.to_string());
+    assert_eq!(default("step_timeout_seconds"), browser::DEFAULT_STEP_TIMEOUT_SECS.to_string());
+    assert_eq!(default("viewport"), browser::DEFAULT_VIEWPORT);
+    let form = view.credentials.iter().find(|c| c.kind == "web_login").expect("web_login");
+    let mut fields = serde_json::Map::new();
+    fields.insert("type".into(), form.kind.into());
+    for field in form.fields {
+        fields.insert(field.key.into(), "GEZDGNBVGY3TQOJQ".into());
+    }
+    let credential: dumbmonit_proto::Credential =
+        serde_json::from_value(serde_json::Value::Object(fields)).expect("web_login lisible");
+    assert!(matches!(credential, dumbmonit_proto::Credential::WebLogin { .. }));
 }
