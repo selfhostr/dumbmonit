@@ -483,6 +483,17 @@ function fallbackCredentialView(kind: string): CredentialView {
 					credentialField('enable_secret', 'Enable password', 'password', false)
 				]
 			};
+		case 'web_login':
+			return {
+				kind,
+				label,
+				help: '',
+				fields: [
+					credentialField('username', 'User name', 'text', true),
+					credentialField('password', 'Password', 'password', true),
+					credentialField('totp_secret', 'TOTP seed', 'password', false, { placeholder: 'JBSWY3DPEHPK3PXP' })
+				]
+			};
 		default:
 			return { kind, label, help: '', fields: [] };
 	}
