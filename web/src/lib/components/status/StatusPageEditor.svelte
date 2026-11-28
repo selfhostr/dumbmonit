@@ -701,7 +701,7 @@
 						{/if}
 						<span class="min-w-0 truncate text-[0.75rem] text-ink" title={m.status_editor_preview_tab_aria({ title: tabTitle })}>{tabTitle}</span>
 					</div>
-					<h2 id="{idPrefix}-preview-title" class="ml-auto shrink-0 pb-1.5 text-[0.75rem] font-semibold text-ink-2">{m.status_editor_preview_label()}</h2>
+					<h2 id="{idPrefix}-preview-title" class="ms-auto shrink-0 pb-1.5 text-[0.75rem] font-semibold text-ink-2">{m.status_editor_preview_label()}</h2>
 					{#if dirty}
 						<span class="shrink-0 pb-1.5"><Plate tone="advisory" label={m.status_edit_bar_unsaved()} class="whitespace-nowrap" /></span>
 					{/if}
@@ -739,7 +739,7 @@
 					<span class="text-sm text-ink-2">{m.status_edit_bar_clean()}</span>
 				{/if}
 			</div>
-			<Button variant="ghost" onclick={oncancel} disabled={saving} class="max-sm:ml-auto">
+			<Button variant="ghost" onclick={oncancel} disabled={saving} class="max-sm:ms-auto">
 				<X class="size-4" aria-hidden="true" />
 				{m.status_incidents_cancel()}
 			</Button>

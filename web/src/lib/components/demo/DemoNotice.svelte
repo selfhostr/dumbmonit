@@ -28,7 +28,7 @@
 				<p class="mt-0.5 text-ink-2">{demo.notice}</p>
 				<a class="mt-1 inline-block font-semibold text-signal-ink hover:underline" href={withBase(INSTALL_URL)} target="_blank" rel="noopener">{m.demo_notice_install()}</a>
 			</div>
-			<button type="button" class="-mt-1 -mr-2 inline-flex size-10 shrink-0 sm:size-8 items-center justify-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-ink" aria-label={m.demo_notice_dismiss()} onclick={() => demo.dismissNotice()}>
+			<button type="button" class="-mt-1 -me-2 inline-flex size-10 shrink-0 sm:size-8 items-center justify-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-ink" aria-label={m.demo_notice_dismiss()} onclick={() => demo.dismissNotice()}>
 				<X class="size-4" aria-hidden="true" />
 			</button>
 		</div>

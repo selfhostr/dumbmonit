@@ -40,7 +40,7 @@
 				>
 					<span class="fill" style:width={`${cpuFill}%`} style:background={TONE_COLOR[cpuTone]}></span>
 				</span>
-				<span class="tnum w-10 text-right text-ink">{cpu.toFixed(cpu >= 10 ? 0 : 1)}%</span>
+				<span class="tnum w-10 text-end text-ink">{cpu.toFixed(cpu >= 10 ? 0 : 1)}%</span>
 				{#if cpuTone !== 'signal'}<span aria-hidden="true">{TONE_GLYPH[cpuTone]}</span>{/if}
 			</span>
 		{/if}

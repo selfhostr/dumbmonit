@@ -44,7 +44,7 @@
 				{template.label()}
 			</Button>
 		{/each}
-		<Button variant="ghost" size="sm" class="sm:ml-auto" aria-pressed={showing} onclick={() => (showing = !showing)}>
+		<Button variant="ghost" size="sm" class="sm:ms-auto" aria-pressed={showing} onclick={() => (showing = !showing)}>
 			{#if showing}
 				<EyeOff class="size-4" aria-hidden="true" />
 				{m.status_incidents_preview_hide()}

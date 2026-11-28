@@ -359,11 +359,11 @@
 				</Button>
 			</div>
 			<div class="relative mt-3 max-w-sm">
-				<Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
+				<Search class="pointer-events-none absolute top-1/2 inset-s-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
 				<input
 					bind:this={searchBox}
 					type="search"
-					class="input !pl-9"
+					class="input !ps-9"
 					placeholder={m.notifications_form_search_placeholder()}
 					bind:value={search}
 					autocomplete="off"
@@ -383,7 +383,7 @@
 						<li class="rise-in" style="--rise-delay: {Math.min(i, 12) * 25}ms">
 							<button
 								type="button"
-								class={`faceplate flex w-full items-start gap-3 px-3.5 py-3 text-left ${option.kind === kind ? '!border-signal ring-2 ring-signal/30' : ''}`}
+								class={`faceplate flex w-full items-start gap-3 px-3.5 py-3 text-start ${option.kind === kind ? '!border-signal ring-2 ring-signal/30' : ''}`}
 								data-interactive
 								onclick={() => pickKind(option.kind)}
 								aria-pressed={option.kind === kind}
@@ -530,7 +530,7 @@
 					<legend class="sr-only">{m.notifications_form_delivery()}</legend>
 					<button
 						type="button"
-						class="inline-flex min-h-10 w-fit flex-wrap items-center gap-x-1.5 text-left text-sm font-semibold text-ink sm:min-h-0"
+						class="inline-flex min-h-10 w-fit flex-wrap items-center gap-x-1.5 text-start text-sm font-semibold text-ink sm:min-h-0"
 						aria-expanded={showDelivery}
 						aria-controls="channel-delivery"
 						onclick={() => (showDelivery = !showDelivery)}

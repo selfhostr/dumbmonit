@@ -19,14 +19,14 @@
 			</span>
 		</p>
 		{#if report.profile_id}
-			<p class="pl-6 text-[0.8125rem] text-ink-2">{m.deviceform_test_profile({ profile: report.profile_id })}</p>
+			<p class="ps-6 text-[0.8125rem] text-ink-2">{m.deviceform_test_profile({ profile: report.profile_id })}</p>
 		{/if}
 	{:else if report}
 		<p class="flex items-start gap-2 text-sm font-medium text-warning-ink">
 			<XCircle class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
 			<span>{m.deviceform_test_failed({ error: report.error ?? '' })}</span>
 		</p>
-		<p class="pl-6 text-[0.8125rem] text-ink-2">
+		<p class="ps-6 text-[0.8125rem] text-ink-2">
 			{report.unreachable ? m.deviceform_test_hint_down() : m.deviceform_test_hint_config()}
 		</p>
 	{:else if error}

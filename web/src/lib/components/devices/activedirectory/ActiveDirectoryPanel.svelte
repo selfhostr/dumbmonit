@@ -172,7 +172,7 @@
 					{#each findings as finding (finding.id)}
 						{@const plate = SEVERITY[finding.severity] ?? { tone: 'ghost', label: finding.severity }}
 						{@const long = finding.detail.length > 120}
-						<li class="flex min-w-0 flex-col gap-1 border-b border-line px-4 py-2.5 md:odd:border-r">
+						<li class="flex min-w-0 flex-col gap-1 border-b border-line px-4 py-2.5 md:odd:border-e">
 							<div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
 								<span class="shrink-0"><Plate tone={plate.tone} label={plate.label} /></span>
 								<span class="min-w-0 flex-1 basis-40 text-sm font-semibold break-words text-ink">{finding.title}</span>
@@ -200,7 +200,7 @@
 									{#if finding.samples.length > 5}
 										<button
 											type="button"
-											class="ml-1 inline-flex min-h-10 items-center text-ink-2 underline underline-offset-2 hover:text-ink sm:min-h-0"
+											class="ms-1 inline-flex min-h-10 items-center text-ink-2 underline underline-offset-2 hover:text-ink sm:min-h-0"
 											onclick={() => (open[finding.id] = !open[finding.id])}
 										>
 											{open[finding.id] ? m.devices_ad_fewer() : m.devices_ad_more({ count: finding.samples.length - 5 })}

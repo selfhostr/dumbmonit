@@ -225,7 +225,7 @@
 								<Plate tone="warning" label={m.devices_dsm_failed_member({ member })} bare />
 							{/each}
 							{#if a.members !== null}
-								<span class="tnum ml-auto text-[0.8125rem] text-ink-2">{m.devices_dsm_members({ count: a.members })}</span>
+								<span class="tnum ms-auto text-[0.8125rem] text-ink-2">{m.devices_dsm_members({ count: a.members })}</span>
 							{/if}
 						</li>
 					{/each}
@@ -265,7 +265,7 @@
 						<li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2.5">
 							<p class="min-w-0 text-sm font-semibold text-ink break-all">{p.name}</p>
 							{#if p.version}<span class="tnum text-[0.75rem] text-ink-3">{p.version}</span>{/if}
-							<span class="ml-auto"><Plate tone={plate.tone} label={plate.label} /></span>
+							<span class="ms-auto"><Plate tone={plate.tone} label={plate.label} /></span>
 						</li>
 					{/each}
 				</ul>

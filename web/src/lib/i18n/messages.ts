@@ -10,6 +10,7 @@
  * the new one.
  */
 import { getLocale } from '#lib/paraglide/runtime.js';
+import { applyDocumentLocale } from '#lib/i18n/direction.js';
 import { createMessages, type LocaleTable } from './lookup';
 
 /**
@@ -30,7 +31,8 @@ const LOADERS: Record<string, () => Promise<unknown>> = {
 	ko: () => import('#lib/paraglide/messages/ko.js'),
 	nl: () => import('#lib/paraglide/messages/nl.js'),
 	pl: () => import('#lib/paraglide/messages/pl.js'),
-	tr: () => import('#lib/paraglide/messages/tr.js')
+	tr: () => import('#lib/paraglide/messages/tr.js'),
+	ar: () => import('#lib/paraglide/messages/ar.js')
 };
 
 const tables = new Map<string, LocaleTable>();
@@ -48,6 +50,8 @@ export function hasMessages(locale: string): boolean {
 }
 
 const active = getLocale();
+// `lang` and `dir` on <html>, before anything renders (app.html guessed `dir` already).
+applyDocumentLocale(active);
 await loadMessages(active);
 
 export const m = createMessages(active, tables);

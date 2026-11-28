@@ -22,14 +22,14 @@
 <div class="relative min-h-screen overflow-hidden bg-canvas">
 	<DotField opacity={1} dotSpacing={13} />
 
-	<div class="absolute top-3 right-3 z-20 flex items-center gap-1 sm:top-4 sm:right-4">
+	<div class="absolute top-3 inset-e-3 z-20 flex items-center gap-1 sm:top-4 sm:inset-e-4">
 		<label for="gate-language" class="sr-only">{m["settings.appearance.language_label"]()}</label>
 		<LanguageSelect id="gate-language" class="max-w-36 border-transparent bg-transparent" />
 	</div>
 
 	<main class="relative z-10 flex min-h-screen flex-col items-center justify-center px-4 py-12">
 		<section class="gate-panel rise-in relative w-full max-w-sm rounded-[var(--radius-card)] border border-line p-6 shadow-float sm:p-7" aria-labelledby="gate-title">
-			<Mascot {mood} class="gate-mascot pointer-events-none absolute -top-12 -right-4 size-20 rotate-6 sm:-top-16 sm:-right-6 sm:size-28" />
+			<Mascot {mood} class="gate-mascot pointer-events-none absolute -top-12 -inset-e-4 size-20 rotate-6 sm:-top-16 sm:-inset-e-6 sm:size-28" />
 			<div class="flex items-center gap-2.5">
 				<Logo class="size-8" />
 				<span class="text-[1.05rem] font-bold tracking-tight text-ink">DumbMonit</span>

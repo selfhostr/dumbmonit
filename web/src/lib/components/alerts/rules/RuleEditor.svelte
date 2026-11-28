@@ -334,11 +334,11 @@
 							id={`${prefix}-threshold`}
 							type="number"
 							step="any"
-							class={`input tnum ${rule.unit ? 'pr-12' : ''}`}
+							class={`input tnum ${rule.unit ? 'pe-12' : ''}`}
 							bind:value={threshold}
 						/>
 						{#if rule.unit}
-							<span class="label-tape pointer-events-none absolute top-1/2 right-3 -translate-y-1/2" aria-hidden="true">{rule.unit}</span>
+							<span class="label-tape pointer-events-none absolute top-1/2 inset-e-3 -translate-y-1/2" aria-hidden="true">{rule.unit}</span>
 						{/if}
 					</div>
 				</Field>
@@ -368,12 +368,12 @@
 							id={`${prefix}-clear`}
 							type="number"
 							step="any"
-							class={`input tnum ${rule.unit ? 'pr-12' : ''}`}
+							class={`input tnum ${rule.unit ? 'pe-12' : ''}`}
 							bind:value={clearThreshold}
 							placeholder={m.alerts_over_none_placeholder()}
 						/>
 						{#if rule.unit}
-							<span class="label-tape pointer-events-none absolute top-1/2 right-3 -translate-y-1/2" aria-hidden="true">{rule.unit}</span>
+							<span class="label-tape pointer-events-none absolute top-1/2 inset-e-3 -translate-y-1/2" aria-hidden="true">{rule.unit}</span>
 						{/if}
 					</div>
 				{/if}

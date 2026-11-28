@@ -73,7 +73,7 @@
 						<span class={`text-ink-2 ${TEXT_SIDE}`}>{m.w9layout_sites_wan()} {m.w9layout_ms({ value: num(site.wan) })}</span>
 					{/if}
 					{#if several}
-						<Plate tone={HEALTH_TONE[site.health]} label={healthWord(site.health, site.counts.down)} class="ml-auto shrink-0" />
+						<Plate tone={HEALTH_TONE[site.health]} label={healthWord(site.health, site.counts.down)} class="ms-auto shrink-0" />
 					{/if}
 				</div>
 				<ul class="m-0 mt-1 flex list-none flex-col gap-1 p-0">
@@ -87,7 +87,7 @@
 									<StatusMark glyph={mark.glyph} tone={mark.tone} label={statusWord(monitor.status)} title={monitorTitle(monitor)} />
 								{/each}
 							</span>
-							<span class={`text-right ${TEXT_SIDE} ${group.counts.down ? 'font-semibold text-warning-ink' : group.counts.degraded ? 'font-semibold text-advisory-ink' : 'text-ink-2'}`}>
+							<span class={`text-end ${TEXT_SIDE} ${group.counts.down ? 'font-semibold text-warning-ink' : group.counts.degraded ? 'font-semibold text-advisory-ink' : 'text-ink-2'}`}>
 								{m.w9layout_count_up_of({ up: group.counts.up, total: group.counts.active })}
 							</span>
 						</li>

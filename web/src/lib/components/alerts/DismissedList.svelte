@@ -50,7 +50,7 @@
 		{#each alerts as alert (alert.fingerprint)}
 			{@const target = alert.target_id === null ? undefined : targets.get(alert.target_id)}
 			{@const detail = alertDetail(alert, rules.get(alert.rule_uid))}
-			<li class="flex min-h-14 items-center gap-2 py-1 pr-1.5 pl-3 sm:pr-2 sm:pl-4">
+			<li class="flex min-h-14 items-center gap-2 py-1 pe-1.5 ps-3 sm:pe-2 sm:ps-4">
 				<EyeOff class="size-[1.125rem] shrink-0 text-ink-3" aria-hidden="true" />
 				<div class="min-w-0 flex-1 py-1.5">
 					<p class="flex min-w-0 items-center gap-2">

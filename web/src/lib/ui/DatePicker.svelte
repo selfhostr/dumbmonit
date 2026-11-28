@@ -132,7 +132,7 @@
 		bind:this={trigger}
 		{id}
 		type="button"
-		class={`input flex items-center gap-2 text-left tnum ${clearable && value ? '!pr-11' : ''}`}
+		class={`input flex items-center gap-2 text-start tnum ${clearable && value ? '!pe-11' : ''}`}
 		aria-haspopup="dialog"
 		aria-expanded={open}
 		aria-controls={open ? panelId : undefined}
@@ -147,7 +147,7 @@
 	{#if clearable && value && !disabled}
 		<button
 			type="button"
-			class="absolute inset-y-0 right-0 inline-flex w-10 items-center justify-center rounded-r-lg text-ink-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-signal"
+			class="absolute inset-y-0 inset-e-0 inline-flex w-10 items-center justify-center rounded-e-lg text-ink-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-signal"
 			aria-label={m.app_ui_date_clear()}
 			onclick={clear}
 		>

@@ -191,7 +191,7 @@
 						{#if disk.model || disk.serial}
 							<p class="truncate text-[0.75rem] text-ink-3" title={[disk.model, disk.serial].filter(Boolean).join(' · ')}>
 								{#if disk.model}<span class="text-ink-2">{disk.model}</span>{/if}
-								{#if disk.serial}<span class="tnum ml-1">{disk.serial}</span>{/if}
+								{#if disk.serial}<span class="tnum ms-1">{disk.serial}</span>{/if}
 							</p>
 						{/if}
 					</div>

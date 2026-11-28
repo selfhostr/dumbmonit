@@ -79,13 +79,13 @@
 
 	<dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5">
 		<dt class="text-ink-2">{m.topology_traffic_in({ name: measured })}</dt>
-		<dd class="text-right font-semibold tabular-nums">{formatRate(traffic.bps_in, locale)}{share(traffic.utilization_in)}</dd>
+		<dd class="text-end font-semibold tabular-nums">{formatRate(traffic.bps_in, locale)}{share(traffic.utilization_in)}</dd>
 		<dt class="text-ink-2">{m.topology_traffic_out({ name: measured })}</dt>
-		<dd class="text-right font-semibold tabular-nums">{formatRate(traffic.bps_out, locale)}{share(traffic.utilization_out)}</dd>
+		<dd class="text-end font-semibold tabular-nums">{formatRate(traffic.bps_out, locale)}{share(traffic.utilization_out)}</dd>
 		<dt class="text-ink-2">{m.topology_traffic_speed_label()}</dt>
-		<dd class="text-right tabular-nums">{traffic.speed_bps === null ? m.topology_traffic_speed_unknown() : formatRate(traffic.speed_bps, locale)}</dd>
+		<dd class="text-end tabular-nums">{traffic.speed_bps === null ? m.topology_traffic_speed_unknown() : formatRate(traffic.speed_bps, locale)}</dd>
 		<dt class="text-ink-2">{m.topology_traffic_errors_label()}</dt>
-		<dd class={`text-right tabular-nums ${traffic.errors_per_sec >= 0.05 ? 'font-semibold text-advisory-ink' : ''}`}>
+		<dd class={`text-end tabular-nums ${traffic.errors_per_sec >= 0.05 ? 'font-semibold text-advisory-ink' : ''}`}>
 			{traffic.errors_per_sec > 0 ? m.topology_traffic_errors_rate({ count: perMinute }) : m.topology_traffic_errors_none()}
 		</dd>
 	</dl>

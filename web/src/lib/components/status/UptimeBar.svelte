@@ -119,7 +119,7 @@
 <svelte:window onpointerdown={(event) => box && !box.contains(event.target as Node) && (active = null)} />
 
 <div>
-<div class="relative" bind:this={box}>
+<div class="relative" dir="ltr" bind:this={box}>
 	<ul
 		class={`flex items-stretch gap-px sm:gap-0.5 ${compact ? '-my-1.5 h-8' : '-my-2 h-10'}`}
 		aria-label={m.status_uptime_bar_label({ label, days: history.length })}

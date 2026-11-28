@@ -171,7 +171,7 @@
 				id={menuId}
 				role="menu"
 				aria-label={m.alerts_ack_menu_label()}
-				class={`w-64 rounded-[var(--radius-card)] border border-line bg-surface-2 p-2 text-left ${floating ? 'absolute top-full right-0 z-30 mt-1 max-w-[calc(100vw-2rem)] shadow-float' : 'max-w-full shadow-lift'}`}
+				class={`w-64 rounded-[var(--radius-card)] border border-line bg-surface-2 p-2 text-start ${floating ? 'absolute top-full inset-e-0 z-30 mt-1 max-w-[calc(100vw-2rem)] shadow-float' : 'max-w-full shadow-lift'}`}
 			>
 				<p class="px-1 pb-1 text-[0.6875rem] font-semibold tracking-wide text-ink-2 uppercase">
 					{m.alerts_ack_stop_reminding()}

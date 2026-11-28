@@ -137,7 +137,7 @@
 		{:else}
 			<div class="mt-3 overflow-x-auto rounded-lg border border-line">
 				<table class="table-stack w-full text-[0.8125rem]">
-					<thead class="bg-surface-2 text-left text-ink-2">
+					<thead class="bg-surface-2 text-start text-ink-2">
 						<tr>
 							<th class="px-3 py-2 font-semibold">{m.w2ops_audit_col_when()}</th>
 							<th class="px-3 py-2 font-semibold">{m.w2ops_audit_col_event()}</th>
