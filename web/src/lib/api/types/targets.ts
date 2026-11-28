@@ -73,6 +73,11 @@ export type Credential =
 	| { type: 'radius'; username: string; password?: string; shared_secret?: string }
 	/** SSH login of a configuration backup; a blank password or enable secret keeps the saved one. */
 	| { type: 'ssh_login'; username: string; password?: string; enable_secret?: string }
+	/**
+	 * A login typed into a page by a browser scenario: a blank password or TOTP seed keeps the
+	 * saved one (same user name), `remove_totp` erases the seed.
+	 */
+	| { type: 'web_login'; username: string; password?: string; totp_secret?: string; remove_totp?: boolean }
 	/** A family this build does not know: sent as the server described it. */
 	| ({ type: string } & Record<string, string>);
 
@@ -84,6 +89,7 @@ export const CREDENTIAL_KINDS = [
 	{ value: 'username_password', label: 'Username / password' },
 	{ value: 'radius', label: 'RADIUS' },
 	{ value: 'ssh_login', label: 'SSH login' },
+	{ value: 'web_login', label: 'Web login' },
 	{ value: 'none', label: 'No authentication' }
 ] as const;
 

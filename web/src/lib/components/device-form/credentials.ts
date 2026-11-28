@@ -36,6 +36,7 @@ const KIND_BY_LABEL: Record<string, CredentialKind> = {
 	'utilisateur / mot de passe': 'username_password',
 	radius: 'radius',
 	'ssh login': 'ssh_login',
+	'web login': 'web_login',
 	none: 'none',
 	aucune: 'none'
 };

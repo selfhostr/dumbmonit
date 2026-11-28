@@ -25,6 +25,7 @@ const SERVICE_KINDS = new Set(['dns', 'grpc', 'imap', 'mqtt', 'mysql', 'ntp', 'p
 
 /** Page of the documentation that covers a monitor kind (`devices/proxmox/`). */
 export function kindDocPage(kind: string): string {
+	if (kind === 'browser') return 'monitors/browser/';
 	if (SERVICE_KINDS.has(kind)) return 'devices/services/';
 	const slug = kind in KIND_DOCS ? KIND_DOCS[kind] : kind;
 	return slug ? `devices/${slug}/` : 'devices/';
