@@ -14,6 +14,14 @@ All notable changes to this project are documented here. The format follows
   and in Settings) fills in `https://dumbmonit.selfhostr.io/hub/registry/index.json`. The pack
   list can be searched.
 
+### Fixed
+
+- Dutch interface translation completed and reviewed.
+- Polish interface translation completed and reviewed.
+- Japanese interface translation completed and reviewed.
+- Korean interface translation completed and reviewed.
+- Turkish interface translation completed and reviewed.
+
 ## 0.22.1 — 2026-11-28
 
 ### Fixed
