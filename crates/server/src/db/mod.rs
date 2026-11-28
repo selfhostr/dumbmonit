@@ -27,6 +27,11 @@ use crate::crypto::{self, Cipher};
 
 static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("src/db/migrations");
 
+/// Migrations PostgreSQL : un schéma de référence au numéro de la dernière
+/// migration SQLite de l'époque, puis chaque nouvelle migration écrite une
+/// seconde fois, même numéro et même nom, dans `src/db/migrations_pg`.
+pub static MIGRATOR_PG: sqlx::migrate::Migrator = sqlx::migrate!("src/db/migrations_pg");
+
 /// Horodatage tel que stocké en base et rendu par l'API : UTC, sans suffixe.
 pub fn timestamp(at: DateTime<Utc>) -> String {
     at.format("%Y-%m-%d %H:%M:%S").to_string()
