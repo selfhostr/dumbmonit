@@ -12,7 +12,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use dumbmonit_server::db;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
-use sqlx::{Connection, PgConnection, PgPool, SqlitePool};
+use sqlx::{AssertSqlSafe, Connection, PgConnection, PgPool, SqlitePool};
 
 /// Une colonne : famille de type et nullabilité.
 type Column = (String, bool);
@@ -128,11 +128,7 @@ async fn pg_schema(pool: &PgPool) -> Schema {
     .await
     .unwrap();
     for (table, column, data_type, not_null) in columns {
-        schema
-            .entry(table)
-            .or_default()
-            .columns
-            .insert(column, (family(&data_type), not_null));
+        schema.entry(table).or_default().columns.insert(column, (family(&data_type), not_null));
     }
 
     // Index, clé primaire comprise, avec leurs colonnes dans l'ordre.
@@ -251,7 +247,8 @@ async fn pg_schema_matches_sqlite() {
     let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
     let name = format!("dm_schema_{}_{nanos}", std::process::id());
     let mut conn = PgConnection::connect_with(&admin).await.expect("connexion PostgreSQL");
-    sqlx::query(&format!("CREATE DATABASE {name}")).execute(&mut conn).await.unwrap();
+    // Nom fabriqué ici (chiffres et soulignés) : rien à échapper.
+    sqlx::query(AssertSqlSafe(format!("CREATE DATABASE {name}"))).execute(&mut conn).await.unwrap();
 
     let pool = PgPoolOptions::new()
         .max_connections(1)
@@ -264,7 +261,10 @@ async fn pg_schema_matches_sqlite() {
         Err(_) => None,
     };
     pool.close().await;
-    sqlx::query(&format!("DROP DATABASE {name} WITH (FORCE)")).execute(&mut conn).await.unwrap();
+    sqlx::query(AssertSqlSafe(format!("DROP DATABASE {name} WITH (FORCE)")))
+        .execute(&mut conn)
+        .await
+        .unwrap();
     conn.close().await.ok();
 
     migrated.expect("migrations PostgreSQL");
