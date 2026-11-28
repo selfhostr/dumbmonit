@@ -50,7 +50,7 @@ export default defineConfig({
 		paraglideVitePlugin({
 			project: './project.inlang',
 			outdir: './src/lib/paraglide',
-			strategy: ['localStorage', 'preferredLanguage', 'baseLocale'],
+			strategy: ['localStorage', 'custom-browser', 'baseLocale'],
 			emitTsDeclarations: true,
 			// Un module par langue (`messages/fr.js`…) : l'application n'en charge
 			// qu'une (voir l'alias ci-dessous), au lieu des neuf dans un seul bloc.

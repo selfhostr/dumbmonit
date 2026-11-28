@@ -105,7 +105,7 @@ async fn places(
 }
 
 /// La langue des noms de lieux : la sous-étiquette principale de la langue de
-/// l'interface (`pt-BR` → `pt`, `zh-Hans` → `zh`), anglais à défaut.
+/// l'interface (`pt-BR` → `pt`, `zh-Hans` → `zh`, `zh-Hant` → `zh`), anglais à défaut.
 fn language(lang: Option<&str>) -> String {
     let primary = lang.and_then(|l| l.split(['-', '_']).next()).unwrap_or("");
     let primary = primary.to_ascii_lowercase();
@@ -125,6 +125,7 @@ mod tests {
         assert_eq!(language(Some("fr")), "fr");
         assert_eq!(language(Some("pt-BR")), "pt");
         assert_eq!(language(Some("zh-Hans")), "zh");
+        assert_eq!(language(Some("zh-Hant")), "zh");
         assert_eq!(language(Some("DE")), "de");
         assert_eq!(language(Some("x")), "en");
         assert_eq!(language(Some("fr;drop")), "en");
