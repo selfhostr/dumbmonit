@@ -3,6 +3,22 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Added
+
+- **Browser scenarios.** A new **Browser scenario** monitor drives a real Chromium through a short
+  journey (open a page, fill a form, click, wait for a text, check the final URL) and catches what
+  an HTTP check cannot, such as a broken login form or a JavaScript application that renders an
+  empty page. The browser runs in an optional sidecar container (`dumbmonit-browser`, Compose
+  profile `browser`, set `DUMBMONIT_BROWSER_URL` and `DUMBMONIT_BROWSER_TOKEN`). Steps are built
+  in a dedicated editor and can be tried before saving. A new **Web login** credential (username,
+  password and an optional TOTP seed) fills `{{secret.username}}`, `{{secret.password}}` and
+  `{{secret.totp}}`; the TOTP code is computed by the server and secret values are masked in
+  results and screenshots. Every page and request of the browser goes through the same network
+  guard as other checks. The monitor page shows the last run step by step, with a screenshot of
+  the latest failure. See the browser scenarios guide.
+
 ## 0.22.1 — 2026-11-28
 
 ### Fixed
