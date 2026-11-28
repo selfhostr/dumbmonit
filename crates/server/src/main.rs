@@ -39,6 +39,17 @@ fn main() -> Result<()> {
         std::process::exit(dumbmonit_server::ha::cli::run(&args[1..]));
     }
 
+    // `dumbmonit db copy --to postgres://…` : copie de la base SQLite vers
+    // PostgreSQL, serveur arrêté. Le fichier SQLite n'est ouvert qu'en lecture.
+    if args.first().map(String::as_str) == Some("db") {
+        #[cfg(unix)]
+        if let Err(error) = dumbmonit_server::privileges::drop_if_root() {
+            eprintln!("db: cannot drop root: {error}");
+            std::process::exit(1);
+        }
+        std::process::exit(db::copy::cli(&args[1..]));
+    }
+
     // `dumbmonit --check-config` : lit l'environnement comme au démarrage, dit ce
     // qui ne va pas et les valeurs effectives (jamais un secret), puis sort. Ni
     // base, ni réseau, ni privilèges abandonnés.
