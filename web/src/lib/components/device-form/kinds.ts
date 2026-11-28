@@ -72,6 +72,7 @@ import {
 	FileDiff,
 	PanelsTopLeft,
 	MailX,
+	AppWindow,
 	ListChecks,
 	ListX,
 	Mailbox,
@@ -204,7 +205,8 @@ const KIND_ICON: Record<string, typeof LucideIcon> = {
 	snmp_oid: Gauge,
 	radius: KeyRound,
 	grpc: Workflow,
-	http_steps: ListChecks
+	http_steps: ListChecks,
+	browser: AppWindow
 };
 
 export function kindIcon(kind: string): typeof LucideIcon {
@@ -329,7 +331,8 @@ const KIND_KEYWORDS: Record<string, string> = {
 	snmp_oid: 'snmp oid mib sensor temperature humidity ups battery value threshold',
 	radius: 'aaa authentication login freeradius nps 802.1x wpa enterprise wifi vpn eap access-request',
 	grpc: 'rpc protobuf health check http2 microservice etcd envoy istio mesh',
-	http_steps: 'scenario journey flow multi step login session cookie token api transaction synthetic browser checkly'
+	http_steps: 'scenario journey flow multi step login session cookie token api transaction synthetic browser checkly',
+	browser: 'browser playwright chromium selenium synthetic journey scenario login click form javascript spa end to end e2e screenshot checkly'
 };
 
 /**

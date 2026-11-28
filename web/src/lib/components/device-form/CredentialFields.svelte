@@ -172,6 +172,18 @@
 		<p class="text-sm text-ink-2">{m.deviceform_cred_none()}</p>
 	{/if}
 
+	{#if selected.kind === 'web_login' && kept.includes('totp_secret')}
+		<label class="flex min-h-10 items-center gap-2 text-sm text-ink">
+			<input
+				type="checkbox"
+				class="size-5"
+				checked={Boolean(draft.remove_totp)}
+				onchange={(e) => (draft = { ...draft, remove_totp: e.currentTarget.checked ? '1' : '' })}
+			/>
+			{m.browser_cred_remove_totp()}
+		</label>
+	{/if}
+
 	{#if note}
 		<p class="text-[0.8125rem] text-ink-2" role="status">{note}</p>
 	{/if}

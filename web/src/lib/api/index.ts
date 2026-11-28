@@ -7,6 +7,7 @@
  */
 export * from './types';
 export * from './oncall';
+export * from './browser';
 export { onMutation } from './mutations';
 export * from './teams';
 export * from './clients';
