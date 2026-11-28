@@ -133,6 +133,14 @@ impl Draft {
         self.summary_text = clean_text(summary).chars().take(240).collect();
     }
 
+    /// Préfixes `sysObjectID` tirés du fichier : seulement si l'utilisateur
+    /// n'en a pas donné lui-même.
+    pub fn suggest_sysobjectid(&mut self, prefixes: Vec<String>) {
+        if self.options.sysobjectid.is_empty() {
+            self.options.sysobjectid = prefixes;
+        }
+    }
+
     pub fn prefix(&self) -> String {
         prefix_for(&self.id)
     }
