@@ -1,0 +1,21 @@
+# Mesures et vues du type « browser », servies par le serveur (format : crates/collectors/src/catalog.rs ; `source` : crates/server/src/browser).
+source: browser
+prefixes: []
+metrics:
+  - { name: probe_success, label: "Up", unit: "bool" }
+  - { name: probe_duration_seconds, label: "Scenario duration", unit: "s", better: "lower" }
+  - { name: probe_failure_info, label: "Failure reason", kind: info }
+  - { name: browser_duration_seconds, label: "Browser run duration", unit: "s", better: "lower" }
+  - { name: browser_step_duration_seconds, label: "Step duration", unit: "s", better: "lower", entity: "step" }
+  - { name: browser_step_success, label: "Step result", kind: state, entity: "step", states: [{ value: 1, label: "Passed", tone: ok }, { value: 0, label: "Failed", tone: critical }, { value: 2, label: "Not run", tone: neutral }] }
+  - { name: browser_failed_step, label: "Failed step", better: "lower" }
+  - { name: browser_blocked_requests, label: "Blocked requests", better: "lower" }
+views:
+  - view: stat
+    title: "Current values"
+    metrics:
+      - browser_failed_step
+      - browser_blocked_requests
+  - view: timeseries
+    title: "Scenario duration"
+    metrics: [browser_duration_seconds, browser_step_duration_seconds]

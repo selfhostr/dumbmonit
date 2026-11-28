@@ -162,6 +162,10 @@ pub struct Config {
     /// centaines de sites ne parte jamais d'un bloc. Voir
     /// [`crate::website::throttle`].
     pub website: WebsiteLimits,
+    /// Conteneur du navigateur des scénarios `browser` (`DUMBMONIT_BROWSER_URL`,
+    /// `DUMBMONIT_BROWSER_TOKEN` ou `…_TOKEN_FILE`, `DUMBMONIT_BROWSER_CONCURRENCY`).
+    /// Voir [`crate::browser::client`].
+    pub browser: crate::browser::Settings,
     /// Écoute du canal chiffré des agents (`DUMBMONIT_AGENT_LISTEN`,
     /// `0.0.0.0:8443` par défaut ; `off` le coupe). TLS 1.3 et certificats
     /// clients : c'est le seul port à ouvrir vers l'extérieur pour des agents
@@ -480,6 +484,7 @@ impl Config {
             saml_hooks: Default::default(),
             ldap_allow_plain: env_flag("DUMBMONIT_LDAP_ALLOW_PLAIN"),
             website: WebsiteLimits::from_env()?,
+            browser: crate::browser::Settings::from_env()?,
             agent_listen,
             agent_public_url,
             agent_public_port: env_var("DUMBMONIT_AGENT_PUBLIC_PORT")

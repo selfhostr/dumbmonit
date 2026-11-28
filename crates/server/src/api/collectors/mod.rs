@@ -115,6 +115,7 @@ mod kinds_ipmi;
 mod kinds_probes;
 mod kinds_services;
 mod options_apps;
+mod options_browser;
 mod options_devices;
 mod options_probes;
 mod options_scripts;
@@ -124,6 +125,7 @@ mod options_vendors;
 use builders::*;
 use credentials::*;
 use options_apps::*;
+use options_browser::*;
 use options_devices::*;
 use options_probes::*;
 use options_scripts::*;
@@ -365,6 +367,10 @@ fn generic(kind: &str) -> KindDescription {
 /// Page de la documentation du site (en anglais : l'interface choisit la
 /// langue) qui détaille le type ; vide s'il n'en a pas.
 fn guide_url(kind: &str) -> String {
+    // Les moniteurs qui ont leur propre page, hors du guide des équipements.
+    if kind == "browser" {
+        return "https://dumbmonit.selfhostr.io/docs/monitors/browser/".to_owned();
+    }
     let page = match kind {
         "victorialogs" | "victoriametrics" => "victoriametrics",
         "agent" | "agent_service" => "agent",

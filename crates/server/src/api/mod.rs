@@ -18,6 +18,7 @@ mod backends;
 mod backup;
 mod backup_destinations;
 mod blacklist;
+mod browser;
 mod channel_templates;
 mod channels;
 mod chat_actions;
@@ -398,6 +399,8 @@ pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> 
         .merge(template_import::routes())
         // Changements d'un site web : pages, diff et captures (`webchange.rs`).
         .merge(webchange::routes())
+        // Scénarios de navigateur : passage, essai, dernier résultat, capture (`browser.rs`).
+        .merge(browser::routes())
         // Sauvegarde des configurations réseau : versions, diff, clé d'hôte (`netconfig.rs`).
         .merge(netconfig::routes())
         // Santé et référencement d'un site : dernière lecture et changements (`website.rs`).
