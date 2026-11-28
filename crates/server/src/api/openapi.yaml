@@ -9300,7 +9300,8 @@ paths:
       description: >-
         Administrator session, or an API token with write scope. The file is a
         Zabbix template export (YAML or XML, 6.0/7.0) or a snmp_exporter
-        `generator.yml` / `snmp.yml`, at most 2 MiB. Nothing is stored: the
+        `generator.yml` / `snmp.yml`, or a LibreNMS OS and discovery definition
+        (YAML), at most 2 MiB. Nothing is stored: the
         answer holds the pack YAML, a summary and a report that lists every
         element as converted, partial or ignored, with its reason.
       x-token-scope: write
@@ -17940,6 +17941,13 @@ components:
       additionalProperties: false
       properties:
         content: { type: string, description: The file's text, at most 2 MiB. }
+        contents:
+          type: array
+          description: >-
+            Several files converted together into one pack (LibreNMS: the OS
+            definition and its discovery file), instead of `content`. Send one of
+            the two. The total size is at most 2 MiB.
+          items: { type: string }
         filename: { type: string, description: Shown in the audit log only. }
         id: { type: string, description: Pack id; derived from the template name when omitted. }
         label: { type: string }
@@ -17963,7 +17971,7 @@ components:
       properties:
         format:
           type: string
-          enum: [zabbix_yaml, zabbix_xml, snmp_exporter_generator, snmp_exporter_snmp]
+          enum: [zabbix_yaml, zabbix_xml, snmp_exporter_generator, snmp_exporter_snmp, librenms]
         pack_id: { type: string }
         label: { type: string }
         yaml: { type: string, description: The pack that apply installs. }
