@@ -7,8 +7,8 @@
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": {
-    "start": "node src/server.mjs",
-    "test": "node --test test/"
+    "start": "node --enable-experimental-regexp-engine src/server.mjs",
+    "test": "node --enable-experimental-regexp-engine --test test/"
   },
   "dependencies": {
     "playwright": "1.65.1"

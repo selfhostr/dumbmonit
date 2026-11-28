@@ -52,6 +52,8 @@ test('refuse les étapes invalides avec leur numéro', () => {
   bad([{ action: 'assert_url', equals: 'a', contains: 'b' }], 1);
   bad([{ action: 'assert_url' }], 1);
   bad([{ action: 'assert_url', regex: '(' }], 1);
+  bad([{ action: 'assert_url', regex: '(a)\\1' }], 1);
+  bad([{ action: 'assert_url', regex: '^(?=https)' }], 1);
   bad([{ action: 'assert_url', regex: 'a'.repeat(513) }], 1);
   bad([{ action: 'sleep', ms: 10_001 }], 1);
   bad([{ action: 'sleep', ms: -1 }], 1);

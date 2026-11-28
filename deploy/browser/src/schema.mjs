@@ -9,6 +9,16 @@ export const LIMITS = {
   maxSleepMs: 10_000,
 };
 
+/**
+ * Compile le motif d'un assert_url avec le moteur linéaire de V8 (drapeau `l`, activé
+ * par `--enable-experimental-regexp-engine`) : un motif écrit par l'auteur d'une sonde
+ * ne peut pas provoquer de retour arrière catastrophique et bloquer le sidecar. Les
+ * références arrière et les assertions avant/arrière sont refusées.
+ */
+export function urlPattern(source) {
+  return new RegExp(source, 'l');
+}
+
 export class InvalidRequest extends Error {
   constructor(message, step) {
     super(message);
@@ -119,9 +129,9 @@ export function validateStep(raw, step) {
       if (out.regex !== undefined) {
         if (out.regex.length > LIMITS.maxRegex) throw new InvalidRequest(`'regex' is longer than ${LIMITS.maxRegex} characters`, step);
         try {
-          new RegExp(out.regex);
+          urlPattern(out.regex);
         } catch {
-          throw new InvalidRequest('invalid regular expression', step);
+          throw new InvalidRequest('invalid or unsupported regular expression (no backreferences or lookarounds)', step);
         }
       }
       break;
