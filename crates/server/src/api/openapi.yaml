@@ -15217,7 +15217,7 @@ components:
         has_secret: { type: boolean, description: "A secret (community, passphrase, token, password) is stored. Leaving its field empty on `PUT` keeps it." }
         credential_public:
           type: object
-          description: "Non-secret parts of the credential, under the form's field keys (`username`, `token_id` for a Proxmox `user@realm!name` token, `auth_protocol`, `privacy_protocol`, `context`), to pre-fill the edit form. Never a secret; empty for a reader."
+          description: "Non-secret parts of the credential, under the form's field keys (`username`, `token_id` for a Proxmox `user@realm!name` token, `auth_protocol`, `privacy_protocol`, `context`), to pre-fill the edit form; a `web_login` credential also carries `has_totp` (`\"true\"` or `\"false\"`: a TOTP seed is stored). Never a secret; empty for a reader."
           additionalProperties: { type: string }
         group_name: { type: string, description: "Flat folder shown on `/targets`; empty: no folder." }
         note: { type: string, description: "Free-text note for humans (owner, location, what to do when it is down). Empty: none." }

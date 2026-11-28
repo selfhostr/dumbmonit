@@ -77,6 +77,9 @@ function savedSecret(key: string, saved: SavedCredential): boolean {
 		case 'secret':
 			// Only a token saved as `user@realm!name=secret` can be split again.
 			return 'token_id' in saved.public;
+		case 'totp_secret':
+			// A web login says whether a TOTP seed is stored, never the seed.
+			return saved.public.has_totp === 'true';
 		default:
 			return true;
 	}

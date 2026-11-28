@@ -390,4 +390,5 @@ async fn a_saved_secret_is_reused_only_for_the_same_steps() {
     let reply = lab.app.get(&format!("/api/targets/{}", lab.target), Some(&lab.admin)).await;
     assert!(!reply.body.to_string().contains(PASSWORD), "{}", reply.body);
     assert_eq!(reply.body["credential_public"]["username"], "alice", "{}", reply.body);
+    assert_eq!(reply.body["credential_public"]["has_totp"], "false", "{}", reply.body);
 }
