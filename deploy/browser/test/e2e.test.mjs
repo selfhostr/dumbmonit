@@ -69,11 +69,12 @@ e2e('scénario de connexion réussi, secrets masqués', async () => {
       { action: 'wait_for', text: 'Dashboard' },
       { action: 'assert_text', text: 'Dashboard', selector: 'h1' },
       { action: 'assert_url', contains: '/home' },
+      { action: 'assert_url', regex: '^http://[^/]+/home(\\?|$)' },
     ],
   });
   assert.equal(out.ok, true, JSON.stringify(out.steps));
   assert.equal(out.failed_step, null);
-  assert.equal(out.steps.length, 7);
+  assert.equal(out.steps.length, 8);
   assert.equal(out.steps[0].status, 200);
   assert.match(out.final_url, /pass=\*\*\*/);
   assert.ok(!JSON.stringify(out).replace(out.screenshot.base64, '').includes('s3cr3t'));

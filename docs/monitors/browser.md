@@ -59,7 +59,7 @@ reported as skipped. Every step can carry a `name` shown in the results.
 | `select` | `selector`, `value` | Chooses an option of a `select` element, by value or label. |
 | `wait_for` | `selector` or `text` (exactly one), `state` (`visible` default, or `hidden`) | Waits for an element or a text to appear or disappear. |
 | `assert_text` | `text`, `selector` (default: the whole page), `negate` | Checks that the text is present, or absent with `negate`. Retried until the step timeout. |
-| `assert_url` | exactly one of `equals`, `contains`, `regex` | Checks the current URL. A regular expression is limited to 512 characters. |
+| `assert_url` | exactly one of `equals`, `contains`, `regex` | Checks the current URL. A regular expression is limited to 512 characters and runs in linear time, so backreferences and lookarounds are not supported. |
 | `sleep` | `ms` (0 to 10000) | Pauses. Prefer `wait_for`. |
 
 Selectors are [Playwright locators](https://playwright.dev/docs/locators): CSS (`#user`,

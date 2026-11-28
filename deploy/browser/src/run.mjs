@@ -1,5 +1,6 @@
 // Exécution d'un scénario : contexte neuf, filtre réseau, interpréteur d'étapes, capture d'écran.
 import { buildDenyList, checkHost, hostOf, hostResolverRules } from './guard.mjs';
+import { urlPattern } from './schema.mjs';
 
 const SHOT_MAX_BYTES = 512 * 1024;
 const BLOCKED_MAX = 50;
@@ -104,7 +105,7 @@ async function doStep(page, step, timeout) {
       return {};
     }
     case 'assert_url': {
-      const re = step.regex !== undefined ? new RegExp(step.regex) : null;
+      const re = step.regex !== undefined ? urlPattern(step.regex) : null;
       const test = (u) => (step.equals !== undefined ? u === step.equals : step.contains !== undefined ? u.includes(step.contains) : re.test(u));
       let last = page.url();
       const ok = await poll(async () => test((last = page.url())), timeout);
