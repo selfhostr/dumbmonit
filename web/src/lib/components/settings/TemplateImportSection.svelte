@@ -152,7 +152,7 @@
 	const metrics = $derived(preview ? preview.summary.snmp_metrics + preview.summary.http_metrics : 0);
 </script>
 
-{#snippet body()}
+{#snippet sectionBody()}
 	<div class={embedded ? 'grid gap-4' : 'mt-4 grid gap-4'}>
 		<p class="max-w-[68ch] text-sm text-ink-2">{m.settings_tplimport_intro()}</p>
 		<p class="max-w-[68ch] text-[0.8125rem] text-ink-2">{m.settings_tplimport_rights()}</p>
@@ -325,9 +325,9 @@
 {/snippet}
 
 {#if embedded}
-	{@render body()}
+	{@render sectionBody()}
 {:else}
 	<Disclosure title={m.settings_tplimport_title()}>
-		{@render body()}
+		{@render sectionBody()}
 	</Disclosure>
 {/if}

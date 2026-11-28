@@ -121,7 +121,7 @@
 	</div>
 {/snippet}
 
-{#snippet body()}
+{#snippet sectionBody()}
 	<div class={embedded ? 'grid gap-4' : 'mt-4 grid gap-4'}>
 		<p class="max-w-[68ch] text-sm text-ink-2">{m.settings_packs_registry_intro()}</p>
 
@@ -239,9 +239,9 @@
 {/snippet}
 
 {#if embedded}
-	{@render body()}
+	{@render sectionBody()}
 {:else}
 	<Disclosure title={m.settings_packs_registry_title()} bind:open={opened}>
-		{@render body()}
+		{@render sectionBody()}
 	</Disclosure>
 {/if}
