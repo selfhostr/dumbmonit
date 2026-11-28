@@ -162,7 +162,7 @@ export const PROMPT_TEXTS_EN: PromptTexts = {
 
 /**
  * Locale to write the prompt in: the page language when the interface speaks
- * it (`fr-CH` → `fr`, `zh` → `zh-Hans`), otherwise the interface language.
+ * it (`fr-CH` → `fr`, `zh` → `zh-Hans`, `zh-TW` → `zh-Hant`), otherwise the interface language.
  */
 export function promptLocale(pageLang: string, available: readonly string[], fallback: string): string {
 	const tag = pageLang.trim().toLowerCase();
@@ -170,7 +170,10 @@ export function promptLocale(pageLang: string, available: readonly string[], fal
 	const exact = available.find((l) => l.toLowerCase() === tag);
 	if (exact) return exact;
 	const base = tag.split('-')[0];
-	if (base === 'zh') return available.find((l) => l.toLowerCase() === 'zh-hans') ?? fallback;
+	if (base === 'zh') {
+		const traditional = tag.split('-').slice(1).some((p) => ['tw', 'hk', 'mo', 'hant'].includes(p));
+		return available.find((l) => l.toLowerCase() === (traditional ? 'zh-hant' : 'zh-hans')) ?? fallback;
+	}
 	return available.find((l) => l.toLowerCase() === base) ?? fallback;
 }
 
