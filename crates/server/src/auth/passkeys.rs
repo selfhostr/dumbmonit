@@ -249,10 +249,11 @@ pub struct NewPasskey<'a> {
 /// Range une clé. Faux si cet identifiant existe déjà (même clé, autre compte).
 pub async fn insert(pool: &SqlitePool, key: &NewPasskey<'_>) -> Result<bool> {
     let result = sqlx::query(
-        "INSERT OR IGNORE INTO passkeys
+        "INSERT INTO passkeys
              (user_id, name, credential_id, public_key, sign_count, backup_eligible, backup_state,
               transports)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT DO NOTHING",
     )
     .bind(key.user_id)
     .bind(key.name)
@@ -299,12 +300,13 @@ pub async fn record_use(
 ) -> Result<bool> {
     let result = sqlx::query(
         "UPDATE passkeys SET sign_count = ?1, backup_state = ?2,
-             last_used_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+             last_used_at = ?4
          WHERE id = ?3 AND (sign_count < ?1 OR (?1 = 0 AND sign_count = 0))",
     )
     .bind(i64::from(sign_count))
     .bind(i64::from(backup_state))
     .bind(id)
+    .bind(crate::db::now_iso_z())
     .execute(pool)
     .await
     .context("usage d'une clé d'accès")?;

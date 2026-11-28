@@ -298,23 +298,23 @@ pub async fn accept(
     if !token.matches(&stored) || !invitation.is_open() || invitation.is_expired(now) {
         return Ok(Err(Refusal::Invalid));
     }
-    let inserted = sqlx::query(
+    let inserted: Option<i64> = sqlx::query_scalar(
         "INSERT INTO users (username, display_name, role, password_hash, email)
          VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT(username) DO NOTHING",
+         ON CONFLICT(username) DO NOTHING
+         RETURNING id",
     )
     .bind(acceptance.username)
     .bind(acceptance.display_name)
     .bind(invitation.role.as_str())
     .bind(acceptance.password_hash)
     .bind(&invitation.email)
-    .execute(&mut *tx)
+    .fetch_optional(&mut *tx)
     .await
     .context("création du compte invité")?;
-    if inserted.rows_affected() != 1 {
+    let Some(user_id) = inserted else {
         return Ok(Err(Refusal::UsernameTaken));
-    }
-    let user_id = inserted.last_insert_rowid();
+    };
     for team in &invitation.teams {
         // Une équipe supprimée depuis l'invitation est simplement ignorée.
         sqlx::query(

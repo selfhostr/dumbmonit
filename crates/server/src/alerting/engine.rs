@@ -231,7 +231,7 @@ async fn occurrences(pool: &SqlitePool) -> HashMap<(String, i64), cycle::Occurre
     match crate::webchange::store::changed_checks(pool).await {
         Ok(checks) => {
             for (target, at, changes, summary) in checks {
-                // `datetime('now')` de SQLite : UTC, sans fuseau.
+                // Horodatage au format de `db::now` : UTC, sans fuseau.
                 let parsed = chrono::NaiveDateTime::parse_from_str(&at, "%Y-%m-%d %H:%M:%S");
                 let Ok(at) = parsed else { continue };
                 let occurrence =

@@ -416,9 +416,10 @@ fn count_expiring(
 /// Révoque un jeton. Seule la première révocation renvoie « vrai ».
 pub async fn revoke(pool: &SqlitePool, id: i64) -> Result<bool> {
     let result = sqlx::query(
-        "UPDATE api_tokens SET revoked_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+        "UPDATE api_tokens SET revoked_at = ?
          WHERE id = ? AND revoked_at IS NULL",
     )
+    .bind(crate::db::now_iso_z())
     .bind(id)
     .execute(pool)
     .await
@@ -548,10 +549,11 @@ async fn touch_if_stale(
         return;
     }
     let result = sqlx::query(
-        "UPDATE api_tokens SET last_used_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
+        "UPDATE api_tokens SET last_used_at = ?,
                                last_used_ip = COALESCE(?, last_used_ip)
          WHERE id = ?",
     )
+    .bind(crate::db::now_iso_z())
     .bind(ip)
     .bind(id)
     .execute(pool)

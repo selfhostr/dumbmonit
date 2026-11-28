@@ -118,8 +118,9 @@ pub async fn create(pool: &SqlitePool, input: &TemplateInput) -> Result<i64> {
     .context("création d'un modèle de moniteur")?;
     for channel in &input.channels {
         sqlx::query(
-            "INSERT OR IGNORE INTO monitor_template_channels (template_id, channel_id)
-             VALUES (?, ?)",
+            "INSERT INTO monitor_template_channels (template_id, channel_id)
+             VALUES (?, ?)
+             ON CONFLICT DO NOTHING",
         )
         .bind(id)
         .bind(channel)
@@ -135,10 +136,11 @@ pub async fn create(pool: &SqlitePool, input: &TemplateInput) -> Result<i64> {
 pub async fn rename(pool: &SqlitePool, id: i64, name: &str) -> Result<bool> {
     let done = sqlx::query(
         "UPDATE monitor_templates SET name = ?,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%S', 'now')
+             updated_at = ?
          WHERE id = ?",
     )
     .bind(name)
+    .bind(crate::db::now_iso())
     .bind(id)
     .execute(pool)
     .await

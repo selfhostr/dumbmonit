@@ -55,6 +55,7 @@ use crate::auth::scim::filter::{self, Comparison, Literal};
 use crate::auth::scim::{self, DefaultRole};
 use crate::auth::users::{self, Role};
 use crate::auth::{AuthError, AuthResult, AuthState, audit, teams, token};
+use crate::db;
 use crate::state::AppState;
 
 const USER_SCHEMA: &str = "urn:ietf:params:scim:schemas:core:2.0:User";
@@ -780,9 +781,10 @@ async fn apply_user_changes(
     // Première instruction : une écriture, qui reprend la garde et prend le
     // verrou d'écriture. Personne ne peut promouvoir le compte avant la fin.
     let guard = sqlx::query(
-        "UPDATE users SET scim_updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+        "UPDATE users SET scim_updated_at = ?
          WHERE id = ? AND scim_id IS NOT NULL AND role <> 'admin'",
     )
+    .bind(db::now_iso_z())
     .bind(user.id)
     .execute(&mut *tx)
     .await?;
@@ -936,7 +938,7 @@ async fn create_user(
     let inserted: Option<i64> = sqlx::query_scalar(
         "INSERT INTO users (username, display_name, role, scim_id, scim_external_id, scim_email,
                             disabled, disabled_by_scim, scim_updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(username) DO NOTHING
          RETURNING id",
     )
@@ -948,6 +950,7 @@ async fn create_user(
     .bind(&input.email)
     .bind(inactive)
     .bind(inactive)
+    .bind(db::now_iso_z())
     .fetch_optional(&state.pool)
     .await
     .context("création d'un compte SCIM")?;
@@ -969,7 +972,7 @@ async fn link_user(pool: &SqlitePool, input: &UserInput) -> ScimResult<i64> {
     let linked: Option<i64> = sqlx::query_scalar(
         "UPDATE users SET scim_id = ?, scim_external_id = ?, scim_email = ?,
                 display_name = CASE WHEN ? = '' THEN display_name ELSE ? END,
-                scim_updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+                scim_updated_at = ?
          WHERE username = ? AND scim_id IS NULL AND role <> 'admin'
          RETURNING id",
     )
@@ -978,6 +981,7 @@ async fn link_user(pool: &SqlitePool, input: &UserInput) -> ScimResult<i64> {
     .bind(&input.email)
     .bind(&input.display_name)
     .bind(&input.display_name)
+    .bind(db::now_iso_z())
     .bind(&input.username)
     .fetch_optional(&mut *tx)
     .await
@@ -1407,9 +1411,10 @@ async fn replace_members(
 /// gérée par SCIM, et le verrou d'écriture est pris.
 async fn lock_team(tx: &mut Transaction<'_, Sqlite>, team: &ScimTeam) -> ScimResult<()> {
     let done = sqlx::query(
-        "UPDATE teams SET scim_updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+        "UPDATE teams SET scim_updated_at = ?
          WHERE id = ? AND scim_id = ?",
     )
+    .bind(db::now_iso_z())
     .bind(team.id)
     .bind(&team.scim_id)
     .execute(&mut **tx)
@@ -1557,13 +1562,14 @@ async fn create_group(
     let mut tx = state.pool.begin().await?;
     let inserted: Option<i64> = sqlx::query_scalar(
         "INSERT INTO teams (name, scim_id, scim_external_id, scim_created, scim_updated_at)
-         VALUES (?, ?, ?, 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+         VALUES (?, ?, ?, 1, ?)
          ON CONFLICT(name) DO NOTHING
          RETURNING id",
     )
     .bind(&input.display_name)
     .bind(new_scim_id())
     .bind(&input.external_id)
+    .bind(db::now_iso_z())
     .fetch_optional(&mut *tx)
     .await
     .context("création d'une équipe SCIM")?;
@@ -1572,12 +1578,13 @@ async fn create_group(
         None => {
             let linked: Option<i64> = sqlx::query_scalar(
                 "UPDATE teams SET scim_id = ?, scim_external_id = ?, scim_created = 0,
-                        scim_updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+                        scim_updated_at = ?
                  WHERE name = ? AND scim_id IS NULL
                  RETURNING id",
             )
             .bind(new_scim_id())
             .bind(&input.external_id)
+            .bind(db::now_iso_z())
             .bind(&input.display_name)
             .fetch_optional(&mut *tx)
             .await

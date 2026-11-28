@@ -15,6 +15,7 @@ use dumbmonit_proto::{
 use sqlx::{Row, SqlitePool};
 
 use crate::crypto::Cipher;
+use crate::db;
 
 /// Réglage tel que stocké, canal déchiffré.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -99,7 +100,7 @@ pub async fn save(pool: &SqlitePool, cipher: &Cipher, id: TargetId, stored: &Sto
          ON CONFLICT(target_id) DO UPDATE SET enabled = excluded.enabled, urls = excluded.urls, \
              pins = excluded.pins, interval_secs = excluded.interval_secs, \
              threshold = excluded.threshold, \
-             channel_enc = excluded.channel_enc, updated_at = datetime('now')",
+             channel_enc = excluded.channel_enc, updated_at = ?",
     )
     .bind(id)
     .bind(i64::from(stored.enabled))
@@ -108,6 +109,7 @@ pub async fn save(pool: &SqlitePool, cipher: &Cipher, id: TargetId, stored: &Sto
     .bind(stored.interval_secs as i64)
     .bind(i64::from(stored.threshold))
     .bind(encrypted)
+    .bind(db::now())
     .execute(pool)
     .await
     .context("saving the sentinel setting")?;

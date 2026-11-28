@@ -56,7 +56,8 @@ pub async fn ensure(pool: &SqlitePool, cipher: &Cipher, target_id: TargetId) -> 
     }
     let token = token::generate();
     sqlx::query(
-        "INSERT OR IGNORE INTO push_monitors (target_id, token_hash, token_enc) VALUES (?, ?, ?)",
+        "INSERT INTO push_monitors (target_id, token_hash, token_enc) VALUES (?, ?, ?)
+         ON CONFLICT DO NOTHING",
     )
     .bind(target_id)
     .bind(token::fingerprint(&token))
@@ -117,8 +118,7 @@ pub struct Freshness {
 
 pub async fn freshness(pool: &SqlitePool, target_id: TargetId) -> Result<Option<Freshness>> {
     let row = sqlx::query(
-        "SELECT last_seen_ms, last_status, received_total,
-                CAST(strftime('%s', created_at) AS INTEGER) * 1000 AS created_ms
+        "SELECT last_seen_ms, last_status, received_total, created_at
          FROM push_monitors WHERE target_id = ?",
     )
     .bind(target_id)
@@ -131,7 +131,11 @@ pub async fn freshness(pool: &SqlitePool, target_id: TargetId) -> Result<Option<
             last_seen_ms: row.try_get("last_seen_ms")?,
             last_status: Status::parse(&last_status),
             received_total: row.try_get("received_total")?,
-            created_ms: row.try_get::<Option<i64>, _>("created_ms")?.unwrap_or(0),
+            created_ms: row
+                .try_get::<Option<String>, _>("created_at")?
+                .as_deref()
+                .and_then(crate::db::parse_timestamp)
+                .map_or(0, |at| at.timestamp() * 1000),
         })
     })
     .transpose()
@@ -153,7 +157,7 @@ pub async fn record_ping(
     let row = sqlx::query(
         "UPDATE push_monitors
          SET last_seen_ms = ?,
-             last_seen_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
+             last_seen_at = ?,
              last_status = ?,
              last_message = ?,
              received_total = received_total + 1
@@ -161,6 +165,7 @@ pub async fn record_ping(
          RETURNING target_id",
     )
     .bind(received_at_ms)
+    .bind(crate::db::now_iso_z())
     .bind(status.as_str())
     .bind(message)
     .bind(token_hash)

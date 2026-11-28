@@ -65,7 +65,7 @@ pub(super) async fn restore_topology_corrections(
         let result = sqlx::query(
             "INSERT INTO topology_corrections (kind, from_node, to_node, from_target, to_target,
                  source, value, use_for_alerts, previous_parent, author, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(NULLIF(?, ''), datetime('now')))",
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(NULLIF(?, ''), ?))",
         )
         .bind(kind.as_str())
         .bind(&from)
@@ -78,6 +78,7 @@ pub(super) async fn restore_topology_corrections(
         .bind(previous)
         .bind(&entry.author)
         .bind(&entry.created_at)
+        .bind(crate::db::now())
         .execute(&mut **tx)
         .await;
         match result {
@@ -167,12 +168,13 @@ pub(super) async fn restore_upgrade_notes(
         let closed_at = (!entry.closed_at.trim().is_empty()).then_some(entry.closed_at.as_str());
         let result = sqlx::query(
             "INSERT INTO upgrade_notes_closed (version, note_id, closed_at, closed_by)
-             VALUES (?, ?, COALESCE(?, strftime('%Y-%m-%d %H:%M:%S', 'now')), ?)
+             VALUES (?, ?, COALESCE(?, ?), ?)
              ON CONFLICT (version, note_id) DO NOTHING",
         )
         .bind(&entry.version)
         .bind(&entry.note_id)
         .bind(closed_at)
+        .bind(crate::db::now())
         .bind(&entry.closed_by)
         .execute(&mut **tx)
         .await;
@@ -239,7 +241,7 @@ pub(super) async fn restore_topology_rules(
         let result = sqlx::query(
             "INSERT INTO topology_rules (key, kind, status, subnet, address, target_kind, source,
                  parent_node, parent_target, evidence, author, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(NULLIF(?, ''), datetime('now')))
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(NULLIF(?, ''), ?))
              ON CONFLICT(key) DO UPDATE SET status = excluded.status",
         )
         .bind(&key)
@@ -254,6 +256,7 @@ pub(super) async fn restore_topology_rules(
         .bind(entry.evidence)
         .bind(&entry.author)
         .bind(&entry.created_at)
+        .bind(crate::db::now())
         .execute(&mut **tx)
         .await;
         match result {

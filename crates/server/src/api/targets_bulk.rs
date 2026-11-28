@@ -407,12 +407,13 @@ pub async fn apply(
         for (id, next) in &planned {
             sqlx::query(
                 "UPDATE targets SET interval_secs = ?, tags = ?, group_name = ?,
-                     updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+                     updated_at = ?
                  WHERE id = ?",
             )
             .bind(next.interval_secs as i64)
             .bind(serde_json::to_string(&next.tags)?)
             .bind(&next.group_name)
+            .bind(db::now_iso_z())
             .bind(id)
             .execute(&mut *tx)
             .await

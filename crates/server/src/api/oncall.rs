@@ -253,7 +253,7 @@ impl SchedulePayload {
 }
 
 fn duplicate_name(error: anyhow::Error, what: &str) -> ApiError {
-    if format!("{error:#}").contains("UNIQUE constraint failed") {
+    if db::is_unique_violation(&error) {
         ApiError::Conflict(format!("A {what} with this name already exists."))
     } else {
         ApiError::Internal(error)

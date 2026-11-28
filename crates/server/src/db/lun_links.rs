@@ -62,7 +62,7 @@ pub async fn upsert(
             family = excluded.family,
             entity = excluded.entity,
             author = excluded.author,
-            created_at = datetime('now')",
+            created_at = ?",
     )
     .bind(target_id)
     .bind(lun)
@@ -70,6 +70,7 @@ pub async fn upsert(
     .bind(family)
     .bind(entity)
     .bind(author)
+    .bind(crate::db::now())
     .execute(pool)
     .await
     .context("enregistrement du lien de LUN")?;

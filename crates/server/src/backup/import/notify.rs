@@ -72,7 +72,7 @@ async fn upsert_channel(
     sqlx::query(
         "UPDATE notification_channels
          SET kind = ?, enabled = ?, settings = ?, secret_enc = COALESCE(?, secret_enc),
-             policy = ?, updated_at = datetime('now')
+             policy = ?, updated_at = ?
          WHERE id = ?",
     )
     .bind(&channel.kind)
@@ -80,6 +80,7 @@ async fn upsert_channel(
     .bind(&settings)
     .bind(secrets)
     .bind(&policy)
+    .bind(crate::db::now())
     .bind(id)
     .execute(&mut **tx)
     .await

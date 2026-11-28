@@ -196,7 +196,8 @@ pub async fn insert(
     let id = sqlx::query(
         "INSERT INTO backup_destinations
              (name, kind, enabled, keep, include_key, settings, secrets, secret_fields)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         RETURNING id",
     )
     .bind(input.name)
     .bind(input.settings.kind().as_str())
@@ -206,10 +207,10 @@ pub async fn insert(
     .bind(input.settings.to_value().to_string())
     .bind(sealed)
     .bind(fields)
-    .execute(pool)
+    .fetch_one(pool)
     .await
     .context("création d'une destination de sauvegarde")?
-    .last_insert_rowid();
+    .get::<i64, _>("id");
     Ok(id)
 }
 
@@ -224,7 +225,7 @@ pub async fn update(
     sqlx::query(
         "UPDATE backup_destinations
          SET name = ?, kind = ?, enabled = ?, keep = ?, include_key = ?, settings = ?,
-             updated_at = strftime('%Y-%m-%d %H:%M:%S', 'now')
+             updated_at = ?
          WHERE id = ?",
     )
     .bind(input.name)
@@ -233,6 +234,7 @@ pub async fn update(
     .bind(i64::from(input.keep))
     .bind(i64::from(input.include_key))
     .bind(input.settings.to_value().to_string())
+    .bind(crate::db::now())
     .bind(id)
     .execute(pool)
     .await

@@ -289,10 +289,11 @@ pub async fn save(pool: &SqlitePool, user_id: i64, prefs: &Prefs) -> Result<()> 
     sqlx::query(
         "INSERT INTO user_notification_prefs (user_id, prefs) VALUES (?, ?)
          ON CONFLICT(user_id) DO UPDATE SET prefs = excluded.prefs,
-             updated_at = strftime('%Y-%m-%d %H:%M:%S', 'now')",
+             updated_at = ?",
     )
     .bind(user_id)
     .bind(serde_json::to_string(prefs)?)
+    .bind(crate::db::now())
     .execute(pool)
     .await
     .context("enregistrement des notifications personnelles")?;

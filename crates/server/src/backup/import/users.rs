@@ -198,12 +198,13 @@ pub(super) async fn restore_agent_tokens(
         };
         sqlx::query(
             "INSERT INTO agent_tokens (name, token_hash, prefix, created_at, revoked_at)
-             VALUES (?, ?, ?, COALESCE(?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')), ?)",
+             VALUES (?, ?, ?, COALESCE(?, ?), ?)",
         )
         .bind(&name)
         .bind(&token.token_hash)
         .bind(&token.prefix)
         .bind(&token.created_at)
+        .bind(crate::db::now_iso_z())
         .bind(&token.revoked_at)
         .execute(&mut **tx)
         .await
@@ -248,13 +249,14 @@ pub(super) async fn restore_api_tokens(
         match sqlx::query(
             "INSERT INTO api_tokens (name, prefix, token_hash, scope, created_at, revoked_at,
                                      user_id)
-             VALUES (?, ?, ?, ?, COALESCE(?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')), ?, ?)",
+             VALUES (?, ?, ?, ?, COALESCE(?, ?), ?, ?)",
         )
         .bind(&token.name)
         .bind(&token.prefix)
         .bind(&hash)
         .bind(&token.scope)
         .bind(&token.created_at)
+        .bind(crate::db::now_iso_z())
         .bind(&token.revoked_at)
         .bind(owner)
         .execute(&mut **tx)

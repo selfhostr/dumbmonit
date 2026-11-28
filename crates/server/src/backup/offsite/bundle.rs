@@ -131,7 +131,7 @@ pub async fn restore(
             let result = sqlx::query(
                 "UPDATE backup_destinations
                  SET kind = ?, enabled = ?, keep = ?, include_key = ?, settings = ?, secrets = ?,
-                     secret_fields = ?, updated_at = strftime('%Y-%m-%d %H:%M:%S', 'now')
+                     secret_fields = ?, updated_at = ?
                  WHERE id = ?",
             )
             .bind(settings.kind().as_str())
@@ -141,6 +141,7 @@ pub async fn restore(
             .bind(&raw)
             .bind(sealed)
             .bind(fields)
+            .bind(crate::db::now())
             .bind(*id)
             .execute(&mut **tx)
             .await;

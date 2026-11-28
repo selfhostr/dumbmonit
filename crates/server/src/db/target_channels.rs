@@ -59,12 +59,15 @@ pub async fn set_in(
         .await
         .context("effacement des canaux d'un moniteur")?;
     for channel in channels {
-        sqlx::query("INSERT OR IGNORE INTO target_channels (target_id, channel_id) VALUES (?, ?)")
-            .bind(id)
-            .bind(channel)
-            .execute(&mut **tx)
-            .await
-            .context("rattachement d'un canal à un moniteur")?;
+        sqlx::query(
+            "INSERT INTO target_channels (target_id, channel_id) VALUES (?, ?)
+             ON CONFLICT DO NOTHING",
+        )
+        .bind(id)
+        .bind(channel)
+        .execute(&mut **tx)
+        .await
+        .context("rattachement d'un canal à un moniteur")?;
     }
     Ok(())
 }

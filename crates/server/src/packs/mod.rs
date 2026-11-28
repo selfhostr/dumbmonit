@@ -88,12 +88,13 @@ pub async fn save(pool: &SqlitePool, pack: &Pack) -> Result<Saved> {
     sqlx::query(
         "INSERT INTO packs (id, version, yaml, sha256, enabled) VALUES (?, ?, ?, ?, 1)
          ON CONFLICT(id) DO UPDATE SET version = excluded.version, yaml = excluded.yaml,
-             sha256 = excluded.sha256, installed_at = datetime('now')",
+             sha256 = excluded.sha256, installed_at = ?",
     )
     .bind(pack.id())
     .bind(pack.version())
     .bind(pack.yaml())
     .bind(pack.sha256())
+    .bind(crate::db::now())
     .execute(pool)
     .await
     .context("enregistrement du paquet")?;
@@ -155,7 +156,7 @@ pub async fn targets_using(pool: &SqlitePool, id: &str) -> Result<i64> {
 
 /// Installe les règles d'un paquet qui n'existent pas encore.
 ///
-/// `INSERT OR IGNORE` sur `uid`, comme les règles livrées : une règle que
+/// `ON CONFLICT DO NOTHING` sur `uid`, comme les règles livrées : une règle que
 /// l'utilisateur a modifiée n'est jamais réécrite par une mise à jour du paquet.
 pub async fn install_rules(pool: &SqlitePool, pack: &Pack) -> Result<usize> {
     let selector = serde_json::to_string(&TargetSelector::All)?;
@@ -174,11 +175,12 @@ async fn insert_rule(
     params: &str,
 ) -> Result<usize> {
     let result = sqlx::query(
-        "INSERT OR IGNORE INTO alert_rules
+        "INSERT INTO alert_rules
              (uid, name, description, kind, query, operator, threshold, clear_threshold,
               for_secs, severity, selector, channels, params, unit, repeat_secs,
               escalate_after_secs, enabled, builtin)
-         VALUES (?, ?, ?, 'threshold', ?, ?, ?, NULL, ?, ?, ?, '[]', ?, ?, ?, NULL, 1, 0)",
+         VALUES (?, ?, ?, 'threshold', ?, ?, ?, NULL, ?, ?, ?, '[]', ?, ?, ?, NULL, 1, 0)
+         ON CONFLICT DO NOTHING",
     )
     .bind(&rule.uid)
     .bind(&rule.title)
@@ -377,19 +379,21 @@ async fn write_threshold(
             sqlx::query(
                 "INSERT INTO rule_overrides (rule_uid, target_id, threshold) VALUES (?, ?, ?)
                  ON CONFLICT(rule_uid, target_id) DO UPDATE SET threshold = excluded.threshold,
-                     updated_at = datetime('now')",
+                     updated_at = ?",
             )
             .bind(rule_uid)
             .bind(target_id)
             .bind(value)
+            .bind(crate::db::now())
             .execute(pool)
             .await?;
         }
         None => {
             sqlx::query(
-                "UPDATE rule_overrides SET threshold = NULL, updated_at = datetime('now')
+                "UPDATE rule_overrides SET threshold = NULL, updated_at = ?
                  WHERE rule_uid = ? AND target_id = ?",
             )
+            .bind(crate::db::now())
             .bind(rule_uid)
             .bind(target_id)
             .execute(pool)

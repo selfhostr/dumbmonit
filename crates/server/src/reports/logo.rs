@@ -34,10 +34,11 @@ pub async fn set_stored(pool: &SqlitePool, logo: Option<(&str, &[u8])>) -> Resul
                 "INSERT INTO report_logo (id, logo_type, logo) VALUES (1, ?, ?)
                  ON CONFLICT(id) DO UPDATE SET logo_type = excluded.logo_type,
                      logo = excluded.logo,
-                     updated_at = strftime('%Y-%m-%d %H:%M:%S', 'now')",
+                     updated_at = ?",
             )
             .bind(kind)
             .bind(bytes)
+            .bind(crate::db::now())
             .execute(pool)
             .await
             .context("logo des rapports")?;

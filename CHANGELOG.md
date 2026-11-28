@@ -3,6 +3,15 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Internal
+
+- Runtime SQL no longer relies on SQLite-only syntax for timestamps, conditional inserts and
+  inserted ids: times are computed in the server, `INSERT OR IGNORE/REPLACE` became
+  `ON CONFLICT`, `last_insert_rowid()` became `RETURNING id`. First step towards PostgreSQL
+  support; stored values are unchanged.
+
 ## 0.22.1 — 2026-11-28
 
 ### Fixed

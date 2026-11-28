@@ -24,10 +24,11 @@ async fn write_raw(pool: &SqlitePool, key: &str, value: &[u8]) -> Result<()> {
     sqlx::query(
         "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
+             updated_at = ?",
     )
     .bind(key)
     .bind(value)
+    .bind(crate::db::now_iso_z())
     .execute(pool)
     .await
     .with_context(|| format!("écriture du réglage {key}"))?;
