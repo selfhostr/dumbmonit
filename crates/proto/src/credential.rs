@@ -555,9 +555,13 @@ impl Credential {
             }
             Self::UsernamePassword { username, .. }
             | Self::Radius { username, .. }
-            | Self::SshLogin { username, .. }
-            | Self::WebLogin { username, .. } => {
+            | Self::SshLogin { username, .. } => {
                 out.insert("username", username.clone());
+            }
+            Self::WebLogin { username, totp_secret, .. } => {
+                out.insert("username", username.clone());
+                // Indique seulement la présence d'une graine, jamais sa valeur.
+                out.insert("has_totp", (!totp_secret.is_empty()).to_string());
             }
         }
         out
@@ -1110,7 +1114,8 @@ mod tests {
         assert_eq!(saved.kind_label(), "Web login");
         let public = saved.public_fields();
         assert_eq!(public.get("username").map(String::as_str), Some("alice"));
-        assert_eq!(public.len(), 1, "{public:?}");
+        assert_eq!(public.get("has_totp").map(String::as_str), Some("true"));
+        assert_eq!(public.len(), 2, "{public:?}");
 
         // Champs vides : tout est gardé pour le même compte.
         let resolved = resolve(r#"{"type":"web_login","username":"alice"}"#, &saved).unwrap();
@@ -1120,6 +1125,10 @@ mod tests {
         let resolved =
             resolve(r#"{"type":"web_login","username":"alice","remove_totp":true}"#, &saved)
                 .unwrap();
+        assert_eq!(
+            resolved.credential.public_fields().get("has_totp").map(String::as_str),
+            Some("false")
+        );
         let Credential::WebLogin { totp_secret, password, .. } = resolved.credential else {
             panic!("web_login")
         };
