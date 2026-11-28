@@ -42,7 +42,7 @@ test('the location code is two upper-case letters or digits, accents removed', (
 });
 
 test('every locale has the new keys of the list', () => {
-	for (const locale of ['en', 'fr', 'de', 'es', 'it', 'pt', 'pt-BR', 'ru', 'zh-Hans']) {
+	for (const locale of ['en', 'fr', 'de', 'es', 'it', 'pt', 'pt-BR', 'ru', 'zh-Hans', 'ar']) {
 		const messages = JSON.parse(readFileSync(new URL(`../messages/${locale}.json`, import.meta.url), 'utf8'));
 		for (const key of ['locations_code', 'devices_list_bulk_more', 'devices_targets_all_tags', 'devices_targets_tags_search', 'devices_targets_tags_none', 'devices_targets_tags_more', 'devices_targets_tags_clear']) {
 			assert.ok(messages[key], `${locale}.${key}`);
@@ -51,7 +51,7 @@ test('every locale has the new keys of the list', () => {
 });
 
 test('every locale has the column headers of the monitors table', () => {
-	for (const locale of ['en', 'fr', 'de', 'es', 'it', 'pt', 'pt-BR', 'ru', 'zh-Hans']) {
+	for (const locale of ['en', 'fr', 'de', 'es', 'it', 'pt', 'pt-BR', 'ru', 'zh-Hans', 'ar']) {
 		const messages = JSON.parse(readFileSync(new URL(`../messages/${locale}.json`, import.meta.url), 'utf8'));
 		for (const key of ['name', 'site', 'last24h', 'security', 'checked']) {
 			assert.ok(messages[`devices_cols_${key}`], `${locale}.devices_cols_${key}`);
@@ -122,7 +122,7 @@ test('every state is the same circle, told apart by its glyph as well as its ton
 });
 
 test('every locale has the kind tags of the table', () => {
-	for (const locale of ['en', 'fr', 'de', 'es', 'it', 'pt', 'pt-BR', 'ru', 'zh-Hans']) {
+	for (const locale of ['en', 'fr', 'de', 'es', 'it', 'pt', 'pt-BR', 'ru', 'zh-Hans', 'ar']) {
 		const messages = JSON.parse(readFileSync(new URL(`../messages/${locale}.json`, import.meta.url), 'utf8'));
 		for (const key of ['agent', 'service', 'databases', 'speedtest', 'push', 'domain', 'blocklist', 'reputation', 'netconfig', 'website', 'webchange', 'demo']) {
 			assert.ok(messages[`devices_kindtag_${key}`], `${locale}.devices_kindtag_${key}`);

@@ -84,7 +84,7 @@
 					{m.devices_agent_channel()} <span class="text-ink">{m.devices_agent_channel_websocket()}</span>
 				</span>
 			{/if}
-			<span class="inline-flex items-center gap-1.5 sm:ml-auto">
+			<span class="inline-flex items-center gap-1.5 sm:ms-auto">
 				{#if unbound}
 					<ShieldAlert class="size-4 text-warning-ink" aria-hidden="true" />
 					<Plate tone="warning" label={m.devices_agent_unbound()} />

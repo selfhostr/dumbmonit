@@ -172,11 +172,11 @@
 
 	<div class="flex flex-wrap items-center gap-2">
 		<div class="relative min-w-0 flex-1 basis-56">
-			<Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
+			<Search class="pointer-events-none absolute top-1/2 inset-s-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
 			<input
 				type="search"
 				class="input"
-				style="padding-left: 2.25rem"
+				style="padding-inline-start: 2.25rem"
 				placeholder={m.deviceform_picker_search_placeholder()}
 				bind:value={query}
 				onkeydown={onsearchkey}
@@ -274,7 +274,7 @@
 					data-kind={choice.feature ? undefined : choice.kind}
 					onclick={() => onselect(choice.kind, choice.feature)}
 					onkeydown={(event) => onkeydown(event, choice.id)}
-					class={`relative flex h-full w-full items-start gap-3 rounded-[var(--radius-card)] border px-3.5 py-3 text-left transition-[transform,box-shadow,border-color,background-color] duration-200 ease-out-expo focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal ${
+					class={`relative flex h-full w-full items-start gap-3 rounded-[var(--radius-card)] border px-3.5 py-3 text-start transition-[transform,box-shadow,border-color,background-color] duration-200 ease-out-expo focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal ${
 						active
 							? 'border-signal bg-signal-soft shadow-lift'
 							: 'border-line bg-surface hover:-translate-y-px hover:border-line-strong hover:shadow-float'
@@ -291,12 +291,12 @@
 							<KindIcon kind={choice.kind} />
 						{/if}
 					</span>
-					<span class="min-w-0 flex-1 pr-5">
+					<span class="min-w-0 flex-1 pe-5">
 						<span class="flex items-center gap-2">
 							<span class="min-w-0 truncate text-[0.9375rem] leading-tight font-semibold text-ink" title={choice.label}>{choice.label}</span>
-							{#if choice.beta}<Plate tone="advisory" bare label={m.deviceform_picker_beta()} title={m.deviceform_picker_beta_title()} class="ml-auto shrink-0" />{/if}
+							{#if choice.beta}<Plate tone="advisory" bare label={m.deviceform_picker_beta()} title={m.deviceform_picker_beta_title()} class="ms-auto shrink-0" />{/if}
 							{#if choice.pack}
-								<span class={`${choice.beta ? '' : 'ml-auto '}inline-flex shrink-0 items-center text-info-ink`} title={m.deviceform_picker_pack_title()}>
+								<span class={`${choice.beta ? '' : 'ms-auto '}inline-flex shrink-0 items-center text-info-ink`} title={m.deviceform_picker_pack_title()}>
 									<Package class="size-4" aria-hidden="true" />
 									<span class="sr-only">{m.deviceform_picker_pack()}</span>
 								</span>
@@ -307,7 +307,7 @@
 						{/if}
 					</span>
 					{#if active}
-						<span class="absolute top-2.5 right-2.5 flex size-5 items-center justify-center rounded-full bg-signal text-on-signal" aria-hidden="true">
+						<span class="absolute top-2.5 inset-e-2.5 flex size-5 items-center justify-center rounded-full bg-signal text-on-signal" aria-hidden="true">
 							<Check class="size-3.5" />
 						</span>
 					{/if}
@@ -327,7 +327,7 @@
 					data-choice={`import:${item.id}`}
 					onclick={item.onrun}
 					aria-haspopup="dialog"
-					class="flex h-full w-full items-start gap-3 rounded-[var(--radius-card)] border border-line bg-surface px-3.5 py-3 text-left transition-[transform,box-shadow,border-color] duration-200 ease-out-expo hover:-translate-y-px hover:border-line-strong hover:shadow-float focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
+					class="flex h-full w-full items-start gap-3 rounded-[var(--radius-card)] border border-line bg-surface px-3.5 py-3 text-start transition-[transform,box-shadow,border-color] duration-200 ease-out-expo hover:-translate-y-px hover:border-line-strong hover:shadow-float focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
 				>
 					<span class="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-2 text-ink-2">
 						<Icon class="size-4" aria-hidden="true" />

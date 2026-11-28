@@ -296,14 +296,14 @@
 			<p class="px-4 py-6 text-sm text-ink-2">{m.devicesb_netconfig_versions_empty()}</p>
 		{:else}
 			<div class="grid grid-cols-1 lg:grid-cols-[minmax(16rem,1fr)_minmax(0,3fr)]">
-				<div class="border-b border-line lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto lg:border-r lg:border-b-0">
+				<div class="border-b border-line lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto lg:border-e lg:border-b-0">
 					<h3 class="px-4 pt-3 pb-1 text-xs font-semibold tracking-wide text-ink-3 uppercase">{m.devicesb_netconfig_versions_title()}</h3>
 					<ul class="flex flex-col pb-2">
 						{#each versions as version (version.id)}
 							<li>
 								<button
 									type="button"
-									class="flex min-h-10 w-full flex-col items-start gap-0.5 px-4 py-2 text-left hover:bg-surface-2 {selected?.id === version.id ? 'bg-surface-2' : ''}"
+									class="flex min-h-10 w-full flex-col items-start gap-0.5 px-4 py-2 text-start hover:bg-surface-2 {selected?.id === version.id ? 'bg-surface-2' : ''}"
 									aria-current={selected?.id === version.id ? 'true' : undefined}
 									onclick={() => pick(version)}
 								>

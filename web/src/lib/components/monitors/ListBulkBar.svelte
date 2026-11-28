@@ -70,7 +70,7 @@
 	let cveArmed = $state(false);
 
 	// Menu rows of the selection bar.
-	const bulkItem = 'flex min-h-10 w-full items-center rounded-lg px-3 text-left text-[0.8125rem] text-ink hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-signal';
+	const bulkItem = 'flex min-h-10 w-full items-center rounded-lg px-3 text-start text-[0.8125rem] text-ink hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-signal';
 	const bulkHeading = 'flex items-center gap-1.5 px-2 pt-1 pb-0.5 text-[0.75rem] font-semibold text-ink-3';
 </script>
 

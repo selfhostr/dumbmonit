@@ -111,7 +111,7 @@
 >
 	<button
 		type="button"
-		class="-ml-2 flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left hover:bg-surface-2/60"
+		class="-ms-2 flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-start hover:bg-surface-2/60"
 		onclick={ontoggle}
 		ondblclick={() => {
 			if (canManage) startRename();
@@ -177,7 +177,7 @@
 				<button
 					type="button"
 					role="menuitem"
-					class="block min-h-10 w-full rounded-lg px-2 py-2 text-left text-[0.8125rem] font-medium text-ink hover:bg-surface"
+					class="block min-h-10 w-full rounded-lg px-2 py-2 text-start text-[0.8125rem] font-medium text-ink hover:bg-surface"
 					onclick={() => {
 						close();
 						startRename();

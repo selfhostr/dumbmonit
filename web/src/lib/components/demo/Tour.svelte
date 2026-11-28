@@ -245,7 +245,7 @@
 		aria-describedby="tour-body"
 		tabindex="-1"
 		{onkeydown}
-		class="tour-card fixed inset-x-0 bottom-0 z-[62] rounded-t-[var(--radius-card)] border border-line bg-surface p-5 pb-[calc(1.25rem+var(--safe-bottom))] text-ink shadow-float outline-none sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[24rem] sm:rounded-[var(--radius-card)] sm:pb-5"
+		class="tour-card fixed inset-x-0 bottom-0 z-[62] rounded-t-[var(--radius-card)] border border-line bg-surface p-5 pb-[calc(1.25rem+var(--safe-bottom))] text-ink shadow-float outline-none sm:inset-x-auto sm:inset-e-6 sm:bottom-6 sm:w-[24rem] sm:rounded-[var(--radius-card)] sm:pb-5"
 	>
 		<div class="flex items-start justify-between gap-3">
 			<p class="tnum text-[0.75rem] font-semibold tracking-wide text-ink-3 uppercase">
@@ -253,7 +253,7 @@
 			</p>
 			<button
 				type="button"
-				class="-mt-1.5 -mr-2 inline-flex size-10 items-center sm:size-8 justify-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-ink"
+				class="-mt-1.5 -me-2 inline-flex size-10 items-center sm:size-8 justify-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-ink"
 				aria-label={m.demo_tour_close()}
 				onclick={close}
 			>

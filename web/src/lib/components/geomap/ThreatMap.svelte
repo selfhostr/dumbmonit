@@ -112,7 +112,7 @@
 			<div class="min-w-0 p-3">
 				<GeoMap {basemap} choropleth={values} tone="warning" world {valueLabel} label={m.threatmap_map_label()} class="h-[46vh] min-h-[280px]" />
 			</div>
-			<div class="min-w-0 space-y-4 border-t border-line px-4 py-3 text-sm lg:border-t-0 lg:border-l">
+			<div class="min-w-0 space-y-4 border-t border-line px-4 py-3 text-sm lg:border-t-0 lg:border-s">
 				{#if data.partial}
 					<p class="rounded-lg bg-advisory-soft px-2.5 py-1.5 text-advisory-ink">{m.threatmap_partial()}</p>
 				{/if}

@@ -30,7 +30,7 @@
 		{#if leading}{@render leading()}{/if}
 		<button
 			type="button"
-			class="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left hover:text-signal-ink"
+			class="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-start hover:text-signal-ink"
 			aria-expanded={open ?? false}
 			aria-controls={id}
 			onclick={() => (open = !open)}
@@ -46,7 +46,7 @@
 		{#if trailing}<div class="flex shrink-0 items-center gap-2">{@render trailing()}</div>{/if}
 	</div>
 	{#if open}
-		<div {id} class="flex flex-col gap-3 px-4 pt-1 pb-4 sm:px-5 sm:pl-12">
+		<div {id} class="flex flex-col gap-3 px-4 pt-1 pb-4 sm:px-5 sm:ps-12">
 			{@render children()}
 		</div>
 	{/if}

@@ -252,7 +252,7 @@
 							<ol class="grid gap-1.5">
 								{#each layer.participants as id, k (k)}
 									<li class="flex items-center gap-2 rounded-lg border border-line bg-surface px-2.5 py-1.5">
-										<span class="tnum w-5 text-right text-[0.75rem] text-ink-3">{k + 1}</span>
+										<span class="tnum w-5 text-end text-[0.75rem] text-ink-3">{k + 1}</span>
 										<Avatar {people} {id} size="sm" />
 										<span class="min-w-0 flex-1 truncate text-sm text-ink">{personName(people, id)}</span>
 										{#if !readonly}
@@ -342,7 +342,7 @@
 		</div>
 
 		{#if errors.length > 0}
-			<ul class="list-disc space-y-0.5 pl-5 text-[0.8125rem] font-medium text-warning-ink" role="alert">
+			<ul class="list-disc space-y-0.5 ps-5 text-[0.8125rem] font-medium text-warning-ink" role="alert">
 				{#each errors as message (message)}<li>{message}</li>{/each}
 			</ul>
 		{/if}

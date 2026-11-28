@@ -568,7 +568,7 @@
 					</label>
 				{/if}
 			</div>
-			<p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-2 sm:ml-auto" aria-live="polite">
+			<p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-2 sm:ms-auto" aria-live="polite">
 				<span>{m.topology_summary_devices({ count: layout.nodes.length })}</span>
 				{#if siteCount > 0}<span>{m.topology_summary_sites({ count: siteCount })}</span>{/if}
 				{#if graph.down.size > 0}
@@ -604,7 +604,7 @@
 							</Button>
 						{/snippet}
 						{#snippet children({ close })}
-							{@const item = 'flex min-h-10 w-full items-center rounded-lg px-3 text-left text-sm text-ink hover:bg-surface focus-visible:outline-2 focus-visible:outline-focus'}
+							{@const item = 'flex min-h-10 w-full items-center rounded-lg px-3 text-start text-sm text-ink hover:bg-surface focus-visible:outline-2 focus-visible:outline-focus'}
 							{#if view === 'list'}
 								<button type="button" role="menuitem" class={item} onclick={() => { close(); runCsv(); }}>{m.w1wall_topo_export_csv()}</button>
 							{/if}

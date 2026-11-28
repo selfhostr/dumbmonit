@@ -88,7 +88,7 @@
 		{#if mood === 'alert'}
 			<span
 				aria-hidden="true"
-				class="state-in absolute -top-0.5 -right-0.5 grid size-3.5 place-items-center rounded-full bg-warning font-mono text-[0.5625rem] leading-none font-bold text-canvas"
+				class="state-in absolute -top-0.5 -inset-e-0.5 grid size-3.5 place-items-center rounded-full bg-warning font-mono text-[0.5625rem] leading-none font-bold text-canvas"
 				>!</span
 			>
 		{/if}

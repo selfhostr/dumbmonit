@@ -317,7 +317,7 @@
 								{@const failed = cache.failed_disks ?? 0}
 								<Plate tone="warning" label={failed === 1 ? m.devicesb_synology_panel_failed_disks_one() : m.devicesb_synology_panel_failed_disks_other({ count: failed })} bare />
 							{/if}
-							<span class="tnum ml-auto text-[0.8125rem] text-ink-2">
+							<span class="tnum ms-auto text-[0.8125rem] text-ink-2">
 								<span class="text-ink-3">{m.devicesb_synology_panel_capacity()}</span>
 								{cache.total_bytes === null ? '—' : formatBytes(cache.total_bytes)}
 							</span>

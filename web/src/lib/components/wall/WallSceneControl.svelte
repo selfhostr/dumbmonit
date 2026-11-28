@@ -72,7 +72,7 @@
 	{#if open}
 		<div
 			id="wall-scene-panel"
-			class="absolute top-full right-0 z-20 mt-2 w-[min(calc(100vw-2rem),22rem)] rounded-[var(--radius-card)] border border-line bg-surface p-4 text-left shadow-float"
+			class="absolute top-full inset-e-0 z-20 mt-2 w-[min(calc(100vw-2rem),22rem)] rounded-[var(--radius-card)] border border-line bg-surface p-4 text-start shadow-float"
 			role="dialog"
 			aria-label={m.wall_scene_world_title()}
 		>

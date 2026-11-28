@@ -48,7 +48,7 @@
 		{#if onclose}
 			<button
 				type="button"
-				class="ml-auto flex size-10 items-center justify-center rounded-lg text-ink-2 hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
+				class="ms-auto flex size-10 items-center justify-center rounded-lg text-ink-2 hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
 				aria-label={m.devices_security_close()}
 				title={m.devices_security_close()}
 				onclick={onclose}
@@ -72,7 +72,7 @@
 	{/if}
 
 	<div class="grid gap-0 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-		<div class="min-w-0 lg:border-r lg:border-line">
+		<div class="min-w-0 lg:border-e lg:border-line">
 			<h3 class="px-4 pt-4 pb-1 text-sm font-semibold text-ink sm:px-5">{m.devices_security_missing()}</h3>
 			{#if failing.length === 0}
 				<p class="px-4 pb-4 text-sm text-ink-2 sm:px-5">{m.devices_security_no_failures()}</p>
@@ -115,7 +115,7 @@
 				<div class="border-t border-line">
 					<button
 						type="button"
-						class="flex min-h-10 w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-semibold text-ink-2 hover:text-ink sm:px-5"
+						class="flex min-h-10 w-full items-center gap-2 px-4 py-2.5 text-start text-sm font-semibold text-ink-2 hover:text-ink sm:px-5"
 						aria-expanded={unknownOpen}
 						aria-controls={`${id}-unknown`}
 						onclick={() => (unknownOpen = !unknownOpen)}
@@ -143,7 +143,7 @@
 		{#if report.guide}
 			<div class="min-w-0 border-t border-line px-4 py-4 sm:px-5 lg:border-t-0">
 				<h3 class="text-sm font-semibold text-ink">{m.devices_security_improve({ product: report.guide.product })}</h3>
-				<ol class="mt-2 grid list-decimal gap-2 pl-5 text-sm text-ink-2">
+				<ol class="mt-2 grid list-decimal gap-2 ps-5 text-sm text-ink-2">
 					{#each report.guide.steps as step, i (i)}
 						<li class="break-words">{step}</li>
 					{/each}

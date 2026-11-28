@@ -288,7 +288,7 @@
 		{/if}
 	</div>
 	{#if open}
-		<div class="ml-4 border-l border-line pl-2">
+		<div class="ms-4 border-s border-line ps-2">
 			{#if historyError[item.url]}
 				<ErrorNotice error={historyError[item.url]} title={m.devicesb_webchange_panel_changes_error()} onretry={() => void loadHistory(item.url)} class="my-1" />
 			{:else if historyLoading.has(item.url) && earlier(item).length < count}
@@ -317,8 +317,8 @@
 		{#if pages.length > FILTER_THRESHOLD}
 			<label class="relative mb-2 block w-full sm:w-72">
 				<span class="sr-only">{m.devicesb_webchange_pages_filter()}</span>
-				<Search class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
-				<input class="input h-10 w-full text-sm" style="padding-left: 2rem" type="search" placeholder={m.devicesb_webchange_pages_filter()} bind:value={query} />
+				<Search class="pointer-events-none absolute top-1/2 inset-s-2.5 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
+				<input class="input h-10 w-full text-sm" style="padding-inline-start: 2rem" type="search" placeholder={m.devicesb_webchange_pages_filter()} bind:value={query} />
 			</label>
 		{/if}
 
@@ -337,7 +337,7 @@
 					<li>
 						{@render changeRow(edit.lead, edit.others.length)}
 						{#if unfolded.has(edit.lead.latest.id)}
-							<ol class="ml-4 border-l border-line pl-2">
+							<ol class="ms-4 border-s border-line ps-2">
 								{#each edit.others as other (other.latest.id)}
 									<li>{@render changeRow(other, 0)}</li>
 								{/each}

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { browserSpeaksOurs, fallbackLocale } from '../src/lib/components/status/public-locale.ts';
 
-const locales = ['en', 'de', 'es', 'fr', 'it', 'pt', 'pt-BR', 'ru', 'zh-Hans'];
+const locales = ['en', 'de', 'es', 'fr', 'it', 'pt', 'pt-BR', 'ru', 'zh-Hans', 'ar'];
 const base = { stored: null, languages: ['ja-JP', 'ko'], locales, current: 'en', defaultLang: 'fr' };
 
 test('a regional browser tag counts as ours', () => {

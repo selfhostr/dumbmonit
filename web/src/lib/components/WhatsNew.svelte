@@ -106,7 +106,7 @@
 			</div>
 			<button
 				type="button"
-				class="-mt-2.5 -mr-2.5 sm:-mt-1.5 sm:-mr-2 inline-flex size-10 shrink-0 sm:size-8 items-center justify-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-ink"
+				class="-mt-2.5 -me-2.5 sm:-mt-1.5 sm:-me-2 inline-flex size-10 shrink-0 sm:size-8 items-center justify-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-ink"
 				aria-label={m.whatsnew_dialog_close()}
 				onclick={close}
 			>
@@ -116,7 +116,7 @@
 
 		<ul class="mt-4 grid gap-3">
 			{#each release.highlights as item (item.title)}
-				<li class="border-l-2 border-signal pl-3">
+				<li class="border-s-2 border-signal ps-3">
 					<p class="text-sm font-semibold">{item.title}</p>
 					<p class="mt-0.5 text-sm text-ink-2">{item.text}</p>
 				</li>

@@ -141,7 +141,7 @@
 						<span class="tnum">{formatRelative(monitor.last_seen_at)}</span>
 						<span class="text-ink-2"> · {formatDateTime(monitor.last_seen_at)}</span>
 						{#if monitor.last_status === 'down'}
-							<Plate tone="warning" label={m.devicesb_push_reported_down()} size="sm" bare class="ml-2" />
+							<Plate tone="warning" label={m.devicesb_push_reported_down()} size="sm" bare class="ms-2" />
 						{/if}
 					{:else}
 						{m.devicesb_push_never()}

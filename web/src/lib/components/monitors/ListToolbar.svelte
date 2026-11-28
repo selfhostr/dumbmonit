@@ -47,11 +47,11 @@
 <div class="mb-4 flex flex-wrap items-center gap-x-2 gap-y-2 max-sm:sticky max-sm:top-[calc(var(--safe-top)_+_var(--tabs-h,0px))] max-sm:z-10 max-sm:-mx-4 max-sm:mb-2 max-sm:border-b max-sm:border-line max-sm:bg-canvas max-sm:px-4 max-sm:py-2">
 	<label class="relative min-w-0 basis-full sm:max-w-xs sm:flex-1 sm:basis-auto">
 		<span class="sr-only">{m.devices_targets_search_label()}</span>
-		<Search class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
+		<Search class="pointer-events-none absolute top-1/2 inset-s-2.5 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
 		<input
 			type="search"
 			data-page-search
-			class="input !pl-8 sm:!min-h-8 sm:!py-1"
+			class="input !ps-8 sm:!min-h-8 sm:!py-1"
 			placeholder={m.devices_targets_search_placeholder()}
 			bind:value={search}
 			autocomplete="off"
@@ -70,7 +70,7 @@
 		<SlidersHorizontal class="size-4" aria-hidden="true" />
 		{m.devices_targets_filter()}
 		{#if activeFilters > 0}
-			<span class="tnum -mr-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-ink px-1 text-[0.6875rem] leading-none text-surface">{activeFilters}</span>
+			<span class="tnum -me-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-ink px-1 text-[0.6875rem] leading-none text-surface">{activeFilters}</span>
 		{/if}
 	</Button>
 	<span class="flex-1" aria-hidden="true"></span>

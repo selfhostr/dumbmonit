@@ -122,7 +122,7 @@
 <fieldset class="grid gap-2" aria-describedby={option.help ? `${id}-help` : undefined}>
 	<legend class="mb-1 flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1">
 		<span class="text-sm font-semibold text-ink">
-			{option.label}{#if option.required}<span class="ml-0.5 text-warning" aria-hidden="true">*</span>{/if}
+			{option.label}{#if option.required}<span class="ms-0.5 text-warning" aria-hidden="true">*</span>{/if}
 		</span>
 		<Button variant="secondary" size="sm" onclick={add} disabled={items.length >= MAX_STEPS}>
 			<Plus class="size-4" aria-hidden="true" />{m.deviceform_steps_add()}
@@ -149,7 +149,7 @@
 				<div class="flex items-center gap-1 p-1">
 					<button
 						type="button"
-						class="flex min-h-10 min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-1 text-left hover:bg-surface-2"
+						class="flex min-h-10 min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-1 text-start hover:bg-surface-2"
 						aria-expanded={item.open}
 						aria-controls={body}
 						onclick={() => (item.open = !item.open)}

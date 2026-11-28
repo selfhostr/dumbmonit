@@ -126,7 +126,7 @@
 			{id}
 			type="text"
 			role="combobox"
-			class="input !pr-24"
+			class="input !pe-24"
 			aria-expanded={open}
 			aria-controls={listId}
 			aria-autocomplete="list"
@@ -145,7 +145,7 @@
 			}}
 			{onkeydown}
 		/>
-		<span class="pointer-events-none absolute inset-y-0 right-2 flex items-center gap-1.5 text-[0.75rem] text-ink-2">
+		<span class="pointer-events-none absolute inset-y-0 inset-e-2 flex items-center gap-1.5 text-[0.75rem] text-ink-2">
 			{#if summary}<span class="tabular-nums">{summary}</span>{/if}
 			<ChevronDown class={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
 		</span>
