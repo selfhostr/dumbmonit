@@ -5,6 +5,15 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+### Added
+
+- Add monitor: the Import category now offers **Zabbix or snmp_exporter template** and
+  **Community packs**, so packs no longer have to be looked for in Settings. After an
+  install, the new device types appear in the catalogue at once.
+- Community registry: while no address is set, **Use the official registry** (in Add monitor
+  and in Settings) fills in `https://dumbmonit.selfhostr.io/hub/registry/index.json`. The pack
+  list can be searched.
+
 ### Internal
 
 - Runtime SQL no longer relies on SQLite-only syntax for timestamps, conditional inserts and
