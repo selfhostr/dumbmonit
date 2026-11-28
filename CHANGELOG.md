@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- LibreNMS import: convert LibreNMS OS and discovery definitions into SNMP profiles, with a report
+  of what is taken over, approximated or ignored.
 - Add monitor: the Import category now offers **Zabbix or snmp_exporter template** and
   **Community packs**, so packs no longer have to be looked for in Settings. After an
   install, the new device types appear in the catalogue at once.

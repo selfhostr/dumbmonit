@@ -74,4 +74,6 @@ Listed as *ignored* with the reason:
 ## Where
 
 The same page as the other imports: **Settings → Monitoring → Integration
-packs → Import a template**. The format is recognised from the file content.
+packs → Import a template**. The format is recognised from the file content. Select the OS file and the discovery
+file together in the file picker (Ctrl or Shift click); the preview shows the report before
+anything is installed.
