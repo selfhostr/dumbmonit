@@ -31,10 +31,11 @@ pub(super) async fn restore_backup_schedule(
     sqlx::query(
         "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
+             updated_at = ?",
     )
     .bind(SETTINGS_KEY)
     .bind(&value)
+    .bind(crate::db::now_iso_z())
     .execute(&mut **tx)
     .await
     .context("écriture de la planification des sauvegardes")?;
@@ -78,10 +79,11 @@ pub(super) async fn restore_wall_weather(
     sqlx::query(
         "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
+             updated_at = ?",
     )
     .bind(SETTINGS_KEY)
     .bind(&value)
+    .bind(crate::db::now_iso_z())
     .execute(&mut **tx)
     .await
     .context("écriture de la météo du mur")?;
@@ -134,10 +136,11 @@ pub(super) async fn restore_mail_server(
     }
     let write = "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')";
+             updated_at = ?";
     sqlx::query(write)
         .bind(SETTINGS_KEY)
         .bind(&value)
+        .bind(crate::db::now_iso_z())
         .execute(&mut **tx)
         .await
         .context("écriture du serveur de courriel")?;
@@ -146,6 +149,7 @@ pub(super) async fn restore_mail_server(
             sqlx::query(write)
                 .bind(PASSWORD_KEY)
                 .bind(cipher.encrypt(password.as_bytes())?)
+                .bind(crate::db::now_iso_z())
                 .execute(&mut **tx)
                 .await
                 .context("écriture du mot de passe du serveur de courriel")?;
@@ -210,10 +214,11 @@ pub(super) async fn restore_agent_enrolment(
     sqlx::query(
         "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
+             updated_at = ?",
     )
     .bind(SETTINGS_KEY)
     .bind(&value)
+    .bind(crate::db::now_iso_z())
     .execute(&mut **tx)
     .await
     .context("écriture de la garde de l'enrôlement")?;
@@ -265,10 +270,11 @@ pub(super) async fn restore_agent_update_rollout(
     sqlx::query(
         "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
+             updated_at = ?",
     )
     .bind(SETTINGS_KEY)
     .bind(&value)
+    .bind(crate::db::now_iso_z())
     .execute(&mut **tx)
     .await
     .context("écriture du déploiement par vagues des agents")?;
@@ -320,10 +326,11 @@ pub(super) async fn restore_instance(
     sqlx::query(
         "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
+             updated_at = ?",
     )
     .bind(crate::instance::KEY)
     .bind(serde_json::to_vec(&next)?)
+    .bind(crate::db::now_iso_z())
     .execute(&mut **tx)
     .await
     .context("écriture des réglages d'instance")?;
@@ -360,10 +367,11 @@ pub(super) async fn restore_features(
     sqlx::query(
         "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
+             updated_at = ?",
     )
     .bind(crate::features::KEY)
     .bind(serde_json::to_vec(incoming)?)
+    .bind(crate::db::now_iso_z())
     .execute(&mut **tx)
     .await
     .context("écriture des modules facultatifs")?;
@@ -398,10 +406,10 @@ pub(super) async fn enable_restored_features(
     };
     let before = features;
     let used = sqlx::query(
-        "SELECT EXISTS (SELECT 1 FROM users WHERE role = 'wall') AS wall,
-                EXISTS (SELECT 1 FROM report_schedules) AS sla_reports,
-                EXISTS (SELECT 1 FROM status_pages) AS status_pages,
-                EXISTS (SELECT 1 FROM slos) AS slo",
+        "SELECT CAST(EXISTS (SELECT 1 FROM users WHERE role = 'wall') AS INTEGER) AS wall,
+                CAST(EXISTS (SELECT 1 FROM report_schedules) AS INTEGER) AS sla_reports,
+                CAST(EXISTS (SELECT 1 FROM status_pages) AS INTEGER) AS status_pages,
+                CAST(EXISTS (SELECT 1 FROM slos) AS INTEGER) AS slo",
     )
     .fetch_one(&mut **tx)
     .await
@@ -416,10 +424,11 @@ pub(super) async fn enable_restored_features(
     sqlx::query(
         "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
+             updated_at = ?",
     )
     .bind(crate::features::KEY)
     .bind(serde_json::to_vec(&features)?)
+    .bind(crate::db::now_iso_z())
     .execute(&mut **tx)
     .await
     .context("écriture des modules facultatifs")?;
@@ -462,10 +471,11 @@ pub(super) async fn restore_auth_policy(
     sqlx::query(
         "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
+             updated_at = ?",
     )
     .bind(SETTINGS_KEY)
     .bind(&value)
+    .bind(crate::db::now_iso_z())
     .execute(&mut **tx)
     .await
     .context("écriture de la politique d'authentification")?;
@@ -544,10 +554,11 @@ pub(super) async fn restore_flows(
     sqlx::query(
         "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
+             updated_at = ?",
     )
     .bind(SETTINGS_KEY)
     .bind(&value)
+    .bind(crate::db::now_iso_z())
     .execute(&mut **tx)
     .await
     .context("écriture du réglage des flux")?;

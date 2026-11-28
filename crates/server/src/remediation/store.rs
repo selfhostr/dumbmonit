@@ -135,11 +135,12 @@ pub async fn update_action(
     id: i64,
     draft: &ActionDraft,
 ) -> Result<bool> {
+    let now = crate::db::now_iso();
     let mut tx = pool.begin().await?;
     let result = match &draft.secrets {
         Some(secrets) => sqlx::query(
             "UPDATE remediation_actions SET name = ?, kind = ?, params = ?, target_id = ?,
-                 secrets = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%S', 'now')
+                 secrets = ?, updated_at = ?
              WHERE id = ?",
         )
         .bind(&draft.name)
@@ -147,19 +148,21 @@ pub async fn update_action(
         .bind(draft.params.to_string())
         .bind(draft.target_id)
         .bind(encrypt_secrets(cipher, secrets)?)
+        .bind(&now)
         .bind(id)
         .execute(&mut *tx)
         .await
         .context("updating the action")?,
         None => sqlx::query(
             "UPDATE remediation_actions SET name = ?, kind = ?, params = ?, target_id = ?,
-                 updated_at = strftime('%Y-%m-%dT%H:%M:%S', 'now')
+                 updated_at = ?
              WHERE id = ?",
         )
         .bind(&draft.name)
         .bind(&draft.kind)
         .bind(draft.params.to_string())
         .bind(draft.target_id)
+        .bind(&now)
         .bind(id)
         .execute(&mut *tx)
         .await
@@ -171,6 +174,7 @@ pub async fn update_action(
     sqlx::query(sqlx::AssertSqlSafe(format!(
         "UPDATE remediation_policies SET {DISARM} WHERE action_id = ?"
     )))
+    .bind(&now)
     .bind(id)
     .execute(&mut *tx)
     .await
@@ -194,7 +198,7 @@ pub async fn delete_action(pool: &SqlitePool, id: i64) -> Result<bool> {
 /// doit être confirmée de nouveau.
 const DISARM: &str = "enabled = 0, armed_by = NULL, armed_at = NULL, confirm_hash = NULL, \
                       confirm_user = NULL, confirm_expires_at = NULL, \
-                      updated_at = strftime('%Y-%m-%dT%H:%M:%S', 'now')";
+                      updated_at = ?";
 
 #[derive(Debug, Clone, Serialize)]
 pub struct PolicyRecord {
@@ -314,6 +318,7 @@ pub async fn update_policy(pool: &SqlitePool, id: i64, draft: &PolicyDraft) -> R
     .bind(draft.after_minutes)
     .bind(draft.max_attempts)
     .bind(draft.window_minutes)
+    .bind(crate::db::now_iso())
     .bind(id)
     .execute(pool)
     .await
@@ -334,6 +339,7 @@ pub async fn disable_policy(pool: &SqlitePool, id: i64) -> Result<bool> {
     let result = sqlx::query(sqlx::AssertSqlSafe(format!(
         "UPDATE remediation_policies SET {DISARM} WHERE id = ?"
     )))
+    .bind(crate::db::now_iso())
     .bind(id)
     .execute(pool)
     .await
@@ -353,12 +359,14 @@ pub async fn begin_arming(pool: &SqlitePool, id: i64, user: &str) -> Result<Opti
     let result = sqlx::query(
         "UPDATE remediation_policies
          SET confirm_hash = ?, confirm_user = ?,
-             confirm_expires_at = strftime('%Y-%m-%dT%H:%M:%S', 'now', ?)
+             confirm_expires_at = ?
          WHERE id = ?",
     )
     .bind(hash(&token))
     .bind(user)
-    .bind(format!("+{CONFIRM_TTL_SECS} seconds"))
+    .bind(crate::db::timestamp_iso(crate::db::shifted(chrono::TimeDelta::seconds(
+        CONFIRM_TTL_SECS,
+    ))))
     .bind(id)
     .execute(pool)
     .await
@@ -386,9 +394,10 @@ pub async fn confirm_arming(
 ) -> Result<Confirmation> {
     let row = sqlx::query(
         "SELECT confirm_hash, confirm_user,
-                confirm_expires_at > strftime('%Y-%m-%dT%H:%M:%S', 'now') AS fresh
+                confirm_expires_at > ? AS fresh
          FROM remediation_policies WHERE id = ?",
     )
+    .bind(crate::db::now_iso())
     .bind(id)
     .fetch_optional(pool)
     .await
@@ -412,14 +421,17 @@ pub async fn confirm_arming(
     if !same_token || by.as_deref() != Some(user) || fresh != Some(1) {
         return Ok(Confirmation::Refused);
     }
+    let now = crate::db::now_iso();
     sqlx::query(
         "UPDATE remediation_policies
-         SET enabled = 1, armed_by = ?, armed_at = strftime('%Y-%m-%dT%H:%M:%S', 'now'),
+         SET enabled = 1, armed_by = ?, armed_at = ?,
              halted_at = NULL, halt_reason = NULL,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%S', 'now')
+             updated_at = ?
          WHERE id = ?",
     )
     .bind(user)
+    .bind(&now)
+    .bind(&now)
     .bind(id)
     .execute(pool)
     .await
@@ -430,12 +442,15 @@ pub async fn confirm_arming(
 /// Arrête une politique (deux échecs de suite) : elle ne se déclenche plus
 /// tant qu'un administrateur ne l'a pas réarmée.
 pub async fn halt_policy(pool: &SqlitePool, id: i64, reason: &str) -> Result<()> {
+    let now = crate::db::now_iso();
     sqlx::query(sqlx::AssertSqlSafe(format!(
         "UPDATE remediation_policies
-         SET halted_at = strftime('%Y-%m-%dT%H:%M:%S', 'now'), halt_reason = ?, {DISARM}
+         SET halted_at = ?, halt_reason = ?, {DISARM}
          WHERE id = ?"
     )))
+    .bind(&now)
     .bind(reason)
+    .bind(&now)
     .bind(id)
     .execute(pool)
     .await
@@ -493,7 +508,7 @@ pub async fn insert_run(pool: &SqlitePool, run: &NewRun) -> Result<i64> {
               policy_id, origin, requested_by, status, output, agent_command_id, finished_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                  CASE WHEN ? IN ('done', 'failed', 'cancelled', 'expired')
-                      THEN strftime('%Y-%m-%dT%H:%M:%S', 'now') END)
+                      THEN ? END)
          RETURNING id",
     )
     .bind(run.action_id)
@@ -511,6 +526,7 @@ pub async fn insert_run(pool: &SqlitePool, run: &NewRun) -> Result<i64> {
     .bind(output)
     .bind(run.agent_command_id)
     .bind(run.status)
+    .bind(crate::db::now_iso())
     .fetch_one(pool)
     .await
     .context("recording the run")?;
@@ -520,11 +536,12 @@ pub async fn insert_run(pool: &SqlitePool, run: &NewRun) -> Result<i64> {
 pub async fn finish_run(pool: &SqlitePool, id: i64, status: &str, output: &str) -> Result<()> {
     sqlx::query(
         "UPDATE remediation_runs
-         SET status = ?, output = ?, finished_at = strftime('%Y-%m-%dT%H:%M:%S', 'now')
+         SET status = ?, output = ?, finished_at = ?
          WHERE id = ?",
     )
     .bind(status)
     .bind(dumbmonit_proto::truncate_result(output))
+    .bind(crate::db::now_iso())
     .bind(id)
     .execute(pool)
     .await
@@ -541,13 +558,14 @@ pub async fn sync_runs(pool: &SqlitePool) -> Result<()> {
              output = COALESCE(c.result, remediation_runs.output),
              finished_at = CASE WHEN c.status IN ('done', 'failed', 'cancelled', 'expired')
                                 THEN COALESCE(remediation_runs.finished_at,
-                                              strftime('%Y-%m-%dT%H:%M:%S', 'now'))
+                                              ?)
                            END
          FROM agent_commands c
          WHERE c.id = remediation_runs.agent_command_id
            AND remediation_runs.status IN ('queued', 'running')
            AND c.status != remediation_runs.status",
     )
+    .bind(crate::db::now_iso())
     .execute(pool)
     .await
     .context("syncing the remediation log")?;
@@ -634,11 +652,11 @@ pub async fn policy_runs_since(
     let count: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM remediation_runs
          WHERE policy_id = ? AND target_id IS ?
-           AND created_at >= strftime('%Y-%m-%dT%H:%M:%S', 'now', ?)",
+           AND created_at >= ?",
     )
     .bind(policy_id)
     .bind(target_id)
-    .bind(format!("-{minutes} minutes"))
+    .bind(crate::db::timestamp_iso(crate::db::shifted(chrono::TimeDelta::minutes(-minutes))))
     .fetch_one(pool)
     .await
     .context("counting policy runs")?;
@@ -686,8 +704,9 @@ pub async fn policy_last_outcomes(
 pub async fn runs_last_minute(pool: &SqlitePool) -> Result<i64> {
     let count: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM remediation_runs
-         WHERE created_at >= strftime('%Y-%m-%dT%H:%M:%S', 'now', '-60 seconds')",
+         WHERE created_at >= ?",
     )
+    .bind(crate::db::timestamp_iso(crate::db::shifted(chrono::TimeDelta::seconds(-60))))
     .fetch_one(pool)
     .await
     .context("counting recent runs")?;
@@ -698,9 +717,9 @@ pub async fn runs_last_minute(pool: &SqlitePool) -> Result<i64> {
 pub async fn purge_runs(pool: &SqlitePool, days: i64) -> Result<u64> {
     let result = sqlx::query(
         "DELETE FROM remediation_runs
-         WHERE created_at < strftime('%Y-%m-%dT%H:%M:%S', 'now', ?)",
+         WHERE created_at < ?",
     )
-    .bind(format!("-{days} days"))
+    .bind(crate::db::timestamp_iso(crate::db::shifted(chrono::TimeDelta::days(-days))))
     .execute(pool)
     .await
     .context("purging the remediation log")?;

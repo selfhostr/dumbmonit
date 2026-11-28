@@ -602,10 +602,14 @@ fn incident_not_found(id: i64) -> ApiError {
 
 /// Traduit la violation d'unicité du slug ou du domaine en conflit lisible.
 fn duplicate_slug_to_conflict(error: anyhow::Error) -> ApiError {
-    let text = format!("{error:#}");
-    if text.contains("UNIQUE constraint failed: status_pages.slug") {
+    // Le message nomme la colonne sous SQLite (`status_pages.slug`) et la
+    // contrainte sous PostgreSQL (`status_pages_slug_key`) : les deux contiennent
+    // le nom de la colonne.
+    let message = db::unique_violation(&error).map(|d| d.message().to_string());
+    let message = message.as_deref().unwrap_or_default();
+    if message.contains("slug") {
         ApiError::Conflict("Another page already uses this slug.".into())
-    } else if text.contains("UNIQUE constraint failed: status_pages.domain") {
+    } else if message.contains("domain") {
         ApiError::Conflict("Another page already uses this domain.".into())
     } else {
         ApiError::Internal(error)

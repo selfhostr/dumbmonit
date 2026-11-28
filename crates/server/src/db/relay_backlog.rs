@@ -38,7 +38,7 @@ pub async fn cursor(pool: &SqlitePool, agent_id: TargetId) -> Result<Option<Back
 pub async fn save(pool: &SqlitePool, agent_id: TargetId, cursor: &BacklogCursor) -> Result<()> {
     sqlx::query(
         "INSERT INTO relay_backlog_cursors (agent_id, spool_id, last_seq, dropped, updated_at)
-         VALUES (?, ?, ?, ?, datetime('now'))
+         VALUES (?, ?, ?, ?, ?)
          ON CONFLICT(agent_id) DO UPDATE SET
             spool_id = excluded.spool_id,
             last_seq = excluded.last_seq,
@@ -49,6 +49,7 @@ pub async fn save(pool: &SqlitePool, agent_id: TargetId, cursor: &BacklogCursor)
     .bind(&cursor.spool_id)
     .bind(i64::try_from(cursor.last_seq).unwrap_or(i64::MAX))
     .bind(i64::try_from(cursor.dropped).unwrap_or(i64::MAX))
+    .bind(crate::db::now())
     .execute(pool)
     .await
     .context("écriture du curseur de rattrapage du relais")?;

@@ -176,12 +176,13 @@ pub async fn update(pool: &SqlitePool, id: i64, draft: &RunbookDraft, by: &str) 
     let mut tx = pool.begin().await?;
     let result = sqlx::query(
         "UPDATE runbooks SET title = ?, body = ?, updated_by = ?,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%S', 'now')
+             updated_at = ?
          WHERE id = ?",
     )
     .bind(&draft.title)
     .bind(&draft.body)
     .bind(by)
+    .bind(crate::db::now_iso())
     .bind(id)
     .execute(&mut *tx)
     .await

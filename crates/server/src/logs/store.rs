@@ -120,9 +120,9 @@ pub async fn insert(
     input: &Input<'_>,
     secrets: &HashMap<String, String>,
 ) -> Result<i64> {
-    let result = sqlx::query(
+    let id = sqlx::query_scalar(
         "INSERT INTO log_destinations (name, kind, enabled, min_level, settings, secrets) \
-         VALUES (?, ?, ?, ?, ?, ?)",
+         VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
     )
     .bind(input.name)
     .bind(input.kind)
@@ -130,10 +130,10 @@ pub async fn insert(
     .bind(input.min_level)
     .bind(Value::Object(input.settings.clone()).to_string())
     .bind(seal(cipher, secrets)?)
-    .execute(pool)
+    .fetch_one(pool)
     .await
     .context("saving a log destination")?;
-    Ok(result.last_insert_rowid())
+    Ok(id)
 }
 
 /// Modification ; `secrets` à `None` garde ceux en place.

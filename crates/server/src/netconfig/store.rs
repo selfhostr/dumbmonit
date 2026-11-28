@@ -6,7 +6,7 @@ use sqlx::{Row, SqlitePool};
 
 /// Au-delà, un verrou de relevé est tenu pour abandonné (serveur arrêté au
 /// milieu) : un relevé dure au plus quelques minutes.
-const STALE_LOCK: &str = "-15 minutes";
+const STALE_LOCK_MINUTES: i64 = 15;
 
 /// État d'un équipement.
 #[derive(Debug, Clone, Default)]
@@ -49,7 +49,7 @@ pub struct NewVersion<'a> {
 }
 
 async fn ensure(pool: &SqlitePool, id: TargetId) -> Result<()> {
-    sqlx::query("INSERT OR IGNORE INTO netconfig_state (target_id) VALUES (?)")
+    sqlx::query("INSERT INTO netconfig_state (target_id) VALUES (?) ON CONFLICT DO NOTHING")
         .bind(id)
         .execute(pool)
         .await
@@ -86,12 +86,13 @@ pub async fn state(pool: &SqlitePool, id: TargetId) -> Result<Option<State>> {
 pub async fn try_lock(pool: &SqlitePool, id: TargetId) -> Result<bool> {
     ensure(pool, id).await?;
     let done = sqlx::query(
-        "UPDATE netconfig_state SET running_since = datetime('now')
+        "UPDATE netconfig_state SET running_since = ?
          WHERE target_id = ?
-           AND (running_since IS NULL OR running_since < datetime('now', ?))",
+           AND (running_since IS NULL OR running_since < ?)",
     )
+    .bind(crate::db::now())
     .bind(id)
-    .bind(STALE_LOCK)
+    .bind(crate::db::timestamp(crate::db::shifted(chrono::TimeDelta::minutes(-STALE_LOCK_MINUTES))))
     .execute(pool)
     .await
     .context("verrou de relevé")?;
@@ -118,8 +119,8 @@ pub async fn release_all(pool: &SqlitePool) -> Result<()> {
 
 /// Secondes écoulées depuis la dernière tentative, `None` sans tentative.
 pub async fn attempt_age(pool: &SqlitePool, id: TargetId) -> Result<Option<i64>> {
-    let age = sqlx::query_scalar::<_, Option<i64>>(
-        "SELECT CAST(strftime('%s', 'now') - strftime('%s', last_attempt_at) AS INTEGER)
+    let last = sqlx::query_scalar::<_, Option<String>>(
+        "SELECT last_attempt_at
          FROM netconfig_state WHERE target_id = ? AND last_attempt_at IS NOT NULL",
     )
     .bind(id)
@@ -127,19 +128,22 @@ pub async fn attempt_age(pool: &SqlitePool, id: TargetId) -> Result<Option<i64>>
     .await
     .context("âge du dernier relevé")?
     .flatten();
-    Ok(age)
+    Ok(crate::db::seconds_since(last.as_deref()))
 }
 
 /// Relevé réussi. `changed` : il a produit une nouvelle version (autre que
 /// la toute première).
 pub async fn finish_ok(pool: &SqlitePool, id: TargetId, changed: bool) -> Result<()> {
+    let now = crate::db::now();
     sqlx::query(
         "UPDATE netconfig_state
-         SET last_attempt_at = datetime('now'), last_success_at = datetime('now'),
+         SET last_attempt_at = ?, last_success_at = ?,
              last_error = NULL, last_error_kind = NULL, last_changed = ?,
              host_key_seen = NULL, host_key_seen_at = NULL
          WHERE target_id = ?",
     )
+    .bind(&now)
+    .bind(&now)
     .bind(i64::from(changed))
     .bind(id)
     .execute(pool)
@@ -158,9 +162,10 @@ pub async fn finish_failed(
     ensure(pool, id).await?;
     sqlx::query(
         "UPDATE netconfig_state
-         SET last_attempt_at = datetime('now'), last_error = ?, last_error_kind = ?
+         SET last_attempt_at = ?, last_error = ?, last_error_kind = ?
          WHERE target_id = ?",
     )
+    .bind(crate::db::now())
     .bind(message)
     .bind(kind)
     .bind(id)
@@ -176,10 +181,11 @@ pub async fn finish_failed(
 pub async fn pin_if_absent(pool: &SqlitePool, id: TargetId, host_key: &str) -> Result<()> {
     ensure(pool, id).await?;
     sqlx::query(
-        "UPDATE netconfig_state SET host_key = ?, host_key_pinned_at = datetime('now')
+        "UPDATE netconfig_state SET host_key = ?, host_key_pinned_at = ?
          WHERE target_id = ? AND host_key IS NULL",
     )
     .bind(host_key)
+    .bind(crate::db::now())
     .bind(id)
     .execute(pool)
     .await
@@ -190,18 +196,21 @@ pub async fn pin_if_absent(pool: &SqlitePool, id: TargetId, host_key: &str) -> R
 /// Une clé différente de la clé mémorisée a été présentée.
 pub async fn host_key_mismatch(pool: &SqlitePool, id: TargetId, seen: &str) -> Result<()> {
     ensure(pool, id).await?;
+    let now = crate::db::now();
     sqlx::query(
         "UPDATE netconfig_state
-         SET last_attempt_at = datetime('now'),
+         SET last_attempt_at = ?,
              host_key_seen_at = CASE WHEN host_key_seen IS ? THEN host_key_seen_at
-                                     ELSE datetime('now') END,
+                                     ELSE ? END,
              host_key_seen = ?,
              last_error = 'The SSH host key changed: the connection was refused before \
                            sending any credential.',
              last_error_kind = 'host_key'
          WHERE target_id = ?",
     )
+    .bind(&now)
     .bind(seen)
+    .bind(&now)
     .bind(seen)
     .bind(id)
     .execute(pool)
@@ -216,11 +225,12 @@ pub async fn host_key_mismatch(pool: &SqlitePool, id: TargetId, seen: &str) -> R
 pub async fn accept_host_key(pool: &SqlitePool, id: TargetId, seen: &str) -> Result<bool> {
     let done = sqlx::query(
         "UPDATE netconfig_state
-         SET host_key = host_key_seen, host_key_pinned_at = datetime('now'),
+         SET host_key = host_key_seen, host_key_pinned_at = ?,
              host_key_seen = NULL, host_key_seen_at = NULL,
              last_error = NULL, last_error_kind = NULL
          WHERE target_id = ? AND host_key_seen = ?",
     )
+    .bind(crate::db::now())
     .bind(id)
     .bind(seen)
     .execute(pool)
@@ -324,7 +334,8 @@ pub async fn content(pool: &SqlitePool, id: TargetId, version_id: i64) -> Result
 
 /// Relevé identique à la dernière version : elle est simplement revue.
 pub async fn touch(pool: &SqlitePool, version_id: i64) -> Result<()> {
-    sqlx::query("UPDATE netconfig_versions SET last_seen_at = datetime('now') WHERE id = ?")
+    sqlx::query("UPDATE netconfig_versions SET last_seen_at = ? WHERE id = ?")
+        .bind(crate::db::now())
         .bind(version_id)
         .execute(pool)
         .await
@@ -333,10 +344,10 @@ pub async fn touch(pool: &SqlitePool, version_id: i64) -> Result<()> {
 }
 
 pub async fn insert(pool: &SqlitePool, id: TargetId, version: &NewVersion<'_>) -> Result<i64> {
-    let done = sqlx::query(
+    let id = sqlx::query_scalar(
         "INSERT INTO netconfig_versions
              (target_id, profile, digest, size_bytes, lines, added, removed, content_enc)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
     )
     .bind(id)
     .bind(version.profile)
@@ -346,10 +357,10 @@ pub async fn insert(pool: &SqlitePool, id: TargetId, version: &NewVersion<'_>) -
     .bind(version.added)
     .bind(version.removed)
     .bind(version.content_enc)
-    .execute(pool)
+    .fetch_one(pool)
     .await
     .context("enregistrement d'une version")?;
-    Ok(done.last_insert_rowid())
+    Ok(id)
 }
 
 /// Rétention : au plus `keep` versions, et aucune qui n'a plus été vue depuis
@@ -373,11 +384,11 @@ pub async fn prune(pool: &SqlitePool, id: TargetId, keep: i64, keep_days: i64) -
         removed += sqlx::query(
             "DELETE FROM netconfig_versions
              WHERE target_id = ?
-               AND last_seen_at < datetime('now', ?)
+               AND last_seen_at < ?
                AND id <> (SELECT MAX(id) FROM netconfig_versions WHERE target_id = ?)",
         )
         .bind(id)
-        .bind(format!("-{keep_days} days"))
+        .bind(crate::db::timestamp(crate::db::shifted(chrono::TimeDelta::days(-keep_days))))
         .bind(id)
         .execute(pool)
         .await

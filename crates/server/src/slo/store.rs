@@ -80,7 +80,7 @@ pub async fn insert(pool: &SqlitePool, input: &SloInput) -> Result<i64> {
 pub async fn update(pool: &SqlitePool, id: i64, input: &SloInput) -> Result<bool> {
     let done = sqlx::query(
         "UPDATE slos SET name = ?, description = ?, objective = ?, window_days = ?, scope = ?,
-             enabled = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+             enabled = ?, updated_at = ?
          WHERE id = ?",
     )
     .bind(&input.name)
@@ -89,6 +89,7 @@ pub async fn update(pool: &SqlitePool, id: i64, input: &SloInput) -> Result<bool
     .bind(i64::from(input.window_days))
     .bind(serde_json::to_string(&input.scope)?)
     .bind(input.enabled)
+    .bind(crate::db::now_iso_z())
     .bind(id)
     .execute(pool)
     .await

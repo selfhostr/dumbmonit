@@ -239,16 +239,19 @@ pub async fn expire_stale(pool: &SqlitePool, target_id: Option<TargetId>) -> Res
     let result = sqlx::query(
         "UPDATE agent_commands
          SET status = 'expired',
-             finished_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
+             finished_at = ?,
              result = ?
          WHERE status = 'queued'
            AND (? IS NULL OR target_id = ?)
-           AND created_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?)",
+           AND created_at < ?",
     )
+    .bind(crate::db::now_iso_z())
     .bind(EXPIRED_RESULT)
     .bind(target_id)
     .bind(target_id)
-    .bind(format!("-{COMMAND_MAX_AGE_SECS} seconds"))
+    .bind(crate::db::timestamp_iso_z(crate::db::shifted(chrono::TimeDelta::seconds(
+        -(COMMAND_MAX_AGE_SECS as i64),
+    ))))
     .execute(pool)
     .await
     .context("expiring stale commands")?;
@@ -286,10 +289,11 @@ pub async fn cancel(
     let result = sqlx::query(
         "UPDATE agent_commands
          SET status = 'cancelled',
-             finished_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
+             finished_at = ?,
              result = ?
          WHERE id = ? AND status = 'queued'",
     )
+    .bind(crate::db::now_iso_z())
     .bind(format!("Cancelled by {by} before the agent picked it up."))
     .bind(id)
     .execute(pool)
@@ -375,15 +379,18 @@ pub async fn report(
     }
 
     let result = truncate_result(&report.result);
+    let now = crate::db::now_iso_z();
     if report.status.is_final() {
         sqlx::query(
             "UPDATE agent_commands
-             SET status = ?, finished_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), result = ?,
-                 started_at = COALESCE(started_at, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+             SET status = ?, finished_at = ?, result = ?,
+                 started_at = COALESCE(started_at, ?)
              WHERE id = ?",
         )
         .bind(report.status.as_str())
+        .bind(&now)
         .bind(result)
+        .bind(&now)
         .bind(id)
         .execute(pool)
         .await
@@ -391,11 +398,12 @@ pub async fn report(
     } else {
         sqlx::query(
             "UPDATE agent_commands
-             SET status = ?, started_at = COALESCE(started_at, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+             SET status = ?, started_at = COALESCE(started_at, ?),
                  result = CASE WHEN ? = '' THEN result ELSE ? END
              WHERE id = ?",
         )
         .bind(report.status.as_str())
+        .bind(&now)
         .bind(&result)
         .bind(&result)
         .bind(id)
@@ -730,8 +738,10 @@ mod tests {
 
     /// Vieillit une commande à la main, en minutes.
     async fn age(pool: &SqlitePool, id: i64, minutes: u32) {
-        sqlx::query("UPDATE agent_commands SET created_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?) WHERE id = ?")
-            .bind(format!("-{minutes} minutes"))
+        sqlx::query("UPDATE agent_commands SET created_at = ? WHERE id = ?")
+            .bind(crate::db::timestamp_iso_z(crate::db::shifted(chrono::TimeDelta::minutes(
+                -i64::from(minutes),
+            ))))
             .bind(id)
             .execute(pool)
             .await

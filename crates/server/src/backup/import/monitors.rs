@@ -94,7 +94,7 @@ pub(super) async fn restore_agent_sentinels(
                  urls = excluded.urls, pins = excluded.pins, \
                  interval_secs = excluded.interval_secs, \
                  threshold = excluded.threshold, channel_enc = excluded.channel_enc, \
-                 updated_at = datetime('now')",
+                 updated_at = ?",
         )
         .bind(target_id)
         .bind(i64::from(enabled))
@@ -103,6 +103,7 @@ pub(super) async fn restore_agent_sentinels(
         .bind(interval as i64)
         .bind(i64::from(threshold))
         .bind(encrypted)
+        .bind(crate::db::now())
         .execute(&mut **tx)
         .await;
         match outcome {

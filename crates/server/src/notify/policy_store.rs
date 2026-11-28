@@ -117,13 +117,14 @@ pub async fn upsert_override(pool: &SqlitePool, over: &RuleOverride) -> Result<(
          VALUES (?, ?, ?, ?, ?)
          ON CONFLICT(rule_uid, target_id) DO UPDATE SET
              threshold = excluded.threshold, clear_threshold = excluded.clear_threshold,
-             enabled = excluded.enabled, updated_at = datetime('now')",
+             enabled = excluded.enabled, updated_at = ?",
     )
     .bind(&over.rule_uid)
     .bind(over.target_id)
     .bind(over.threshold)
     .bind(over.clear_threshold)
     .bind(over.enabled.map(i64::from))
+    .bind(crate::db::now())
     .execute(pool)
     .await
     .context("saving rule override")?;

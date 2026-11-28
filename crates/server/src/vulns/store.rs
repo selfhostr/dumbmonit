@@ -287,9 +287,12 @@ pub async fn save_debian(
     }
     for entry in entries {
         sqlx::query(
-            "INSERT OR REPLACE INTO cve_debian \
+            "INSERT INTO cve_debian \
              (package, release, cve_id, status, fixed_version, urgency, nodsa) \
-             VALUES (?, ?, ?, ?, ?, ?, ?)",
+             VALUES (?, ?, ?, ?, ?, ?, ?) \
+             ON CONFLICT (package, release, cve_id) DO UPDATE SET status = excluded.status, \
+             fixed_version = excluded.fixed_version, urgency = excluded.urgency, \
+             nodsa = excluded.nodsa",
         )
         .bind(&entry.package)
         .bind(&entry.release)
@@ -353,8 +356,10 @@ pub async fn save_osv_query(
 ) -> sqlx::Result<()> {
     let ids: Vec<&str> = vulns.iter().map(|v| v.id.as_str()).collect();
     sqlx::query(
-        "INSERT OR REPLACE INTO cve_osv_query (ecosystem, package, version, vulns, fetched_at) \
-         VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO cve_osv_query (ecosystem, package, version, vulns, fetched_at) \
+         VALUES (?, ?, ?, ?, ?) \
+         ON CONFLICT (ecosystem, package, version) DO UPDATE SET vulns = excluded.vulns, \
+         fetched_at = excluded.fetched_at",
     )
     .bind(&query.ecosystem)
     .bind(&query.package)
@@ -388,7 +393,8 @@ pub async fn osv_queries(
 /// Oublie les questions OSV d'une version qui n'est plus installée depuis
 /// un mois.
 pub async fn prune_osv(pool: &SqlitePool) -> sqlx::Result<()> {
-    sqlx::query("DELETE FROM cve_osv_query WHERE fetched_at < datetime('now', '-30 days')")
+    sqlx::query("DELETE FROM cve_osv_query WHERE fetched_at < ?")
+        .bind(db::timestamp(db::shifted(chrono::TimeDelta::days(-30))))
         .execute(pool)
         .await?;
     Ok(())
@@ -400,12 +406,15 @@ pub async fn osv_modified(pool: &SqlitePool) -> sqlx::Result<HashMap<String, Str
 }
 
 pub async fn save_osv_vuln(pool: &SqlitePool, vuln: &osv::Vuln) -> sqlx::Result<()> {
-    sqlx::query("INSERT OR REPLACE INTO cve_osv_vuln (id, modified, data) VALUES (?, ?, ?)")
-        .bind(&vuln.id)
-        .bind(&vuln.modified)
-        .bind(serde_json::to_string(vuln).unwrap_or_default())
-        .execute(pool)
-        .await?;
+    sqlx::query(
+        "INSERT INTO cve_osv_vuln (id, modified, data) VALUES (?, ?, ?) \
+         ON CONFLICT (id) DO UPDATE SET modified = excluded.modified, data = excluded.data",
+    )
+    .bind(&vuln.id)
+    .bind(&vuln.modified)
+    .bind(serde_json::to_string(vuln).unwrap_or_default())
+    .execute(pool)
+    .await?;
     for id in vuln.ids() {
         upsert_info(
             pool,
@@ -446,8 +455,10 @@ pub async fn save_kev(pool: &SqlitePool, entries: &[super::kev::Entry]) -> sqlx:
     sqlx::query("DELETE FROM cve_kev").execute(&mut *tx).await?;
     for entry in entries {
         sqlx::query(
-            "INSERT OR REPLACE INTO cve_kev (cve_id, date_added, ransomware, name) \
-             VALUES (?, ?, ?, ?)",
+            "INSERT INTO cve_kev (cve_id, date_added, ransomware, name) \
+             VALUES (?, ?, ?, ?) \
+             ON CONFLICT (cve_id) DO UPDATE SET date_added = excluded.date_added, \
+             ransomware = excluded.ransomware, name = excluded.name",
         )
         .bind(&entry.cve)
         .bind(&entry.date_added)
@@ -514,8 +525,8 @@ pub async fn replace_results(
     sqlx::query("DELETE FROM cve_findings").execute(&mut *tx).await?;
     for component in components {
         sqlx::query(
-            "INSERT OR IGNORE INTO cve_components (target_id, component, version, origin) \
-             VALUES (?, ?, ?, ?)",
+            "INSERT INTO cve_components (target_id, component, version, origin) \
+             VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
         )
         .bind(component.target_id)
         .bind(&component.component)
@@ -528,8 +539,9 @@ pub async fn replace_results(
         let key = (finding.target_id, finding.component.clone(), finding.cve_id.clone());
         let seen = first_seen.get(&key).cloned().unwrap_or_else(|| finding.first_seen.clone());
         sqlx::query(
-            "INSERT OR IGNORE INTO cve_findings (target_id, component, cve_id, installed_version, \
-             fixed_version, state, reason, source, first_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO cve_findings (target_id, component, cve_id, installed_version, \
+             fixed_version, state, reason, source, first_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) \
+             ON CONFLICT DO NOTHING",
         )
         .bind(finding.target_id)
         .bind(&finding.component)

@@ -333,16 +333,18 @@ pub async fn set_access(
     let result = match hash {
         Some(hash) => sqlx::query(
             "UPDATE status_pages SET access_mode = ?, access_password_hash = ?,
-                 updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?",
+                 updated_at = ? WHERE id = ?",
         )
         .bind(mode)
         .bind(hash)
+        .bind(crate::db::now_iso_z())
         .bind(id),
         None => sqlx::query(
             "UPDATE status_pages SET access_mode = ?,
-                 updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?",
+                 updated_at = ? WHERE id = ?",
         )
         .bind(mode)
+        .bind(crate::db::now_iso_z())
         .bind(id),
     }
     .execute(pool)
@@ -375,7 +377,7 @@ pub async fn update_page(pool: &SqlitePool, id: i64, input: &StatusPageInput) ->
              show_calendar = ?, show_latency = ?,
              footer_text = ?, homepage_url = ?, subscribe_channel_id = ?, link_origin = ?,
              domain = ?, seo = ?, hide_branding = ?, subscribe_email = ?, listed = ?,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+             updated_at = ?
          WHERE id = ?",
     )
     .bind(&input.slug)
@@ -399,6 +401,7 @@ pub async fn update_page(pool: &SqlitePool, id: i64, input: &StatusPageInput) ->
     .bind(i64::from(input.hide_branding))
     .bind(i64::from(input.subscribe_email))
     .bind(i64::from(input.listed))
+    .bind(crate::db::now_iso_z())
     .bind(id)
     .execute(pool)
     .await
@@ -434,13 +437,12 @@ pub async fn delete_page(pool: &SqlitePool, id: i64) -> Result<bool> {
 /// Marque la page comme modifiée — appelé quand ses services changent, pour que
 /// le public voie une date de mise à jour honnête.
 async fn touch_page(pool: &SqlitePool, id: i64) -> Result<()> {
-    sqlx::query(
-        "UPDATE status_pages SET updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?",
-    )
-    .bind(id)
-    .execute(pool)
-    .await
-    .context("horodatage de la page de statut")?;
+    sqlx::query("UPDATE status_pages SET updated_at = ? WHERE id = ?")
+        .bind(crate::db::now_iso_z())
+        .bind(id)
+        .execute(pool)
+        .await
+        .context("horodatage de la page de statut")?;
     Ok(())
 }
 
@@ -504,8 +506,9 @@ pub async fn set_groups(pool: &SqlitePool, page_id: i64, groups: &[String]) -> R
         .context("purge des groupes de la page")?;
     for (position, name) in groups.iter().enumerate() {
         sqlx::query(
-            "INSERT OR IGNORE INTO status_page_groups (page_id, group_name, position)
-             VALUES (?, ?, ?)",
+            "INSERT INTO status_page_groups (page_id, group_name, position)
+             VALUES (?, ?, ?)
+             ON CONFLICT DO NOTHING",
         )
         .bind(page_id)
         .bind(name)
@@ -558,8 +561,9 @@ pub async fn set_group_labels(
         .context("purge des noms publics")?;
     for entry in labels {
         sqlx::query(
-            "INSERT OR REPLACE INTO status_page_group_labels (page_id, target_id, label)
-             SELECT ?, id, ? FROM targets WHERE id = ?",
+            "INSERT INTO status_page_group_labels (page_id, target_id, label)
+             SELECT ?, id, ? FROM targets WHERE id = ?
+             ON CONFLICT (page_id, target_id) DO UPDATE SET label = excluded.label",
         )
         .bind(page_id)
         .bind(&entry.label)
@@ -680,13 +684,12 @@ pub async fn set_items(pool: &SqlitePool, page_id: i64, items: &[PageItemInput])
         .await
         .context("insertion d'un service de page")?;
     }
-    sqlx::query(
-        "UPDATE status_pages SET updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?",
-    )
-    .bind(page_id)
-    .execute(&mut *tx)
-    .await
-    .context("horodatage de la page de statut")?;
+    sqlx::query("UPDATE status_pages SET updated_at = ? WHERE id = ?")
+        .bind(crate::db::now_iso_z())
+        .bind(page_id)
+        .execute(&mut *tx)
+        .await
+        .context("horodatage de la page de statut")?;
     tx.commit().await.context("validation des services de la page")?;
     Ok(())
 }
@@ -819,7 +822,7 @@ pub async fn update_incident(pool: &SqlitePool, id: i64, input: &IncidentInput) 
     let result = sqlx::query(
         "UPDATE incidents SET
              page_id = ?, title = ?, kind = ?, status = ?, severity = ?, starts_at = ?,
-             ends_at = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+             ends_at = ?, updated_at = ?
          WHERE id = ?",
     )
     .bind(input.page_id)
@@ -829,6 +832,7 @@ pub async fn update_incident(pool: &SqlitePool, id: i64, input: &IncidentInput) 
     .bind(&input.severity)
     .bind(&input.starts_at)
     .bind(&input.ends_at)
+    .bind(crate::db::now_iso_z())
     .bind(id)
     .execute(pool)
     .await
@@ -900,23 +904,25 @@ pub async fn add_update_at(
     let mut tx = pool.begin().await.context("ouverture de la transaction")?;
     let update: IncidentUpdate = sqlx::query_as(
         "INSERT INTO incident_updates (incident_id, status, body, created_at)
-         VALUES (?, ?, ?, COALESCE(?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')))
+         VALUES (?, ?, ?, COALESCE(?, ?))
          RETURNING id, incident_id, status, body, created_at",
     )
     .bind(incident_id)
     .bind(status)
     .bind(body)
     .bind(at)
+    .bind(crate::db::now_iso_z())
     .fetch_one(&mut *tx)
     .await
     .context("ajout au fil de l'incident")?;
     sqlx::query(
-        "UPDATE incidents SET updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
+        "UPDATE incidents SET updated_at = ?2,
              status = (SELECT status FROM incident_updates WHERE incident_id = ?1
                        ORDER BY created_at DESC, id DESC LIMIT 1)
          WHERE id = ?1",
     )
     .bind(incident_id)
+    .bind(crate::db::now_iso_z())
     .execute(&mut *tx)
     .await
     .context("changement de statut de l'incident")?;
@@ -940,10 +946,11 @@ pub async fn add_update_at(
 /// document public porte cette date, qui sert aussi à invalider le cache du logo.
 pub async fn set_logo_type(pool: &SqlitePool, id: i64, logo_type: Option<&str>) -> Result<bool> {
     let result = sqlx::query(
-        "UPDATE status_pages SET logo_type = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+        "UPDATE status_pages SET logo_type = ?, updated_at = ?
          WHERE id = ?",
     )
     .bind(logo_type)
+    .bind(crate::db::now_iso_z())
     .bind(id)
     .execute(pool)
     .await
@@ -1080,7 +1087,7 @@ pub async fn upsert_pending_subscriber(
              secret = excluded.secret,
              code_hash = excluded.code_hash,
              code_attempts = 0,
-             created_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+             created_at = ?
          WHERE status_subscribers.confirmed_at IS NULL",
     )
     .bind(pending.page_id)
@@ -1090,6 +1097,7 @@ pub async fn upsert_pending_subscriber(
     .bind(pending.components)
     .bind(pending.secret)
     .bind(pending.code_hash)
+    .bind(crate::db::now_iso_z())
     .execute(pool)
     .await
     .context("enregistrement d'un abonné")?;
@@ -1112,10 +1120,11 @@ pub async fn bump_code_attempts(pool: &SqlitePool, id: i64) -> Result<i64> {
 pub async fn confirm_subscriber(pool: &SqlitePool, id: i64) -> Result<()> {
     sqlx::query(
         "UPDATE status_subscribers
-         SET confirmed_at = COALESCE(confirmed_at, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+         SET confirmed_at = COALESCE(confirmed_at, ?),
              code_hash = NULL
          WHERE id = ?",
     )
+    .bind(crate::db::now_iso_z())
     .bind(id)
     .execute(pool)
     .await
@@ -1230,8 +1239,9 @@ pub async fn set_incident_components(
         .context("services d'une annonce")?;
     for target in targets {
         sqlx::query(
-            "INSERT OR IGNORE INTO incident_components (incident_id, target_id)
-             SELECT ?, id FROM targets WHERE id = ?",
+            "INSERT INTO incident_components (incident_id, target_id)
+             SELECT ?, id FROM targets WHERE id = ?
+             ON CONFLICT DO NOTHING",
         )
         .bind(incident_id)
         .bind(target)
@@ -1404,11 +1414,12 @@ pub async fn save_postmortem(
     incident_id: i64,
     input: &PostmortemInput,
 ) -> Result<()> {
+    let now = crate::db::now_iso_z();
     sqlx::query(
         "INSERT INTO incident_postmortems
              (incident_id, summary, impact, root_cause, timeline, actions, published, published_at)
          VALUES (?, ?, ?, ?, ?, ?, ?,
-                 CASE WHEN ? THEN strftime('%Y-%m-%dT%H:%M:%SZ', 'now') END)
+                 CASE WHEN ? THEN ? END)
          ON CONFLICT (incident_id) DO UPDATE SET
              summary = excluded.summary,
              impact = excluded.impact,
@@ -1421,7 +1432,7 @@ pub async fn save_postmortem(
                  WHEN incident_postmortems.published = 1 THEN incident_postmortems.published_at
                  ELSE excluded.published_at
              END,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
+             updated_at = ?",
     )
     .bind(incident_id)
     .bind(&input.summary)
@@ -1431,6 +1442,8 @@ pub async fn save_postmortem(
     .bind(serde_json::to_string(&input.actions)?)
     .bind(input.published)
     .bind(input.published)
+    .bind(&now)
+    .bind(&now)
     .execute(pool)
     .await
     .context("enregistrement d'un post-mortem")?;

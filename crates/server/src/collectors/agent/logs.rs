@@ -8,6 +8,8 @@ use anyhow::{Context, Result};
 use dumbmonit_proto::{LogsSetting, TargetId};
 use sqlx::{Row, SqlitePool};
 
+use crate::db;
+
 /// Fichiers suivis au plus, par machine.
 pub const MAX_FILES: usize = 20;
 /// Canaux du Journal d'événements au plus, par machine.
@@ -92,7 +94,7 @@ pub async fn save(pool: &SqlitePool, target_id: TargetId, setting: &LogsSetting)
          VALUES (?, ?, ?, ?, ?, ?) \
          ON CONFLICT(target_id) DO UPDATE SET enabled = excluded.enabled, \
              min_level = excluded.min_level, journald = excluded.journald, \
-             files = excluded.files, eventlog = excluded.eventlog, updated_at = datetime('now')",
+             files = excluded.files, eventlog = excluded.eventlog, updated_at = ?",
     )
     .bind(target_id)
     .bind(i64::from(setting.enabled))
@@ -100,6 +102,7 @@ pub async fn save(pool: &SqlitePool, target_id: TargetId, setting: &LogsSetting)
     .bind(i64::from(setting.journald))
     .bind(serde_json::to_string(&setting.files)?)
     .bind(serde_json::to_string(&setting.eventlog)?)
+    .bind(db::now())
     .execute(pool)
     .await
     .context("saving the log collection setting")?;
@@ -123,14 +126,17 @@ pub async fn status(pool: &SqlitePool, target_id: TargetId) -> Result<(Option<St
 
 /// Note une réception de `count` lignes.
 pub async fn note_received(pool: &SqlitePool, target_id: TargetId, count: i64) -> Result<()> {
+    let now = db::now();
     sqlx::query(
         "INSERT INTO agent_log_settings (target_id, last_received_at, received_total) \
-         VALUES (?, datetime('now'), ?) \
-         ON CONFLICT(target_id) DO UPDATE SET last_received_at = datetime('now'), \
+         VALUES (?, ?, ?) \
+         ON CONFLICT(target_id) DO UPDATE SET last_received_at = ?, \
              received_total = received_total + excluded.received_total",
     )
     .bind(target_id)
+    .bind(&now)
     .bind(count)
+    .bind(&now)
     .execute(pool)
     .await
     .context("noting received log lines")?;
