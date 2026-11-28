@@ -55,6 +55,23 @@ fn is_forbidden_v4(ip: Ipv4Addr) -> bool {
     ip.is_loopback() || ip.is_unspecified() || ip.is_link_local()
 }
 
+/// Les mêmes plages que [`is_forbidden`], en notation CIDR, pour un filtre qui
+/// ne partage pas ce code : le navigateur du moniteur `browser` (conteneur à
+/// part) les reçoit avec chaque scénario et refuse toute requête vers elles.
+/// Un test garde les deux définitions alignées. Les formes IPv4 projetées en
+/// IPv6 (`::ffff:a.b.c.d`) sont ramenées à l'IPv4 par le filtre lui-même.
+pub fn deny_cidrs() -> Vec<&'static str> {
+    vec![
+        "127.0.0.0/8",
+        "0.0.0.0/32",
+        "169.254.0.0/16",
+        "::1/128",
+        "::/128",
+        "fe80::/10",
+        "fd00:ec2::254/128",
+    ]
+}
+
 /// Lit l'option sur la cible : `true` lève le garde-fou.
 pub fn allowed(target: &Target) -> Result<bool, ProbeError> {
     tags::parse_bool(target, OPTION, false)
@@ -193,6 +210,43 @@ mod tests {
         assert!(vet("x", &adresses, false).is_err());
         assert!(vet("x", &adresses, true).is_ok(), "l'option lève le garde-fou");
         assert!(vet("x", &adresses[..1], false).is_ok());
+    }
+
+    /// Chaque plage de [`deny_cidrs`] est refusée par [`is_forbidden`] à ses
+    /// bornes, et chaque adresse refusée tombe dans une plage : les deux
+    /// définitions ne peuvent pas diverger sans que ce test le dise.
+    #[test]
+    fn les_plages_cidr_suivent_le_garde_fou() {
+        let nets: Vec<ipnet::IpNet> =
+            deny_cidrs().iter().map(|cidr| cidr.parse().expect("CIDR valide")).collect();
+        for net in &nets {
+            for bound in [net.network(), net.broadcast()] {
+                assert!(is_forbidden(bound), "{bound} ({net}) devrait être refusée");
+            }
+        }
+        let refusees = [
+            "127.0.0.1",
+            "127.255.255.254",
+            "0.0.0.0",
+            "169.254.169.254",
+            "::1",
+            "::",
+            "fe80::1",
+            "febf::1",
+            "fd00:ec2::254",
+        ];
+        for adresse in refusees {
+            let ip = ip(adresse);
+            assert!(is_forbidden(ip), "{adresse}");
+            assert!(nets.iter().any(|net| net.contains(&ip)), "{adresse} hors des plages");
+        }
+        for adresse in
+            ["10.0.0.5", "192.168.1.10", "fd00::1", "128.0.0.1", "169.255.0.1", "fec0::1"]
+        {
+            let ip = ip(adresse);
+            assert!(!is_forbidden(ip), "{adresse}");
+            assert!(!nets.iter().any(|net| net.contains(&ip)), "{adresse} dans une plage");
+        }
     }
 
     #[test]

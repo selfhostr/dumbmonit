@@ -90,7 +90,7 @@ pub use push::PushCollector;
 /// serveur sans autre retouche. Ne sont remplacés ici que les collecteurs qui
 /// gardent un historique en base (même type, `register` écrase), et ne sont
 /// ajoutés que ceux qui lisent la base du serveur : agents, moniteurs en
-/// poussée, changements de site, démonstration.
+/// poussée, changements de site, scénarios de navigateur, démonstration.
 ///
 /// Les profils SNMP des paquets activés sont fusionnés au catalogue ; les types
 /// que ces paquets définissent, eux, sont activés par l'appelant, dans l'étage
@@ -150,6 +150,12 @@ pub fn builtin(
     registry.register(Arc::new(crate::webchange::WebchangeCollector::new(
         crate::webchange::Context { pool: pool.clone() },
     )));
+    // Scénarios de navigateur : joués par le conteneur `dumbmonit-browser`,
+    // dernier passage et capture du dernier échec gardés en base.
+    registry.register(Arc::new(crate::browser::BrowserCollector::new(crate::browser::Context {
+        pool: pool.clone(),
+        settings: config.browser.clone(),
+    })));
     // Sauvegarde des configurations réseau : le collecteur relit l'état en
     // base, les relevés tournent en tâche de fond (`netconfig::spawn`).
     registry.register(Arc::new(crate::netconfig::NetconfigCollector::new(pool.clone())));

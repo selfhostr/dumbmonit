@@ -77,6 +77,45 @@ pub(super) fn view(kind: &str) -> Option<CollectorView> {
             },
             options: HTTP_STEPS_OPTIONS,
         },
+        // Le scénario de navigateur tourne dans le conteneur `dumbmonit-browser` ;
+        // ses identifiants ne partent que dans les étapes `fill` qui les citent.
+        "browser" => CollectorView {
+            kind: "browser",
+            label: "Browser scenario",
+            summary: "Drives a real browser through a short journey: open a page, log in, click, wait for a text and check the final URL. Catches what an HTTP check cannot, such as a login form or a JavaScript application that no longer works.",
+            examples: &[
+                "Login form then dashboard",
+                "Single page application",
+                "Checkout or search journey",
+                "Login with two-factor code",
+            ],
+            credential_types: &["none", "web_login", "api_token"],
+            credentials: &[NO_AUTH, WEB_LOGIN, BROWSER_TOKEN],
+            address_hint: "https://app.example.com",
+            default_port: 443,
+            setup: Setup {
+                title: "Monitor a journey in a browser",
+                steps: &[
+                    "Start the browser sidecar (Compose profile \"browser\") and set DUMBMONIT_BROWSER_URL and DUMBMONIT_BROWSER_TOKEN on the server.",
+                    "In the address, paste the URL of the application: a goto step can then use a path such as /login.",
+                    "Add the steps in order, starting with a goto, then fill, click, wait_for and assert_text or assert_url.",
+                    "If a step logs in, choose a web login and write {{secret.username}}, {{secret.password}} or {{secret.totp}} in the value of the fill step.",
+                ],
+                ports: &[
+                    to_device!(
+                        443,
+                        "tcp",
+                        "Web pages over HTTPS, from the browser sidecar (default port)"
+                    ),
+                    to_device_optional!(80, "tcp", "Only with http:// URLs (default port)"),
+                ],
+                permissions: &[
+                    "A test account on the application\nOnly if a step logs in: give it the fewest rights possible",
+                ],
+                warning: "Never write a password in the steps themselves: use the credential and its {{secret.…}} placeholders, which are stored encrypted and masked in results and screenshots.",
+            },
+            options: BROWSER_OPTIONS,
+        },
         "tcp" => CollectorView {
             kind: "tcp",
             label: "Network port (TCP)",
