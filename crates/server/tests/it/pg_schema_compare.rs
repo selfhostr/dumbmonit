@@ -31,6 +31,9 @@ struct Table {
 
 type Schema = BTreeMap<String, Table>;
 
+/// Table, index, primaire, unique, partiel, issu d'une contrainte, colonnes.
+type PgIndexRow = (String, String, bool, bool, bool, bool, Vec<String>);
+
 fn family(sql_type: &str) -> String {
     match sql_type.to_ascii_lowercase().as_str() {
         "integer" | "bigint" => "integer".into(),
@@ -132,7 +135,7 @@ async fn pg_schema(pool: &PgPool) -> Schema {
     }
 
     // Index, clé primaire comprise, avec leurs colonnes dans l'ordre.
-    let indexes: Vec<(String, String, bool, bool, bool, bool, Vec<String>)> = sqlx::query_as(
+    let indexes: Vec<PgIndexRow> = sqlx::query_as(
         "SELECT t.relname::text, ix.relname::text, i.indisprimary, i.indisunique, \
                 i.indpred IS NOT NULL, \
                 EXISTS (SELECT 1 FROM pg_constraint k \
