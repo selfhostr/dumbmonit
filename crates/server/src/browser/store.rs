@@ -13,6 +13,7 @@ use dumbmonit_proto::TargetId;
 use serde::Serialize;
 
 use super::outcome::RunResult;
+use super::template::bare_url;
 
 use crate::db::{self, Db};
 
@@ -102,6 +103,18 @@ pub async fn last(pool: &Db, target_id: TargetId) -> Result<Option<LastRun>> {
     .context("lecture du dernier passage")?;
     let Some(row) = row else { return Ok(None) };
     let steps: String = row.get("steps_json");
+    // Un passage rangé avant le retrait des requêtes d'URL n'en montre pas plus.
+    let mut steps = serde_json::from_str(&steps).unwrap_or(serde_json::Value::Array(Vec::new()));
+    if let Some(list) = steps.as_array_mut() {
+        for step in list {
+            if let Some(url) = step.get_mut("url")
+                && let Some(text) = url.as_str()
+            {
+                *url = serde_json::Value::String(bare_url(text));
+            }
+        }
+    }
+    let final_url: Option<String> = row.get("final_url");
     let taken_at: Option<String> = row.get("taken_at");
     Ok(Some(LastRun {
         ran_at: row.get("ran_at"),
@@ -110,12 +123,23 @@ pub async fn last(pool: &Db, target_id: TargetId) -> Result<Option<LastRun>> {
         failed_step: row.get("failed_step"),
         error_kind: row.get("error_kind"),
         error: row.get("error"),
-        steps: serde_json::from_str(&steps).unwrap_or(serde_json::Value::Array(Vec::new())),
-        final_url: row.get("final_url"),
+        steps,
+        final_url: final_url.as_deref().map(bare_url),
         has_screenshot: taken_at.is_some(),
         screenshot_taken_at: taken_at,
         screenshot_step: row.get("step"),
     }))
+}
+
+/// Le dernier verdict enregistré du moniteur (`targets.last_error`), `None`
+/// s'il est sain ou inconnu.
+pub async fn previous_error(pool: &Db, target_id: TargetId) -> Result<Option<String>> {
+    let row = db::query("SELECT last_error FROM targets WHERE id = ?")
+        .bind(target_id)
+        .fetch_optional(pool)
+        .await
+        .context("lecture du dernier verdict")?;
+    Ok(row.and_then(|row| row.get::<Option<String>, _>("last_error")))
 }
 
 /// La capture du dernier échec : type MIME et octets.

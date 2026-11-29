@@ -185,12 +185,17 @@ export function validateRun(body) {
     }
     userAgent = body.user_agent || undefined;
   }
+  // `manual` : passage demandé depuis l'interface ; il ne prend jamais la
+  // dernière place libre, gardée aux passages planifiés.
+  const priority = body.priority ?? 'scheduled';
+  if (!['scheduled', 'manual'].includes(priority)) throw new InvalidRequest("'priority' must be scheduled or manual");
   let runId = 'run';
   if (typeof body.run_id === 'string') runId = body.run_id.slice(0, 80);
   const timeoutMs = intIn(body.timeout_ms, 1000, LIMITS.maxTimeoutMs, 60_000, 'timeout_ms');
   const stepTimeoutMs = Math.min(intIn(body.step_timeout_ms, 100, LIMITS.maxStepTimeoutMs, 15_000, 'step_timeout_ms'), timeoutMs);
   return {
     run_id: runId,
+    priority,
     timeout_ms: timeoutMs,
     step_timeout_ms: stepTimeoutMs,
     viewport: {
