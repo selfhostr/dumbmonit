@@ -495,8 +495,8 @@
 			<div class="mb-3 flex flex-wrap items-end gap-3">
 				<div class="relative min-w-0 flex-[1_1_14rem]">
 					<label for="users-search" class="sr-only">{m.settings_users_search_label()}</label>
-					<Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
-					<input id="users-search" type="search" class="input pl-9" bind:value={query} placeholder={m.settings_users_search_placeholder()} autocomplete="off" spellcheck="false" />
+					<Search class="pointer-events-none absolute top-1/2 inset-s-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
+					<input id="users-search" type="search" class="input ps-9" bind:value={query} placeholder={m.settings_users_search_placeholder()} autocomplete="off" spellcheck="false" />
 				</div>
 				<div class="inline-flex h-10 items-center gap-2 rounded-lg border border-line px-3">
 					<Toggle id="users-without-2fa" checked={without2fa} onchange={(value) => (without2fa = value)} />

@@ -7,13 +7,13 @@ use crate::common;
 use axum::http::StatusCode;
 use common::TestApp;
 use dumbmonit_server::db;
+use dumbmonit_server::db::Db;
 use serde_json::{Value, json};
-use sqlx::SqlitePool;
 
-async fn lab() -> (TestApp, SqlitePool) {
+async fn lab() -> (TestApp, crate::common::TestDb) {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let config = common::base_config(dir.path());
-    let pool = db::open(&config.database_path()).await.expect("base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let app = common::build(dir, config, pool.clone()).await;
     app.create_admin().await;
     (app, pool)
@@ -26,8 +26,8 @@ async fn create_target(app: &TestApp, admin: &str, name: &str, address: &str) ->
     reply.body["id"].as_i64().expect("id")
 }
 
-async fn add_finding(pool: &SqlitePool, target: i64, cve: &str) {
-    sqlx::query(
+async fn add_finding(pool: &Db, target: i64, cve: &str) {
+    db::query(
         "INSERT INTO cve_components (target_id, component, version, origin)
          VALUES (?, 'openssh', '9.0', 'agent')",
     )
@@ -35,7 +35,7 @@ async fn add_finding(pool: &SqlitePool, target: i64, cve: &str) {
     .execute(pool)
     .await
     .unwrap();
-    sqlx::query(
+    db::query(
         "INSERT INTO cve_findings (target_id, component, cve_id, installed_version, state,
                                    reason, source, first_seen)
          VALUES (?, 'openssh', ?, '9.0', 'vulnerable', 'below_fixed_version', 'nvd',

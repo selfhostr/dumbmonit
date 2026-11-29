@@ -6,21 +6,23 @@
 
 use dumbmonit_server::backup::{ExportOptions, collect, restore};
 use dumbmonit_server::db;
+use dumbmonit_server::db::Db;
 use dumbmonit_server::db::status_pages::{
     ActionItem, IncidentInput, PostmortemInput, TimelineEntry,
 };
 use dumbmonit_server::reports::layout::Scope;
 use dumbmonit_server::slo::{self, SloInput};
 
-async fn instance() -> (sqlx::SqlitePool, dumbmonit_server::crypto::Cipher, tempfile::TempDir) {
+async fn instance() -> (crate::common::TestDb, dumbmonit_server::crypto::Cipher, tempfile::TempDir)
+{
     let dir = tempfile::tempdir().expect("répertoire temporaire");
-    let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
+    let pool = crate::common::open_db(&dir.path().join("dumbmonit.db")).await;
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("clé");
     (pool, cipher, dir)
 }
 
-async fn target(pool: &sqlx::SqlitePool, name: &str, address: &str) -> i64 {
-    sqlx::query_scalar(
+async fn target(pool: &Db, name: &str, address: &str) -> i64 {
+    db::query_scalar(
         "INSERT INTO targets (name, address, kind, group_name) VALUES (?, ?, 'dummy', 'Web')
          RETURNING id",
     )
@@ -123,7 +125,7 @@ async fn slos_and_postmortems_survive_a_backup() {
 async fn the_burn_rate_rule_is_installed() {
     let (pool, _cipher, _dir) = instance().await;
     db::alerts::seed_builtin_rules(&pool).await.expect("règles livrées");
-    let kind: String = sqlx::query_scalar("SELECT kind FROM alert_rules WHERE uid = ?")
+    let kind: String = db::query_scalar("SELECT kind FROM alert_rules WHERE uid = ?")
         .bind(slo::RULE_SLO_BURN)
         .fetch_one(&pool)
         .await

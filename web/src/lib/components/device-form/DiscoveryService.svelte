@@ -33,7 +33,7 @@
 </script>
 
 <div
-	class={`flex min-w-0 items-center gap-2.5 ${compact ? 'h-[3.75rem] px-3' : 'min-h-14 px-4 py-2 max-sm:min-h-[3.5rem]'} ${low ? 'border-l-2 border-dashed border-line-strong' : ''}`}
+	class={`flex min-w-0 items-center gap-2.5 ${compact ? 'h-[3.75rem] px-3' : 'min-h-14 px-4 py-2 max-sm:min-h-[3.5rem]'} ${low ? 'border-s-2 border-dashed border-line-strong' : ''}`}
 	data-confidence={service.confidence}
 >
 	<span class={`flex size-8 shrink-0 items-center justify-center rounded-lg border ${service.kind ? 'border-signal/30 bg-signal-soft text-signal-ink' : 'border-line bg-surface-2 text-ink-2'}`}>

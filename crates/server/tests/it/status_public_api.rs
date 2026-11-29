@@ -13,6 +13,8 @@ use tower::ServiceExt;
 
 use common::TestApp;
 
+use dumbmonit_server::db;
+
 /// Ce que le propriétaire n'a pas choisi de publier.
 const SECRET_NAME: &str = "zz-internal-hostname";
 const SECRET_ADDRESS: &str = "10.66.77.88";
@@ -591,6 +593,9 @@ async fn only_the_status_page_and_its_embed_can_be_framed() {
 /// voisins compris ; les autres scènes ne bougent pas.
 #[tokio::test]
 async fn stored_matterhorn_scenes_become_dubai_after_migration() {
+    if crate::common::sqlite_only("historique des migrations SQLite (open_up_to)") {
+        return;
+    }
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let path = dir.path().join("dumbmonit.db");
     let old = dumbmonit_server::db::open_up_to(&path, 200).await.expect("base ancienne");
@@ -602,7 +607,7 @@ async fn stored_matterhorn_scenes_become_dubai_after_migration() {
         ("other", "newyork"),
         ("none", ""),
     ] {
-        sqlx::query("INSERT INTO status_pages (slug, title, scenes) VALUES (?, ?, ?)")
+        db::query("INSERT INTO status_pages (slug, title, scenes) VALUES (?, ?, ?)")
             .bind(slug)
             .bind(slug)
             .bind(scenes)
@@ -614,7 +619,7 @@ async fn stored_matterhorn_scenes_become_dubai_after_migration() {
 
     let pool = dumbmonit_server::db::open(&path).await.expect("migrations appliquées");
     let rows: Vec<(String, String)> =
-        sqlx::query_as("SELECT slug, scenes FROM status_pages ORDER BY slug")
+        db::query_as("SELECT slug, scenes FROM status_pages ORDER BY slug")
             .fetch_all(&pool)
             .await
             .expect("pages relues");

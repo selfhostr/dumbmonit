@@ -26,13 +26,13 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use serde::Serialize;
 use serde_json::Value;
-use sqlx::{Row, Sqlite, SqlitePool, Transaction};
 
 use crate::api::topology_edits::{self, CorrectionKind, RuleKind, RuleSpec, RuleStatus};
 use crate::backup::bundle::*;
 use crate::backup::monitor_templates as templates;
 use crate::collectors::agent;
 use crate::crypto::Cipher;
+use crate::db::{self, Db};
 
 /// Sort d'une ligne du lot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -100,7 +100,7 @@ impl RestoreReport {
 
 /// Restaure un lot. `apply` faux : tout est calculé puis annulé.
 pub async fn restore(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     bundle: &Bundle,
     apply: bool,
@@ -166,6 +166,7 @@ pub async fn restore(
             .await?,
     );
     report.push(crate::backup::annotations::restore(&mut tx, &bundle.annotations, &refs).await?);
+    report.push(crate::backup::telegraf::restore(&mut tx, &bundle.telegraf, &refs).await?);
     report.push(restore_incidents(&mut tx, bundle).await?);
     report.push(restore_agent_tokens(&mut tx, bundle).await?);
     report.push(restore_api_tokens(&mut tx, bundle).await?);
@@ -190,6 +191,8 @@ pub async fn restore(
         tx.commit().await.context("validation de la restauration")?;
         // Les domaines publics des pages ont pu changer.
         crate::status_host::invalidate();
+        // Les équipements restaurés peuvent changer le rattachement Telegraf.
+        crate::telegraf::directory::invalidate();
         // Une sauvegarde ancienne peut ramener des en-têtes de webhook en clair.
         if let Err(error) = crate::db::alerts::lift_legacy_webhook_headers(pool, cipher).await {
             tracing::warn!(?error, "webhook headers of the backup left in settings");
@@ -206,7 +209,7 @@ pub async fn restore(
 /// l'annulation restent à l'appelant, qui doit aussi traiter les notes des
 /// sections comme des refus.
 pub(crate) async fn restore_config(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     cipher: &Cipher,
     bundle: &Bundle,
 ) -> Result<Vec<SectionReport>> {

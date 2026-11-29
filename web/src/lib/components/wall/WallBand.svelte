@@ -92,7 +92,7 @@
 		color: var(--c-ink);
 	}
 	.unit {
-		margin-left: 0.375rem;
+		margin-inline-start: 0.375rem;
 		font-family: var(--font-ui, ui-sans-serif, system-ui, sans-serif);
 		font-size: 0.9375rem;
 		font-weight: 400;

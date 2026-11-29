@@ -41,7 +41,6 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use dumbmonit_proto::{Collector, Measures, MetricKind, ProbeError, Sample, Target, TargetId};
-use sqlx::SqlitePool;
 use tokio::sync::OnceCell;
 
 pub use enrolment::EnrolOrigin;
@@ -59,12 +58,14 @@ pub use store::{
     set_token_ad_domain, set_token_relay, target_of_key, token_machines,
 };
 
+use crate::db::Db;
+
 /// Vérifie un en-tête `Authorization` d'agent et renvoie l'identifiant du jeton.
 ///
 /// Partagé entre l'ingestion et le canal de commandes : les deux routes sont
 /// ouvertes aux machines distantes et se protègent de la même façon.
 pub async fn authenticate_token(
-    pool: &SqlitePool,
+    pool: &Db,
     bearer: Option<&str>,
 ) -> Result<Option<i64>, anyhow::Error> {
     let Some(presented) = token::extract_bearer(bearer) else {
@@ -74,7 +75,7 @@ pub async fn authenticate_token(
 }
 
 /// Note l'usage d'un jeton (canal de commandes).
-pub async fn touch_token(pool: &SqlitePool, id: i64) -> Result<(), anyhow::Error> {
+pub async fn touch_token(pool: &Db, id: i64) -> Result<(), anyhow::Error> {
     store::touch_token(pool, id).await
 }
 
@@ -94,7 +95,7 @@ const MIN_GRACE: Duration = Duration::from_secs(90);
 const MISSED_INTERVALS: u32 = 3;
 
 pub struct AgentCollector {
-    pool: SqlitePool,
+    pool: Db,
     /// Démarrage du serveur (ms) : la grâce après un redémarrage part de là.
     started_ms: i64,
     /// Dernière activité du planificateur avant ce démarrage : à peu près l'heure
@@ -106,11 +107,11 @@ pub struct AgentCollector {
 }
 
 impl AgentCollector {
-    pub fn new(pool: SqlitePool) -> Self {
+    pub fn new(pool: Db) -> Self {
         Self::started_at(pool, chrono::Utc::now().timestamp_millis())
     }
 
-    fn started_at(pool: SqlitePool, started_ms: i64) -> Self {
+    fn started_at(pool: Db, started_ms: i64) -> Self {
         Self { pool, started_ms, stopped_ms: OnceCell::new(), silent: Mutex::new(HashMap::new()) }
     }
 
@@ -298,7 +299,7 @@ mod tests {
         }
     }
 
-    async fn pool_with_agent(last_seen_ms: Option<i64>) -> (SqlitePool, tempfile::TempDir) {
+    async fn pool_with_agent(last_seen_ms: Option<i64>) -> (Db, tempfile::TempDir) {
         let dir = tempfile::tempdir().expect("répertoire temporaire");
         let pool = crate::db::open(&dir.path().join("test.db")).await.expect("base");
         let cipher = crate::db::init_cipher(&pool, "secret-de-test-suffisamment-long")
@@ -369,7 +370,7 @@ mod tests {
         // parlé juste avant l'arrêt.
         let (pool, _dir) = pool_with_agent(Some(now - 125_000)).await;
         let stopped = chrono::DateTime::from_timestamp_millis(now - 120_000).unwrap();
-        sqlx::query("UPDATE targets SET last_probe_at = ?")
+        crate::db::query("UPDATE targets SET last_probe_at = ?")
             .bind(stopped.format("%Y-%m-%dT%H:%M:%SZ").to_string())
             .execute(&pool)
             .await
@@ -416,7 +417,7 @@ mod tests {
     async fn a_silent_relay_says_so_for_its_whole_site() {
         let now = chrono::Utc::now().timestamp_millis();
         let (pool, _dir) = pool_with_agent(Some(now - 600_000)).await;
-        sqlx::query("UPDATE agent_hosts SET relay = 1").execute(&pool).await.expect("relais");
+        crate::db::query("UPDATE agent_hosts SET relay = 1").execute(&pool).await.expect("relais");
 
         let error = AgentCollector::new(pool).probe(&target(30)).await.unwrap_err();
         assert!(error.means_down(), "erreur inattendue : {error}");

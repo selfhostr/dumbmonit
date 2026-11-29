@@ -73,7 +73,7 @@
 	<div class="graticule pb-3">
 		<button
 			type="button"
-			class="inline-flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 text-left text-sm font-semibold text-ink-2 hover:text-ink sm:min-h-0"
+			class="inline-flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 text-start text-sm font-semibold text-ink-2 hover:text-ink sm:min-h-0"
 			aria-expanded={open}
 			aria-controls="target-rules"
 			onclick={() => (open = !open)}

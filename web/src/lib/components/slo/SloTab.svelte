@@ -176,7 +176,7 @@
 						{:else}
 							<button
 								type="button"
-								class="grid min-h-16 w-full gap-x-6 gap-y-2 px-4 py-3 text-left hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-signal sm:grid-cols-[minmax(0,1.4fr)_6.5rem_minmax(0,1fr)_minmax(0,auto)] sm:items-center sm:px-5"
+								class="grid min-h-16 w-full gap-x-6 gap-y-2 px-4 py-3 text-start hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-signal sm:grid-cols-[minmax(0,1.4fr)_6.5rem_minmax(0,1fr)_minmax(0,auto)] sm:items-center sm:px-5"
 								aria-expanded={open === slo.id}
 								aria-controls={`slo-${slo.id}-detail`}
 								onclick={() => toggle(slo)}

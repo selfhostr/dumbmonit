@@ -46,11 +46,11 @@ use ipnet::IpNet;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sha2::{Digest, Sha256};
-use sqlx::{Row, SqlitePool};
 use subtle::ConstantTimeEq;
 
 use crate::auth::AuthState;
 use crate::auth::client_ip;
+use crate::db::{self, Db};
 use crate::state::AppState;
 
 /// Préfixe de tous les jetons d'API : « DumbMonit token ». Il rend un jeton
@@ -301,10 +301,10 @@ macro_rules! select_record {
 }
 
 /// Crée un jeton et renvoie sa forme en clair — la seule et unique fois.
-pub async fn create(pool: &SqlitePool, new: &NewToken) -> Result<(TokenRecord, String)> {
+pub async fn create(pool: &Db, new: &NewToken) -> Result<(TokenRecord, String)> {
     let clear = generate();
     let networks = encode_networks(&new.allowed_networks)?;
-    let id: i64 = sqlx::query_scalar(
+    let id: i64 = db::query_scalar(
         "INSERT INTO api_tokens
              (name, prefix, token_hash, scope, user_id, expires_at, allowed_networks)
          VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -324,8 +324,8 @@ pub async fn create(pool: &SqlitePool, new: &NewToken) -> Result<(TokenRecord, S
     Ok((record, clear))
 }
 
-pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<TokenRecord>> {
-    let row = sqlx::query(select_record!("WHERE t.id = ?"))
+pub async fn get(pool: &Db, id: i64) -> Result<Option<TokenRecord>> {
+    let row = db::query(select_record!("WHERE t.id = ?"))
         .bind(id)
         .fetch_optional(pool)
         .await
@@ -333,8 +333,8 @@ pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<TokenRecord>> {
     row.as_ref().map(row_to_record).transpose()
 }
 
-pub async fn list(pool: &SqlitePool) -> Result<Vec<TokenRecord>> {
-    let rows = sqlx::query(select_record!("ORDER BY t.id DESC"))
+pub async fn list(pool: &Db) -> Result<Vec<TokenRecord>> {
+    let rows = db::query(select_record!("ORDER BY t.id DESC"))
         .fetch_all(pool)
         .await
         .context("listing API tokens")?;
@@ -361,17 +361,13 @@ fn encode_networks(networks: &[IpNet]) -> Result<Option<String>> {
 
 /// Applique des changements à un jeton non révoqué et le relit ; `None` s'il
 /// n'existe pas ou a été révoqué.
-pub async fn update(
-    pool: &SqlitePool,
-    id: i64,
-    changes: &TokenChanges,
-) -> Result<Option<TokenRecord>> {
+pub async fn update(pool: &Db, id: i64, changes: &TokenChanges) -> Result<Option<TokenRecord>> {
     let networks = changes.allowed_networks.as_deref().map(encode_networks).transpose()?;
-    let result = sqlx::query(
+    let result = db::query(
         "UPDATE api_tokens SET
              name = COALESCE(?, name),
-             allowed_networks = CASE WHEN ? THEN ? ELSE allowed_networks END,
-             expires_at = CASE WHEN ? THEN ? ELSE expires_at END
+             allowed_networks = CASE WHEN ? = 1 THEN ? ELSE allowed_networks END,
+             expires_at = CASE WHEN ? = 1 THEN ? ELSE expires_at END
          WHERE id = ? AND revoked_at IS NULL",
     )
     .bind(changes.name.as_deref())
@@ -391,8 +387,8 @@ pub async fn update(
 
 /// Nombre de jetons encore valides qui expirent d'ici `days` jours : de quoi
 /// prévenir avant qu'un script ne se retrouve refusé (`selfmon`).
-pub async fn expiring_within(pool: &SqlitePool, days: i64) -> Result<usize> {
-    let rows: Vec<String> = sqlx::query_scalar(
+pub async fn expiring_within(pool: &Db, days: i64) -> Result<usize> {
+    let rows: Vec<String> = db::query_scalar(
         "SELECT expires_at FROM api_tokens WHERE revoked_at IS NULL AND expires_at IS NOT NULL",
     )
     .fetch_all(pool)
@@ -414,11 +410,12 @@ fn count_expiring(
 }
 
 /// Révoque un jeton. Seule la première révocation renvoie « vrai ».
-pub async fn revoke(pool: &SqlitePool, id: i64) -> Result<bool> {
-    let result = sqlx::query(
-        "UPDATE api_tokens SET revoked_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+pub async fn revoke(pool: &Db, id: i64) -> Result<bool> {
+    let result = db::query(
+        "UPDATE api_tokens SET revoked_at = ?
          WHERE id = ? AND revoked_at IS NULL",
     )
+    .bind(crate::db::now_iso_z())
     .bind(id)
     .execute(pool)
     .await
@@ -456,8 +453,8 @@ pub enum Outcome {
 /// reconstituer. Un jeton révoqué est refusé au même titre qu'un jeton inconnu.
 /// Les autres refus (expiré, propriétaire désactivé, réseau) ne sont dits qu'à
 /// qui détient déjà le jeton : ils n'apprennent rien à celui qui le devine.
-pub async fn authenticate(pool: &SqlitePool, clear: &str, ip: Option<IpAddr>) -> Result<Outcome> {
-    let rows = sqlx::query(
+pub async fn authenticate(pool: &Db, clear: &str, ip: Option<IpAddr>) -> Result<Outcome> {
+    let rows = db::query(
         "SELECT t.id, t.name, t.scope, t.token_hash, t.last_used_at, t.last_used_ip,
                 t.expires_at, t.allowed_networks, t.user_id,
                 u.username AS owner_name, u.role AS owner_role, u.disabled AS owner_disabled
@@ -484,7 +481,9 @@ pub async fn authenticate(pool: &SqlitePool, clear: &str, ip: Option<IpAddr>) ->
         let user_id: Option<i64> = row.try_get("user_id")?;
         let owner: Option<String> = row.try_get("owner_name")?;
         let owner_role: Option<String> = row.try_get("owner_role")?;
-        let owner_disabled: Option<bool> = row.try_get("owner_disabled")?;
+        // Entier 0/1 en base : lu en entier, pareil sur les deux moteurs.
+        let owner_disabled: Option<bool> =
+            row.try_get::<Option<i64>, _>("owner_disabled")?.map(|disabled| disabled != 0);
         if user_id.is_some() && owner.is_none() {
             return Ok(Outcome::Unknown);
         }
@@ -534,7 +533,7 @@ pub async fn authenticate(pool: &SqlitePool, clear: &str, ip: Option<IpAddr>) ->
 /// Un échec ici n'est pas une raison de refuser l'appel : c'est un indice
 /// d'affichage, pas une donnée de sécurité.
 async fn touch_if_stale(
-    pool: &SqlitePool,
+    pool: &Db,
     id: i64,
     last_used_at: Option<&str>,
     last_used_ip: Option<&str>,
@@ -547,11 +546,12 @@ async fn touch_if_stale(
     if fresh && (ip.is_none() || ip.as_deref() == last_used_ip) {
         return;
     }
-    let result = sqlx::query(
-        "UPDATE api_tokens SET last_used_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
+    let result = db::query(
+        "UPDATE api_tokens SET last_used_at = ?,
                                last_used_ip = COALESCE(?, last_used_ip)
          WHERE id = ?",
     )
+    .bind(crate::db::now_iso_z())
     .bind(ip)
     .bind(id)
     .execute(pool)
@@ -561,7 +561,7 @@ async fn touch_if_stale(
     }
 }
 
-fn row_to_record(row: &sqlx::sqlite::SqliteRow) -> Result<TokenRecord> {
+fn row_to_record(row: &db::Row) -> Result<TokenRecord> {
     let scope: String = row.try_get("scope")?;
     let expires_at: Option<String> = row.try_get("expires_at")?;
     let expired =
@@ -798,7 +798,7 @@ fn guard(
 
 /// Vérifie l'en-tête, la validité, le réseau, la portée et le plafond d'appels.
 pub async fn check(
-    pool: &SqlitePool,
+    pool: &Db,
     headers: &HeaderMap,
     ip: Option<IpAddr>,
     scope: Scope,

@@ -23,7 +23,6 @@ use dumbmonit_server::state::{AppState, Inner};
 use dumbmonit_server::{api, collectors, db, tsdb};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
-use sqlx::SqlitePool;
 use tower::ServiceExt;
 
 const UNREACHABLE_VICTORIA: &str = "http://127.0.0.1:1";
@@ -32,7 +31,7 @@ const PASSWORD: &str = "mot-de-passe-du-homelab";
 
 struct TestApp {
     router: Router,
-    pool: SqlitePool,
+    pool: crate::common::TestDb,
     key: ActionKey,
     admin: String,
     _dir: tempfile::TempDir,
@@ -45,7 +44,7 @@ async fn setup() -> TestApp {
     config.setup_code = Some("test-setup-code".into());
     config.victoria_url = Some(UNREACHABLE_VICTORIA.to_string());
 
-    let pool = db::open(&config.database_path()).await.expect("database opened");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let cipher = db::init_cipher(&pool, SECRET).await.expect("cipher initialised");
     let key = ActionKey::from_cipher(&cipher);
     db::alerts::seed_builtin_rules(&pool).await.expect("built-in rules seeded");
@@ -465,7 +464,7 @@ async fn a_link_never_acknowledges_a_later_episode_of_the_same_alert() {
     // Résolue puis redéclenchée : même empreinte, autre épisode.
     let later =
         (Utc::now() + TimeDelta::minutes(10)).to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
-    sqlx::query("UPDATE alert_state SET firing_since = ? WHERE fingerprint = 'cpu_high@1'")
+    db::query("UPDATE alert_state SET firing_since = ? WHERE fingerprint = 'cpu_high@1'")
         .bind(later)
         .execute(&app.pool)
         .await

@@ -115,12 +115,12 @@
 {#if auth.user}
 	<!-- Hover only adds to the button: click, tap and keys open the menu too. -->
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<div class={placement === 'rail' ? (wide ? 'relative w-full' : 'relative') : 'relative ml-1'} bind:this={root} {onpointerenter} {onpointerleave}>
+	<div class={placement === 'rail' ? (wide ? 'relative w-full' : 'relative') : 'relative ms-1'} bind:this={root} {onpointerenter} {onpointerleave}>
 		<button
 			bind:this={button}
 			type="button"
 			class={wide
-				? 'flex h-10 w-full min-w-0 items-center gap-2.5 rounded-[10px] px-1 text-left transition-colors hover:bg-surface-2'
+				? 'flex h-10 w-full min-w-0 items-center gap-2.5 rounded-[10px] px-1 text-start transition-colors hover:bg-surface-2'
 				: 'inline-flex size-10 items-center justify-center rounded-full transition-colors hover:bg-surface-2'}
 			aria-haspopup="menu"
 			aria-expanded={open}
@@ -144,7 +144,7 @@
 				role="menu"
 				tabindex="-1"
 				aria-label={m.misc_user_menu_label({ name })}
-				class={`absolute z-40 w-64 rounded-[var(--radius-card)] border border-line bg-surface p-1.5 shadow-float ${placement === 'rail' ? 'bottom-0 left-full ml-2' : 'top-full right-0 mt-1'}`}
+				class={`absolute z-40 w-64 rounded-[var(--radius-card)] border border-line bg-surface p-1.5 shadow-float ${placement === 'rail' ? 'bottom-0 inset-s-full ms-2' : 'top-full inset-e-0 mt-1'}`}
 				onkeydown={onmenukeydown}
 			>
 				<div class="border-b border-line px-3 pt-2 pb-2.5">
@@ -166,7 +166,7 @@
 					<button
 						type="button"
 						role="menuitem"
-						class="flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-semibold text-ink-2 outline-none hover:bg-surface-2 hover:text-ink focus-visible:bg-surface-2 focus-visible:text-ink"
+						class="flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-start text-sm font-semibold text-ink-2 outline-none hover:bg-surface-2 hover:text-ink focus-visible:bg-surface-2 focus-visible:text-ink"
 						onclick={() => {
 							hide();
 							void auth.logout();

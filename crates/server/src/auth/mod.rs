@@ -53,7 +53,7 @@ pub mod webauthn;
 ///
 /// Voir [`users::reset_all`] ; exposé ici pour que le démarrage n'ait pas à
 /// connaître le découpage interne du module.
-pub async fn reset_password(pool: &sqlx::SqlitePool) -> anyhow::Result<()> {
+pub async fn reset_password(pool: &Db) -> anyhow::Result<()> {
     users::reset_all(pool).await
 }
 
@@ -64,10 +64,10 @@ use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde_json::json;
-use sqlx::SqlitePool;
 use tokio::sync::Mutex;
 
 use crate::auth::rate_limit::Buckets;
+use crate::db::Db;
 
 /// État d'authentification partagé par les gestionnaires et par le middleware.
 ///
@@ -200,7 +200,7 @@ impl AuthState {
 
     /// Indique si au moins un compte existe, en interrogeant la base au plus une
     /// fois par processus tant que la réponse est négative.
-    pub async fn is_configured(&self, pool: &SqlitePool) -> Result<bool, AuthError> {
+    pub async fn is_configured(&self, pool: &Db) -> Result<bool, AuthError> {
         match self.0.configured.load(Ordering::Relaxed) {
             configured::PRESENT => Ok(true),
             configured::ABSENT => Ok(false),
@@ -223,7 +223,7 @@ impl AuthState {
     /// Le serveur n'a pas de point d'entrée à qui confier ce ménage sans modifier
     /// `main.rs` ; le faire à la première requête revient au même et coûte une
     /// suppression indexée.
-    pub async fn purge_once(&self, pool: &SqlitePool) {
+    pub async fn purge_once(&self, pool: &Db) {
         if self.0.purged.swap(true, Ordering::Relaxed) {
             return;
         }

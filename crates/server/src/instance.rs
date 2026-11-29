@@ -13,9 +13,9 @@
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
-use sqlx::SqlitePool;
 
 use crate::auth::settings;
+use crate::db::Db;
 
 /// Clé du réglage dans la table `settings`.
 pub const KEY: &str = "instance";
@@ -24,8 +24,10 @@ pub const KEY: &str = "instance";
 pub const MAX_NAME_LEN: usize = 80;
 
 /// Langues de l'interface, telles que Paraglide les nomme.
-pub const LANGUAGES: [&str; 14] =
-    ["en", "fr", "de", "es", "it", "pt", "pt-BR", "ru", "zh-Hans", "ja", "ko", "nl", "pl", "tr"];
+pub const LANGUAGES: [&str; 16] = [
+    "en", "fr", "de", "es", "it", "pt", "pt-BR", "ru", "zh-Hans", "zh-Hant", "ja", "ko", "nl",
+    "pl", "tr", "ar",
+];
 
 /// Ce qui est écrit en base, et ce qui voyage dans la sauvegarde.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -68,7 +70,7 @@ pub fn is_valid_accent(value: &str) -> bool {
 
 /// Lit les réglages. Un réglage absent ou illisible rend les valeurs par
 /// défaut : l'interface doit toujours pouvoir se charger.
-pub async fn load(pool: &SqlitePool) -> InstanceSettings {
+pub async fn load(pool: &Db) -> InstanceSettings {
     match settings::get::<InstanceSettings>(pool, KEY).await {
         Ok(Some(stored)) => stored,
         Ok(None) => InstanceSettings::default(),
@@ -81,11 +83,11 @@ pub async fn load(pool: &SqlitePool) -> InstanceSettings {
 
 /// Lit les réglages tels qu'ils sont en base, `None` s'ils n'ont jamais été
 /// écrits. Sert à la sauvegarde, qui n'invente pas de section vide.
-pub async fn stored(pool: &SqlitePool) -> Result<Option<InstanceSettings>> {
+pub async fn stored(pool: &Db) -> Result<Option<InstanceSettings>> {
     settings::get::<InstanceSettings>(pool, KEY).await
 }
 
-pub async fn save(pool: &SqlitePool, value: &InstanceSettings) -> Result<()> {
+pub async fn save(pool: &Db, value: &InstanceSettings) -> Result<()> {
     settings::set(pool, KEY, value).await
 }
 

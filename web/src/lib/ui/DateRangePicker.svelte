@@ -177,7 +177,7 @@
 		bind:this={trigger}
 		{id}
 		type="button"
-		class="input flex items-center gap-2 text-left tnum"
+		class="input flex items-center gap-2 text-start tnum"
 		aria-haspopup="dialog"
 		aria-expanded={open}
 		aria-controls={open ? panelId : undefined}

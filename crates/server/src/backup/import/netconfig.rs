@@ -2,10 +2,12 @@
 
 use super::*;
 
+use crate::db;
+
 /// Clés d'hôte mémorisées : identique, laissée ; différente, remplacée par
 /// celle du lot (c'est elle que l'opérateur a validée).
 pub(super) async fn restore_netconfig_host_keys(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     bundle: &Bundle,
     refs: &HashMap<String, i64>,
 ) -> Result<SectionReport> {
@@ -20,7 +22,7 @@ pub(super) async fn restore_netconfig_host_keys(
             continue;
         };
         let existing: Option<Option<String>> =
-            sqlx::query_scalar("SELECT host_key FROM netconfig_state WHERE target_id = ?")
+            db::query_scalar("SELECT host_key FROM netconfig_state WHERE target_id = ?")
                 .bind(target_id)
                 .fetch_optional(&mut **tx)
                 .await
@@ -29,22 +31,24 @@ pub(super) async fn restore_netconfig_host_keys(
             report.skipped += 1;
             continue;
         }
-        let outcome = sqlx::query(
+        tx.savepoint().await?;
+        let outcome = db::query(
             "INSERT INTO netconfig_state (target_id, host_key, host_key_pinned_at)
-             VALUES (?, ?, datetime('now'))
+             VALUES (?, ?, ?)
              ON CONFLICT (target_id) DO UPDATE
              SET host_key = excluded.host_key, host_key_pinned_at = excluded.host_key_pinned_at,
                  host_key_seen = NULL, host_key_seen_at = NULL",
         )
         .bind(target_id)
         .bind(&entry.host_key)
+        .bind(crate::db::now())
         .execute(&mut **tx)
         .await
         .map(|_| match existing {
             Some(_) => RestoreOutcome::Updated,
             None => RestoreOutcome::Created,
         });
-        match outcome {
+        match tx.settle(outcome).await? {
             Ok(outcome) => report.count(outcome),
             Err(error) => {
                 report.refused(&format!("SSH host key of {}", entry.target), &error.into())
@@ -60,7 +64,7 @@ pub(super) async fn restore_netconfig_host_keys(
 /// initialisé dès qu'il reçoit des appareils : le prochain balayage ne doit pas
 /// refaire tout le réseau « nouveau ».
 pub(super) async fn restore_netscan_schedules(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     bundle: &Bundle,
     refs: &HashMap<String, i64>,
 ) -> Result<SectionReport> {
@@ -87,9 +91,9 @@ pub(super) async fn restore_netscan_schedules(
             None => None,
         };
 
-        let existing: Option<i64> = sqlx::query_scalar(
+        let existing: Option<i64> = db::query_scalar(
             "SELECT id FROM netscan_schedules
-             WHERE cidr = ?1 AND IFNULL(agent_id, 0) = IFNULL(?2, 0)",
+             WHERE cidr = ?1 AND COALESCE(agent_id, 0) = COALESCE(?2, 0)",
         )
         .bind(&cidr)
         .bind(agent_id)
@@ -100,7 +104,7 @@ pub(super) async fn restore_netscan_schedules(
             Some(id) => (id, false),
             None => {
                 let depth = if entry.depth == "extended" { "extended" } else { "standard" };
-                let id: i64 = sqlx::query_scalar(
+                let id: i64 = db::query_scalar(
                     "INSERT INTO netscan_schedules
                          (name, cidr, agent_id, interval_secs, depth, enabled)
                      VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
@@ -119,7 +123,7 @@ pub(super) async fn restore_netscan_schedules(
         };
 
         for device in &entry.devices {
-            let row: Option<(i64, i64, i64)> = sqlx::query_as(
+            let row: Option<(i64, i64, i64)> = db::query_as(
                 "SELECT id, known, ignored FROM netscan_devices
                  WHERE schedule_id = ? AND ident = ?",
             )
@@ -131,7 +135,7 @@ pub(super) async fn restore_netscan_schedules(
             match row {
                 Some((_, 1, ignored)) if (ignored != 0) == device.ignored => {}
                 Some((id, _, _)) => {
-                    sqlx::query(
+                    db::query(
                         "UPDATE netscan_devices SET known = 1, ignored = ?, mac_change_from = NULL
                          WHERE id = ?",
                     )
@@ -140,7 +144,7 @@ pub(super) async fn restore_netscan_schedules(
                     .execute(&mut **tx)
                     .await
                     .context("mise à jour de l'appareil")?;
-                    sqlx::query("UPDATE netscan_ports SET known = 1 WHERE device_id = ?")
+                    db::query("UPDATE netscan_ports SET known = 1 WHERE device_id = ?")
                         .bind(id)
                         .execute(&mut **tx)
                         .await
@@ -148,7 +152,7 @@ pub(super) async fn restore_netscan_schedules(
                     changed = true;
                 }
                 None => {
-                    sqlx::query(
+                    db::query(
                         "INSERT INTO netscan_devices
                              (schedule_id, ident, mac, ip, hostname, vendor, known, ignored,
                               first_seen, last_seen)
@@ -171,7 +175,7 @@ pub(super) async fn restore_netscan_schedules(
             }
         }
         if !entry.devices.is_empty() {
-            sqlx::query("UPDATE netscan_schedules SET initialized = 1 WHERE id = ?")
+            db::query("UPDATE netscan_schedules SET initialized = 1 WHERE id = ?")
                 .bind(schedule_id)
                 .execute(&mut **tx)
                 .await
@@ -190,7 +194,7 @@ pub(super) async fn restore_netscan_schedules(
 /// instance, empreinte de comparaison recalculée. Une version déjà présente
 /// (même équipement, même date de relevé) est laissée.
 pub(super) async fn restore_netconfig_versions(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     cipher: &Cipher,
     bundle: &Bundle,
     refs: &HashMap<String, i64>,
@@ -201,7 +205,7 @@ pub(super) async fn restore_netconfig_versions(
             report.skipped += 1;
             continue;
         };
-        let present: Option<i64> = sqlx::query_scalar(
+        let present: Option<i64> = db::query_scalar(
             "SELECT id FROM netconfig_versions WHERE target_id = ? AND fetched_at = ?",
         )
         .bind(target_id)
@@ -216,7 +220,8 @@ pub(super) async fn restore_netconfig_versions(
         }
         let sealed = crate::netconfig::seal(cipher, &entry.content)?;
         let digest = crate::netconfig::digest_of(cipher, &entry.profile, &entry.content);
-        let outcome = sqlx::query(
+        tx.savepoint().await?;
+        let outcome = db::query(
             "INSERT INTO netconfig_versions
                  (target_id, fetched_at, last_seen_at, profile, digest, size_bytes, lines,
                   added, removed, content_enc)
@@ -235,7 +240,7 @@ pub(super) async fn restore_netconfig_versions(
         .execute(&mut **tx)
         .await
         .map(|_| RestoreOutcome::Created);
-        match outcome {
+        match tx.settle(outcome).await? {
             Ok(outcome) => report.count(outcome),
             Err(error) => report.refused(
                 &format!("Configuration version of {} ({})", entry.target, entry.fetched_at),

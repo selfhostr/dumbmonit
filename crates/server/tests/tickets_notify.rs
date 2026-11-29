@@ -6,6 +6,9 @@
 // l'attend pendant un `await`.
 #![allow(clippy::await_holding_lock)]
 
+#[path = "it/common/mod.rs"]
+mod common;
+
 use std::sync::{Arc, Mutex};
 
 use axum::Router;
@@ -21,7 +24,6 @@ use dumbmonit_server::db;
 use dumbmonit_server::notify::tickets;
 use dumbmonit_server::notify::{self, ChannelConfig, NotifyError};
 use serde_json::{Value, json};
-use sqlx::SqlitePool;
 use tokio::net::TcpListener;
 
 #[derive(Debug, Clone)]
@@ -75,14 +77,14 @@ async fn mock(respond: Responder) -> (String, Log) {
 }
 
 struct Fixture {
-    pool: SqlitePool,
+    pool: common::TestDb,
     _dir: tempfile::TempDir,
 }
 
 async fn fixture(kind: &str) -> Fixture {
     let dir = tempfile::tempdir().unwrap();
-    let pool = db::open(&dir.path().join("dumbmonit.db")).await.unwrap();
-    sqlx::query("INSERT INTO notification_channels (id, name, kind) VALUES (1, 'tickets', ?)")
+    let pool = common::open_db(&dir.path().join("dumbmonit.db")).await;
+    db::query("INSERT INTO notification_channels (id, name, kind) VALUES (1, 'tickets', ?)")
         .bind(kind)
         .execute(&pool)
         .await
@@ -661,7 +663,7 @@ async fn l_acquittement_est_ajoute_aux_tickets_ouverts() {
     // Le chiffrement du canal passe par la vraie base : on l'y enregistre.
     let cipher = db::init_cipher(&fixture.pool, "a-test-secret-that-is-long-enough").await.unwrap();
     let encrypted = cipher.encrypt(config.secrets.to_string().as_bytes()).unwrap();
-    sqlx::query("UPDATE notification_channels SET settings = ?, secret_enc = ? WHERE id = 1")
+    db::query("UPDATE notification_channels SET settings = ?, secret_enc = ? WHERE id = 1")
         .bind(config.settings.to_string())
         .bind(encrypted)
         .execute(&fixture.pool)

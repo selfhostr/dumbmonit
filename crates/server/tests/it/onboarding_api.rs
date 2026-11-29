@@ -176,7 +176,7 @@ async fn le_premier_lancement_est_chronometre_sur_l_instance() {
 
     // Un envoi réussi, consigné directement : le test n'a pas de réseau.
     let config = common::base_config(app._dir.path());
-    let pool = dumbmonit_server::db::open(&config.database_path()).await.expect("base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let report = dumbmonit_server::notify::DeliveryReport {
         channel_id: channel,
         channel_name: "Ops".into(),

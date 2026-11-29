@@ -75,7 +75,7 @@ async fn list(
     State(state): State<AppState>,
     Path(id): Path<i64>,
 ) -> ApiResult<Json<Vec<ForecastView>>> {
-    let exists = sqlx::query("SELECT 1 FROM targets WHERE id = ?")
+    let exists = db::query("SELECT 1 FROM targets WHERE id = ?")
         .bind(id)
         .fetch_optional(&state.pool)
         .await

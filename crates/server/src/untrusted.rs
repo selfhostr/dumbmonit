@@ -41,6 +41,9 @@ impl std::error::Error for Rejected {}
 /// Décode des octets non fiables vers `T`, après contrôle de taille et de profondeur.
 pub fn from_slice<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Rejected> {
     check_bytes(bytes)?;
+    // Désérialisation de données uniquement, vers un type `T` fixé par
+    // l'appelant : aucun type n'est choisi par le document, rien n'est exécuté.
+    // Taille et profondeur viennent d'être bornées ci-dessus.
     serde_json::from_slice(bytes).map_err(Rejected::Invalid)
 }
 
@@ -48,6 +51,8 @@ pub fn from_slice<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Rejected> {
 /// contrôle de profondeur. Sa taille est déjà bornée par le corps qui la portait.
 pub fn from_value<T: DeserializeOwned>(value: Value) -> Result<T, Rejected> {
     check_value(&value)?;
+    // Même garantie que `from_slice` : type cible fixé par l'appelant,
+    // profondeur bornée juste avant.
     serde_json::from_value(value).map_err(Rejected::Invalid)
 }
 

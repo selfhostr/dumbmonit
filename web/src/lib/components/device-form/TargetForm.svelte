@@ -41,6 +41,9 @@
 	import OptionsFields from './OptionsFields.svelte';
 	import { firstRowError, parseRows, rowErrors, seedChecklists } from './option-values';
 	import { parseSteps, stepIssues } from './scenario-steps';
+	import * as browserSteps from './browser-steps';
+	import type { BrowserContext, BrowserStep } from './browser-steps';
+	import { browserScreenshotUrl, runBrowser, testBrowser } from '#lib/api/index.js';
 	import TagsEditor from './TagsEditor.svelte';
 	import ChannelsField from './ChannelsField.svelte';
 	import { sameChannels, templateSeed } from './template-seed';
@@ -339,6 +342,14 @@
 			if (option.input === 'steps' && stepIssues(parseSteps(tags[option.key])).size > 0) {
 				errors[option.key] = m.deviceform_steps_invalid();
 			}
+			// A browser scenario: each problem is said under its step; one step at least, thirty at most.
+			if (option.input === 'browser_steps') {
+				const parsed = browserSteps.parseSteps(tags[option.key]);
+				if (parsed.length > 0 && !browserSteps.stepsValid(parsed)) {
+					errors[option.key] = browserSteps.tooManySteps(parsed) ? m.browser_steps_too_many({ max: String(browserSteps.MAX_STEPS) }) : m.browser_steps_invalid();
+					continue;
+				}
+			}
 			if (!option.required) continue;
 			if ((tags[option.key] ?? '').trim() || option.default.trim()) continue;
 			errors[option.key] = m.deviceform_form_option_required({ label: option.label });
@@ -434,6 +445,48 @@
 		if (sendCredential) payload.credential = toCredential(credential, draft, editing ? policy.kept : []);
 		return payload;
 	}
+
+	// --- Browser scenario: play the steps as typed -------------------------------
+	/** Nothing the saved monitor was made of has changed: the saved scenario can be played as it is. */
+	const browserUnchanged = $derived.by(() => {
+		if (!target) return false;
+		const clean = (values: Record<string, string>) =>
+			JSON.stringify(Object.entries(values).filter(([, v]) => v.trim()).sort(([a], [b]) => a.localeCompare(b)));
+		return address.trim() === target.address.trim() && clean(tags) === clean(target.tags) && !credentialChanged;
+	});
+
+	async function playBrowser(steps: BrowserStep[]) {
+		const run =
+			target && browserUnchanged
+				? await runBrowser(target.id)
+				: await testBrowser({
+						address: address.trim(),
+						steps: browserSteps.stepsPayload(steps),
+						...(sendCredential ? { credential: toCredential(credential, draft, editing ? policy.kept : []) } : {}),
+						options: browserSteps.testOptions(tags),
+						target_id: target?.id ?? null
+					});
+		const image = run.screenshot
+			? `data:${run.screenshot.mime};base64,${run.screenshot.base64}`
+			: run.has_screenshot && target && browserUnchanged
+				? browserScreenshotUrl(target.id, run.ran_at)
+				: null;
+		return { run, image };
+	}
+
+	const browserContext = $derived<BrowserContext | undefined>(
+		collector.kind === 'browser'
+			? {
+					credentialKind: credential.kind,
+					run: playBrowser,
+					blocked: !address.trim()
+						? m.deviceform_test_need_address()
+						: sendCredential && Object.keys(credentialErrors).length > 0
+							? m.deviceform_test_need_credential()
+							: null
+				}
+			: undefined
+	);
 
 	// Monitored alerts (edit only): switches moved, saved after the device.
 	let ruleChoices = $state<Record<number, boolean>>({});
@@ -612,7 +665,7 @@
 	{/if}
 
 	{#if primaryOptions.length > 0}
-		<OptionsFields options={primaryOptions} values={optionValues} errors={shownOptionErrors} onchange={setOptions} />
+		<OptionsFields options={primaryOptions} values={optionValues} errors={shownOptionErrors} onchange={setOptions} browser={browserContext} />
 	{/if}
 
 	<div class="graticule pb-3">
@@ -640,7 +693,7 @@
 							{#if group.label}
 								<p class="text-[0.8125rem] font-semibold text-ink-2">{group.label}</p>
 							{/if}
-							<OptionsFields options={group.options} values={optionValues} errors={shownOptionErrors} onchange={setOptions} />
+							<OptionsFields options={group.options} values={optionValues} errors={shownOptionErrors} onchange={setOptions} browser={browserContext} />
 						</div>
 					{/each}
 				</div>

@@ -26,10 +26,10 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Deserializer, Serialize};
-use sqlx::{Row, SqlitePool};
 
 use crate::auth::teams::{ALL_FOLDERS, Access, Grant, Level, Member, Scope, group_matches};
 use crate::auth::users::{Role, User};
+use crate::db::{self, Db};
 
 /// Le client qui reçoit tout l'existant à la migration.
 pub const DEFAULT_CLIENT: i64 = 1;
@@ -58,16 +58,16 @@ pub struct MspSettings {
     pub enabled: bool,
 }
 
-pub async fn settings(pool: &SqlitePool) -> Result<MspSettings> {
+pub async fn settings(pool: &Db) -> Result<MspSettings> {
     Ok(crate::auth::settings::get(pool, SETTINGS_KEY).await?.unwrap_or_default())
 }
 
-pub async fn save_settings(pool: &SqlitePool, value: &MspSettings) -> Result<()> {
+pub async fn save_settings(pool: &Db, value: &MspSettings) -> Result<()> {
     crate::auth::settings::set(pool, SETTINGS_KEY, value).await
 }
 
 /// Vrai si le mode MSP est activé.
-pub async fn enabled(pool: &SqlitePool) -> Result<bool> {
+pub async fn enabled(pool: &Db) -> Result<bool> {
     Ok(settings(pool).await?.enabled)
 }
 
@@ -76,8 +76,8 @@ pub async fn enabled(pool: &SqlitePool) -> Result<bool> {
 // ---------------------------------------------------------------------------
 
 /// Les clients dont le compte est membre.
-pub async fn memberships(pool: &SqlitePool, user_id: i64) -> Result<Vec<i64>> {
-    sqlx::query_scalar("SELECT client_id FROM client_members WHERE user_id = ? ORDER BY client_id")
+pub async fn memberships(pool: &Db, user_id: i64) -> Result<Vec<i64>> {
+    db::query_scalar("SELECT client_id FROM client_members WHERE user_id = ? ORDER BY client_id")
         .bind(user_id)
         .fetch_all(pool)
         .await
@@ -91,7 +91,7 @@ pub async fn memberships(pool: &SqlitePool, user_id: i64) -> Result<Vec<i64>> {
 /// ses clients au niveau « traiter les alertes » borné par son rôle (ce qu'un
 /// compte sans équipe pouvait faire avant) ; avec des équipes, leurs dossiers,
 /// dans ses clients seulement.
-pub async fn restrict(pool: &SqlitePool, user: &User, teams: Access) -> Result<Access> {
+pub async fn restrict(pool: &Db, user: &User, teams: Access) -> Result<Access> {
     if user.role.is_admin() || !enabled(pool).await? {
         return Ok(teams);
     }
@@ -134,7 +134,7 @@ pub fn narrow(access: Access, client: i64, admin: bool) -> Access {
 /// Applique l'en-tête [`VIEW_HEADER`] d'une requête, s'il y en a un et que le
 /// mode MSP est activé.
 pub async fn apply_view(
-    pool: &SqlitePool,
+    pool: &Db,
     headers: &axum::http::HeaderMap,
     access: Access,
     admin: bool,
@@ -167,7 +167,7 @@ pub fn creation_client(access: &Access) -> Option<i64> {
 /// celui des droits ([`creation_client`]), sinon le client par défaut pour un
 /// compte sans restriction. Un compte membre de plusieurs clients doit choisir.
 pub async fn target_client_for(
-    pool: &SqlitePool,
+    pool: &Db,
     access: &Access,
     wanted: Option<i64>,
 ) -> Result<i64, ClientError> {
@@ -266,9 +266,9 @@ impl Kind {
 }
 
 /// Le client de chaque objet d'une sorte ; absent de la table : à l'instance.
-pub async fn owners(pool: &SqlitePool, kind: Kind) -> Result<HashMap<i64, i64>> {
+pub async fn owners(pool: &Db, kind: Kind) -> Result<HashMap<i64, i64>> {
     let sql = format!("SELECT id, client_id FROM {} WHERE client_id IS NOT NULL", kind.table());
-    let rows: Vec<(i64, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+    let rows: Vec<(i64, i64)> = db::query_as(sqlx::AssertSqlSafe(sql))
         .fetch_all(pool)
         .await
         .context("clients des objets")?;
@@ -277,9 +277,9 @@ pub async fn owners(pool: &SqlitePool, kind: Kind) -> Result<HashMap<i64, i64>> 
 
 /// Le client d'un objet : `None` s'il n'existe pas, `Some(None)` s'il est à
 /// l'instance.
-pub async fn owner_of(pool: &SqlitePool, kind: Kind, id: i64) -> Result<Option<Option<i64>>> {
+pub async fn owner_of(pool: &Db, kind: Kind, id: i64) -> Result<Option<Option<i64>>> {
     let sql = format!("SELECT client_id FROM {} WHERE id = ?", kind.table());
-    sqlx::query_scalar::<_, Option<i64>>(sqlx::AssertSqlSafe(sql))
+    db::query_scalar::<Option<i64>>(sqlx::AssertSqlSafe(sql))
         .bind(id)
         .fetch_optional(pool)
         .await
@@ -288,9 +288,9 @@ pub async fn owner_of(pool: &SqlitePool, kind: Kind, id: i64) -> Result<Option<O
 
 /// Le client d'un agent d'enrôlement : NULL (jeton antérieur) vaut le client
 /// par défaut.
-pub async fn token_client(pool: &SqlitePool, token_id: i64) -> Result<i64> {
+pub async fn token_client(pool: &Db, token_id: i64) -> Result<i64> {
     let client: Option<Option<i64>> =
-        sqlx::query_scalar("SELECT client_id FROM agent_tokens WHERE id = ?")
+        db::query_scalar("SELECT client_id FROM agent_tokens WHERE id = ?")
             .bind(token_id)
             .fetch_optional(pool)
             .await
@@ -299,8 +299,8 @@ pub async fn token_client(pool: &SqlitePool, token_id: i64) -> Result<i64> {
 }
 
 /// Le client d'un équipement, `None` s'il n'existe pas.
-pub async fn target_client(pool: &SqlitePool, target_id: i64) -> Result<Option<i64>> {
-    sqlx::query_scalar("SELECT client_id FROM targets WHERE id = ?")
+pub async fn target_client(pool: &Db, target_id: i64) -> Result<Option<i64>> {
+    db::query_scalar("SELECT client_id FROM targets WHERE id = ?")
         .bind(target_id)
         .fetch_optional(pool)
         .await
@@ -308,8 +308,8 @@ pub async fn target_client(pool: &SqlitePool, target_id: i64) -> Result<Option<i
 }
 
 /// Le client de chaque équipement.
-pub async fn target_clients(pool: &SqlitePool) -> Result<HashMap<i64, i64>> {
-    let rows: Vec<(i64, i64)> = sqlx::query_as("SELECT id, client_id FROM targets")
+pub async fn target_clients(pool: &Db) -> Result<HashMap<i64, i64>> {
+    let rows: Vec<(i64, i64)> = db::query_as("SELECT id, client_id FROM targets")
         .fetch_all(pool)
         .await
         .context("clients des équipements")?;
@@ -317,8 +317,8 @@ pub async fn target_clients(pool: &SqlitePool) -> Result<HashMap<i64, i64>> {
 }
 
 /// Les équipements d'un client.
-pub async fn targets_of(pool: &SqlitePool, client: i64) -> Result<HashSet<i64>> {
-    let ids: Vec<i64> = sqlx::query_scalar("SELECT id FROM targets WHERE client_id = ?")
+pub async fn targets_of(pool: &Db, client: i64) -> Result<HashSet<i64>> {
+    let ids: Vec<i64> = db::query_scalar("SELECT id FROM targets WHERE client_id = ?")
         .bind(client)
         .fetch_all(pool)
         .await
@@ -339,7 +339,7 @@ pub fn visible_owner(access: &Access, owner: Option<i64>, with_shared: bool) -> 
 
 /// Garde dans `items` ce que ces droits laissent voir (voir [`visible_owner`]).
 pub async fn retain_visible<T>(
-    pool: &SqlitePool,
+    pool: &Db,
     access: &Access,
     kind: Kind,
     items: &mut Vec<T>,
@@ -357,10 +357,10 @@ pub async fn retain_visible<T>(
 /// Range un objet qui vient d'être créé dans le client de ces droits
 /// ([`creation_client`]), s'il y en a un. Sans effet sinon : l'objet garde la
 /// valeur par défaut de sa table.
-pub async fn adopt(pool: &SqlitePool, access: &Access, kind: Kind, id: i64) -> Result<()> {
+pub async fn adopt(pool: &Db, access: &Access, kind: Kind, id: i64) -> Result<()> {
     let Some(client) = creation_client(access) else { return Ok(()) };
     let sql = format!("UPDATE {} SET client_id = ? WHERE id = ?", kind.table());
-    sqlx::query(sqlx::AssertSqlSafe(sql))
+    db::query(sqlx::AssertSqlSafe(sql))
         .bind(client)
         .bind(id)
         .execute(pool)
@@ -387,7 +387,7 @@ impl<E: Into<anyhow::Error>> From<E> for ClientError {
 /// Rattache des objets à un client (`None` : à l'instance), après les
 /// vérifications propres à chaque sorte. Réservé à l'administrateur MSP.
 pub async fn assign(
-    pool: &SqlitePool,
+    pool: &Db,
     kind: Kind,
     ids: &[i64],
     client: Option<i64>,
@@ -420,7 +420,7 @@ pub async fn assign(
             // Une page de client ne montre que des équipements de ce client.
             if let Some(client) = client {
                 for id in ids {
-                    let foreign: i64 = sqlx::query_scalar(
+                    let foreign: i64 = db::query_scalar(
                         "SELECT COUNT(*) FROM status_page_items i
                            JOIN targets t ON t.id = i.target_id
                          WHERE i.page_id = ? AND t.client_id <> ?",
@@ -442,7 +442,7 @@ pub async fn assign(
             // Un silence posé sur un équipement suit le client de l'équipement.
             for id in ids {
                 let target: Option<i64> =
-                    sqlx::query_scalar("SELECT target_id FROM silences WHERE id = ?")
+                    db::query_scalar("SELECT target_id FROM silences WHERE id = ?")
                         .bind(id)
                         .fetch_one(pool)
                         .await?;
@@ -460,7 +460,7 @@ pub async fn assign(
             // Une action qui vise un équipement précis suit le client de cet équipement.
             for id in ids {
                 let target: Option<i64> =
-                    sqlx::query_scalar("SELECT target_id FROM remediation_actions WHERE id = ?")
+                    db::query_scalar("SELECT target_id FROM remediation_actions WHERE id = ?")
                         .bind(id)
                         .fetch_one(pool)
                         .await?;
@@ -484,11 +484,7 @@ pub async fn assign(
     let mut tx = pool.begin().await?;
     let sql = format!("UPDATE {} SET client_id = ? WHERE id = ?", kind.table());
     for id in ids {
-        sqlx::query(sqlx::AssertSqlSafe(sql.clone()))
-            .bind(client)
-            .bind(id)
-            .execute(&mut *tx)
-            .await?;
+        db::query(sqlx::AssertSqlSafe(sql.clone())).bind(client).bind(id).execute(&mut *tx).await?;
     }
     tx.commit().await?;
     Ok(())
@@ -502,11 +498,11 @@ pub async fn assign(
 /// Les liens qui franchiraient encore la frontière après le déplacement sont
 /// coupés : parent, relais, gestion par étiquettes, emplacements de sonde
 /// multisite et composants de pages de statut d'un autre client.
-pub async fn move_targets(pool: &SqlitePool, ids: &[i64], client: i64) -> Result<(), ClientError> {
+pub async fn move_targets(pool: &Db, ids: &[i64], client: i64) -> Result<(), ClientError> {
     let mut tx = pool.begin().await?;
     let mut moved: HashSet<i64> = HashSet::new();
     for id in ids {
-        let rows: Vec<i64> = sqlx::query_scalar(
+        let rows: Vec<i64> = db::query_scalar(
             "WITH RECURSIVE moved(id) AS (
                  SELECT ?
                  UNION
@@ -524,7 +520,7 @@ pub async fn move_targets(pool: &SqlitePool, ids: &[i64], client: i64) -> Result
         let mut count = 0;
         for id in &moved {
             let current: Option<i64> =
-                sqlx::query_scalar("SELECT client_id FROM targets WHERE id = ?")
+                db::query_scalar("SELECT client_id FROM targets WHERE id = ?")
                     .bind(id)
                     .fetch_optional(&mut *tx)
                     .await?;
@@ -535,12 +531,12 @@ pub async fn move_targets(pool: &SqlitePool, ids: &[i64], client: i64) -> Result
         count
     };
     let quota: Option<i64> =
-        sqlx::query_scalar::<_, Option<i64>>("SELECT monitor_quota FROM clients WHERE id = ?")
+        db::query_scalar::<Option<i64>>("SELECT monitor_quota FROM clients WHERE id = ?")
             .bind(client)
             .fetch_one(&mut *tx)
             .await?;
     if let Some(quota) = quota {
-        let have: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM targets WHERE client_id = ?")
+        let have: i64 = db::query_scalar("SELECT COUNT(*) FROM targets WHERE client_id = ?")
             .bind(client)
             .fetch_one(&mut *tx)
             .await?;
@@ -551,7 +547,7 @@ pub async fn move_targets(pool: &SqlitePool, ids: &[i64], client: i64) -> Result
         }
     }
     for id in &moved {
-        sqlx::query("UPDATE targets SET client_id = ? WHERE id = ?")
+        db::query("UPDATE targets SET client_id = ? WHERE id = ?")
             .bind(client)
             .bind(id)
             .execute(&mut *tx)
@@ -564,9 +560,7 @@ pub async fn move_targets(pool: &SqlitePool, ids: &[i64], client: i64) -> Result
 
 /// Coupe tout lien entre équipements (ou entre page et équipement) de clients
 /// différents.
-pub(crate) async fn sever_cross_client_links(
-    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
-) -> Result<()> {
+pub(crate) async fn sever_cross_client_links(tx: &mut db::Tx) -> Result<()> {
     for sql in [
         "UPDATE targets SET parent_id = NULL
          WHERE parent_id IS NOT NULL
@@ -588,14 +582,14 @@ pub(crate) async fn sever_cross_client_links(
                        WHERE p.id = status_page_items.page_id
                          AND p.client_id IS NOT NULL AND p.client_id <> t.client_id)",
     ] {
-        sqlx::query(sql).execute(&mut **tx).await.context("liens entre clients")?;
+        db::query(sql).execute(&mut **tx).await.context("liens entre clients")?;
     }
     Ok(())
 }
 
 /// Vrai si le client existe.
-pub async fn exists(pool: &SqlitePool, client: i64) -> Result<bool> {
-    let found: Option<i64> = sqlx::query_scalar("SELECT id FROM clients WHERE id = ?")
+pub async fn exists(pool: &Db, client: i64) -> Result<bool> {
+    let found: Option<i64> = db::query_scalar("SELECT id FROM clients WHERE id = ?")
         .bind(client)
         .fetch_optional(pool)
         .await
@@ -708,7 +702,7 @@ fn clean_contacts(contacts: &[String]) -> Result<Vec<String>, String> {
     Ok(out)
 }
 
-fn row_to_client(row: &sqlx::sqlite::SqliteRow) -> Result<Client> {
+fn row_to_client(row: &db::Row) -> Result<Client> {
     let contacts: String = row.try_get("contacts")?;
     let groups: String = row.try_get("idp_groups")?;
     Ok(Client {
@@ -737,10 +731,10 @@ const SELECT_CLIENTS: &str = "SELECT c.id, c.name, c.description, c.contacts, c.
         (SELECT COUNT(*) FROM targets t WHERE t.client_id = c.id) AS targets
      FROM clients c";
 
-pub async fn list(pool: &SqlitePool) -> Result<Vec<Client>> {
+pub async fn list(pool: &Db) -> Result<Vec<Client>> {
     let sql = format!("{SELECT_CLIENTS} ORDER BY c.name COLLATE NOCASE");
     let rows =
-        sqlx::query(sqlx::AssertSqlSafe(sql)).fetch_all(pool).await.context("liste des clients")?;
+        db::query(sqlx::AssertSqlSafe(sql)).fetch_all(pool).await.context("liste des clients")?;
     let mut clients = Vec::with_capacity(rows.len());
     for row in &rows {
         let mut client = row_to_client(row)?;
@@ -750,10 +744,9 @@ pub async fn list(pool: &SqlitePool) -> Result<Vec<Client>> {
     Ok(clients)
 }
 
-pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<Client>> {
+pub async fn get(pool: &Db, id: i64) -> Result<Option<Client>> {
     let sql = format!("{SELECT_CLIENTS} WHERE c.id = ?");
-    let Some(row) = sqlx::query(sqlx::AssertSqlSafe(sql)).bind(id).fetch_optional(pool).await?
-    else {
+    let Some(row) = db::query(sqlx::AssertSqlSafe(sql)).bind(id).fetch_optional(pool).await? else {
         return Ok(None);
     };
     let mut client = row_to_client(&row)?;
@@ -762,9 +755,9 @@ pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<Client>> {
 }
 
 /// Références courtes des clients, tous ou seulement `only`.
-pub async fn refs(pool: &SqlitePool, only: Option<&[i64]>) -> Result<Vec<ClientRef>> {
+pub async fn refs(pool: &Db, only: Option<&[i64]>) -> Result<Vec<ClientRef>> {
     let rows: Vec<(i64, String, Option<String>)> =
-        sqlx::query_as("SELECT id, name, logo_type FROM clients ORDER BY name COLLATE NOCASE")
+        db::query_as("SELECT id, name, logo_type FROM clients ORDER BY name COLLATE NOCASE")
             .fetch_all(pool)
             .await
             .context("liste des clients")?;
@@ -775,8 +768,8 @@ pub async fn refs(pool: &SqlitePool, only: Option<&[i64]>) -> Result<Vec<ClientR
         .collect())
 }
 
-async fn members(pool: &SqlitePool, client_id: i64) -> Result<Vec<Member>> {
-    let rows = sqlx::query(
+async fn members(pool: &Db, client_id: i64) -> Result<Vec<Member>> {
+    let rows = db::query(
         "SELECT u.id AS id, u.username AS username, u.display_name AS display_name,
                 u.role AS role, m.source AS source
          FROM client_members m JOIN users u ON u.id = m.user_id
@@ -802,8 +795,8 @@ async fn members(pool: &SqlitePool, client_id: i64) -> Result<Vec<Member>> {
 
 /// Les comptes non administrateurs membres d'aucun client : mode activé, ils ne
 /// voient rien.
-pub async fn unassigned_users(pool: &SqlitePool) -> Result<Vec<i64>> {
-    sqlx::query_scalar(
+pub async fn unassigned_users(pool: &Db) -> Result<Vec<i64>> {
+    db::query_scalar(
         "SELECT id FROM users
          WHERE role <> 'admin' AND id NOT IN (SELECT user_id FROM client_members)
          ORDER BY id",
@@ -814,11 +807,11 @@ pub async fn unassigned_users(pool: &SqlitePool) -> Result<Vec<i64>> {
 }
 
 /// Crée un client. Rend son identifiant.
-pub async fn create(pool: &SqlitePool, input: &ClientInput) -> Result<i64, ClientError> {
+pub async fn create(pool: &Db, input: &ClientInput) -> Result<i64, ClientError> {
     let name =
         validate_name(input.name.as_deref().unwrap_or_default()).map_err(ClientError::Invalid)?;
     let mut tx = pool.begin().await?;
-    let inserted = sqlx::query(
+    let inserted = db::query(
         "INSERT INTO clients (name) VALUES (?) ON CONFLICT(name) DO NOTHING RETURNING id",
     )
     .bind(&name)
@@ -834,9 +827,9 @@ pub async fn create(pool: &SqlitePool, input: &ClientInput) -> Result<i64, Clien
 }
 
 /// Modifie un client.
-pub async fn update(pool: &SqlitePool, id: i64, input: &ClientInput) -> Result<(), ClientError> {
+pub async fn update(pool: &Db, id: i64, input: &ClientInput) -> Result<(), ClientError> {
     let mut tx = pool.begin().await?;
-    let exists: Option<i64> = sqlx::query_scalar("SELECT id FROM clients WHERE id = ?")
+    let exists: Option<i64> = db::query_scalar("SELECT id FROM clients WHERE id = ?")
         .bind(id)
         .fetch_optional(&mut *tx)
         .await?;
@@ -846,7 +839,7 @@ pub async fn update(pool: &SqlitePool, id: i64, input: &ClientInput) -> Result<(
     if let Some(name) = &input.name {
         let name = validate_name(name).map_err(ClientError::Invalid)?;
         let taken: Option<i64> =
-            sqlx::query_scalar("SELECT id FROM clients WHERE name = ? COLLATE NOCASE AND id <> ?")
+            db::query_scalar("SELECT id FROM clients WHERE name = ? COLLATE NOCASE AND id <> ?")
                 .bind(&name)
                 .bind(id)
                 .fetch_optional(&mut *tx)
@@ -856,7 +849,7 @@ pub async fn update(pool: &SqlitePool, id: i64, input: &ClientInput) -> Result<(
                 "A client named \"{name}\" already exists."
             )));
         }
-        sqlx::query("UPDATE clients SET name = ? WHERE id = ?")
+        db::query("UPDATE clients SET name = ? WHERE id = ?")
             .bind(&name)
             .bind(id)
             .execute(&mut *tx)
@@ -867,11 +860,7 @@ pub async fn update(pool: &SqlitePool, id: i64, input: &ClientInput) -> Result<(
     Ok(())
 }
 
-async fn apply(
-    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
-    id: i64,
-    input: &ClientInput,
-) -> Result<(), ClientError> {
+async fn apply(tx: &mut db::Tx, id: i64, input: &ClientInput) -> Result<(), ClientError> {
     if let Some(description) = &input.description {
         let description = description.trim();
         if description.chars().count() > MAX_DESCRIPTION_CHARS {
@@ -879,7 +868,7 @@ async fn apply(
                 "The description must be {MAX_DESCRIPTION_CHARS} characters or fewer."
             )));
         }
-        sqlx::query("UPDATE clients SET description = ? WHERE id = ?")
+        db::query("UPDATE clients SET description = ? WHERE id = ?")
             .bind(description)
             .bind(id)
             .execute(&mut **tx)
@@ -887,7 +876,7 @@ async fn apply(
     }
     if let Some(contacts) = &input.contacts {
         let contacts = clean_contacts(contacts).map_err(ClientError::Invalid)?;
-        sqlx::query("UPDATE clients SET contacts = ? WHERE id = ?")
+        db::query("UPDATE clients SET contacts = ? WHERE id = ?")
             .bind(serde_json::to_string(&contacts)?)
             .bind(id)
             .execute(&mut **tx)
@@ -899,7 +888,7 @@ async fn apply(
                 "The target quota must be between 0 and 1000000.".into(),
             ));
         }
-        sqlx::query("UPDATE clients SET monitor_quota = ? WHERE id = ?")
+        db::query("UPDATE clients SET monitor_quota = ? WHERE id = ?")
             .bind(quota)
             .bind(id)
             .execute(&mut **tx)
@@ -907,14 +896,14 @@ async fn apply(
     }
     if let Some(groups) = &input.idp_groups {
         let groups = clean_groups(groups).map_err(ClientError::Invalid)?;
-        sqlx::query("UPDATE clients SET idp_groups = ? WHERE id = ?")
+        db::query("UPDATE clients SET idp_groups = ? WHERE id = ?")
             .bind(serde_json::to_string(&groups)?)
             .bind(id)
             .execute(&mut **tx)
             .await?;
     }
     if let Some(enabled) = input.sla_report {
-        sqlx::query("UPDATE clients SET sla_report = ? WHERE id = ?")
+        db::query("UPDATE clients SET sla_report = ? WHERE id = ?")
             .bind(i64::from(enabled))
             .bind(id)
             .execute(&mut **tx)
@@ -926,7 +915,7 @@ async fn apply(
                 "The availability objective must be a percentage above 0 and up to 100.".into(),
             ));
         }
-        sqlx::query("UPDATE clients SET sla_objective = ? WHERE id = ?")
+        db::query("UPDATE clients SET sla_objective = ? WHERE id = ?")
             .bind(objective)
             .bind(id)
             .execute(&mut **tx)
@@ -939,7 +928,7 @@ async fn apply(
                 "The timezone must be an IANA name such as \"Europe/Paris\".".into(),
             ));
         }
-        sqlx::query("UPDATE clients SET report_timezone = ? WHERE id = ?")
+        db::query("UPDATE clients SET report_timezone = ? WHERE id = ?")
             .bind(tz)
             .bind(id)
             .execute(&mut **tx)
@@ -948,7 +937,7 @@ async fn apply(
     if let Some(wanted) = &input.members {
         let wanted: HashSet<i64> = wanted.iter().copied().collect();
         for user_id in &wanted {
-            let known: Option<i64> = sqlx::query_scalar("SELECT id FROM users WHERE id = ?")
+            let known: Option<i64> = db::query_scalar("SELECT id FROM users WHERE id = ?")
                 .bind(user_id)
                 .fetch_optional(&mut **tx)
                 .await?;
@@ -957,13 +946,13 @@ async fn apply(
             }
         }
         let current: Vec<(i64, String)> =
-            sqlx::query_as("SELECT user_id, source FROM client_members WHERE client_id = ?")
+            db::query_as("SELECT user_id, source FROM client_members WHERE client_id = ?")
                 .bind(id)
                 .fetch_all(&mut **tx)
                 .await?;
         for (user_id, source) in &current {
             if source == "manual" && !wanted.contains(user_id) {
-                sqlx::query("DELETE FROM client_members WHERE client_id = ? AND user_id = ?")
+                db::query("DELETE FROM client_members WHERE client_id = ? AND user_id = ?")
                     .bind(id)
                     .bind(user_id)
                     .execute(&mut **tx)
@@ -971,7 +960,7 @@ async fn apply(
             }
         }
         for user_id in wanted {
-            sqlx::query(
+            db::query(
                 "INSERT INTO client_members (client_id, user_id, source) VALUES (?, ?, 'manual')
                  ON CONFLICT(client_id, user_id) DO UPDATE SET source = 'manual'",
             )
@@ -981,18 +970,17 @@ async fn apply(
             .await?;
         }
     }
-    sqlx::query(
-        "UPDATE clients SET updated_at = strftime('%Y-%m-%d %H:%M:%S', 'now') WHERE id = ?",
-    )
-    .bind(id)
-    .execute(&mut **tx)
-    .await?;
+    db::query("UPDATE clients SET updated_at = ? WHERE id = ?")
+        .bind(crate::db::now())
+        .bind(id)
+        .execute(&mut **tx)
+        .await?;
     Ok(())
 }
 
 /// Supprime un client vide. Le client par défaut reste : c'est là que tombe ce
 /// qui n'a pas de client désigné.
-pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), ClientError> {
+pub async fn delete(pool: &Db, id: i64) -> Result<(), ClientError> {
     if id == DEFAULT_CLIENT {
         return Err(ClientError::Conflict("The default client cannot be deleted.".into()));
     }
@@ -1006,21 +994,21 @@ pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), ClientError> {
     ] {
         let sql = format!("SELECT COUNT(*) FROM {table} WHERE client_id = ?");
         let count: i64 =
-            sqlx::query_scalar(sqlx::AssertSqlSafe(sql)).bind(id).fetch_one(pool).await?;
+            db::query_scalar(sqlx::AssertSqlSafe(sql)).bind(id).fetch_one(pool).await?;
         if count > 0 {
             return Err(ClientError::Conflict(format!(
                 "This client still has {count} {what}: move or delete them first."
             )));
         }
     }
-    sqlx::query("DELETE FROM clients WHERE id = ?").bind(id).execute(pool).await?;
+    db::query("DELETE FROM clients WHERE id = ?").bind(id).execute(pool).await?;
     Ok(())
 }
 
 /// Logo d'un client : (type MIME, octets).
-pub async fn logo(pool: &SqlitePool, id: i64) -> Result<Option<(String, Vec<u8>)>> {
+pub async fn logo(pool: &Db, id: i64) -> Result<Option<(String, Vec<u8>)>> {
     let row: Option<(Option<String>, Option<Vec<u8>>)> =
-        sqlx::query_as("SELECT logo_type, logo FROM clients WHERE id = ?")
+        db::query_as("SELECT logo_type, logo FROM clients WHERE id = ?")
             .bind(id)
             .fetch_optional(pool)
             .await
@@ -1031,18 +1019,19 @@ pub async fn logo(pool: &SqlitePool, id: i64) -> Result<Option<(String, Vec<u8>)
     })
 }
 
-pub async fn set_logo(pool: &SqlitePool, id: i64, logo: Option<(&str, &[u8])>) -> Result<bool> {
+pub async fn set_logo(pool: &Db, id: i64, logo: Option<(&str, &[u8])>) -> Result<bool> {
     let (kind, bytes) = match logo {
         Some((kind, bytes)) => (Some(kind), Some(bytes)),
         None => (None, None),
     };
-    let done = sqlx::query(
+    let done = db::query(
         "UPDATE clients SET logo_type = ?, logo = ?,
-                updated_at = strftime('%Y-%m-%d %H:%M:%S', 'now')
+                updated_at = ?
          WHERE id = ?",
     )
     .bind(kind)
     .bind(bytes)
+    .bind(crate::db::now())
     .bind(id)
     .execute(pool)
     .await
@@ -1052,11 +1041,11 @@ pub async fn set_logo(pool: &SqlitePool, id: i64, logo: Option<(&str, &[u8])>) -
 
 /// Le client d'une page de statut quand le mode MSP est activé : ce qui habille
 /// la page publique (nom, logo). `None` mode coupé ou pour une page d'instance.
-pub async fn branding_of_page(pool: &SqlitePool, page_id: i64) -> Result<Option<ClientRef>> {
+pub async fn branding_of_page(pool: &Db, page_id: i64) -> Result<Option<ClientRef>> {
     if !enabled(pool).await? {
         return Ok(None);
     }
-    let row: Option<(i64, String, Option<String>)> = sqlx::query_as(
+    let row: Option<(i64, String, Option<String>)> = db::query_as(
         "SELECT c.id, c.name, c.logo_type FROM status_pages p JOIN clients c ON c.id = p.client_id
          WHERE p.id = ?",
     )
@@ -1070,7 +1059,7 @@ pub async fn branding_of_page(pool: &SqlitePool, page_id: i64) -> Result<Option<
 /// Synchronise les clients d'un compte avec les groupes annoncés par son
 /// fournisseur d'identité, à chaque connexion OIDC, LDAP ou SAML (comme
 /// [`crate::auth::teams::sync_idp_groups`]).
-pub async fn sync_idp_groups(pool: &SqlitePool, user_id: i64, groups: &[String]) -> Result<()> {
+pub async fn sync_idp_groups(pool: &Db, user_id: i64, groups: &[String]) -> Result<()> {
     sync_groups(pool, user_id, groups, "idp").await
 }
 
@@ -1079,8 +1068,8 @@ pub async fn sync_idp_groups(pool: &SqlitePool, user_id: i64, groups: &[String])
 /// de celle des connexions SSO pour qu'aucune ne défasse l'autre). Recalculé
 /// pour chaque compte concerné après toute écriture d'un groupe. Un
 /// administrateur n'est jamais touché, comme partout dans SCIM.
-pub async fn sync_scim_clients(pool: &SqlitePool) -> Result<()> {
-    let users: Vec<i64> = sqlx::query_scalar(
+pub async fn sync_scim_clients(pool: &Db) -> Result<()> {
+    let users: Vec<i64> = db::query_scalar(
         "SELECT u.id FROM users u
           WHERE u.role <> 'admin'
             AND (EXISTS (SELECT 1 FROM team_members m JOIN teams t ON t.id = m.team_id
@@ -1092,7 +1081,7 @@ pub async fn sync_scim_clients(pool: &SqlitePool) -> Result<()> {
     .await
     .context("comptes provisionnés par SCIM")?;
     for user in users {
-        let groups: Vec<String> = sqlx::query_scalar(
+        let groups: Vec<String> = db::query_scalar(
             "SELECT t.name FROM team_members m JOIN teams t ON t.id = m.team_id
               WHERE m.user_id = ? AND t.scim_id IS NOT NULL",
         )
@@ -1105,13 +1094,8 @@ pub async fn sync_scim_clients(pool: &SqlitePool) -> Result<()> {
     Ok(())
 }
 
-async fn sync_groups(
-    pool: &SqlitePool,
-    user_id: i64,
-    groups: &[String],
-    source: &str,
-) -> Result<()> {
-    let rows = sqlx::query("SELECT id, idp_groups FROM clients WHERE idp_groups <> '[]'")
+async fn sync_groups(pool: &Db, user_id: i64, groups: &[String], source: &str) -> Result<()> {
+    let rows = db::query("SELECT id, idp_groups FROM clients WHERE idp_groups <> '[]'")
         .fetch_all(pool)
         .await
         .context("clients associés à des groupes")?;
@@ -1125,7 +1109,7 @@ async fn sync_groups(
         }
         let member = groups.iter().any(|g| wanted.iter().any(|w| group_matches(w, g)));
         if member {
-            sqlx::query(
+            db::query(
                 "INSERT INTO client_members (client_id, user_id, source) VALUES (?, ?, ?)
                  ON CONFLICT(client_id, user_id) DO NOTHING",
             )
@@ -1135,7 +1119,7 @@ async fn sync_groups(
             .execute(&mut *tx)
             .await?;
         } else {
-            sqlx::query(
+            db::query(
                 "DELETE FROM client_members WHERE client_id = ? AND user_id = ? AND source = ?",
             )
             .bind(client_id)
@@ -1170,8 +1154,8 @@ pub struct ClientHealth {
     pub paused: i64,
 }
 
-pub async fn overview(pool: &SqlitePool) -> Result<Vec<ClientHealth>> {
-    let rows = sqlx::query(
+pub async fn overview(pool: &Db) -> Result<Vec<ClientHealth>> {
+    let rows = db::query(
         "SELECT c.id, c.name, c.logo_type, c.monitor_quota,
                 (SELECT COUNT(*) FROM targets t WHERE t.client_id = c.id) AS targets,
                 (SELECT COUNT(*) FROM targets t WHERE t.client_id = c.id AND t.enabled = 0)

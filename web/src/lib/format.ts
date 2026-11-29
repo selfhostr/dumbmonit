@@ -116,6 +116,7 @@ export type TargetState =
 export const UPTIME_KINDS = [
 	'http',
 	'http_steps',
+	'browser',
 	'tcp',
 	'dns',
 	'ping',

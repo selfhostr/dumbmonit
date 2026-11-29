@@ -4,9 +4,10 @@ use std::collections::HashMap;
 
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
 use serde::Serialize;
-use sqlx::{Row, SqlitePool};
 
 use super::TicketRef;
+
+use crate::db::{self, Db};
 
 fn to_sql(at: DateTime<Utc>) -> String {
     at.to_rfc3339_opts(SecondsFormat::Millis, true)
@@ -26,11 +27,11 @@ pub struct Linked {
 }
 
 pub async fn get(
-    pool: &SqlitePool,
+    pool: &Db,
     channel_id: i64,
     fingerprint: &str,
 ) -> Result<Option<Linked>, sqlx::Error> {
-    let row = sqlx::query(
+    let row = db::query(
         "SELECT external_id, label, url, state, closed_at FROM alert_tickets
          WHERE channel_id = ? AND fingerprint = ?",
     )
@@ -52,13 +53,13 @@ pub async fn get(
 
 /// Enregistre un ticket ouvert pour l'alerte, en remplaçant un ancien lien clos.
 pub async fn set_open(
-    pool: &SqlitePool,
+    pool: &Db,
     channel_id: i64,
     fingerprint: &str,
     ticket: &TicketRef,
     now: DateTime<Utc>,
 ) -> Result<(), sqlx::Error> {
-    sqlx::query(
+    db::query(
         "INSERT INTO alert_tickets
              (channel_id, fingerprint, external_id, label, url, state, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, 'open', ?, ?)
@@ -79,12 +80,12 @@ pub async fn set_open(
 }
 
 pub async fn set_closed(
-    pool: &SqlitePool,
+    pool: &Db,
     channel_id: i64,
     fingerprint: &str,
     now: DateTime<Utc>,
 ) -> Result<(), sqlx::Error> {
-    sqlx::query(
+    db::query(
         "UPDATE alert_tickets SET state = 'closed', closed_at = ?, updated_at = ?
          WHERE channel_id = ? AND fingerprint = ?",
     )
@@ -98,12 +99,12 @@ pub async fn set_closed(
 }
 
 pub async fn set_reopened(
-    pool: &SqlitePool,
+    pool: &Db,
     channel_id: i64,
     fingerprint: &str,
     now: DateTime<Utc>,
 ) -> Result<(), sqlx::Error> {
-    sqlx::query(
+    db::query(
         "UPDATE alert_tickets SET state = 'open', closed_at = NULL, updated_at = ?
          WHERE channel_id = ? AND fingerprint = ?",
     )
@@ -117,8 +118,8 @@ pub async fn set_reopened(
 
 /// Oublie les liens clos depuis longtemps : plus aucun délai de réouverture
 /// raisonnable ne les atteint.
-pub async fn purge_closed(pool: &SqlitePool, now: DateTime<Utc>) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM alert_tickets WHERE state = 'closed' AND closed_at < ?")
+pub async fn purge_closed(pool: &Db, now: DateTime<Utc>) -> Result<(), sqlx::Error> {
+    db::query("DELETE FROM alert_tickets WHERE state = 'closed' AND closed_at < ?")
         .bind(to_sql(now - TimeDelta::days(30)))
         .execute(pool)
         .await?;
@@ -126,11 +127,8 @@ pub async fn purge_closed(pool: &SqlitePool, now: DateTime<Utc>) -> Result<(), s
 }
 
 /// Tickets encore ouverts d'une alerte, tous canaux confondus.
-pub async fn open_for(
-    pool: &SqlitePool,
-    fingerprint: &str,
-) -> Result<Vec<(i64, TicketRef)>, sqlx::Error> {
-    let rows = sqlx::query(
+pub async fn open_for(pool: &Db, fingerprint: &str) -> Result<Vec<(i64, TicketRef)>, sqlx::Error> {
+    let rows = db::query(
         "SELECT channel_id, external_id, label, url FROM alert_tickets
          WHERE fingerprint = ? AND state = 'open'",
     )
@@ -167,9 +165,9 @@ pub struct TicketLink {
 
 /// Les liens de toutes les alertes, rangés par empreinte.
 pub async fn links_by_fingerprint(
-    pool: &SqlitePool,
+    pool: &Db,
 ) -> Result<HashMap<String, Vec<TicketLink>>, sqlx::Error> {
-    let rows = sqlx::query(
+    let rows = db::query(
         "SELECT t.fingerprint, t.channel_id, c.name, c.kind, t.label, t.url, t.state
          FROM alert_tickets t JOIN notification_channels c ON c.id = t.channel_id
          ORDER BY t.channel_id",

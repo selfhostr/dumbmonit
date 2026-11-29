@@ -42,15 +42,22 @@ async fn lab_configured(configure: impl FnOnce(&mut dumbmonit_server::config::Co
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let mut config = common::base_config(dir.path());
     configure(&mut config);
-    let pool = db::open(&config.database_path()).await.expect("base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("chiffre");
     common::accept_enrolments(&pool).await;
     let mut registry = collectors::Registry::new();
     registry.register(Arc::new(collectors::AgentCollector::new(pool.clone())));
     let victoria = tsdb::Victoria::new(common::UNREACHABLE_VICTORIA.to_string()).expect("client");
     let sink = tsdb::spawn_writer(victoria.clone(), Duration::from_secs(60));
-    let state = AppState::new(Inner { config, pool, cipher, victoria, sink, collectors: registry });
-    let app = TestApp { router: api::router(state.clone()), _dir: dir };
+    let state = AppState::new(Inner {
+        config,
+        pool: pool.db(),
+        cipher,
+        victoria,
+        sink,
+        collectors: registry,
+    });
+    let app = TestApp { router: api::router(state.clone()), db: pool, _dir: dir };
     app.create_admin().await;
 
     agent_tls::init(&state).await.expect("canal des agents");
@@ -105,7 +112,7 @@ fn batch(machine_id: &str) -> Value {
 }
 
 async fn authority(lab: &Lab) -> Vec<u8> {
-    sqlx::query_scalar("SELECT cert_der FROM agent_ca WHERE state = 'active'")
+    db::query_scalar("SELECT cert_der FROM agent_ca WHERE state = 'active'")
         .fetch_one(&lab.state.pool)
         .await
         .expect("autorité")
@@ -259,7 +266,7 @@ async fn push_through(
 }
 
 async fn target_of(lab: &Lab, hostname: &str) -> i64 {
-    sqlx::query_scalar("SELECT target_id FROM agent_hosts WHERE hostname = ?")
+    db::query_scalar("SELECT target_id FROM agent_hosts WHERE hostname = ?")
         .bind(hostname)
         .fetch_one(&lab.state.pool)
         .await
@@ -267,7 +274,7 @@ async fn target_of(lab: &Lab, hostname: &str) -> i64 {
 }
 
 async fn via_agent(lab: &Lab, target: i64) -> Option<i64> {
-    sqlx::query_scalar("SELECT via_agent FROM targets WHERE id = ?")
+    db::query_scalar("SELECT via_agent FROM targets WHERE id = ?")
         .bind(target)
         .fetch_one(&lab.state.pool)
         .await
@@ -293,7 +300,7 @@ async fn an_agent_enrols_and_reports_through_the_interface_websocket() {
 
     // Le canal est bien le canal chiffré, échange post-quantique compris, et
     // la machine n'est derrière aucun relais.
-    let group: Option<String> = sqlx::query_scalar("SELECT tls_group FROM agent_hosts")
+    let group: Option<String> = db::query_scalar("SELECT tls_group FROM agent_hosts")
         .fetch_one(&lab.state.pool)
         .await
         .unwrap();

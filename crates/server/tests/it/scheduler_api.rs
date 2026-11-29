@@ -6,14 +6,14 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use dumbmonit_server::config::Config;
+use dumbmonit_server::db::Db;
 use dumbmonit_server::state::{AppState, Inner};
 use dumbmonit_server::{collectors, db, scheduler, tsdb};
-use sqlx::SqlitePool;
 
 const UNREACHABLE_VICTORIA: &str = "http://127.0.0.1:1";
 
 struct Lab {
-    pool: SqlitePool,
+    pool: crate::common::TestDb,
     state: AppState,
     _dir: tempfile::TempDir,
 }
@@ -25,7 +25,7 @@ async fn lab() -> Lab {
     config.victoria_url = Some(UNREACHABLE_VICTORIA.to_string());
     config.secret = Some("secret-de-test-suffisamment-long".to_string());
 
-    let pool = db::open(&config.database_path()).await.expect("base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("clé");
     let victoria = tsdb::Victoria::new(UNREACHABLE_VICTORIA).expect("client");
     let sink = tsdb::spawn_writer(victoria.clone(), Duration::from_secs(60));
@@ -45,14 +45,8 @@ async fn lab() -> Lab {
     Lab { pool, state, _dir: dir }
 }
 
-async fn add_target(
-    pool: &SqlitePool,
-    name: &str,
-    kind: &str,
-    address: &str,
-    enabled: bool,
-) -> i64 {
-    sqlx::query_scalar(
+async fn add_target(pool: &Db, name: &str, kind: &str, address: &str, enabled: bool) -> i64 {
+    db::query_scalar(
         "INSERT INTO targets (name, address, kind, interval_secs, enabled, tags)
          VALUES (?, ?, ?, 10, ?, '{}') RETURNING id",
     )
@@ -65,15 +59,15 @@ async fn add_target(
     .expect("cible")
 }
 
-async fn last_probe(pool: &SqlitePool, id: i64) -> (Option<String>, Option<String>) {
-    sqlx::query_as("SELECT last_probe_at, last_error FROM targets WHERE id = ?")
+async fn last_probe(pool: &Db, id: i64) -> (Option<String>, Option<String>) {
+    db::query_as("SELECT last_probe_at, last_error FROM targets WHERE id = ?")
         .bind(id)
         .fetch_one(pool)
         .await
         .expect("cible")
 }
 
-async fn wait_for_probe(pool: &SqlitePool, id: i64) -> (Option<String>, Option<String>) {
+async fn wait_for_probe(pool: &Db, id: i64) -> (Option<String>, Option<String>) {
     let started = Instant::now();
     loop {
         let state = last_probe(pool, id).await;
@@ -115,7 +109,7 @@ async fn un_moniteur_ajoute_en_marche_est_sonde_tout_de_suite() {
     // moniteur ajouté depuis l'interface.
     tokio::time::sleep(Duration::from_millis(1500)).await;
     let id = add_target(&lab.pool, "nas", "dummy", "nas.lan", true).await;
-    sqlx::query("UPDATE targets SET interval_secs = 300 WHERE id = ?")
+    db::query("UPDATE targets SET interval_secs = 300 WHERE id = ?")
         .bind(id)
         .execute(&lab.pool)
         .await

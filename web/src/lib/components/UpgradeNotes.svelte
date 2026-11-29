@@ -296,7 +296,7 @@
 			</div>
 			<button
 				type="button"
-				class="-mt-2.5 -mr-2.5 inline-flex size-10 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-ink sm:-mt-1.5 sm:-mr-2 sm:size-8"
+				class="-mt-2.5 -me-2.5 inline-flex size-10 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-ink sm:-mt-1.5 sm:-me-2 sm:size-8"
 				aria-label={m.upgrade_dialog_close()}
 				onclick={later}
 			>
@@ -349,7 +349,7 @@
 {#if overview && showsReminder(overview, upgradeNotes.open)}
 	<aside
 		aria-label={m.upgrade_notice_title()}
-		class="un-notice fixed inset-x-3 bottom-[calc(var(--tabbar-h)+0.75rem+var(--safe-bottom))] z-30 rounded-[var(--radius-card)] border border-line bg-surface-2 p-3 shadow-float sm:inset-x-auto sm:right-3 sm:bottom-14 sm:w-[22rem]"
+		class="un-notice fixed inset-x-3 bottom-[calc(var(--tabbar-h)+0.75rem+var(--safe-bottom))] z-30 rounded-[var(--radius-card)] border border-line bg-surface-2 p-3 shadow-float sm:inset-x-auto sm:inset-e-3 sm:bottom-14 sm:w-[22rem]"
 		data-testid="upgrade-reminder"
 	>
 		{#if confirmingDismiss}
@@ -373,7 +373,7 @@
 				<Button variant="secondary" size="sm" onclick={() => upgradeNotes.show('pending')}>{m.upgrade_notice_view()}</Button>
 				<button
 					type="button"
-					class="-mt-1 -mr-1 inline-flex size-10 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-surface hover:text-ink sm:size-8"
+					class="-mt-1 -me-1 inline-flex size-10 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-surface hover:text-ink sm:size-8"
 					aria-label={m.upgrade_notice_dismiss_label()}
 					title={m.upgrade_notice_dismiss_label()}
 					onclick={() => (confirmingDismiss = true)}

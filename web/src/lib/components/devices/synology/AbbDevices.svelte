@@ -171,7 +171,7 @@
 						{task.last_success_seconds === null ? m.devicesb_synology_abb_no_success_yet() : m.devicesb_synology_abb_last_success({ ago: formatAgo(task.last_success_seconds) })}
 					</span>
 					{#if task.enabled === false}<Plate tone="muted" label={m.devicesb_synology_abb_no_schedule()} bare size="sm" />{/if}
-					<span class="ml-auto"><Plate tone={plate.tone} label={plate.label} size="sm" /></span>
+					<span class="ms-auto"><Plate tone={plate.tone} label={plate.label} size="sm" /></span>
 				</li>
 			{/each}
 		</ul>
@@ -184,7 +184,7 @@
 	{:else}
 		<div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-line px-5 py-2.5 text-[0.75rem] text-ink-2">
 			<span class="tnum">{devices.length === 1 ? m.devicesb_synology_abb_summary_one() : m.devicesb_synology_abb_summary_other({ count: devices.length })}</span>
-			<span class="flex flex-wrap items-center gap-x-3 gap-y-1 sm:ml-auto">
+			<span class="flex flex-wrap items-center gap-x-3 gap-y-1 sm:ms-auto">
 				<span class="inline-flex items-center gap-1.5"><span class="inline-block size-2.5 rounded-full bg-signal" aria-hidden="true"></span>{m.devicesb_synology_abb_day_success()}</span>
 				<span class="inline-flex items-center gap-1.5"><span class="inline-block size-2.5 rounded-full bg-warning" aria-hidden="true"></span>{m.devicesb_synology_abb_legend_failed()}</span>
 				<span class="inline-flex items-center gap-1.5"><span class="inline-block size-2.5 rounded-full bg-advisory" aria-hidden="true"></span>{m.devicesb_synology_abb_legend_cancelled()}</span>

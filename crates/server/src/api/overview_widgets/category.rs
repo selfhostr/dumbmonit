@@ -8,6 +8,7 @@ use super::model::Category;
 const CATEGORIES: &[(&str, Category)] = &[
     // Serveurs, hyperviseurs, nuages.
     ("agent", Category::Servers),
+    ("telegraf", Category::Servers),
     ("winrm", Category::Servers),
     ("proxmox", Category::Servers),
     ("pdm", Category::Servers),
@@ -60,6 +61,7 @@ const CATEGORIES: &[(&str, Category)] = &[
     // Services : sondes, bases, applications.
     ("http", Category::Services),
     ("http_steps", Category::Services),
+    ("browser", Category::Services),
     ("tcp", Category::Services),
     ("udp", Category::Services),
     ("dns", Category::Services),
@@ -143,6 +145,7 @@ pub const SERVICE_KINDS: &[&str] = &["http", "http_steps", "dns", "tls", "smtp",
 const PROBE_STATE_KINDS: &[&str] = &[
     "http",
     "http_steps",
+    "browser",
     "tcp",
     "dns",
     "ping",

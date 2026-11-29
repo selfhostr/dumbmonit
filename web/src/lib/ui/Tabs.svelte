@@ -101,10 +101,12 @@
 		bar = { ...bar, x: el.offsetLeft, w: el.offsetWidth, shown: true };
 		// Phones: a strip wider than the screen scrolls; the active tab stays in view.
 		if (strip && strip.scrollWidth > strip.clientWidth) {
-			const left = el.offsetLeft - 16;
-			const right = el.offsetLeft + el.offsetWidth + 16 - strip.clientWidth;
-			if (left < strip.scrollLeft) strip.scrollLeft = Math.max(0, left);
-			else if (right > strip.scrollLeft) strip.scrollLeft = right;
+			// Relative to what is on screen, so it holds in right-to-left too
+			// (where scrollLeft runs from 0 down to negative values).
+			const box = strip.getBoundingClientRect();
+			const tab = el.getBoundingClientRect();
+			if (tab.left - 16 < box.left) strip.scrollLeft += tab.left - 16 - box.left;
+			else if (tab.right + 16 > box.right) strip.scrollLeft += tab.right + 16 - box.right;
 		}
 	}
 

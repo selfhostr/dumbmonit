@@ -40,8 +40,11 @@ axum = { version = "0.8", features = ["http2"] }
 tower-http = { version = "0.7", features = ["trace", "compression-gzip", "compression-br"] }
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
+# `postgres` : moteur facultatif (`DUMBMONIT_DATABASE_URL`). TLS par rustls avec le
+# moteur aws-lc-rs de reqwest et les racines du magasin système, comme reqwest.
 sqlx = { version = "0.9.1", default-features = false, features = [
-    "runtime-tokio", "sqlite", "migrate", "chrono", "macros",
+    "runtime-tokio", "sqlite", "postgres", "migrate", "chrono", "macros",
+    "tls-rustls-aws-lc-rs-native-roots",
 ] }
 
 # Les racines TLS sont lues dans le magasin système. L'image finale embarque le

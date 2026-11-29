@@ -121,7 +121,7 @@
 								<li class="flex flex-col gap-1 px-5 py-2.5 sm:flex-row sm:items-center sm:gap-3">
 									<p class="min-w-0 flex-1 truncate text-sm text-ink" title={row.label}>{row.label}</p>
 									{#if row.value}
-										<span class="min-w-0 text-sm text-ink-2 break-words sm:text-right">{row.value}</span>
+										<span class="min-w-0 text-sm text-ink-2 break-words sm:text-end">{row.value}</span>
 									{/if}
 									{#if row.state}
 										<Plate tone={tone(row.state)} label={word(row.state)} />

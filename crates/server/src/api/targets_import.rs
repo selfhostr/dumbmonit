@@ -244,7 +244,7 @@ pub async fn import(
                     report.id = Some(id);
                     created += 1;
                 }
-                Err(error) if format!("{error:#}").contains("UNIQUE constraint failed") => {
+                Err(error) if db::is_unique_violation(&error) => {
                     report.status = "skipped";
                     report.message = Some("Already monitored.".into());
                     skipped += 1;

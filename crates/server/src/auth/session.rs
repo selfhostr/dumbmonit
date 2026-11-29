@@ -22,8 +22,9 @@ use axum::http::{HeaderMap, header};
 use chrono::{DateTime, Duration, SecondsFormat, Utc};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use sqlx::{Row, SqlitePool};
 use subtle::ConstantTimeEq;
+
+use crate::db::{self, Db};
 
 /// Durée de vie d'une session, par défaut. Trente jours : assez long pour ne pas
 /// redemander le mot de passe à chaque visite d'un tableau de bord qu'on garde
@@ -213,14 +214,14 @@ fn to_sql(at: DateTime<Utc>) -> String {
 ///
 /// La purge des sessions expirées est faite ici : les connexions sont rares, et
 /// c'est le seul moment où la table grossit. Cela évite une tâche de fond dédiée.
-pub async fn create(pool: &SqlitePool, user_id: i64, origin: &SignIn<'_>) -> Result<SessionToken> {
+pub async fn create(pool: &Db, user_id: i64, origin: &SignIn<'_>) -> Result<SessionToken> {
     let token = SessionToken::generate();
     let now = Utc::now();
     let expires_at = now + Duration::days(lifetime_days());
     let user_agent: Option<String> =
         origin.user_agent.map(|ua| ua.chars().take(USER_AGENT_MAX).collect());
 
-    sqlx::query(
+    db::query(
         "INSERT INTO auth_sessions
              (id, token_hash, created_at, expires_at, user_id, last_seen_at, ip, user_agent, via)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -269,8 +270,8 @@ impl Verified {
 /// temps constant, pour qu'aucune mesure de durée ne permette de reconstituer une
 /// empreinte octet par octet. Une session sans compte — reliquat théorique de la
 /// migration — vaut « pas authentifié ».
-pub async fn authenticate(pool: &SqlitePool, token: &SessionToken) -> Result<Option<Verified>> {
-    let row = sqlx::query(
+pub async fn authenticate(pool: &Db, token: &SessionToken) -> Result<Option<Verified>> {
+    let row = db::query(
         "SELECT token_hash, expires_at, user_id, via, last_seen_at FROM auth_sessions WHERE id = ?",
     )
     .bind(&token.id)
@@ -318,11 +319,11 @@ pub async fn authenticate(pool: &SqlitePool, token: &SessionToken) -> Result<Opt
 /// mur, sa session se renouvelle, et `DUMBMONIT_SESSION_DAYS` devient le délai
 /// d'inactivité au-delà duquel elle se ferme. Jamais plus long que ce délai :
 /// un écran éteint ou débranché finit par se déconnecter comme un autre poste.
-pub async fn touch(pool: &SqlitePool, id: &str, ip: Option<IpAddr>, slide: bool) -> Result<()> {
+pub async fn touch(pool: &Db, id: &str, ip: Option<IpAddr>, slide: bool) -> Result<()> {
     let now = Utc::now();
     let ip = ip.map(|ip| ip.to_canonical().to_string());
     let query = if slide {
-        sqlx::query(
+        db::query(
             "UPDATE auth_sessions SET last_seen_at = ?, ip = COALESCE(?, ip), expires_at = ?
              WHERE id = ?",
         )
@@ -330,7 +331,7 @@ pub async fn touch(pool: &SqlitePool, id: &str, ip: Option<IpAddr>, slide: bool)
         .bind(ip)
         .bind(to_sql(now + Duration::days(lifetime_days())))
     } else {
-        sqlx::query("UPDATE auth_sessions SET last_seen_at = ?, ip = COALESCE(?, ip) WHERE id = ?")
+        db::query("UPDATE auth_sessions SET last_seen_at = ?, ip = COALESCE(?, ip) WHERE id = ?")
             .bind(to_sql(now))
             .bind(ip)
     };
@@ -358,11 +359,11 @@ pub struct SessionView {
 
 /// Les sessions ouvertes d'un compte, la plus récemment active d'abord.
 pub async fn list_for_user(
-    pool: &SqlitePool,
+    pool: &Db,
     user_id: i64,
     current: Option<&str>,
 ) -> Result<Vec<SessionView>> {
-    let rows = sqlx::query(
+    let rows = db::query(
         "SELECT id, created_at, last_seen_at, expires_at, ip, user_agent, via
          FROM auth_sessions
          WHERE user_id = ? AND expires_at > ?
@@ -398,8 +399,8 @@ pub async fn list_for_user(
 /// Ferme une session du compte, et seulement du compte : `false` si elle
 /// n'existe pas ou appartient à quelqu'un d'autre — les deux cas se ressemblent
 /// de l'extérieur.
-pub async fn delete_own(pool: &SqlitePool, user_id: i64, id: &str) -> Result<bool> {
-    let result = sqlx::query("DELETE FROM auth_sessions WHERE id = ? AND user_id = ?")
+pub async fn delete_own(pool: &Db, user_id: i64, id: &str) -> Result<bool> {
+    let result = db::query("DELETE FROM auth_sessions WHERE id = ? AND user_id = ?")
         .bind(id)
         .bind(user_id)
         .execute(pool)
@@ -450,8 +451,8 @@ pub fn describe_user_agent(ua: &str) -> (Option<&'static str>, Option<&'static s
     (browser, os)
 }
 
-pub async fn delete(pool: &SqlitePool, id: &str) -> Result<()> {
-    sqlx::query("DELETE FROM auth_sessions WHERE id = ?")
+pub async fn delete(pool: &Db, id: &str) -> Result<()> {
+    db::query("DELETE FROM auth_sessions WHERE id = ?")
         .bind(id)
         .execute(pool)
         .await
@@ -465,17 +466,17 @@ pub async fn delete(pool: &SqlitePool, id: &str) -> Result<()> {
 /// sans se déconnecter soi-même, sinon l'utilisateur qui vient de sécuriser son
 /// compte se retrouverait dehors. Sans `keep`, c'est la révocation complète —
 /// compte désactivé, mot de passe remis par un administrateur.
-pub async fn delete_for_user(pool: &SqlitePool, user_id: i64, keep: Option<&str>) -> Result<u64> {
+pub async fn delete_for_user(pool: &Db, user_id: i64, keep: Option<&str>) -> Result<u64> {
     let result = match keep {
         Some(id) => {
-            sqlx::query("DELETE FROM auth_sessions WHERE user_id = ? AND id <> ?")
+            db::query("DELETE FROM auth_sessions WHERE user_id = ? AND id <> ?")
                 .bind(user_id)
                 .bind(id)
                 .execute(pool)
                 .await
         }
         None => {
-            sqlx::query("DELETE FROM auth_sessions WHERE user_id = ?")
+            db::query("DELETE FROM auth_sessions WHERE user_id = ?")
                 .bind(user_id)
                 .execute(pool)
                 .await
@@ -485,8 +486,8 @@ pub async fn delete_for_user(pool: &SqlitePool, user_id: i64, keep: Option<&str>
     Ok(result.rows_affected())
 }
 
-pub async fn purge_expired(pool: &SqlitePool) -> Result<u64> {
-    let result = sqlx::query("DELETE FROM auth_sessions WHERE expires_at <= ?")
+pub async fn purge_expired(pool: &Db) -> Result<u64> {
+    let result = db::query("DELETE FROM auth_sessions WHERE expires_at <= ?")
         .bind(to_sql(Utc::now()))
         .execute(pool)
         .await

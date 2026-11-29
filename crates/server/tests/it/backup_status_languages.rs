@@ -4,12 +4,12 @@
 use dumbmonit_server::backup::{Bundle, ExportOptions, RestoreReport, collect, restore};
 use dumbmonit_server::crypto::Cipher;
 use dumbmonit_server::db;
+use dumbmonit_server::db::Db;
 use dumbmonit_server::db::status_lang::{self, Translation};
 use serde_json::json;
-use sqlx::SqlitePool;
 
-async fn instance(dir: &tempfile::TempDir) -> (SqlitePool, Cipher) {
-    let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
+async fn instance(dir: &tempfile::TempDir) -> (crate::common::TestDb, Cipher) {
+    let pool = crate::common::open_db(&dir.path().join("dumbmonit.db")).await;
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("clé");
     (pool, cipher)
 }
@@ -19,8 +19,8 @@ fn counts(report: &RestoreReport, name: &str) -> (usize, usize, usize) {
     (section.created, section.updated, section.skipped)
 }
 
-async fn page_id(pool: &SqlitePool, slug: &str) -> i64 {
-    sqlx::query_scalar("SELECT id FROM status_pages WHERE slug = ?")
+async fn page_id(pool: &Db, slug: &str) -> i64 {
+    db::query_scalar("SELECT id FROM status_pages WHERE slug = ?")
         .bind(slug)
         .fetch_one(pool)
         .await
@@ -41,7 +41,7 @@ fn french() -> Translation {
 async fn les_langues_d_une_page_sont_sauvegardees_et_restaurees() {
     let source_dir = tempfile::tempdir().unwrap();
     let (source, cipher) = instance(&source_dir).await;
-    sqlx::query("INSERT INTO status_pages (slug, title, published) VALUES ('acme', 'Acme', 1)")
+    db::query("INSERT INTO status_pages (slug, title, published) VALUES ('acme', 'Acme', 1)")
         .execute(&source)
         .await
         .unwrap();

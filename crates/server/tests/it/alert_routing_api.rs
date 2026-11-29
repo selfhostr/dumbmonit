@@ -17,7 +17,6 @@ use dumbmonit_server::state::{AppState, Inner};
 use dumbmonit_server::{api, collectors, db, tsdb};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
-use sqlx::SqlitePool;
 use tower::ServiceExt;
 
 const UNREACHABLE_VICTORIA: &str = "http://127.0.0.1:1";
@@ -26,7 +25,7 @@ const PASSWORD: &str = "mot-de-passe-du-homelab";
 
 struct TestApp {
     router: Router,
-    pool: SqlitePool,
+    pool: crate::common::TestDb,
     cookie: String,
     _dir: tempfile::TempDir,
 }
@@ -39,7 +38,7 @@ async fn setup() -> TestApp {
     config.setup_code = Some("test-setup-code".into());
     config.victoria_url = Some(UNREACHABLE_VICTORIA.to_string());
 
-    let pool = db::open(&config.database_path()).await.expect("database opened");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let cipher = db::init_cipher(&pool, SECRET).await.expect("cipher initialised");
 
     let victoria = tsdb::Victoria::new(UNREACHABLE_VICTORIA).expect("client");
@@ -215,7 +214,7 @@ async fn une_fenetre_hebdomadaire_deja_en_base_se_relit_a_l_identique() {
     // La ligne exacte qu'écrivait la version précédente : décalage fixe, pas de
     // fuseau nommé, pas de durée.
     let app = setup().await;
-    sqlx::query(
+    db::query(
         "INSERT INTO silences (name, comment, target_id, matchers, schedule, enabled)
          VALUES (?, '', NULL, '{}', ?, 1)",
     )
@@ -309,7 +308,7 @@ async fn un_canal_deja_en_base_sans_filtre_recoit_toujours_tout() {
     // La colonne `policy` telle qu'elle existait avant le filtre de routage.
     let app = setup().await;
     let channel = app.create_channel("Legacy chat").await;
-    sqlx::query("UPDATE notification_channels SET policy = ? WHERE id = ?")
+    db::query("UPDATE notification_channels SET policy = ? WHERE id = ?")
         .bind(r#"{"min_severity":"warning","notify_resolved":false,"min_interval_secs":300,"quiet_hours":null}"#)
         .bind(channel)
         .execute(&app.pool)

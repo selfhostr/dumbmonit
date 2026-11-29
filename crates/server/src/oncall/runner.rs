@@ -11,7 +11,6 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use anyhow::{Context, Result, bail};
 use chrono::{DateTime, TimeDelta, Utc};
 use serde_json::{Value, json};
-use sqlx::SqlitePool;
 use tracing::warn;
 
 use crate::alerting::group::{AlertGroup, GroupItem, NotifyReason};
@@ -20,6 +19,7 @@ use crate::alerting::notify_policy::Digest;
 use crate::auth::users::{self, User};
 use crate::crypto::Cipher;
 use crate::db;
+use crate::db::Db;
 use crate::notify::action_link::{self, ActionKey};
 use crate::notify::{self, ChannelConfig, Message, NotifyError};
 use crate::oncall::escalation::{self, AlertView, PolicyDef, Progress, Stop, Target, Tick};
@@ -66,7 +66,7 @@ pub fn recipient_key(kind: &str) -> Option<(&'static str, bool, &'static str)> {
 /// Ce dont un passage a besoin pour envoyer.
 #[derive(Clone, Copy)]
 pub struct Ctx<'a> {
-    pub pool: &'a SqlitePool,
+    pub pool: &'a Db,
     pub cipher: &'a Cipher,
     pub http: &'a reqwest::Client,
     pub public_url: Option<&'a str>,
@@ -86,7 +86,7 @@ pub struct Directory {
 }
 
 impl Directory {
-    pub async fn load(pool: &SqlitePool, cipher: &Cipher, now: DateTime<Utc>) -> Result<Self> {
+    pub async fn load(pool: &Db, cipher: &Cipher, now: DateTime<Utc>) -> Result<Self> {
         let users = users::list(pool).await?.into_iter().map(|user| (user.id, user)).collect();
         let contacts = store::list_contacts(pool, cipher, None).await?;
         let prefs = store::all_prefs(pool).await?;
@@ -111,7 +111,7 @@ impl Directory {
 
 /// Plannings et leurs remplacements utiles autour de `now`.
 pub async fn load_schedules(
-    pool: &SqlitePool,
+    pool: &Db,
     now: DateTime<Utc>,
 ) -> Result<Vec<(ScheduleRow, Vec<Override>)>> {
     let schedules = store::list_schedules(pool).await?;
@@ -512,7 +512,7 @@ pub async fn tick(ctx: &Ctx<'_>, now: DateTime<Utc>) -> Result<()> {
 }
 
 /// L'alerte telle que l'escalade la voit : même empreinte, même épisode.
-async fn alert_view(pool: &SqlitePool, esc: &EscalationRow) -> Result<AlertView> {
+async fn alert_view(pool: &Db, esc: &EscalationRow) -> Result<AlertView> {
     let Some(alert) = db::alerts::get_active(pool, &esc.fingerprint).await? else {
         return Ok(AlertView::default());
     };
@@ -841,7 +841,7 @@ pub async fn test_channel(ctx: &Ctx<'_>, config: &ChannelConfig) -> Result<(), N
 }
 
 /// Purge horaire : le journal des escalades terminées depuis 90 jours.
-pub async fn maintenance(pool: &SqlitePool, now: DateTime<Utc>) -> Result<u64> {
+pub async fn maintenance(pool: &Db, now: DateTime<Utc>) -> Result<u64> {
     store::purge_escalations(pool, now - TimeDelta::days(90)).await
 }
 
@@ -862,7 +862,7 @@ mod tests {
             + TimeDelta::minutes(minutes)
     }
 
-    async fn fixture() -> (std::path::PathBuf, SqlitePool, Cipher) {
+    async fn fixture() -> (std::path::PathBuf, Db, Cipher) {
         let unique = COUNTER.fetch_add(1, Ordering::Relaxed);
         let path = std::env::temp_dir()
             .join(format!("dumbmonit-oncall-{}-{unique}/dumbmonit.db", std::process::id()));
@@ -872,7 +872,7 @@ mod tests {
         (path, pool, cipher)
     }
 
-    async fn account(pool: &SqlitePool, cipher: &Cipher, name: &str) -> i64 {
+    async fn account(pool: &Db, cipher: &Cipher, name: &str) -> i64 {
         let id = users::insert(
             pool,
             NewUser {
@@ -949,7 +949,7 @@ mod tests {
     }
 
     /// Qui a été appelé (ou dont l'appel a échoué), dans l'ordre.
-    async fn called(pool: &SqlitePool) -> Vec<(String, Option<i64>)> {
+    async fn called(pool: &Db) -> Vec<(String, Option<i64>)> {
         let escalation = store::list_escalations(pool, None, None, 10).await.expect("list");
         let mut out = Vec::new();
         for esc in escalation.iter().rev() {
@@ -1012,7 +1012,7 @@ mod tests {
             .await
             .expect("read channel")
             .expect("channel exists");
-        sqlx::query(
+        db::query(
             "INSERT INTO alert_state (fingerprint, rule_uid, target_id, series_key, labels, phase,
                  severity, firing_since, last_eval_at)
              VALUES ('cpu@1', 'cpu', NULL, 's', '{}', 'firing', 'warning', ?, ?)",

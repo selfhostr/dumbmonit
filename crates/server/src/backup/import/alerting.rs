@@ -2,6 +2,8 @@
 
 use super::*;
 
+use crate::db;
+
 /// Rend au sélecteur ses identifiants locaux.
 fn selector_from_bundle(
     report: &mut SectionReport,
@@ -37,7 +39,7 @@ fn selector_from_bundle(
 }
 
 pub(super) async fn restore_rules(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     bundle: &Bundle,
     refs: &HashMap<String, i64>,
     channels: &HashMap<String, i64>,
@@ -56,16 +58,20 @@ pub(super) async fn restore_rules(
                 )),
             }
         }
-        match upsert_rule(tx, rule, &selector, &ids).await {
+        tx.savepoint().await?;
+        let result = upsert_rule(tx, rule, &selector, &ids).await;
+        match tx.settle(result).await? {
             Ok(outcome) => report.count(outcome),
-            Err(error) => report.refused(&format!("Rule \"{}\"", rule.name), &error),
+            Err(error) => {
+                report.refused(&format!("Rule \"{}\"", rule.name), &error);
+            }
         }
     }
     Ok(report)
 }
 
 async fn upsert_rule(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     rule: &BundleRule,
     selector: &str,
     channels: &[i64],
@@ -73,7 +79,7 @@ async fn upsert_rule(
     let channel_json = serde_json::to_string(channels)?;
     let params = serde_json::to_string(&rule.params)?;
 
-    let existing = sqlx::query(
+    let existing = db::query(
         "SELECT id, name, description, kind, query, operator, threshold, clear_threshold,
                 for_secs, severity, selector, channels, params, unit, repeat_secs,
                 escalate_after_secs, enabled
@@ -109,12 +115,12 @@ async fn upsert_rule(
         }
     }
 
-    sqlx::query(
+    db::query(
         "INSERT INTO alert_rules
              (uid, name, description, kind, query, operator, threshold, clear_threshold,
               for_secs, severity, selector, channels, params, unit, repeat_secs,
               escalate_after_secs, enabled, builtin, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(uid) DO UPDATE SET
              name = excluded.name, description = excluded.description, kind = excluded.kind,
              query = excluded.query, operator = excluded.operator,
@@ -124,7 +130,7 @@ async fn upsert_rule(
              params = excluded.params, unit = excluded.unit,
              repeat_secs = excluded.repeat_secs,
              escalate_after_secs = excluded.escalate_after_secs,
-             enabled = excluded.enabled, updated_at = datetime('now')",
+             enabled = excluded.enabled, updated_at = excluded.updated_at",
     )
     .bind(&rule.uid)
     .bind(&rule.name)
@@ -144,6 +150,7 @@ async fn upsert_rule(
     .bind(rule.escalate_after_secs)
     .bind(i64::from(rule.enabled))
     .bind(i64::from(rule.builtin))
+    .bind(crate::db::now())
     .execute(&mut **tx)
     .await
     .context("enregistrement de la règle")?;
@@ -152,7 +159,7 @@ async fn upsert_rule(
 }
 
 pub(super) async fn restore_overrides(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     bundle: &Bundle,
     refs: &HashMap<String, i64>,
 ) -> Result<SectionReport> {
@@ -166,7 +173,7 @@ pub(super) async fn restore_overrides(
             ));
             continue;
         };
-        let existing = sqlx::query(
+        let existing = db::query(
             "SELECT threshold, clear_threshold, enabled FROM rule_overrides
              WHERE rule_uid = ? AND target_id = ?",
         )
@@ -187,18 +194,19 @@ pub(super) async fn restore_overrides(
             }
         }
 
-        sqlx::query(
+        db::query(
             "INSERT INTO rule_overrides (rule_uid, target_id, threshold, clear_threshold, enabled)
              VALUES (?, ?, ?, ?, ?)
              ON CONFLICT(rule_uid, target_id) DO UPDATE SET
                  threshold = excluded.threshold, clear_threshold = excluded.clear_threshold,
-                 enabled = excluded.enabled, updated_at = datetime('now')",
+                 enabled = excluded.enabled, updated_at = ?",
         )
         .bind(&over.rule_uid)
         .bind(target_id)
         .bind(over.threshold)
         .bind(over.clear_threshold)
         .bind(over.enabled.map(i64::from))
+        .bind(crate::db::now())
         .execute(&mut **tx)
         .await
         .context("enregistrement de la surcharge")?;
@@ -212,14 +220,14 @@ pub(super) async fn restore_overrides(
 }
 
 pub(super) async fn restore_notify_policy(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     bundle: &Bundle,
 ) -> Result<SectionReport> {
     let mut report = SectionReport::new("notify_policy");
     let Some(policy) = &bundle.notify_policy else { return Ok(report) };
     let value = serde_json::to_vec(policy)?;
 
-    let existing = sqlx::query("SELECT value FROM settings WHERE key = ?")
+    let existing = db::query("SELECT value FROM settings WHERE key = ?")
         .bind(crate::notify::policy_store::POLICY_KEY)
         .fetch_optional(&mut **tx)
         .await
@@ -231,13 +239,14 @@ pub(super) async fn restore_notify_policy(
         return Ok(report);
     }
 
-    sqlx::query(
+    db::query(
         "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
+             updated_at = ?",
     )
     .bind(crate::notify::policy_store::POLICY_KEY)
     .bind(&value)
+    .bind(crate::db::now_iso_z())
     .execute(&mut **tx)
     .await
     .context("écriture de la politique de notification")?;

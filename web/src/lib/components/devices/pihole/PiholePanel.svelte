@@ -222,7 +222,7 @@
 				<li class="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:px-5 sm:items-center sm:gap-x-3">
 					<Plate tone={reading.gravityAge === null ? 'ghost' : gravityStale ? 'advisory' : 'signal'} label={reading.gravityAge === null ? m.devicesb_pihole_panel_gravity_unknown() : gravityStale ? m.devicesb_pihole_panel_gravity_stale() : m.devicesb_pihole_panel_gravity_ok()} />
 					<span class="font-medium text-ink">{m.devicesb_pihole_panel_blocklists()}</span>
-					<span class="tnum break-words text-ink-2 sm:ml-auto sm:text-right">
+					<span class="tnum break-words text-ink-2 sm:ms-auto sm:text-end">
 						{[
 							reading.gravityDomains !== null ? m.devicesb_pihole_panel_gravity_domains({ count: count(reading.gravityDomains) ?? '' }) : '',
 							reading.gravityAge !== null ? m.devicesb_pihole_panel_gravity_rebuilt({ span: formatSpan(reading.gravityAge) }) : ''
@@ -240,7 +240,7 @@
 						<Plate tone="signal" label={m.devicesb_pihole_panel_ver_ok()} />
 					{/if}
 					<span class="font-medium text-ink">{m.devicesb_pihole_panel_versions()}</span>
-					<span class="tnum break-words text-ink-2 sm:ml-auto sm:text-right">
+					<span class="tnum break-words text-ink-2 sm:ms-auto sm:text-end">
 						{#if reading.versions.length > 0}
 							{reading.versions
 								.map((v) =>
@@ -263,7 +263,7 @@
 						<Plate tone="signal" label={m.devicesb_pihole_panel_msg_none()} />
 					{/if}
 					<span class="font-medium text-ink">{m.devicesb_pihole_panel_diagnosis()}</span>
-					<span class="break-words text-ink-2 sm:ml-auto sm:text-right">
+					<span class="break-words text-ink-2 sm:ms-auto sm:text-end">
 						{#if reading.messageTypes.length > 0}
 							{reading.messageTypes.map((m) => (m.count > 1 ? `${typeWord(m.type)} (${m.count})` : typeWord(m.type))).join(' · ')}
 						{:else if reading.messages === 0}

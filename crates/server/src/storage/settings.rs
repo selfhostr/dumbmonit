@@ -3,9 +3,9 @@
 
 use anyhow::Result;
 use serde::Serialize;
-use sqlx::SqlitePool;
 
 use crate::config::Config;
+use crate::db::{self, Db};
 
 pub const METRICS_RETENTION_KEY: &str = "storage_metrics_retention_days";
 pub const ROLLUP_ENABLED_KEY: &str = "storage_rollup_enabled";
@@ -148,23 +148,23 @@ pub fn resolve(config: &Config, lookup: impl Fn(&str) -> Option<String>) -> Stor
 }
 
 /// Lit les réglages en base.
-pub async fn load(pool: &SqlitePool, config: &Config) -> Result<StorageSettings> {
+pub async fn load(pool: &Db, config: &Config) -> Result<StorageSettings> {
     let rows: Vec<(String, String)> =
-        sqlx::query_as("SELECT key, value FROM app_settings WHERE key LIKE 'storage_%'")
+        db::query_as("SELECT key, value FROM app_settings WHERE key LIKE 'storage_%'")
             .fetch_all(pool)
             .await?;
     Ok(resolve(config, |key| rows.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone())))
 }
 
-pub async fn read(pool: &SqlitePool, key: &str) -> Result<Option<String>> {
-    Ok(sqlx::query_scalar("SELECT value FROM app_settings WHERE key = ?")
+pub async fn read(pool: &Db, key: &str) -> Result<Option<String>> {
+    Ok(db::query_scalar("SELECT value FROM app_settings WHERE key = ?")
         .bind(key)
         .fetch_optional(pool)
         .await?)
 }
 
-pub async fn write(pool: &SqlitePool, key: &str, value: &str) -> Result<()> {
-    sqlx::query(
+pub async fn write(pool: &Db, key: &str, value: &str) -> Result<()> {
+    db::query(
         "INSERT INTO app_settings (key, value) VALUES (?, ?) \
          ON CONFLICT(key) DO UPDATE SET value = excluded.value",
     )

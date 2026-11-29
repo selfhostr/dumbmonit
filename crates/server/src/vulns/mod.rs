@@ -41,11 +41,11 @@ use std::time::{Duration, Instant};
 use chrono::{DateTime, Datelike, NaiveDateTime, Utc};
 use dumbmonit_proto::{MetricKind, Sample, TargetId};
 use futures::StreamExt;
-use sqlx::SqlitePool;
 use tokio::sync::Notify;
 use tracing::{debug, info, warn};
 
 use crate::crypto::Cipher;
+use crate::db::{self, Db};
 use crate::state::AppState;
 use crate::tsdb::InstantSeries;
 use fetch::Fetcher;
@@ -104,18 +104,18 @@ pub fn is_refreshing() -> bool {
 
 // ----------------------------------------------------------------- réglages
 
-pub async fn enabled(pool: &SqlitePool) -> sqlx::Result<bool> {
-    let value: Option<String> = sqlx::query_scalar("SELECT value FROM app_settings WHERE key = ?")
+pub async fn enabled(pool: &Db) -> sqlx::Result<bool> {
+    let value: Option<String> = db::query_scalar("SELECT value FROM app_settings WHERE key = ?")
         .bind(SETTING_KEY)
         .fetch_optional(pool)
         .await?;
     Ok(value.as_deref() == Some("on"))
 }
 
-async fn set_setting(pool: &SqlitePool, key: &str, value: Option<&str>) -> sqlx::Result<()> {
+async fn set_setting(pool: &Db, key: &str, value: Option<&str>) -> sqlx::Result<()> {
     match value {
         Some(value) => {
-            sqlx::query(
+            db::query(
                 "INSERT INTO app_settings (key, value) VALUES (?, ?) \
                  ON CONFLICT(key) DO UPDATE SET value = excluded.value",
             )
@@ -125,19 +125,19 @@ async fn set_setting(pool: &SqlitePool, key: &str, value: Option<&str>) -> sqlx:
             .await?;
         }
         None => {
-            sqlx::query("DELETE FROM app_settings WHERE key = ?").bind(key).execute(pool).await?;
+            db::query("DELETE FROM app_settings WHERE key = ?").bind(key).execute(pool).await?;
         }
     }
     Ok(())
 }
 
-pub async fn set_enabled(pool: &SqlitePool, on: bool) -> sqlx::Result<()> {
+pub async fn set_enabled(pool: &Db, on: bool) -> sqlx::Result<()> {
     set_setting(pool, SETTING_KEY, Some(if on { "on" } else { "off" })).await
 }
 
 /// La clé d'API NVD, déchiffrée ; `None` si absente ou illisible.
-pub async fn nvd_key(pool: &SqlitePool, cipher: &Cipher) -> sqlx::Result<Option<String>> {
-    let value: Option<String> = sqlx::query_scalar("SELECT value FROM app_settings WHERE key = ?")
+pub async fn nvd_key(pool: &Db, cipher: &Cipher) -> sqlx::Result<Option<String>> {
+    let value: Option<String> = db::query_scalar("SELECT value FROM app_settings WHERE key = ?")
         .bind(NVD_KEY_SETTING)
         .fetch_optional(pool)
         .await?;
@@ -148,7 +148,7 @@ pub async fn nvd_key(pool: &SqlitePool, cipher: &Cipher) -> sqlx::Result<Option<
 }
 
 /// Pose (ou efface, avec une chaîne vide) la clé d'API NVD.
-pub async fn set_nvd_key(pool: &SqlitePool, cipher: &Cipher, key: &str) -> anyhow::Result<()> {
+pub async fn set_nvd_key(pool: &Db, cipher: &Cipher, key: &str) -> anyhow::Result<()> {
     let key = key.trim();
     if key.is_empty() {
         set_setting(pool, NVD_KEY_SETTING, None).await?;
@@ -223,13 +223,13 @@ fn parse_utc(raw: &str) -> Option<DateTime<Utc>> {
     })
 }
 
-async fn sources_due(pool: &SqlitePool) -> sqlx::Result<bool> {
+async fn sources_due(pool: &Db) -> sqlx::Result<bool> {
     let kev = store::source(pool, "kev").await?;
     let last = kev.last_attempt.as_deref().and_then(parse_utc);
     Ok(last.is_none_or(|last| Utc::now() - last >= SOURCES_EVERY))
 }
 
-async fn record(pool: &SqlitePool, name: &str, outcome: Result<Option<&str>, &str>) {
+async fn record(pool: &Db, name: &str, outcome: Result<Option<&str>, &str>) {
     if let Err(error) = store::record_source(pool, name, outcome).await {
         warn!(?error, source = name, "CVE source state not saved");
     }
@@ -324,11 +324,7 @@ async fn refresh_sources(state: &AppState, fetcher: &Fetcher, components: &[Comp
     }
 }
 
-async fn refresh_osv(
-    pool: &SqlitePool,
-    fetcher: &Fetcher,
-    queries: &[osv::Query],
-) -> Result<(), String> {
+async fn refresh_osv(pool: &Db, fetcher: &Fetcher, queries: &[osv::Query]) -> Result<(), String> {
     let db = |error: sqlx::Error| format!("database error: {error}");
     let mut wanted: HashMap<String, String> = HashMap::new();
     for chunk in queries.chunks(osv::BATCH) {
@@ -381,7 +377,7 @@ pub struct Data {
 }
 
 impl Data {
-    async fn load(pool: &SqlitePool, components: &[Component]) -> sqlx::Result<Self> {
+    async fn load(pool: &Db, components: &[Component]) -> sqlx::Result<Self> {
         let mut nvd = HashMap::new();
         for component in components {
             if let Origin::Nvd { product, .. } = &component.origin

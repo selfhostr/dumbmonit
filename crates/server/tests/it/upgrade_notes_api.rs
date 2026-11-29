@@ -7,32 +7,32 @@ use crate::common;
 use axum::http::StatusCode;
 use common::TestApp;
 use dumbmonit_server::db;
+use dumbmonit_server::db::Db;
 use dumbmonit_server::upgrade_notes::{self, BASELINE, CATALOG};
 use serde_json::{Value, json};
-use sqlx::SqlitePool;
 
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
 const PORT_NOTE: &str = "agent-channel-port";
 
 /// Instance montée sur une base dont le test garde la main, sans compte.
-async fn lab() -> (TestApp, SqlitePool) {
+async fn lab() -> (TestApp, crate::common::TestDb) {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let config = common::base_config(dir.path());
-    let pool = db::open(&config.database_path()).await.expect("base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let app = common::build(dir, config, pool.clone()).await;
     (app, pool)
 }
 
-async fn setting(pool: &SqlitePool, key: &str) -> Option<String> {
-    sqlx::query_scalar("SELECT value FROM app_settings WHERE key = ?")
+async fn setting(pool: &Db, key: &str) -> Option<String> {
+    db::query_scalar("SELECT value FROM app_settings WHERE key = ?")
         .bind(key)
         .fetch_optional(pool)
         .await
         .unwrap()
 }
 
-async fn put_setting(pool: &SqlitePool, key: &str, value: &str) {
-    sqlx::query(
+async fn put_setting(pool: &Db, key: &str, value: &str) {
+    db::query(
         "INSERT INTO app_settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value",
     )
@@ -44,7 +44,7 @@ async fn put_setting(pool: &SqlitePool, key: &str, value: &str) {
 }
 
 /// Instance administrée qui vient de passer de 0.13.0 à la version courante.
-async fn upgraded() -> (TestApp, SqlitePool, String) {
+async fn upgraded() -> (TestApp, crate::common::TestDb, String) {
     let (app, pool) = lab().await;
     app.create_admin().await;
     let admin = app.admin_cookie().await;
@@ -121,7 +121,7 @@ async fn a_closed_change_never_comes_back() {
     let twice =
         app.post("/api/upgrade-notes/close", json!({ "ids": [PORT_NOTE] }), Some(&admin)).await;
     assert_eq!(twice.status, StatusCode::OK);
-    let audited: i64 = sqlx::query_scalar(
+    let audited: i64 = db::query_scalar(
         "SELECT COUNT(*) FROM audit_log WHERE action = 'upgrade_notes.closed' AND subject = ?",
     )
     .bind(PORT_NOTE)

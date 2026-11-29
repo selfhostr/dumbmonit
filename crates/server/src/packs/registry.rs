@@ -14,9 +14,9 @@ use anyhow::Result;
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use sqlx::SqlitePool;
 
 use crate::auth::settings;
+use crate::db::Db;
 use crate::notify::guard;
 
 /// Clé du réglage dans la table `settings`.
@@ -38,11 +38,11 @@ pub struct Settings {
     pub url: String,
 }
 
-pub async fn load(pool: &SqlitePool) -> Result<Settings> {
+pub async fn load(pool: &Db) -> Result<Settings> {
     Ok(settings::get::<Settings>(pool, SETTINGS_KEY).await?.unwrap_or_default())
 }
 
-pub async fn save(pool: &SqlitePool, value: &Settings) -> Result<()> {
+pub async fn save(pool: &Db, value: &Settings) -> Result<()> {
     settings::set(pool, SETTINGS_KEY, value).await
 }
 

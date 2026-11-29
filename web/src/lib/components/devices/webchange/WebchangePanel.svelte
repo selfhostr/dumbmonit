@@ -192,7 +192,7 @@
 		{/if}
 		{@const split = wide && !loading && selectedId !== null}
 		<div class={split ? 'grid grid-cols-[minmax(18rem,2fr)_minmax(0,3fr)]' : ''}>
-			<div class={split ? 'max-h-[calc(100vh-5rem)] self-start overflow-y-auto border-r border-line lg:sticky lg:top-16' : ''}>
+			<div class={split ? 'max-h-[calc(100vh-5rem)] self-start overflow-y-auto border-e border-line lg:sticky lg:top-16' : ''}>
 				<WatchedPages
 					targetId={target.id}
 					{pages}

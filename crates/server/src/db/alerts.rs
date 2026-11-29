@@ -11,7 +11,6 @@ use std::collections::HashMap;
 use anyhow::{Context, Result};
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde_json::Value;
-use sqlx::{Row, SqlitePool};
 
 use crate::alerting::baseline::{Bucket, SeriesBaseline};
 use crate::alerting::cycle::{
@@ -25,6 +24,7 @@ use crate::alerting::model::{
 use crate::alerting::rules;
 use crate::alerting::silence::{Schedule, Silence, recovered};
 use crate::crypto::Cipher;
+use crate::db::{self, Db};
 use crate::notify::{ChannelConfig, DeliveryReport};
 
 /// Horodatage textuel, à la milliseconde.
@@ -50,18 +50,23 @@ fn json_or_default<T: serde::de::DeserializeOwned + Default>(raw: &str) -> T {
 
 /// Insère les règles livrées absentes de la base.
 ///
-/// `INSERT OR IGNORE` sur `uid` : une règle que l'utilisateur a modifiée, désactivée
+/// `ON CONFLICT DO NOTHING` sur `uid` : une règle que l'utilisateur a modifiée, désactivée
 /// ou réglée à un autre seuil n'est jamais réécrite. Seule une règle qu'il a
 /// supprimée réapparaît — compromis assumé, il peut la désactiver pour de bon.
-pub async fn seed_builtin_rules(pool: &SqlitePool) -> Result<usize> {
+///
+/// Une seule transaction : sur PostgreSQL, une validation par règle coûterait une
+/// écriture synchrone du journal chacune, au démarrage.
+pub async fn seed_builtin_rules(pool: &Db) -> Result<usize> {
     let mut inserted = 0;
+    let mut tx = pool.begin().await.context("ouverture de la transaction")?;
     for rule in rules::builtin_rules() {
-        let result = sqlx::query(
-            "INSERT OR IGNORE INTO alert_rules
+        let result = db::query(
+            "INSERT INTO alert_rules
                  (uid, name, description, kind, query, operator, threshold, clear_threshold,
                   for_secs, severity, selector, channels, params, unit, repeat_secs,
                   escalate_after_secs, enabled, builtin)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+             ON CONFLICT DO NOTHING",
         )
         .bind(&rule.uid)
         .bind(&rule.name)
@@ -80,7 +85,7 @@ pub async fn seed_builtin_rules(pool: &SqlitePool) -> Result<usize> {
         .bind(rule.repeat_interval.map(|d| d.as_secs() as i64))
         .bind(rule.escalate_after.map(|d| d.as_secs() as i64))
         .bind(rule.enabled)
-        .execute(pool)
+        .execute(&mut *tx)
         .await
         .with_context(|| format!("insertion de la règle livrée « {} »", rule.uid))?;
         inserted += result.rows_affected() as usize;
@@ -90,7 +95,7 @@ pub async fn seed_builtin_rules(pool: &SqlitePool) -> Result<usize> {
         // à l'activation, qui restent la propriété de l'utilisateur.
         // La requête d'une règle livrée est aussi du code produit : une correction
         // (par exemple `== bool 0`) doit atteindre les bases existantes.
-        sqlx::query(
+        db::query(
             "UPDATE alert_rules SET name = ?, description = ?, unit = ?, query = ?
              WHERE uid = ? AND builtin = 1",
         )
@@ -99,14 +104,15 @@ pub async fn seed_builtin_rules(pool: &SqlitePool) -> Result<usize> {
         .bind(&rule.unit)
         .bind(&rule.query)
         .bind(&rule.uid)
-        .execute(pool)
+        .execute(&mut *tx)
         .await
         .with_context(|| format!("mise à jour du libellé de la règle livrée « {} »", rule.uid))?;
     }
+    tx.commit().await.context("validation des règles livrées")?;
     Ok(inserted)
 }
 
-fn rule_from_row(row: &sqlx::sqlite::SqliteRow) -> Result<Rule> {
+fn rule_from_row(row: &db::Row) -> Result<Rule> {
     let for_secs: i64 = row.try_get("for_secs")?;
     let repeat: Option<i64> = row.try_get("repeat_secs")?;
     let escalate: Option<i64> = row.try_get("escalate_after_secs")?;
@@ -147,8 +153,8 @@ fn rule_from_row(row: &sqlx::sqlite::SqliteRow) -> Result<Rule> {
     })
 }
 
-pub async fn list_rules(pool: &SqlitePool) -> Result<Vec<Rule>> {
-    let rows = sqlx::query(
+pub async fn list_rules(pool: &Db) -> Result<Vec<Rule>> {
+    let rows = db::query(
         "SELECT id, uid, name, description, kind, query, operator, threshold, clear_threshold,
                 for_secs, severity, selector, channels, params, unit, repeat_secs,
                 escalate_after_secs, enabled, builtin
@@ -160,8 +166,8 @@ pub async fn list_rules(pool: &SqlitePool) -> Result<Vec<Rule>> {
     rows.iter().map(rule_from_row).collect()
 }
 
-pub async fn list_enabled_rules(pool: &SqlitePool) -> Result<Vec<Rule>> {
-    let rows = sqlx::query(
+pub async fn list_enabled_rules(pool: &Db) -> Result<Vec<Rule>> {
+    let rows = db::query(
         "SELECT id, uid, name, description, kind, query, operator, threshold, clear_threshold,
                 for_secs, severity, selector, channels, params, unit, repeat_secs,
                 escalate_after_secs, enabled, builtin
@@ -174,10 +180,8 @@ pub async fn list_enabled_rules(pool: &SqlitePool) -> Result<Vec<Rule>> {
 }
 
 /// Dernier passage en alerte de chaque règle, d'après l'historique (RFC 3339).
-pub async fn last_fired_by_rule(
-    pool: &SqlitePool,
-) -> Result<std::collections::HashMap<String, String>> {
-    let rows = sqlx::query(
+pub async fn last_fired_by_rule(pool: &Db) -> Result<std::collections::HashMap<String, String>> {
+    let rows = db::query(
         "SELECT rule_uid, MAX(at) AS last FROM alert_history
          WHERE to_phase = 'firing' GROUP BY rule_uid",
     )
@@ -191,13 +195,14 @@ pub async fn last_fired_by_rule(
 }
 
 /// Crée ou remplace une règle, désignée par son `uid`.
-pub async fn upsert_rule(pool: &SqlitePool, rule: &Rule) -> Result<i64> {
-    let row = sqlx::query(
+pub async fn upsert_rule(pool: &Db, rule: &Rule) -> Result<i64> {
+    let now = crate::db::now();
+    let row = db::query(
         "INSERT INTO alert_rules
              (uid, name, description, kind, query, operator, threshold, clear_threshold,
               for_secs, severity, selector, channels, params, unit, repeat_secs,
               escalate_after_secs, enabled, builtin, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(uid) DO UPDATE SET
              name = excluded.name, description = excluded.description, kind = excluded.kind,
              query = excluded.query, operator = excluded.operator,
@@ -207,7 +212,7 @@ pub async fn upsert_rule(pool: &SqlitePool, rule: &Rule) -> Result<i64> {
              channels = excluded.channels, params = excluded.params, unit = excluded.unit,
              repeat_secs = excluded.repeat_secs,
              escalate_after_secs = excluded.escalate_after_secs,
-             enabled = excluded.enabled, updated_at = datetime('now')
+             enabled = excluded.enabled, updated_at = ?
          RETURNING id",
     )
     .bind(&rule.uid)
@@ -228,6 +233,8 @@ pub async fn upsert_rule(pool: &SqlitePool, rule: &Rule) -> Result<i64> {
     .bind(rule.escalate_after.map(|d| d.as_secs() as i64))
     .bind(i64::from(rule.enabled))
     .bind(i64::from(rule.builtin))
+    .bind(&now)
+    .bind(&now)
     .fetch_one(pool)
     .await
     .context("enregistrement de la règle")?;
@@ -235,9 +242,9 @@ pub async fn upsert_rule(pool: &SqlitePool, rule: &Rule) -> Result<i64> {
 }
 
 /// Supprime une règle et tout ce qui s'y rattache, en une seule transaction.
-pub async fn delete_rule(pool: &SqlitePool, id: i64) -> Result<bool> {
+pub async fn delete_rule(pool: &Db, id: i64) -> Result<bool> {
     let mut tx = pool.begin().await.context("ouverture de la transaction de suppression")?;
-    let uid: Option<String> = sqlx::query("SELECT uid FROM alert_rules WHERE id = ?")
+    let uid: Option<String> = db::query("SELECT uid FROM alert_rules WHERE id = ?")
         .bind(id)
         .fetch_optional(&mut *tx)
         .await
@@ -247,13 +254,13 @@ pub async fn delete_rule(pool: &SqlitePool, id: i64) -> Result<bool> {
 
     let Some(uid) = uid else { return Ok(false) };
 
-    sqlx::query("DELETE FROM alert_rules WHERE id = ?").bind(id).execute(&mut *tx).await?;
+    db::query("DELETE FROM alert_rules WHERE id = ?").bind(id).execute(&mut *tx).await?;
     // Les états orphelins seraient purgés au cycle suivant, mais les laisser
     // traîner ferait apparaître des alertes fantômes dans l'interface entre-temps.
     forget_rule_states(&mut tx, &uid, None).await?;
     // Les surcharges par équipement n'ont pas de clé étrangère vers la règle : une
     // règle recréée sous le même nom reprend le même uid et en hériterait.
-    sqlx::query("DELETE FROM rule_overrides WHERE rule_uid = ?")
+    db::query("DELETE FROM rule_overrides WHERE rule_uid = ?")
         .bind(&uid)
         .execute(&mut *tx)
         .await
@@ -269,13 +276,14 @@ pub async fn delete_rule(pool: &SqlitePool, id: i64) -> Result<bool> {
 /// donc soldées sur-le-champ, sans notification — l'utilisateur vient de dire
 /// que la règle ne compte plus —, les actives laissant une transition dans
 /// l'historique, comme pour une cible oubliée.
-pub async fn set_rule_enabled(pool: &SqlitePool, id: i64, enabled: bool) -> Result<bool> {
+pub async fn set_rule_enabled(pool: &Db, id: i64, enabled: bool) -> Result<bool> {
     let mut tx = pool.begin().await.context("ouverture de la transaction d'activation")?;
-    let uid: Option<String> = sqlx::query(
-        "UPDATE alert_rules SET enabled = ?, updated_at = datetime('now') WHERE id = ?
+    let uid: Option<String> = db::query(
+        "UPDATE alert_rules SET enabled = ?, updated_at = ? WHERE id = ?
          RETURNING uid",
     )
     .bind(i64::from(enabled))
+    .bind(crate::db::now())
     .bind(id)
     .fetch_optional(&mut *tx)
     .await
@@ -295,12 +303,12 @@ pub async fn set_rule_enabled(pool: &SqlitePool, id: i64, enabled: bool) -> Resu
 /// Avec `history`, les alertes actives laissent d'abord une résolution muette
 /// dans l'historique.
 pub(crate) async fn forget_rule_states(
-    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    tx: &mut db::Tx,
     uid: &str,
     history: Option<(&str, DateTime<Utc>)>,
 ) -> Result<()> {
     if let Some((reason, now)) = history {
-        sqlx::query(
+        db::query(
             "INSERT INTO alert_history
                  (fingerprint, rule_uid, target_id, from_phase, to_phase, severity, value,
                   notified, reason, at)
@@ -316,7 +324,7 @@ pub(crate) async fn forget_rule_states(
         .await
         .context("journalisation des alertes de la règle")?;
     }
-    sqlx::query(
+    db::query(
         "DELETE FROM notify_queue
          WHERE fingerprint IN (SELECT fingerprint FROM alert_state WHERE rule_uid = ?)",
     )
@@ -324,7 +332,7 @@ pub(crate) async fn forget_rule_states(
     .execute(&mut **tx)
     .await
     .context("retrait des notifications en attente de la règle")?;
-    sqlx::query("DELETE FROM alert_state WHERE rule_uid = ?")
+    db::query("DELETE FROM alert_state WHERE rule_uid = ?")
         .bind(uid)
         .execute(&mut **tx)
         .await
@@ -340,8 +348,8 @@ pub(crate) async fn forget_rule_states(
 ///
 /// Les cibles désactivées sont incluses : elles peuvent être le parent d'une cible
 /// active, et les retirer casserait la chaîne de suppression.
-pub async fn list_target_nodes(pool: &SqlitePool) -> Result<Vec<TargetNode>> {
-    let rows = sqlx::query(
+pub async fn list_target_nodes(pool: &Db) -> Result<Vec<TargetNode>> {
+    let rows = db::query(
         "SELECT id, name, address, kind, parent_id, via_agent, interval_secs, tags, enabled,
                 last_error
          FROM targets",
@@ -386,13 +394,9 @@ pub async fn list_target_nodes(pool: &SqlitePool) -> Result<Vec<TargetNode>> {
 /// que la chronologie de l'équipement reste lisible, et les lignes retenues dans
 /// la file de notification sont retirées avant de partir. Renvoie le nombre
 /// d'alertes effacées.
-pub async fn forget_target(
-    pool: &SqlitePool,
-    target_id: TargetId,
-    now: DateTime<Utc>,
-) -> Result<u64> {
+pub async fn forget_target(pool: &Db, target_id: TargetId, now: DateTime<Utc>) -> Result<u64> {
     let mut tx = pool.begin().await.context("ouverture de la transaction d'oubli")?;
-    sqlx::query(
+    db::query(
         "INSERT INTO alert_history
              (fingerprint, rule_uid, target_id, from_phase, to_phase, severity, value,
               notified, reason, at)
@@ -407,13 +411,13 @@ pub async fn forget_target(
     .execute(&mut *tx)
     .await
     .context("journalisation des alertes oubliées")?;
-    let removed = sqlx::query("DELETE FROM alert_state WHERE target_id = ?")
+    let removed = db::query("DELETE FROM alert_state WHERE target_id = ?")
         .bind(target_id)
         .execute(&mut *tx)
         .await
         .context("effacement des alertes de la cible")?
         .rows_affected();
-    sqlx::query("DELETE FROM notify_queue WHERE target_id = ?")
+    db::query("DELETE FROM notify_queue WHERE target_id = ?")
         .bind(target_id)
         .execute(&mut *tx)
         .await
@@ -426,8 +430,8 @@ pub async fn forget_target(
 // État des alertes
 // --------------------------------------------------------------------------
 
-pub async fn load_states(pool: &SqlitePool) -> Result<Vec<StoredAlert>> {
-    let rows = sqlx::query(
+pub async fn load_states(pool: &Db) -> Result<Vec<StoredAlert>> {
+    let rows = db::query(
         "SELECT fingerprint, rule_uid, target_id, series_key, labels, phase, suppressed,
                 suppressed_by, silenced, learning, value, score, condition_since,
                 firing_since, last_eval_at, last_notified_at, notify_count, resolved_at,
@@ -485,14 +489,14 @@ pub async fn load_states(pool: &SqlitePool) -> Result<Vec<StoredAlert>> {
 /// que l'effacer — quand l'alerte n'est plus active, ou quand l'échéance est
 /// passée — ; une ligne neuve reprend ce qu'il porte en mémoire (le cas d'une
 /// alerte reprise sous une nouvelle empreinte).
-pub async fn save_states(pool: &SqlitePool, alerts: &[AlertOutcome]) -> Result<()> {
+pub async fn save_states(pool: &Db, alerts: &[AlertOutcome]) -> Result<()> {
     if alerts.is_empty() {
         return Ok(());
     }
     let mut tx = pool.begin().await.context("ouverture de la transaction d'état")?;
 
     for alert in alerts {
-        sqlx::query(
+        db::query(
             "INSERT INTO alert_state
                  (fingerprint, rule_uid, target_id, series_key, labels, phase, suppressed,
                   suppressed_by, silenced, learning, severity, value, score, condition_since,
@@ -562,7 +566,7 @@ pub async fn save_states(pool: &SqlitePool, alerts: &[AlertOutcome]) -> Result<(
     // effacées — et le cycle suivant les « résoudrait » à grand bruit. La
     // transaction tient maintenant le verrou d'écriture et voit donc l'état le
     // plus récent : on retire ce qui n'a plus de cible ni de règle active.
-    sqlx::query(
+    db::query(
         "DELETE FROM alert_state
          WHERE (target_id IS NOT NULL
                 AND NOT EXISTS (SELECT 1 FROM targets t
@@ -582,18 +586,14 @@ pub async fn save_states(pool: &SqlitePool, alerts: &[AlertOutcome]) -> Result<(
 /// Sans cela, une panne prolongée de VictoriaMetrics ferait passer ces empreintes
 /// pour obsolètes et la purge les effacerait — perdant au passage l'ancienneté des
 /// alertes en cours.
-pub async fn touch_states(
-    pool: &SqlitePool,
-    fingerprints: &[String],
-    now: DateTime<Utc>,
-) -> Result<()> {
+pub async fn touch_states(pool: &Db, fingerprints: &[String], now: DateTime<Utc>) -> Result<()> {
     if fingerprints.is_empty() {
         return Ok(());
     }
     let stamp = to_sql(now);
     let mut tx = pool.begin().await?;
     for fingerprint in fingerprints {
-        sqlx::query("UPDATE alert_state SET last_eval_at = ? WHERE fingerprint = ?")
+        db::query("UPDATE alert_state SET last_eval_at = ? WHERE fingerprint = ?")
             .bind(&stamp)
             .bind(fingerprint)
             .execute(&mut *tx)
@@ -603,18 +603,14 @@ pub async fn touch_states(
 }
 
 /// Consigne l'envoi d'une notification pour une empreinte.
-pub async fn mark_notified(
-    pool: &SqlitePool,
-    fingerprints: &[String],
-    now: DateTime<Utc>,
-) -> Result<()> {
+pub async fn mark_notified(pool: &Db, fingerprints: &[String], now: DateTime<Utc>) -> Result<()> {
     if fingerprints.is_empty() {
         return Ok(());
     }
     let stamp = to_sql(now);
     let mut tx = pool.begin().await?;
     for fingerprint in fingerprints {
-        sqlx::query(
+        db::query(
             "UPDATE alert_state
              SET last_notified_at = ?, notify_count = notify_count + 1
              WHERE fingerprint = ?",
@@ -630,7 +626,7 @@ pub async fn mark_notified(
 /// Consigne le relais vers le canal d'escalade pour des empreintes : c'est ce
 /// qui garantit qu'il ne part qu'une fois par épisode.
 pub async fn mark_unacked_relayed(
-    pool: &SqlitePool,
+    pool: &Db,
     fingerprints: &[String],
     now: DateTime<Utc>,
 ) -> Result<()> {
@@ -640,7 +636,7 @@ pub async fn mark_unacked_relayed(
     let stamp = to_sql(now);
     let mut tx = pool.begin().await?;
     for fingerprint in fingerprints {
-        sqlx::query("UPDATE alert_state SET unacked_relayed_at = ? WHERE fingerprint = ?")
+        db::query("UPDATE alert_state SET unacked_relayed_at = ? WHERE fingerprint = ?")
             .bind(&stamp)
             .bind(fingerprint)
             .execute(&mut *tx)
@@ -650,8 +646,8 @@ pub async fn mark_unacked_relayed(
 }
 
 /// Supprime les empreintes que le cycle n'a ni évaluées ni gelées.
-pub async fn purge_states(pool: &SqlitePool, cycle_start: DateTime<Utc>) -> Result<u64> {
-    let result = sqlx::query("DELETE FROM alert_state WHERE last_eval_at < ?")
+pub async fn purge_states(pool: &Db, cycle_start: DateTime<Utc>) -> Result<u64> {
+    let result = db::query("DELETE FROM alert_state WHERE last_eval_at < ?")
         .bind(to_sql(cycle_start))
         .execute(pool)
         .await
@@ -666,7 +662,7 @@ const ACTIVE_ALERT_COLUMNS: &str = "fingerprint, rule_uid, target_id, series_key
      firing_since, last_eval_at, last_notified_at, notify_count, resolved_at, \
      unacked_relayed_at, acked_until, acked_by, ack_note, dismissed_at, dismissed_by";
 
-fn row_to_stored_alert(row: &sqlx::sqlite::SqliteRow) -> Result<StoredAlert> {
+fn row_to_stored_alert(row: &db::Row) -> Result<StoredAlert> {
     let labels: String = row.try_get("labels")?;
     let phase: String = row.try_get("phase")?;
     Ok(StoredAlert {
@@ -700,10 +696,10 @@ fn row_to_stored_alert(row: &sqlx::sqlite::SqliteRow) -> Result<StoredAlert> {
 }
 
 /// Alertes actives, pour l'API et l'interface.
-pub async fn list_active(pool: &SqlitePool) -> Result<Vec<StoredAlert>> {
+pub async fn list_active(pool: &Db) -> Result<Vec<StoredAlert>> {
     // `AssertSqlSafe` : seule `ACTIVE_ALERT_COLUMNS`, une constante du module,
     // varie d'un appel à l'autre — rien qui vienne d'une entrée utilisateur.
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let rows = db::query(sqlx::AssertSqlSafe(format!(
         "SELECT {ACTIVE_ALERT_COLUMNS}
          FROM alert_state
          WHERE phase IN ('pending', 'firing')
@@ -733,9 +729,9 @@ pub struct Ack {
 /// heures calmes) sont retirées : l'utilisateur vient de dire qu'il sait, le
 /// résumé n'a pas à le lui répéter. La mention d'une résolution survenue
 /// pendant l'attente, elle, reste.
-pub async fn set_ack(pool: &SqlitePool, fingerprint: &str, ack: Option<&Ack>) -> Result<bool> {
+pub async fn set_ack(pool: &Db, fingerprint: &str, ack: Option<&Ack>) -> Result<bool> {
     let mut tx = pool.begin().await.context("ouverture de la transaction d'acquittement")?;
-    let updated = sqlx::query(
+    let updated = db::query(
         "UPDATE alert_state SET acked_until = ?, acked_by = ?, ack_note = ?
          WHERE fingerprint = ? AND phase IN ('pending', 'firing')",
     )
@@ -751,7 +747,7 @@ pub async fn set_ack(pool: &SqlitePool, fingerprint: &str, ack: Option<&Ack>) ->
         return Ok(false);
     }
     if ack.is_some() {
-        sqlx::query("DELETE FROM notify_queue WHERE fingerprint = ? AND resolved_meanwhile = 0")
+        db::query("DELETE FROM notify_queue WHERE fingerprint = ? AND resolved_meanwhile = 0")
             .bind(fingerprint)
             .execute(&mut *tx)
             .await
@@ -768,13 +764,13 @@ pub async fn set_ack(pool: &SqlitePool, fingerprint: &str, ack: Option<&Ack>) ->
 /// alerte retenues dans la file de notification sont retirées : rien ne doit
 /// plus partir pour cette occurrence, pas même dans un résumé groupé.
 pub async fn set_dismiss(
-    pool: &SqlitePool,
+    pool: &Db,
     fingerprint: &str,
     by: Option<&str>,
     now: DateTime<Utc>,
 ) -> Result<bool> {
     let mut tx = pool.begin().await.context("ouverture de la transaction d'écartement")?;
-    let updated = sqlx::query(
+    let updated = db::query(
         "UPDATE alert_state SET dismissed_at = ?, dismissed_by = ?
          WHERE fingerprint = ? AND phase IN ('pending', 'firing')",
     )
@@ -789,7 +785,7 @@ pub async fn set_dismiss(
         return Ok(false);
     }
     if by.is_some() {
-        sqlx::query("DELETE FROM notify_queue WHERE fingerprint = ?")
+        db::query("DELETE FROM notify_queue WHERE fingerprint = ?")
             .bind(fingerprint)
             .execute(&mut *tx)
             .await
@@ -804,9 +800,9 @@ pub async fn set_dismiss(
 /// Une recherche directe plutôt qu'un filtrage de `list_active` en mémoire :
 /// l'empreinte est indexée, cette lecture ne dépend pas du nombre d'alertes
 /// actives.
-pub async fn get_active(pool: &SqlitePool, fingerprint: &str) -> Result<Option<StoredAlert>> {
+pub async fn get_active(pool: &Db, fingerprint: &str) -> Result<Option<StoredAlert>> {
     // `AssertSqlSafe` : même raison que dans `list_active` ci-dessus.
-    let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let row = db::query(sqlx::AssertSqlSafe(format!(
         "SELECT {ACTIVE_ALERT_COLUMNS}
          FROM alert_state
          WHERE fingerprint = ? AND phase IN ('pending', 'firing')"
@@ -824,7 +820,7 @@ pub async fn get_active(pool: &SqlitePool, fingerprint: &str) -> Result<Option<S
 // --------------------------------------------------------------------------
 
 pub async fn record_history(
-    pool: &SqlitePool,
+    pool: &Db,
     entries: &[HistoryEntry],
     notified: &std::collections::HashSet<String>,
 ) -> Result<()> {
@@ -833,7 +829,7 @@ pub async fn record_history(
     }
     let mut tx = pool.begin().await?;
     for entry in entries {
-        sqlx::query(
+        db::query(
             "INSERT INTO alert_history
                  (fingerprint, rule_uid, target_id, from_phase, to_phase, severity, value,
                   notified, reason, at)
@@ -856,8 +852,8 @@ pub async fn record_history(
 }
 
 /// Efface l'historique antérieur à la date donnée.
-pub async fn purge_history(pool: &SqlitePool, before: DateTime<Utc>) -> Result<u64> {
-    let result = sqlx::query("DELETE FROM alert_history WHERE at < ?")
+pub async fn purge_history(pool: &Db, before: DateTime<Utc>) -> Result<u64> {
+    let result = db::query("DELETE FROM alert_history WHERE at < ?")
         .bind(to_sql(before))
         .execute(pool)
         .await
@@ -869,8 +865,8 @@ pub async fn purge_history(pool: &SqlitePool, before: DateTime<Utc>) -> Result<u
 // Silences
 // --------------------------------------------------------------------------
 
-pub async fn list_silences(pool: &SqlitePool) -> Result<Vec<Silence>> {
-    let rows = sqlx::query(
+pub async fn list_silences(pool: &Db) -> Result<Vec<Silence>> {
+    let rows = db::query(
         "SELECT id, name, comment, target_id, matchers, schedule, enabled
          FROM silences ORDER BY id",
     )
@@ -903,14 +899,14 @@ pub async fn list_silences(pool: &SqlitePool) -> Result<Vec<Silence>> {
 /// rétablissement », qui disent « je m'en occupe » et non « maintenance prévue ».
 /// Pages d'état publiques, mises à jour d'agents et remédiation automatique ne
 /// doivent pas les prendre pour une maintenance.
-pub async fn list_maintenance_silences(pool: &SqlitePool) -> Result<Vec<Silence>> {
+pub async fn list_maintenance_silences(pool: &Db) -> Result<Vec<Silence>> {
     let mut silences = list_silences(pool).await?;
     silences.retain(|silence| !matches!(silence.schedule, Schedule::Recovery { .. }));
     Ok(silences)
 }
 
-pub async fn create_silence(pool: &SqlitePool, silence: &Silence) -> Result<i64> {
-    let row = sqlx::query(
+pub async fn create_silence(pool: &Db, silence: &Silence) -> Result<i64> {
+    let row = db::query(
         "INSERT INTO silences (name, comment, target_id, matchers, schedule, enabled)
          VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
     )
@@ -927,8 +923,8 @@ pub async fn create_silence(pool: &SqlitePool, silence: &Silence) -> Result<i64>
 }
 
 /// Remplace une fenêtre existante. Renvoie `false` si elle n'existe pas.
-pub async fn update_silence(pool: &SqlitePool, silence: &Silence) -> Result<bool> {
-    let result = sqlx::query(
+pub async fn update_silence(pool: &Db, silence: &Silence) -> Result<bool> {
+    let result = db::query(
         "UPDATE silences SET name = ?, comment = ?, target_id = ?, matchers = ?, schedule = ?,
          enabled = ? WHERE id = ?",
     )
@@ -945,13 +941,13 @@ pub async fn update_silence(pool: &SqlitePool, silence: &Silence) -> Result<bool
     Ok(result.rows_affected() > 0)
 }
 
-pub async fn delete_silence(pool: &SqlitePool, id: i64) -> Result<bool> {
-    let result = sqlx::query("DELETE FROM silences WHERE id = ?").bind(id).execute(pool).await?;
+pub async fn delete_silence(pool: &Db, id: i64) -> Result<bool> {
+    let result = db::query("DELETE FROM silences WHERE id = ?").bind(id).execute(pool).await?;
     Ok(result.rows_affected() > 0)
 }
 
 /// Retire les fenêtres ponctuelles entièrement passées.
-pub async fn purge_expired_silences(pool: &SqlitePool, now: DateTime<Utc>) -> Result<u64> {
+pub async fn purge_expired_silences(pool: &Db, now: DateTime<Utc>) -> Result<u64> {
     let silences = list_silences(pool).await?;
     let mut removed = 0;
     for silence in silences.iter().filter(|s| s.schedule.is_expired(now)) {
@@ -966,12 +962,12 @@ pub async fn purge_expired_silences(pool: &SqlitePool, now: DateTime<Utc>) -> Re
 ///
 /// Appelé à chaque cycle d'alerte : la panne suivante notifie alors comme à
 /// l'ordinaire. Renvoie le nombre de silences levés.
-pub async fn lift_recovered_silences(pool: &SqlitePool) -> Result<u64> {
+pub async fn lift_recovered_silences(pool: &Db) -> Result<u64> {
     let mut lifted = 0;
     for silence in list_silences(pool).await? {
         let Schedule::Recovery { starts_at } = &silence.schedule else { continue };
         let Some(target_id) = silence.target_id else { continue };
-        let row = sqlx::query("SELECT last_probe_at, last_error FROM targets WHERE id = ?")
+        let row = db::query("SELECT last_probe_at, last_error FROM targets WHERE id = ?")
             .bind(target_id)
             .fetch_optional(pool)
             .await
@@ -997,8 +993,8 @@ pub async fn lift_recovered_silences(pool: &SqlitePool) -> Result<u64> {
 /// Un canal dont les secrets sont indéchiffrables — secret d'instance changé — est
 /// chargé sans eux : le canal apparaîtra en erreur de configuration, ce qui est plus
 /// exploitable qu'une disparition silencieuse.
-pub async fn list_channels(pool: &SqlitePool, cipher: &Cipher) -> Result<Vec<ChannelConfig>> {
-    let rows = sqlx::query(
+pub async fn list_channels(pool: &Db, cipher: &Cipher) -> Result<Vec<ChannelConfig>> {
+    let rows = db::query(
         "SELECT id, name, kind, enabled, settings, secret_enc FROM notification_channels
          ORDER BY name",
     )
@@ -1044,10 +1040,12 @@ pub async fn list_channels(pool: &SqlitePool, cipher: &Cipher) -> Result<Vec<Cha
 /// Un canal dont les secrets ne se déchiffrent plus est laissé tel quel : les
 /// réécrire perdrait le jeton qu'une ancienne clé pourrait encore rendre lisible.
 /// L'API ne renvoie de toute façon jamais ces en-têtes.
-pub async fn lift_legacy_webhook_headers(pool: &SqlitePool, cipher: &Cipher) -> Result<usize> {
-    let rows = sqlx::query(
+pub async fn lift_legacy_webhook_headers(pool: &Db, cipher: &Cipher) -> Result<usize> {
+    let rows = db::query(
+        // Tri grossier en SQL, la vraie vérification (JSON valide, clé `headers`)
+        // se fait en Rust : pareil sur les deux moteurs.
         "SELECT id, name, settings, secret_enc FROM notification_channels
-         WHERE json_valid(settings) AND json_type(settings, '$.headers') IS NOT NULL",
+         WHERE settings LIKE '%\"headers\"%'",
     )
     .fetch_all(pool)
     .await
@@ -1059,7 +1057,10 @@ pub async fn lift_legacy_webhook_headers(pool: &SqlitePool, cipher: &Cipher) -> 
         let name: String = row.try_get("name")?;
         let raw_settings: String = row.try_get("settings")?;
         let encrypted: Option<Vec<u8>> = row.try_get("secret_enc")?;
-        let mut settings: Value = serde_json::from_str(&raw_settings)?;
+        let Ok(mut settings) = serde_json::from_str::<Value>(&raw_settings) else { continue };
+        if settings.get("headers").is_none() {
+            continue;
+        }
         let mut secrets = match &encrypted {
             None => Value::Null,
             Some(bytes) => match cipher.decrypt(bytes) {
@@ -1078,7 +1079,7 @@ pub async fn lift_legacy_webhook_headers(pool: &SqlitePool, cipher: &Cipher) -> 
         } else {
             Some(cipher.encrypt(serde_json::to_string(&secrets)?.as_bytes())?)
         };
-        sqlx::query("UPDATE notification_channels SET settings = ?, secret_enc = ? WHERE id = ?")
+        db::query("UPDATE notification_channels SET settings = ?, secret_enc = ? WHERE id = ?")
             .bind(serde_json::to_string(&settings)?)
             .bind(secret_enc)
             .bind(id)
@@ -1093,11 +1094,7 @@ pub async fn lift_legacy_webhook_headers(pool: &SqlitePool, cipher: &Cipher) -> 
     Ok(lifted)
 }
 
-pub async fn get_channel(
-    pool: &SqlitePool,
-    cipher: &Cipher,
-    id: i64,
-) -> Result<Option<ChannelConfig>> {
+pub async fn get_channel(pool: &Db, cipher: &Cipher, id: i64) -> Result<Option<ChannelConfig>> {
     Ok(list_channels(pool, cipher).await?.into_iter().find(|channel| channel.id == id))
 }
 
@@ -1116,11 +1113,7 @@ pub struct ChannelDraft {
 }
 
 /// Crée ou met à jour un canal. Les secrets sont chiffrés avant d'atteindre le disque.
-pub async fn upsert_channel(
-    pool: &SqlitePool,
-    cipher: &Cipher,
-    draft: &ChannelDraft,
-) -> Result<i64> {
+pub async fn upsert_channel(pool: &Db, cipher: &Cipher, draft: &ChannelDraft) -> Result<i64> {
     let ChannelDraft { id, name, kind, enabled, settings, secrets } = draft;
     let encrypted = match secrets {
         Some(value) => Some(cipher.encrypt(serde_json::to_string(value)?.as_bytes())?),
@@ -1128,10 +1121,10 @@ pub async fn upsert_channel(
     };
 
     if let Some(id) = *id {
-        sqlx::query(
+        db::query(
             "UPDATE notification_channels
              SET name = ?, kind = ?, enabled = ?, settings = ?,
-                 secret_enc = COALESCE(?, secret_enc), updated_at = datetime('now')
+                 secret_enc = COALESCE(?, secret_enc), updated_at = ?
              WHERE id = ?",
         )
         .bind(name)
@@ -1139,6 +1132,7 @@ pub async fn upsert_channel(
         .bind(i64::from(*enabled))
         .bind(serde_json::to_string(settings)?)
         .bind(encrypted)
+        .bind(crate::db::now())
         .bind(id)
         .execute(pool)
         .await
@@ -1146,7 +1140,7 @@ pub async fn upsert_channel(
         return Ok(id);
     }
 
-    let row = sqlx::query(
+    let row = db::query(
         "INSERT INTO notification_channels (name, kind, enabled, settings, secret_enc)
          VALUES (?, ?, ?, ?, ?) RETURNING id",
     )
@@ -1161,22 +1155,16 @@ pub async fn upsert_channel(
     Ok(row.try_get("id")?)
 }
 
-pub async fn delete_channel(pool: &SqlitePool, id: i64) -> Result<bool> {
-    let result = sqlx::query("DELETE FROM notification_channels WHERE id = ?")
-        .bind(id)
-        .execute(pool)
-        .await?;
+pub async fn delete_channel(pool: &Db, id: i64) -> Result<bool> {
+    let result =
+        db::query("DELETE FROM notification_channels WHERE id = ?").bind(id).execute(pool).await?;
     Ok(result.rows_affected() > 0)
 }
 
 /// Consigne le résultat d'un envoi, pour l'afficher à côté du canal.
-pub async fn record_delivery(
-    pool: &SqlitePool,
-    report: &DeliveryReport,
-    now: DateTime<Utc>,
-) -> Result<()> {
+pub async fn record_delivery(pool: &Db, report: &DeliveryReport, now: DateTime<Utc>) -> Result<()> {
     if report.is_success() {
-        sqlx::query(
+        db::query(
             "UPDATE notification_channels SET last_sent_at = ?, last_error = NULL WHERE id = ?",
         )
         .bind(to_sql(now))
@@ -1186,7 +1174,7 @@ pub async fn record_delivery(
         // Premier message réellement parti, test compris (Réglages → À propos).
         crate::first_run::record(pool, crate::first_run::Milestone::FirstNotification).await;
     } else {
-        sqlx::query("UPDATE notification_channels SET last_error = ? WHERE id = ?")
+        db::query("UPDATE notification_channels SET last_error = ? WHERE id = ?")
             .bind(report.error.as_deref())
             .bind(report.channel_id)
             .execute(pool)
@@ -1203,8 +1191,8 @@ pub async fn record_delivery(
 ///
 /// Seul un cent-soixante-huitième des seaux est utile à un cycle donné : les charger
 /// tous coûterait cent soixante-huit fois plus de lecture pour rien.
-pub async fn load_baselines(pool: &SqlitePool, bucket: usize) -> Result<BaselineStore> {
-    let series_rows = sqlx::query("SELECT series_key, first_seen, updates FROM anomaly_series")
+pub async fn load_baselines(pool: &Db, bucket: usize) -> Result<BaselineStore> {
+    let series_rows = db::query("SELECT series_key, first_seen, updates FROM anomaly_series")
         .fetch_all(pool)
         .await
         .context("lecture des séries suivies")?;
@@ -1220,13 +1208,12 @@ pub async fn load_baselines(pool: &SqlitePool, bucket: usize) -> Result<Baseline
         );
     }
 
-    let bucket_rows = sqlx::query(
-        "SELECT series_key, ewma, mad, samples FROM anomaly_baselines WHERE bucket = ?",
-    )
-    .bind(bucket as i64)
-    .fetch_all(pool)
-    .await
-    .context("lecture des baselines")?;
+    let bucket_rows =
+        db::query("SELECT series_key, ewma, mad, samples FROM anomaly_baselines WHERE bucket = ?")
+            .bind(bucket as i64)
+            .fetch_all(pool)
+            .await
+            .context("lecture des baselines")?;
 
     let mut buckets = HashMap::new();
     for row in &bucket_rows {
@@ -1245,16 +1232,12 @@ pub async fn load_baselines(pool: &SqlitePool, bucket: usize) -> Result<Baseline
 }
 
 /// Persiste les seuls seaux modifiés par le cycle.
-pub async fn save_baselines(
-    pool: &SqlitePool,
-    store: &BaselineStore,
-    now: DateTime<Utc>,
-) -> Result<()> {
+pub async fn save_baselines(pool: &Db, store: &BaselineStore, now: DateTime<Utc>) -> Result<()> {
     let stamp = to_sql(now);
     let mut tx = pool.begin().await?;
 
     for (key, series) in store.dirty_series() {
-        sqlx::query(
+        db::query(
             "INSERT INTO anomaly_series (series_key, first_seen, last_update, updates)
              VALUES (?, ?, ?, ?)
              ON CONFLICT(series_key) DO UPDATE SET
@@ -1269,7 +1252,7 @@ pub async fn save_baselines(
     }
 
     for (key, index, bucket) in store.dirty() {
-        sqlx::query(
+        db::query(
             "INSERT INTO anomaly_baselines (series_key, bucket, ewma, mad, samples, last_update)
              VALUES (?, ?, ?, ?, ?, ?)
              ON CONFLICT(series_key, bucket) DO UPDATE SET
@@ -1294,15 +1277,15 @@ pub async fn save_baselines(
 /// Sans cette purge, renommer un équipement laisserait sa baseline en base pour
 /// toujours ; on garde une marge très large, une série saisonnière n'ayant de sens
 /// que sur plusieurs semaines.
-pub async fn purge_stale_baselines(pool: &SqlitePool, before: DateTime<Utc>) -> Result<u64> {
+pub async fn purge_stale_baselines(pool: &Db, before: DateTime<Utc>) -> Result<u64> {
     let stamp = to_sql(before);
-    let removed = sqlx::query("DELETE FROM anomaly_series WHERE last_update < ?")
+    let removed = db::query("DELETE FROM anomaly_series WHERE last_update < ?")
         .bind(&stamp)
         .execute(pool)
         .await
         .context("purge des séries suivies")?
         .rows_affected();
-    sqlx::query(
+    db::query(
         "DELETE FROM anomaly_baselines
          WHERE series_key NOT IN (SELECT series_key FROM anomaly_series)",
     )

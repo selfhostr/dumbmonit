@@ -192,7 +192,7 @@
 	{#if showInfo}
 		<div id="reports-info" class="rise-in mb-4 rounded-[var(--radius-card)] border border-line bg-canvas-deep p-4 text-sm text-ink-2">
 			<p class="font-semibold text-ink">{m.settings_reports_info_title()}</p>
-			<ul class="mt-2 list-disc space-y-1 pl-5">
+			<ul class="mt-2 list-disc space-y-1 ps-5">
 				<li>{m.settings_reports_info_availability()}</li>
 				<li>{m.settings_reports_info_incidents()}</li>
 				<li>{m.settings_reports_info_unstable()}</li>

@@ -41,6 +41,8 @@ use tracing::field::{Field, Visit};
 use tracing::{Event, Subscriber};
 use tracing_subscriber::layer::Context;
 
+use crate::db::Db;
+
 /// Cible des entrées du journal d'audit.
 pub const AUDIT_TARGET: &str = "dumbmonit::audit";
 
@@ -275,11 +277,7 @@ pub fn dir(data_dir: &std::path::Path) -> std::path::PathBuf {
 
 /// Mise en route une fois la base ouverte : rétention enregistrée, écrivain
 /// disque, puis destinations. Aucun échec ici n'empêche le serveur de démarrer.
-pub async fn start(
-    pool: &sqlx::SqlitePool,
-    cipher: &crate::crypto::Cipher,
-    data_dir: &std::path::Path,
-) {
+pub async fn start(pool: &Db, cipher: &crate::crypto::Cipher, data_dir: &std::path::Path) {
     match store::limits(pool).await {
         Ok((retention, max_total)) => hub().limits.set(retention, max_total),
         Err(error) => {

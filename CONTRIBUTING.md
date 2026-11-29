@@ -129,6 +129,11 @@ every pull request.
   overflow at 390 px width and tap targets of at least 40 px;
   `prefers-reduced-motion` is respected.
 - **Secrets:** never return a secret from the API; never log one.
+- **Database migrations:** every new migration is written twice, same number
+  and same name: SQLite in `crates/server/src/db/migrations/`, PostgreSQL in
+  `crates/server/src/db/migrations_pg/`. A test checks that both trees have the
+  same versions, and the "Rust (PostgreSQL)" CI job compares the migrated
+  schemas (set `DUMBMONIT_TEST_DATABASE_URL=postgres://...` to run it locally).
 
 These standards are enforced automatically where a free tool exists: CI fails
 a pull request on `cargo fmt --all --check`, on any `clippy` warning
@@ -217,7 +222,7 @@ For an SNMP device that only needs a new profile, add a YAML file under
 The web UI is translated by pull request, no special tooling needed. English
 (`web/messages/en.json`) is the source; each other language is one file,
 `web/messages/<locale>.json` (`fr`, `de`, `es`, `it`, `pt`, `pt-BR`, `ru`,
-`zh-Hans`). Strings are compiled by [Paraglide JS](https://paraglidejs.com)
+`zh-Hans`, `zh-Hant`, `ja`, `ko`, `nl`, `pl`, `tr`, `ar`). Strings are compiled by [Paraglide JS](https://paraglidejs.com)
 (compile-time, tree-shaken, MIT).
 
 To improve or add a translation:

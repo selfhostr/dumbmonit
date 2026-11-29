@@ -8,14 +8,14 @@
 use async_trait::async_trait;
 use dumbmonit_collectors::synology::{AbbHistory, DeviceRun};
 use dumbmonit_proto::TargetId;
-use sqlx::SqlitePool;
 use std::sync::Arc;
 use tracing::warn;
 
 use crate::db;
+use crate::db::Db;
 
 struct SqliteHistory {
-    pool: SqlitePool,
+    pool: Db,
 }
 
 #[async_trait]
@@ -41,6 +41,6 @@ impl AbbHistory for SqliteHistory {
 }
 
 /// Le magasin à donner au collecteur : `SynologyCollector::new().with_abb_history(…)`.
-pub fn sqlite_history(pool: SqlitePool) -> Arc<dyn AbbHistory> {
+pub fn sqlite_history(pool: Db) -> Arc<dyn AbbHistory> {
     Arc::new(SqliteHistory { pool })
 }

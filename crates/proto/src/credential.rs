@@ -45,6 +45,16 @@ pub enum Credential {
         #[serde(default)]
         enable_secret: String,
     },
+    /// Connexion à une application web par un scénario de navigateur : nom
+    /// d'utilisateur, mot de passe et, facultative, la graine TOTP (base32,
+    /// RFC 6238) dont le serveur calcule le code à chaque passage. La graine ne
+    /// quitte jamais le serveur. Vide : pas de second facteur.
+    WebLogin {
+        username: String,
+        password: String,
+        #[serde(default)]
+        totp_secret: String,
+    },
 }
 
 /// Forme acceptée en entrée pour un [`Credential`].
@@ -102,6 +112,16 @@ pub enum CredentialInput {
         password: Option<String>,
         #[serde(default)]
         enable_secret: Option<String>,
+    },
+    WebLogin {
+        username: String,
+        #[serde(default)]
+        password: Option<String>,
+        #[serde(default)]
+        totp_secret: Option<String>,
+        /// Efface la graine TOTP enregistrée (un champ vide la garde).
+        #[serde(default)]
+        remove_totp: bool,
     },
 }
 
@@ -193,6 +213,21 @@ fn secret(
         (Some(value), Keep::New) => Ok(value),
         (None, Keep::New) => Err(format!("The {field} is required.")),
     }
+}
+
+/// Une graine TOTP saisie, ramenée à sa forme base32 canonique : espaces et
+/// tirets retirés, majuscules, bourrage `=` ôté. Vide reste vide (« garder »).
+fn totp_seed(raw: &str) -> Result<String, String> {
+    let seed: String = raw
+        .chars()
+        .filter(|c| !c.is_whitespace() && *c != '-')
+        .map(|c| c.to_ascii_uppercase())
+        .collect();
+    let seed = seed.trim_end_matches('=').to_string();
+    if seed.chars().any(|c| !matches!(c, 'A'..='Z' | '2'..='7')) {
+        return Err("The TOTP seed must be base32: letters A to Z and digits 2 to 7.".into());
+    }
+    Ok(seed)
 }
 
 /// Une phrase de passe SNMP v3 enregistrée, reprise seulement pour le même utilisateur.
@@ -329,6 +364,39 @@ impl CredentialInput {
                 };
                 Credential::SshLogin { username, password, enable_secret }
             }
+            Self::WebLogin { username, password, totp_secret, remove_totp } => {
+                // Mot de passe et graine TOTP appartiennent au compte : changer
+                // d'utilisateur oblige à ressaisir le mot de passe, et la graine
+                // enregistrée n'est pas reprise pour un autre compte.
+                let (keep_password, saved_totp) = match saved {
+                    Some(Credential::WebLogin { username: before, password, totp_secret }) => {
+                        let same = *before == username;
+                        (
+                            if same {
+                                Keep::Saved(password)
+                            } else if !password.is_empty() {
+                                Keep::Refused("user name")
+                            } else {
+                                Keep::New
+                            },
+                            Some(totp_secret.as_str()).filter(|s| same && !s.is_empty()),
+                        )
+                    }
+                    _ => (Keep::New, None),
+                };
+                let password = secret(password, keep_password, "password", &mut reused)?;
+                let given = totp_secret.as_deref().map(totp_seed).transpose()?;
+                let totp_secret = match (given.filter(|s| !s.is_empty()), saved_totp) {
+                    _ if remove_totp => String::new(),
+                    (Some(given), _) => given,
+                    (None, Some(saved)) => {
+                        reused = true;
+                        saved.to_owned()
+                    }
+                    (None, None) => String::new(),
+                };
+                Credential::WebLogin { username, password, totp_secret }
+            }
             Self::ApiToken { token, token_id, secret } => {
                 let token_id = token_id.as_deref().map(tidy).filter(|s| !s.is_empty());
                 let secret = secret.as_deref().map(tidy).filter(|s| !s.is_empty());
@@ -404,6 +472,7 @@ impl std::fmt::Debug for CredentialInput {
             Self::UsernamePassword { .. } => "username_password",
             Self::Radius { .. } => "radius",
             Self::SshLogin { .. } => "ssh_login",
+            Self::WebLogin { .. } => "web_login",
         };
         write!(f, "CredentialInput({kind}, <redacted>)")
     }
@@ -428,6 +497,7 @@ impl Credential {
             Self::UsernamePassword { .. } => "Username / password",
             Self::Radius { .. } => "RADIUS",
             Self::SshLogin { .. } => "SSH login",
+            Self::WebLogin { .. } => "Web login",
         }
     }
 }
@@ -448,6 +518,9 @@ impl Credential {
             }
             Self::SshLogin { password, enable_secret, .. } => {
                 !password.is_empty() || !enable_secret.is_empty()
+            }
+            Self::WebLogin { password, totp_secret, .. } => {
+                !password.is_empty() || !totp_secret.is_empty()
             }
         }
     }
@@ -485,6 +558,11 @@ impl Credential {
             | Self::SshLogin { username, .. } => {
                 out.insert("username", username.clone());
             }
+            Self::WebLogin { username, totp_secret, .. } => {
+                out.insert("username", username.clone());
+                // Indique seulement la présence d'une graine, jamais sa valeur.
+                out.insert("has_totp", (!totp_secret.is_empty()).to_string());
+            }
         }
         out
     }
@@ -520,6 +598,11 @@ impl std::fmt::Debug for Credential {
                 f,
                 "Credential::SshLogin {{ username: {username:?}, password: <redacted>, \
                  enable_secret: <redacted> }}"
+            ),
+            Self::WebLogin { username, .. } => write!(
+                f,
+                "Credential::WebLogin {{ username: {username:?}, password: <redacted>, \
+                 totp_secret: <redacted> }}"
             ),
         }
     }
@@ -1014,5 +1097,58 @@ mod tests {
             panic!("ssh_login attendu");
         };
         assert_eq!(enable_secret, "en-1");
+    }
+
+    #[test]
+    fn une_connexion_web_garde_ses_secrets_et_ne_les_montre_pas() {
+        let saved: Credential = parse(
+            r#"{"type":"web_login","username":"alice","password":"pw-1",
+                "totp_secret":"jbsw y3dp-ehpk3pxp"}"#,
+        )
+        .unwrap();
+        let Credential::WebLogin { totp_secret, .. } = &saved else { panic!("web_login") };
+        assert_eq!(totp_secret, "JBSWY3DPEHPK3PXP", "graine normalisée");
+        let rendered = format!("{saved:?} {saved}");
+        assert!(!rendered.contains("pw-1") && !rendered.contains("JBSW"), "{rendered}");
+        assert!(saved.has_secret());
+        assert_eq!(saved.kind_label(), "Web login");
+        let public = saved.public_fields();
+        assert_eq!(public.get("username").map(String::as_str), Some("alice"));
+        assert_eq!(public.get("has_totp").map(String::as_str), Some("true"));
+        assert_eq!(public.len(), 2, "{public:?}");
+
+        // Champs vides : tout est gardé pour le même compte.
+        let resolved = resolve(r#"{"type":"web_login","username":"alice"}"#, &saved).unwrap();
+        assert!(resolved.reused_secret);
+        assert_eq!(resolved.credential, saved);
+        // Effacer la graine explicitement.
+        let resolved =
+            resolve(r#"{"type":"web_login","username":"alice","remove_totp":true}"#, &saved)
+                .unwrap();
+        assert_eq!(
+            resolved.credential.public_fields().get("has_totp").map(String::as_str),
+            Some("false")
+        );
+        let Credential::WebLogin { totp_secret, password, .. } = resolved.credential else {
+            panic!("web_login")
+        };
+        assert!(totp_secret.is_empty());
+        assert_eq!(password, "pw-1");
+        // Autre compte : mot de passe à ressaisir, graine non reprise.
+        assert!(resolve(r#"{"type":"web_login","username":"bob"}"#, &saved).is_err());
+        let resolved =
+            resolve(r#"{"type":"web_login","username":"bob","password":"pw-2"}"#, &saved).unwrap();
+        let Credential::WebLogin { totp_secret, .. } = resolved.credential else {
+            panic!("web_login")
+        };
+        assert!(totp_secret.is_empty());
+        // Graine illisible : refusée.
+        let err =
+            parse(r#"{"type":"web_login","username":"a","password":"p","totp_secret":"0189"}"#)
+                .unwrap_err();
+        assert!(err.contains("base32"), "{err}");
+        // Sans graine : facultative.
+        let plain = parse(r#"{"type":"web_login","username":"a","password":"p"}"#).unwrap();
+        assert!(plain.has_secret());
     }
 }

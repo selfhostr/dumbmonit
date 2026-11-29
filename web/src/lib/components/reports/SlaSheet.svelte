@@ -138,12 +138,12 @@
 						{/if}
 					</p>
 				</div>
-				<div class="grid content-start gap-1 border-line sm:border-l sm:pl-6">
+				<div class="grid content-start gap-1 border-line sm:border-s sm:ps-6">
 					<p class="text-sm font-semibold text-ink-2">{m.reports_print_downtime()}</p>
 					<p class="text-2xl font-bold tnum text-ink">{formatDuration(report.downtime_secs)}</p>
 					<p class="text-[0.8125rem] text-ink-2">{m.reports_print_downtime_sub()}</p>
 				</div>
-				<div class="grid content-start gap-1 border-line sm:border-l sm:pl-6">
+				<div class="grid content-start gap-1 border-line sm:border-s sm:ps-6">
 					<p class="text-sm font-semibold text-ink-2">{m.reports_print_incidents()}</p>
 					<p class="text-2xl font-bold tnum text-ink">{report.incident_count}</p>
 					<p class="text-[0.8125rem] text-ink-2">{m.reports_print_incidents_previous({ count: report.previous_incident_count })}</p>
@@ -168,15 +168,15 @@
 					{#each shownBars as bar, index (index)}
 						<li class="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_4.75rem] items-center gap-3 text-sm sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_5rem]">
 							<span class="truncate text-ink" title={bar.name}>{bar.name}</span>
-							<span class="relative block h-3 border-l border-ink">
+							<span class="relative block h-3 border-l border-ink" dir="ltr">
 								<svg class="absolute inset-0 h-full w-full" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
 									<rect x="0" y="1" width={chartShare(bar.value, floor) * 100} height="8" class="sla-bar" />
 								</svg>
 								{#if objectiveShare !== null}
-									<span class="absolute -inset-y-1 border-l border-dashed border-ink" style={`left: ${objectiveShare * 100}%`} aria-hidden="true"></span>
+									<span class="absolute -inset-y-1 border-s border-dashed border-ink" style={`left: ${objectiveShare * 100}%`} aria-hidden="true"></span>
 								{/if}
 							</span>
-							<span class="text-right font-semibold tnum text-ink">{pct(bar.value)}</span>
+							<span class="text-end font-semibold tnum text-ink">{pct(bar.value)}</span>
 						</li>
 					{/each}
 				</ul>
@@ -415,20 +415,22 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.sla-table th {
-		padding: 0.375rem 0.625rem 0.375rem 0;
+		padding-block: 0.375rem;
+		padding-inline: 0 0.625rem;
 		border-bottom: 1.5px solid var(--c-ink);
-		text-align: left;
+		text-align: start;
 		font-weight: 700;
 		white-space: nowrap;
 		color: var(--c-ink);
 	}
 	.sla-table td {
-		padding: 0.375rem 0.625rem 0.375rem 0;
+		padding-block: 0.375rem;
+		padding-inline: 0 0.625rem;
 		border-bottom: 1px solid var(--c-line);
 		vertical-align: top;
 	}
 	.sla-table .num {
-		text-align: right;
+		text-align: end;
 	}
 	/* A status that needs attention is bold as well as tinted: it survives black and white. */
 	.sla-bad {

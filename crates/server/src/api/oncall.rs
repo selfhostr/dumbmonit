@@ -253,7 +253,7 @@ impl SchedulePayload {
 }
 
 fn duplicate_name(error: anyhow::Error, what: &str) -> ApiError {
-    if format!("{error:#}").contains("UNIQUE constraint failed") {
+    if db::is_unique_violation(&error) {
         ApiError::Conflict(format!("A {what} with this name already exists."))
     } else {
         ApiError::Internal(error)
@@ -628,7 +628,7 @@ impl PolicyPayload {
         let schedules: HashSet<i64> =
             store::list_schedules(&state.pool).await?.into_iter().map(|s| s.id).collect();
         let channels: HashMap<i64, String> =
-            sqlx::query_as::<_, (i64, String)>("SELECT id, kind FROM notification_channels")
+            db::query_as::<(i64, String)>("SELECT id, kind FROM notification_channels")
                 .fetch_all(&state.pool)
                 .await?
                 .into_iter()
@@ -842,7 +842,7 @@ pub async fn contact_options(
     State(state): State<AppState>,
     Authenticated(_): Authenticated,
 ) -> ApiResult<Json<ContactOptions>> {
-    let rows = sqlx::query_as::<_, (i64, String, String, i64)>(
+    let rows = db::query_as::<(i64, String, String, i64)>(
         "SELECT id, name, kind, enabled FROM notification_channels ORDER BY name",
     )
     .fetch_all(&state.pool)
@@ -875,7 +875,7 @@ pub struct ContactView {
 
 async fn contact_views(state: &AppState, user_id: i64) -> ApiResult<Vec<ContactView>> {
     let names: HashMap<i64, String> =
-        sqlx::query_as::<_, (i64, String)>("SELECT id, name FROM notification_channels")
+        db::query_as::<(i64, String)>("SELECT id, name FROM notification_channels")
             .fetch_all(&state.pool)
             .await?
             .into_iter()

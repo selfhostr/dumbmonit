@@ -76,7 +76,7 @@
 			<svelte:element
 				this={onselect ? 'button' : 'div'}
 				type={onselect ? 'button' : undefined}
-				class="row grid w-full min-w-0 items-center gap-x-2 text-left"
+				class="row grid w-full min-w-0 items-center gap-x-2 text-start"
 				onclick={onselect ? () => onselect(item.key) : undefined}
 			>
 				<span class="truncate text-xs text-ink" title={item.label}>{item.label}</span>
@@ -126,7 +126,7 @@
 		outline-offset: 1px;
 	}
 	.delta {
-		text-align: right;
+		text-align: end;
 		white-space: nowrap;
 	}
 	.track {

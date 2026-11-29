@@ -28,7 +28,6 @@ use hmac::{Hmac, KeyInit, Mac};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use sha2::Sha256;
-use sqlx::SqlitePool;
 use tower::ServiceExt;
 
 const UNREACHABLE_VICTORIA: &str = "http://127.0.0.1:1";
@@ -40,7 +39,7 @@ const HOOK: &str = "https://hooks.slack.com/services/T000/B000/XXXX";
 
 struct TestApp {
     router: Router,
-    pool: SqlitePool,
+    pool: crate::common::TestDb,
     key: ActionKey,
     cipher: Cipher,
     admin: String,
@@ -54,7 +53,7 @@ async fn setup() -> TestApp {
     config.setup_code = Some("test-setup-code".into());
     config.victoria_url = Some(UNREACHABLE_VICTORIA.to_string());
 
-    let pool = db::open(&config.database_path()).await.expect("database opened");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let cipher = db::init_cipher(&pool, SECRET).await.expect("cipher initialised");
     let key = ActionKey::from_cipher(&cipher);
     // Le même secret relu : une seconde clé identique pour le test.
@@ -529,7 +528,7 @@ async fn templates_travel_with_the_backup() {
     let lot: Bundle = serde_json::from_str(&serde_json::to_string(&lot).unwrap()).unwrap();
 
     let dir = tempfile::tempdir().unwrap();
-    let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
+    let pool = crate::common::open_db(&dir.path().join("dumbmonit.db")).await;
     let other = db::init_cipher(&pool, "une-tout-autre-cle-d-instance-longue").await.expect("clé");
     restore(&pool, &other, &lot, true).await.expect("restore");
     let channels = db::alerts::list_channels(&pool, &other).await.unwrap();

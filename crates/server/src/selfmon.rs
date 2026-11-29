@@ -206,7 +206,7 @@ pub async fn components(state: &AppState) -> Vec<Component> {
     let idle = stats().scheduler_idle();
     let scheduler = scheduler_verdict(idle);
 
-    let query = sqlx::query("SELECT 1").execute(&state.pool);
+    let query = db::query("SELECT 1").execute(&state.pool);
     let database = match tokio::time::timeout(CHECK_TIMEOUT, query).await {
         Ok(Ok(_)) => Ok(()),
         Ok(Err(error)) => Err(error.to_string()),
@@ -362,8 +362,26 @@ pub fn volume(_path: &Path) -> Option<(u64, u64)> {
     None
 }
 
-/// Taille de la base, journal d'écriture compris : c'est ce qui occupe le volume.
-pub async fn database_bytes(path: &Path) -> u64 {
+/// Taille de la base : le fichier SQLite et son journal d'écriture, ce qui
+/// occupe le volume, ou `pg_database_size()` sur PostgreSQL.
+pub async fn database_bytes(state: &AppState) -> u64 {
+    if state.pool.dialect().is_postgres() {
+        let size = db::query_scalar::<i64>("SELECT pg_database_size(current_database())")
+            .fetch_one(&state.pool)
+            .await;
+        return match size {
+            Ok(size) => u64::try_from(size).unwrap_or(0),
+            Err(error) => {
+                debug!(%error, "database size unavailable");
+                0
+            }
+        };
+    }
+    database_file_bytes(&state.config.database_path()).await
+}
+
+/// Taille d'un fichier SQLite et de son journal d'écriture.
+pub async fn database_file_bytes(path: &Path) -> u64 {
     let mut total = 0;
     for suffix in ["", "-wal"] {
         let candidate = std::path::PathBuf::from(format!("{}{suffix}", path.display()));
@@ -383,7 +401,7 @@ pub async fn samples(state: &AppState) -> Vec<dumbmonit_proto::Sample> {
 
     let snapshot = stats().snapshot();
     let mut samples = vec![
-        gauge(METRIC_DATABASE, database_bytes(&state.config.database_path()).await as f64),
+        gauge(METRIC_DATABASE, database_bytes(state).await as f64),
         gauge(METRIC_SCHEDULER_LAG, stats().scheduler_idle().as_secs_f64()),
         gauge(METRIC_SCHEDULER_BACKLOG, snapshot.scheduler_backlog as f64),
         counter(METRIC_WRITES_FAILED, snapshot.sample_writes_failed as f64),

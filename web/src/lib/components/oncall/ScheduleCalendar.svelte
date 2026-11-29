@@ -170,7 +170,7 @@
 			<Skeleton class="h-24 w-full" />
 		{:else if data}
 			<!-- Timeline: tablets and up. -->
-			<div class="max-sm:hidden" role="table" aria-label={m.oncall_cal_aria({ name: schedule.name })}>
+			<div class="max-sm:hidden" dir="ltr" role="table" aria-label={m.oncall_cal_aria({ name: schedule.name })}>
 				<div class="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-3">
 					<div></div>
 					<div class="relative h-6" aria-hidden="true">

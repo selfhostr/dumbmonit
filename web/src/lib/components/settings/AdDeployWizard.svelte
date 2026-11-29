@@ -332,7 +332,7 @@
 			</div>
 			<button
 				type="button"
-				class="-mt-1.5 -mr-2 inline-flex size-10 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-ink"
+				class="-mt-1.5 -me-2 inline-flex size-10 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-ink"
 				aria-label={m.settings_agents_ad_close()}
 				onclick={close}
 			>
@@ -453,7 +453,7 @@
 								<span>{m.settings_agents_ad_scope_ou()}</span>
 							</label>
 							{#if scope === 'ou'}
-								<Field label={m.settings_agents_ad_ou_field()} for="ad-ou" class="mt-2 pl-6">
+								<Field label={m.settings_agents_ad_ou_field()} for="ad-ou" class="mt-2 ps-6">
 									<input id="ad-ou" type="text" class="input" bind:value={targetOu} placeholder="OU=Servers,DC=corp,DC=example,DC=com" autocomplete="off" autocapitalize="none" spellcheck="false" oninput={() => (scopeError = null)} aria-invalid={scopeError ? 'true' : undefined} />
 								</Field>
 							{/if}
@@ -464,7 +464,7 @@
 								<span>{m.settings_agents_ad_scope_group()}</span>
 							</label>
 							{#if scope === 'group'}
-								<Field label={m.settings_agents_ad_group_field()} for="ad-group" class="mt-2 pl-6">
+								<Field label={m.settings_agents_ad_group_field()} for="ad-group" class="mt-2 ps-6">
 									<input id="ad-group" type="text" class="input" bind:value={securityGroup} placeholder="DumbMonit Servers" autocomplete="off" autocapitalize="none" spellcheck="false" oninput={() => (scopeError = null)} aria-invalid={scopeError ? 'true' : undefined} />
 								</Field>
 							{/if}

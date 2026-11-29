@@ -12,10 +12,10 @@ use std::collections::HashSet;
 
 use anyhow::{Context, Result};
 use chrono::{DateTime, SecondsFormat, Utc};
-use sqlx::{Row, SqlitePool};
 
 use crate::alerting::model::TargetId;
 use crate::alerting::noise::Episode;
+use crate::db::{self, Db};
 
 /// Même format que les horodatages d'`alert_history` (voir `db::alerts`).
 fn to_sql(at: DateTime<Utc>) -> String {
@@ -51,12 +51,8 @@ fn scope_clause(visible: Option<&HashSet<TargetId>>) -> String {
 /// empreinte. Sans effet si la dernière transition de l'empreinte n'est pas un
 /// déclenchement (alerte encore en attente) ou si l'épisode a déjà été
 /// acquitté : c'est la première réaction qui compte.
-pub async fn stamp_acknowledged(
-    pool: &SqlitePool,
-    fingerprint: &str,
-    now: DateTime<Utc>,
-) -> Result<()> {
-    sqlx::query(
+pub async fn stamp_acknowledged(pool: &Db, fingerprint: &str, now: DateTime<Utc>) -> Result<()> {
+    db::query(
         "UPDATE alert_history SET acked_at = ?
          WHERE id = (SELECT id FROM alert_history WHERE fingerprint = ?
                      ORDER BY at DESC, id DESC LIMIT 1)
@@ -72,7 +68,7 @@ pub async fn stamp_acknowledged(
 
 /// [`stamp_acknowledged`] au mieux : un échec ne coûte qu'un point du délai
 /// moyen d'acquittement, il ne doit pas faire échouer le geste.
-pub async fn note_acknowledged(pool: &SqlitePool, fingerprint: &str) {
+pub async fn note_acknowledged(pool: &Db, fingerprint: &str) {
     if let Err(error) = stamp_acknowledged(pool, fingerprint, Utc::now()).await {
         tracing::warn!(?error, fingerprint, "acquittement non daté dans l'historique");
     }
@@ -80,13 +76,13 @@ pub async fn note_acknowledged(pool: &SqlitePool, fingerprint: &str) {
 
 /// Compte une notification pour l'épisode en cours de chaque empreinte : le
 /// dernier déclenchement de l'empreinte dans l'historique.
-pub async fn count_notifications(pool: &SqlitePool, fingerprints: &HashSet<String>) -> Result<()> {
+pub async fn count_notifications(pool: &Db, fingerprints: &HashSet<String>) -> Result<()> {
     if fingerprints.is_empty() {
         return Ok(());
     }
     let mut tx = pool.begin().await?;
     for fingerprint in fingerprints {
-        sqlx::query(
+        db::query(
             "UPDATE alert_history SET notifications = notifications + 1
              WHERE id = (SELECT id FROM alert_history
                          WHERE fingerprint = ? AND to_phase = 'firing'
@@ -102,7 +98,7 @@ pub async fn count_notifications(pool: &SqlitePool, fingerprints: &HashSet<Strin
 /// Les épisodes ouverts depuis `since`, les plus récents d'abord, au plus
 /// `limit`. Le booléen dit si la limite a coupé la liste.
 pub async fn load_episodes(
-    pool: &SqlitePool,
+    pool: &Db,
     since: DateTime<Utc>,
     visible: Option<&HashSet<TargetId>>,
     limit: usize,
@@ -120,7 +116,7 @@ pub async fn load_episodes(
          ORDER BY f.at DESC, f.id DESC
          LIMIT ?"
     );
-    let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
+    let rows = db::query(sqlx::AssertSqlSafe(sql))
         .bind(to_sql(since))
         .bind(i64::try_from(limit).unwrap_or(i64::MAX).saturating_add(1))
         .fetch_all(pool)
@@ -156,7 +152,7 @@ pub struct Flapping {
 /// Les empreintes qui ont déclenché au moins `min_firings` fois depuis
 /// `since`, celles qui ont le plus changé d'état d'abord.
 pub async fn load_flapping(
-    pool: &SqlitePool,
+    pool: &Db,
     since: DateTime<Utc>,
     visible: Option<&HashSet<TargetId>>,
     min_firings: u32,
@@ -166,15 +162,15 @@ pub async fn load_flapping(
     let sql = format!(
         "SELECT fingerprint, MAX(rule_uid) AS rule_uid, MAX(target_id) AS target_id,
                 COUNT(*) AS changes,
-                SUM(CASE WHEN to_phase = 'firing' THEN 1 ELSE 0 END) AS firings
+                CAST(SUM(CASE WHEN to_phase = 'firing' THEN 1 ELSE 0 END) AS BIGINT) AS firings
          FROM alert_history
          WHERE at >= ? AND to_phase IN ('firing', 'resolved'){scope}
          GROUP BY fingerprint
-         HAVING SUM(CASE WHEN to_phase = 'firing' THEN 1 ELSE 0 END) >= ?
+         HAVING CAST(SUM(CASE WHEN to_phase = 'firing' THEN 1 ELSE 0 END) AS BIGINT) >= ?
          ORDER BY changes DESC, MAX(at) DESC
          LIMIT ?"
     );
-    let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
+    let rows = db::query(sqlx::AssertSqlSafe(sql))
         .bind(to_sql(since))
         .bind(i64::from(min_firings))
         .bind(i64::try_from(limit).unwrap_or(i64::MAX))
@@ -202,14 +198,14 @@ mod tests {
         DateTime::from_timestamp(1_700_000_000 + seconds, 0).expect("valid timestamp")
     }
 
-    async fn pool() -> (tempfile::TempDir, SqlitePool) {
+    async fn pool() -> (tempfile::TempDir, Db) {
         let dir = tempfile::tempdir().unwrap();
         let pool = crate::db::open(&dir.path().join("t.db")).await.unwrap();
         (dir, pool)
     }
 
-    async fn row(pool: &SqlitePool, fp: &str, target: i64, to: &str, notified: bool, t: i64) {
-        sqlx::query(
+    async fn row(pool: &Db, fp: &str, target: i64, to: &str, notified: bool, t: i64) {
+        db::query(
             "INSERT INTO alert_history
                  (fingerprint, rule_uid, target_id, from_phase, to_phase, severity, notified, at)
              VALUES (?, 'disk', ?, 'ok', ?, 'warning', ?, ?)",

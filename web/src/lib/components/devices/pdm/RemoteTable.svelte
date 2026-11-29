@@ -52,7 +52,7 @@
 						<Plate tone={subscription.tone} label={subscription.word} />
 					{/if}
 					{#if remote.last_collection !== null}
-						<span class="tnum text-[0.75rem] text-ink-3 sm:ml-auto" title={formatUnix(remote.last_collection)}>
+						<span class="tnum text-[0.75rem] text-ink-3 sm:ms-auto" title={formatUnix(remote.last_collection)}>
 							{m.devicesb_pdm_remotes_collected({ ago: formatAgo(remote.last_collection) })}
 						</span>
 					{/if}

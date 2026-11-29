@@ -32,13 +32,13 @@ use axum::http::request::Parts;
 use axum::http::{HeaderMap, Method, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use sqlx::SqlitePool;
 
 use crate::auth::permissions::{self, Delegated};
 use crate::auth::session::SessionToken;
 use crate::auth::token::{self, ApiToken, Scope};
 use crate::auth::users::{self, User};
 use crate::auth::{AuthError, AuthState, clients, cookie, policy, session, teams, wall};
+use crate::db::Db;
 use crate::state::AppState;
 
 /// Session validée, déposée dans la requête pour les gestionnaires qui en ont
@@ -169,6 +169,7 @@ pub const TOKEN_DENIED: &[&str] = &[
     "/clients",
     "/roles",
     "/tokens",
+    "/telegraf/tokens",
     "/agent/tokens",
     "/agent/ad-kit",
     "/agent/tls",
@@ -542,7 +543,7 @@ pub fn is_operator_route(method: &Method, path: &str) -> bool {
 /// expiré : de l'extérieur, ces cas sont le même — « pas authentifié » — et les
 /// distinguer dans la réponse aiderait surtout celui qui cherche à deviner.
 pub async fn current_session(
-    pool: &SqlitePool,
+    pool: &Db,
     headers: &HeaderMap,
 ) -> Result<Option<(SessionToken, User)>, AuthError> {
     Ok(current_session_details(pool, headers).await?.map(|(token, user, _)| (token, user)))
@@ -551,7 +552,7 @@ pub async fn current_session(
 /// Comme [`current_session`], avec ce que la base dit de la session : façon
 /// dont elle a été ouverte, dernière activité notée.
 pub async fn current_session_details(
-    pool: &SqlitePool,
+    pool: &Db,
     headers: &HeaderMap,
 ) -> Result<Option<(SessionToken, User, session::Verified)>, AuthError> {
     let Some(token) = cookie::extract(headers) else { return Ok(None) };

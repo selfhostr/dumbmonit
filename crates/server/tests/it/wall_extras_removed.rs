@@ -8,17 +8,18 @@ use crate::common;
 use axum::http::StatusCode;
 use dumbmonit_server::backup::{Bundle, ExportOptions, collect, restore};
 use dumbmonit_server::db;
+use dumbmonit_server::db::Db;
 use dumbmonit_server::instance::{self, InstanceSettings};
 
 /// Ce qu'une 0.14 laissait derrière elle quand le mur était réglé.
-async fn leave_old_wall_settings(pool: &sqlx::SqlitePool) {
+async fn leave_old_wall_settings(pool: &Db) {
     for (key, value) in [
         ("wall.widgets", r#"{"coins":{"enabled":true,"ids":["bitcoin"]}}"#),
         ("wall.news", r#"{"enabled":true,"feeds":["https://example.org/rss"]}"#),
     ] {
-        sqlx::query("INSERT INTO settings (key, value) VALUES (?, CAST(? AS BLOB))")
+        db::query("INSERT INTO settings (key, value) VALUES (?, ?)")
             .bind(key)
-            .bind(value)
+            .bind(value.as_bytes())
             .execute(pool)
             .await
             .expect("ancien réglage");
@@ -29,7 +30,7 @@ async fn leave_old_wall_settings(pool: &sqlx::SqlitePool) {
 async fn les_anciens_reglages_du_mur_ne_genent_rien_et_leurs_routes_ont_disparu() {
     let dir = tempfile::tempdir().unwrap();
     let config = common::base_config(dir.path());
-    let pool = db::open(&config.database_path()).await.expect("base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     leave_old_wall_settings(&pool).await;
     let app = common::build(dir, config, pool).await;
     app.create_admin().await;
@@ -55,7 +56,7 @@ async fn les_anciens_reglages_du_mur_ne_genent_rien_et_leurs_routes_ont_disparu(
 #[tokio::test]
 async fn une_sauvegarde_avec_d_anciennes_sections_du_mur_se_restaure() {
     let dir = tempfile::tempdir().unwrap();
-    let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
+    let pool = crate::common::open_db(&dir.path().join("dumbmonit.db")).await;
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("clé");
     leave_old_wall_settings(&pool).await;
     let chosen = InstanceSettings { name: "Lab".into(), ..InstanceSettings::default() };
@@ -71,7 +72,7 @@ async fn une_sauvegarde_avec_d_anciennes_sections_du_mur_se_restaure() {
     let old: Bundle = serde_json::from_value(json).expect("lot avec sections inconnues");
 
     let target_dir = tempfile::tempdir().unwrap();
-    let target = db::open(&target_dir.path().join("dumbmonit.db")).await.expect("base cible");
+    let target = crate::common::open_db(&target_dir.path().join("dumbmonit.db")).await;
     let target_cipher =
         db::init_cipher(&target, "secret-de-test-suffisamment-long").await.expect("clé");
     restore(&target, &target_cipher, &old, true).await.expect("restauration");

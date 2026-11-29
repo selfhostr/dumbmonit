@@ -14,7 +14,6 @@ use dumbmonit_proto::remediation::{
 };
 use dumbmonit_proto::{CMD_CONTAINER_RESTART, RemediationInfo};
 use serde_json::{Value, json};
-use sqlx::{Row, SqlitePool};
 
 use super::ActionSpec;
 use super::store::{self, ActionRecord, NewRun, RunRecord};
@@ -22,6 +21,7 @@ use crate::auth::audit;
 use crate::collectors::agent::commands::{self, CommandError};
 use crate::collectors::agent::modules;
 use crate::crypto::Cipher;
+use crate::db::{self, Db};
 use crate::notify::http::{Request, send};
 use crate::notify::secret::SecretString;
 
@@ -63,7 +63,7 @@ impl From<anyhow::Error> for ExecError {
 /// service non autorisé, script absent) est journalisée comme un échec : c'est
 /// une tentative, et l'automate doit pouvoir la compter.
 pub async fn run(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     http: &reqwest::Client,
     action: &ActionRecord,
@@ -151,8 +151,8 @@ pub async fn run(
         .ok_or_else(|| ExecError::Internal(anyhow::anyhow!("run {id} vanished")))
 }
 
-async fn lookup_target_name(pool: &SqlitePool, id: i64) -> anyhow::Result<Option<String>> {
-    let name: Option<String> = sqlx::query_scalar("SELECT name FROM targets WHERE id = ?")
+async fn lookup_target_name(pool: &Db, id: i64) -> anyhow::Result<Option<String>> {
+    let name: Option<String> = db::query_scalar("SELECT name FROM targets WHERE id = ?")
         .bind(id)
         .fetch_optional(pool)
         .await
@@ -162,8 +162,8 @@ async fn lookup_target_name(pool: &SqlitePool, id: i64) -> anyhow::Result<Option
 
 /// La machine dont l'agent recevra la demande : l'équipement lui-même s'il est
 /// un agent, sinon la machine qui porte son module (appareil Docker…).
-pub async fn agent_host(pool: &SqlitePool, target_id: i64) -> anyhow::Result<Option<i64>> {
-    let kind: Option<String> = sqlx::query_scalar("SELECT kind FROM targets WHERE id = ?")
+pub async fn agent_host(pool: &Db, target_id: i64) -> anyhow::Result<Option<i64>> {
+    let kind: Option<String> = db::query_scalar("SELECT kind FROM targets WHERE id = ?")
         .bind(target_id)
         .fetch_optional(pool)
         .await
@@ -178,11 +178,11 @@ pub async fn agent_host(pool: &SqlitePool, target_id: i64) -> anyhow::Result<Opt
 /// Ce que l'agent de la machine déclare : commandes acceptées, et actions de
 /// remédiation (`None` pour un agent antérieur).
 pub async fn agent_capabilities(
-    pool: &SqlitePool,
+    pool: &Db,
     host: i64,
 ) -> anyhow::Result<Option<(bool, Option<RemediationInfo>)>> {
     let row =
-        sqlx::query("SELECT commands_enabled, remediation FROM agent_hosts WHERE target_id = ?")
+        db::query("SELECT commands_enabled, remediation FROM agent_hosts WHERE target_id = ?")
             .bind(host)
             .fetch_optional(pool)
             .await
@@ -197,7 +197,7 @@ pub async fn agent_capabilities(
 /// Prépare la commande d'agent, ou dit pourquoi elle serait refusée. Le serveur
 /// vérifie ce que l'agent a déclaré ; l'agent revérifiera tout à l'exécution.
 async fn agent_request(
-    pool: &SqlitePool,
+    pool: &Db,
     target_id: i64,
     spec: &ActionSpec,
 ) -> anyhow::Result<Result<(i64, &'static str, Value), String>> {
