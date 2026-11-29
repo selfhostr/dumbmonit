@@ -257,7 +257,7 @@ pub async fn history(
         "SELECT id, fingerprint, rule_uid, target_id, from_phase, to_phase, severity, value,
                 notified, reason, at, dismissed
          FROM alert_history
-         WHERE at >= ? AND (dismissed = 0 OR ?){scope_clause}
+         WHERE at >= ? AND (dismissed = 0 OR ? = 1){scope_clause}
          ORDER BY at DESC, id DESC
          LIMIT ?"
     );

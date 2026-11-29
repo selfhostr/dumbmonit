@@ -40,6 +40,8 @@ const ADDRESS: &str = "https://93.184.216.34";
 struct Sidecar {
     received: Arc<Mutex<Vec<Value>>>,
     answer: Arc<Mutex<Value>>,
+    /// Vrai : répond 429, comme un conteneur à pleine capacité.
+    busy: Arc<Mutex<bool>>,
 }
 
 async fn run(
@@ -52,6 +54,9 @@ async fn run(
         return (StatusCode::UNAUTHORIZED, Json(json!({ "error": "unauthorized" })));
     }
     sidecar.received.lock().unwrap().push(body);
+    if *sidecar.busy.lock().unwrap() {
+        return (StatusCode::TOO_MANY_REQUESTS, Json(json!({ "error": "busy" })));
+    }
     (StatusCode::OK, Json(sidecar.answer.lock().unwrap().clone()))
 }
 
@@ -75,7 +80,7 @@ fn failure(image: &[u8]) -> Value {
               "error": format!("text 'Dashboard' not found after typing {PASSWORD}") }
         ],
         "blocked_requests": [],
-        "final_url": format!("{ADDRESS}/login"),
+        "final_url": format!("{ADDRESS}/login?session=jeton-de-session#frag"),
         "screenshot": { "mime": "image/jpeg", "base64": BASE64.encode(image) }
     })
 }
@@ -102,7 +107,7 @@ fn steps() -> Value {
 
 struct Lab {
     app: TestApp,
-    pool: Db,
+    pool: crate::common::TestDb,
     settings: Settings,
     admin: String,
     target: i64,
@@ -113,7 +118,7 @@ async fn lab(url: Option<String>) -> Lab {
     let mut config = common::base_config(dir.path());
     config.browser = Settings { url, token: Some(TOKEN.into()), concurrency: 2 };
     let settings = config.browser.clone();
-    let pool = db::open(&config.database_path()).await.expect("ouverture de la base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let mut registry = collectors::Registry::new();
     registry.register(Arc::new(collectors::DummyCollector));
     registry.register(Arc::new(BrowserCollector::new(Context {
@@ -256,13 +261,17 @@ async fn a_failed_assertion_writes_probe_success_zero_and_keeps_secrets_out() {
         .filter_map(Value::as_str)
         .collect();
     assert!(denied.contains(&"169.254.0.0/16") && denied.contains(&"127.0.0.0/8"), "{denied:?}");
-    // Budget du scénario, moins l'attente d'une place.
+    // Budget du scénario, moins l'attente d'une place et la part de la capture.
     let budget = request["timeout_ms"].as_u64().unwrap_or_default();
-    assert!((59_000..=60_000).contains(&budget), "{budget}");
+    assert!((58_000..=59_000).contains(&budget), "{budget}");
+    assert_eq!(request["priority"], "scheduled");
 
-    // Rien de secret dans ce qui est rangé ni dans ce que l'API rend.
+    // Rien de secret dans ce qui est rangé ni dans ce que l'API rend, et
+    // l'URL finale perd sa requête et son fragment.
     let last =
         lab.app.get(&format!("/api/targets/{}/browser/last", lab.target), Some(&lab.admin)).await;
+    assert_eq!(last.body["final_url"], format!("{ADDRESS}/login"));
+    assert!(!last.body.to_string().contains("jeton-de-session"), "{}", last.body);
     assert_eq!(last.body["ok"], false);
     assert_eq!(last.body["failed_step"], 3);
     assert_eq!(last.body["error_kind"], "assertion");
@@ -274,6 +283,40 @@ async fn a_failed_assertion_writes_probe_success_zero_and_keeps_secrets_out() {
             .await
             .unwrap();
     assert!(!stored.contains(PASSWORD), "{stored}");
+}
+
+#[tokio::test]
+async fn a_busy_sidecar_skips_the_round_without_an_outage() {
+    let (sidecar, url) = sidecar().await;
+    let lab = lab(Some(url)).await;
+    *sidecar.busy.lock().unwrap() = true;
+    let target = db::targets::get(&lab.pool, &db_cipher(&lab.pool).await, lab.target)
+        .await
+        .unwrap()
+        .unwrap();
+    let collector =
+        BrowserCollector::new(Context { pool: lab.pool.clone(), settings: lab.settings.clone() });
+
+    // Sain : le passage sauté est une erreur de configuration, pas une panne.
+    let error = collector.probe(&target).await.unwrap_err();
+    assert!(!error.means_down(), "{error:?}");
+    assert!(error.to_string().contains("browser run skipped"), "{error}");
+
+    // Déjà en panne : il le reste, avec le même message.
+    let down = "Monitor unreachable: net::ERR_CONNECTION_REFUSED";
+    db::targets::record_probe(&lab.pool, lab.target, Some(down)).await.unwrap();
+    let error = collector.probe(&target).await.unwrap_err();
+    assert!(error.means_down(), "{error:?}");
+    assert_eq!(error.to_string(), down);
+
+    // Un passage demandé depuis l'interface part en « manual ».
+    let reply = lab
+        .app
+        .post(&format!("/api/targets/{}/browser/run", lab.target), json!({}), Some(&lab.admin))
+        .await;
+    assert_eq!(reply.body["error"]["kind"], "config", "{}", reply.body);
+    let received = sidecar.received.lock().unwrap().clone();
+    assert_eq!(received.last().unwrap()["priority"], "manual");
 }
 
 #[tokio::test]

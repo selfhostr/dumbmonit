@@ -13,14 +13,14 @@ use serde_json::{Value, json};
 const SHELLY: &str = include_str!("../../../../packs/shelly-plug/pack.yaml");
 
 struct Instance {
-    pool: Db,
+    pool: crate::common::TestDb,
     cipher: Cipher,
     _dir: tempfile::TempDir,
 }
 
 async fn instance() -> Instance {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
-    let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
+    let pool = crate::common::open_db(&dir.path().join("dumbmonit.db")).await;
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("clé");
     Instance { pool, cipher, _dir: dir }
 }

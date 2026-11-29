@@ -173,9 +173,79 @@ pub fn render(raw: &str, secrets: &Secrets) -> Result<String, String> {
     Ok(out)
 }
 
-/// Efface de `text` chacune des valeurs de `secrets`.
+/// Encode `value` octet par octet, en gardant tels quels les caractères ASCII
+/// alphanumériques et ceux de `keep` ; l'espace devient `space` s'il est donné.
+fn percent(value: &str, keep: &str, space: Option<char>, upper: bool) -> String {
+    let mut out = String::with_capacity(value.len() * 3);
+    for byte in value.bytes() {
+        let c = char::from(byte);
+        if byte.is_ascii_alphanumeric() || (byte.is_ascii() && keep.contains(c)) {
+            out.push(c);
+        } else if let (b' ', Some(space)) = (byte, space) {
+            out.push(space);
+        } else if upper {
+            out.push_str(&format!("%{byte:02X}"));
+        } else {
+            out.push_str(&format!("%{byte:02x}"));
+        }
+    }
+    out
+}
+
+/// Formes sous lesquelles un secret peut reparaître dans un texte rendu par le
+/// conteneur : brut, encodé pour un composant d'URL (`encodeURIComponent`,
+/// espace en `%20` ou `+`), encodé comme un formulaire
+/// (`application/x-www-form-urlencoded` : `+` pour l'espace, `!'()~` encodés),
+/// hexadécimal en minuscules, et échappé pour le HTML.
+pub fn secret_forms(secret: &str) -> Vec<String> {
+    const URI_KEEP: &str = "-_.!~*'()";
+    const FORM_KEEP: &str = "*-._";
+    let mut forms = vec![secret.to_string()];
+    for upper in [true, false] {
+        forms.push(percent(secret, URI_KEEP, None, upper));
+        forms.push(percent(secret, URI_KEEP, Some('+'), upper));
+        forms.push(percent(secret, FORM_KEEP, Some('+'), upper));
+    }
+    let amp = secret.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    for (dq, sq) in [
+        ("&quot;", "&#39;"),
+        ("&quot;", "&#x27;"),
+        ("&quot;", "&apos;"),
+        ("&#34;", "&#39;"),
+        ("&#34;", "&#x27;"),
+    ] {
+        forms.push(amp.replace('"', dq).replace('\'', sq));
+    }
+    forms.retain(|form| !form.is_empty());
+    forms.sort_by_key(|form| std::cmp::Reverse(form.len()));
+    forms.dedup();
+    forms
+}
+
+/// Efface de `text` chacune des valeurs de `secrets`, sous toutes leurs formes
+/// ([`secret_forms`]), la plus longue d'abord.
 pub fn scrub(text: &str, secrets: &[String]) -> String {
-    secrets.iter().fold(text.to_string(), |text, secret| text.replace(secret.as_str(), "***"))
+    let mut forms: Vec<String> = secrets.iter().flat_map(|s| secret_forms(s)).collect();
+    forms.sort_by_key(|form| std::cmp::Reverse(form.len()));
+    forms.dedup();
+    forms.iter().fold(text.to_string(), |text, form| text.replace(form.as_str(), "***"))
+}
+
+/// Une URL rapportée sans requête, fragment ni identifiants : un jeton ou un
+/// code d'accès y passe souvent. Le chemin reste, il suffit à situer l'étape.
+pub fn bare_url(raw: &str) -> String {
+    let cut = raw.find(['?', '#']).map_or(raw, |i| &raw[..i]);
+    match reqwest::Url::parse(cut) {
+        Ok(url) if matches!(url.scheme(), "http" | "https" | "ws" | "wss") => {
+            let mut url = url;
+            // Sans effet d'erreur possible sur une URL http(s) : le retour est ignoré.
+            let _ = url.set_username("");
+            let _ = url.set_password(None);
+            url.to_string()
+        }
+        Ok(url) if cut != "about:blank" => format!("{}:", url.scheme()),
+        _ => cut.to_string(),
+    }
 }
 
 #[cfg(test)]
@@ -222,5 +292,38 @@ mod tests {
         let list = secrets.scrub_list();
         assert_eq!(scrub("user alice pw s3cr3t-pw", &list), "user *** pw ***");
         assert_eq!(format!("{secrets:?}"), "Secrets(<redacted>)");
+    }
+
+    #[test]
+    fn le_nettoyage_couvre_les_formes_encodees() {
+        let secret = "p@ss w'rd!(x)~&<\"é>".to_string();
+        let list = [secret.clone()];
+        let forms = [
+            secret.as_str(),
+            // encodeURIComponent
+            "p%40ss%20w'rd!(x)~%26%3C%22%C3%A9%3E",
+            "p%40ss+w'rd!(x)~%26%3C%22%C3%A9%3E",
+            // application/x-www-form-urlencoded
+            "p%40ss+w%27rd%21%28x%29%7E%26%3C%22%C3%A9%3E",
+            "p%40ss+w%27rd%21%28x%29%7e%26%3c%22%c3%a9%3e",
+            // HTML
+            "p@ss w&#39;rd!(x)~&amp;&lt;&quot;é&gt;",
+            "p@ss w&#x27;rd!(x)~&amp;&lt;&quot;é&gt;",
+        ];
+        for form in forms {
+            assert_eq!(scrub(&format!("a {form} b"), &list), "a *** b", "{form}");
+        }
+    }
+
+    #[test]
+    fn les_url_rapportees_perdent_requete_et_identifiants() {
+        assert_eq!(
+            bare_url("https://u:p@app.example.com:8443/home?token=abc#frag"),
+            "https://app.example.com:8443/home"
+        );
+        assert_eq!(bare_url("http://app.example.com/a?b=c"), "http://app.example.com/a");
+        assert_eq!(bare_url("about:blank"), "about:blank");
+        assert_eq!(bare_url("data:text/html,<p>x</p>"), "data:");
+        assert_eq!(bare_url("pas une url?x=1"), "pas une url");
     }
 }

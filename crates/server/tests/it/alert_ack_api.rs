@@ -14,7 +14,6 @@ use dumbmonit_server::alerting::group::AlertOutcome;
 use dumbmonit_server::alerting::machine::{AlertState, Phase};
 use dumbmonit_server::alerting::model::Severity;
 use dumbmonit_server::config::Config;
-use dumbmonit_server::db::Db;
 use dumbmonit_server::state::{AppState, Inner};
 use dumbmonit_server::{api, collectors, db, tsdb};
 use http_body_util::BodyExt;
@@ -28,7 +27,7 @@ const VIEWER_PASSWORD: &str = "mot-de-passe-du-lecteur";
 
 struct TestApp {
     router: Router,
-    pool: Db,
+    pool: crate::common::TestDb,
     admin: String,
     _dir: tempfile::TempDir,
 }
@@ -40,7 +39,7 @@ async fn setup() -> TestApp {
     config.setup_code = Some("test-setup-code".into());
     config.victoria_url = Some(UNREACHABLE_VICTORIA.to_string());
 
-    let pool = db::open(&config.database_path()).await.expect("database opened");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let cipher = db::init_cipher(&pool, SECRET).await.expect("cipher initialised");
     db::alerts::seed_builtin_rules(&pool).await.expect("built-in rules seeded");
 

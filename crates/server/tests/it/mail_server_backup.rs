@@ -13,8 +13,8 @@ use dumbmonit_server::notify::mail_server::{
 
 const PASSWORD: &str = "mot-de-passe-smtp-tres-long";
 
-async fn instance(dir: &tempfile::TempDir, secret: &str) -> (Db, Cipher) {
-    let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
+async fn instance(dir: &tempfile::TempDir, secret: &str) -> (crate::common::TestDb, Cipher) {
+    let pool = crate::common::open_db(&dir.path().join("dumbmonit.db")).await;
     let cipher = db::init_cipher(&pool, secret).await.expect("clé");
     (pool, cipher)
 }

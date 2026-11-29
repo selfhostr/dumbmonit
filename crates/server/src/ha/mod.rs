@@ -389,6 +389,9 @@ pub async fn start(config: &Config, secret: &str) -> Result<Option<Active>> {
             Start::Reclaim => (true, lease),
             Start::Wait => (true, standby::wait(&ha, &shared, &work, secret).await?),
         };
+        // PostgreSQL : les deux serveurs visent la même base, aucune réplique à
+        // installer ; le bail seul garantit qu'un seul écrit.
+        let restore = restore && !config.uses_postgres();
         standby::write_status(&work, &standby::promoting_status(&ha)).await;
         let Some(lease) = acquire(&ha, &shared, previous.as_ref(), &instance).await? else {
             warn!("another server took the lease at the same time, waiting again");

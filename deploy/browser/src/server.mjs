@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { InvalidRequest, validateRun } from './schema.mjs';
 import { executeRun, launchOptions } from './run.mjs';
+import { startProxy } from './proxy.mjs';
 
 const MAX_BODY = 256 * 1024;
 const require = createRequire(import.meta.url);
@@ -52,10 +53,19 @@ function readBody(req) {
   });
 }
 
+// Une place pour ce passage ? Les passages manuels (bouton « lancer », essai
+// du formulaire) ne prennent jamais la dernière place : un planifié la trouve
+// toujours, sauf avec une capacité de 1 où un manuel ne passe qu'à vide.
+export function hasRoom(state, capacity, priority) {
+  if (state.busy >= capacity) return false;
+  if (priority !== 'manual') return true;
+  return capacity === 1 ? state.busy === 0 : state.manual < capacity - 1;
+}
+
 // Construit le serveur. `run(req)` exécute un scénario validé ; `isReady()` indique que Chromium répond.
-export function createApp({ token, capacity = 2, run, isReady = () => true, playwright = playwrightVersion() }) {
+export function createApp({ token, capacity = 2, run, isReady = () => true, playwright = playwrightVersion(), sandbox = false }) {
   if (typeof token !== 'string' || token.length < 32) throw new Error('BROWSER_TOKEN must be at least 32 characters');
-  const state = { busy: 0, shuttingDown: false, idle: [] };
+  const state = { busy: 0, manual: 0, shuttingDown: false, idle: [] };
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -63,7 +73,7 @@ export function createApp({ token, capacity = 2, run, isReady = () => true, play
       if (path === '/v1/health') {
         if (req.method !== 'GET') return send(res, 405, { error: 'method_not_allowed' });
         const ok = !state.shuttingDown && isReady();
-        return send(res, ok ? 200 : 503, { ok, version: VERSION, playwright, busy: state.busy, capacity });
+        return send(res, ok ? 200 : 503, { ok, version: VERSION, playwright, busy: state.busy, capacity, sandbox });
       }
       if (path !== '/v1/run') return send(res, 404, { error: 'not_found' });
       if (req.method !== 'POST') return send(res, 405, { error: 'method_not_allowed' });
@@ -80,11 +90,19 @@ export function createApp({ token, capacity = 2, run, isReady = () => true, play
         if (e instanceof SyntaxError) return send(res, 400, { error: 'invalid', message: 'body is not valid JSON', step: null });
         throw e;
       }
-      if (state.busy >= capacity) return send(res, 429, { error: 'busy', message: 'sidecar at capacity' }, { 'retry-after': '5' });
+      if (!hasRoom(state, capacity, parsed.priority)) {
+        return send(res, 429, { error: 'busy', message: 'sidecar at capacity' }, { 'retry-after': '5' });
+      }
       state.busy++;
+      if (parsed.priority === 'manual') state.manual++;
       try {
-        send(res, 200, await run(parsed));
+        // Le résultat part dès qu'il est prêt ; la place reste prise jusqu'à la
+        // fermeture du contexte (mémoire de Chromium).
+        const outcome = await run(parsed);
+        send(res, 200, outcome?.body ?? outcome);
+        await outcome?.closed;
       } finally {
+        if (parsed.priority === 'manual') state.manual--;
         state.busy--;
         if (state.busy === 0) for (const f of state.idle.splice(0)) f();
       }
@@ -107,6 +125,21 @@ export function createApp({ token, capacity = 2, run, isReady = () => true, play
   return { server, state, shutdown };
 }
 
+// Lance le Chromium partagé. BROWSER_SANDBOX : `auto` (défaut) essaie le bac à
+// sable et retombe sans lui s'il ne démarre pas (profil seccomp ou espaces de
+// noms utilisateur refusés), `1` l'exige, `0` s'en passe.
+export async function launchShared(chromium, mode, proxyUrl) {
+  if (mode !== '0') {
+    try {
+      return { shared: await chromium.launch(launchOptions([], true, proxyUrl)), sandbox: true };
+    } catch (e) {
+      if (mode === '1') throw e;
+      console.warn(`chromium sandbox unavailable, running without it: ${String(e?.message ?? e).split('\n')[0].slice(0, 200)}`);
+    }
+  }
+  return { shared: await chromium.launch(launchOptions([], false, proxyUrl)), sandbox: false };
+}
+
 async function main() {
   const { chromium } = await import('playwright');
   const token = process.env.BROWSER_TOKEN ?? '';
@@ -115,8 +148,10 @@ async function main() {
     process.exit(1);
   }
   const capacity = Math.min(16, Math.max(1, Number.parseInt(process.env.BROWSER_CONCURRENCY ?? '2', 10) || 2));
-  const sandbox = process.env.BROWSER_SANDBOX === '1';
-  const shared = await chromium.launch(launchOptions([], sandbox));
+  // Mandataire par défaut du navigateur : refuse tout. Chaque passage impose le
+  // sien à son contexte ; rien ne sort donc sans le filtre d'un passage.
+  const fallback = await startProxy({ vet: async () => ({ ok: false, addrs: [], reason: 'no_context' }), onBlocked: () => {} });
+  const { shared, sandbox } = await launchShared(chromium, process.env.BROWSER_SANDBOX ?? 'auto', fallback.url);
   let stopping = false;
   // Chromium disparu : on sort, la politique de redémarrage du conteneur prend le relais.
   shared.on('disconnected', () => {
@@ -129,10 +164,13 @@ async function main() {
     token,
     capacity,
     isReady: () => shared.isConnected(),
-    run: (req) => executeRun(req, { chromium, shared, sandbox, lookup: dns.lookup }),
+    sandbox,
+    run: (req) => executeRun(req, { shared, lookup: dns.lookup }),
   });
   const port = Number.parseInt(process.env.BROWSER_PORT ?? '3000', 10);
-  app.server.listen(port, '0.0.0.0', () => console.log(`dumbmonit-browser ${VERSION} (playwright ${playwrightVersion()}) on :${port}, capacity ${capacity}`));
+  app.server.listen(port, '0.0.0.0', () =>
+    console.log(`dumbmonit-browser ${VERSION} (playwright ${playwrightVersion()}) on :${port}, capacity ${capacity}, sandbox ${sandbox ? 'on' : 'off'}`),
+  );
   const stop = async () => {
     if (stopping) return;
     stopping = true;

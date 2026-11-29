@@ -7,6 +7,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **PostgreSQL as an optional database (`DUMBMONIT_DATABASE_URL`).** Point the server at a
+  PostgreSQL 15 or later database (`postgres://…`, `sslmode` honoured, password also from
+  `DUMBMONIT_DATABASE_PASSWORD_FILE`) instead of the SQLite file; unset, nothing changes. The
+  server checks the version, the encoding and the schema at start-up and says what to fix.
+  Move an existing installation with `dumbmonit db copy`. With PostgreSQL, back up with
+  `pg_dump`: the scheduled local backups are turned off, and high availability keeps the lease
+  but no longer copies the database. Helm: `database.url` or `database.existingSecret`; Compose:
+  `docker-compose.postgres.yml`. See the PostgreSQL installation guide.
 - Traditional Chinese (zh-Hant) interface translation.
 - Arabic (ar) interface translation with right-to-left layout.
 - LibreNMS import: convert LibreNMS OS and discovery definitions into SNMP profiles, with a report

@@ -5,14 +5,14 @@
 use dumbmonit_proto::Credential;
 use dumbmonit_server::backup::{ExportOptions, collect, restore};
 use dumbmonit_server::db;
-use dumbmonit_server::db::Db;
 use serde_json::json;
 
 const SECRET: &str = "secret-de-test-suffisamment-long";
 
-async fn instance() -> (Db, dumbmonit_server::crypto::Cipher, tempfile::TempDir) {
+async fn instance() -> (crate::common::TestDb, dumbmonit_server::crypto::Cipher, tempfile::TempDir)
+{
     let dir = tempfile::tempdir().expect("répertoire temporaire");
-    let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
+    let pool = crate::common::open_db(&dir.path().join("dumbmonit.db")).await;
     let cipher = db::init_cipher(&pool, SECRET).await.expect("clé");
     (pool, cipher, dir)
 }

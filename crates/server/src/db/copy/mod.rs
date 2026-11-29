@@ -10,7 +10,6 @@ mod target;
 mod value;
 
 use std::path::{Path, PathBuf};
-use std::str::FromStr;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
@@ -81,28 +80,14 @@ pub(crate) fn ident(name: &str) -> String {
 /// Options de connexion à la cible : l'URL, avec le mot de passe de
 /// `DUMBMONIT_DATABASE_PASSWORD_FILE` si elle n'en porte pas.
 pub fn target_options(url: &str) -> Result<PgConnectOptions> {
-    let url = url.trim();
-    if !(url.starts_with("postgres://") || url.starts_with("postgresql://")) {
+    if !super::postgres::is_postgres_url(url) {
         bail!("--to expects a postgres:// URL");
     }
-    let mut options = PgConnectOptions::from_str(url).context("invalid PostgreSQL URL")?;
-    let has_password = reqwest::Url::parse(url).is_ok_and(|parsed| parsed.password().is_some());
-    if !has_password && let Some(file) = crate::config::env_var("DUMBMONIT_DATABASE_PASSWORD_FILE")
-    {
-        let password = std::fs::read_to_string(file.trim())
-            .with_context(|| format!("reading DUMBMONIT_DATABASE_PASSWORD_FILE ({file})"))?;
-        options = options.password(password.trim_end_matches(['\r', '\n']));
-    }
-    Ok(options)
+    super::postgres::connect_options(url)
 }
 
 fn describe(options: &PgConnectOptions) -> String {
-    format!(
-        "postgres://{}:{}/{}",
-        options.get_host(),
-        options.get_port(),
-        options.get_database().unwrap_or("(default)")
-    )
+    super::postgres::describe(options)
 }
 
 /// Copie `source` vers la base PostgreSQL désignée par `options`.

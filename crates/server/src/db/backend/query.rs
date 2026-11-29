@@ -3,10 +3,11 @@
 
 use std::marker::PhantomData;
 
+use sqlx::encode::IsNull;
 use sqlx::error::BoxDynError;
-use sqlx::postgres::{PgArguments, PgRow};
+use sqlx::postgres::{PgArgumentBuffer, PgArguments, PgRow};
 use sqlx::sqlite::{SqliteArguments, SqliteRow};
-use sqlx::{Arguments, Encode, FromRow, Postgres, SqlSafeStr, SqlStr, Sqlite, Type};
+use sqlx::{Arguments, Encode, FromRow, Postgres, SqlSafeStr, SqlStr, Sqlite, Type, TypeInfo};
 
 use super::placeholders::postgres_sql;
 use super::row::Decodable;
@@ -35,6 +36,16 @@ impl<'q, T: Bind<'q>> Param<'q> for T {
     }
 
     fn add_postgres(self: Box<Self>, args: &mut PgArguments) -> Result<(), BoxDynError> {
+        // Les booléens sont des entiers 0/1 dans le schéma, comme sous SQLite :
+        // un `bool` lié part donc en `BIGINT`, pas en `BOOLEAN`.
+        if <T as Type<Postgres>>::type_info().name() == "BOOL" {
+            let mut buffer = PgArgumentBuffer::default();
+            let value = match Encode::<Postgres>::encode_by_ref(&*self, &mut buffer)? {
+                IsNull::Yes => None,
+                IsNull::No => Some(i64::from(buffer.first().is_some_and(|byte| *byte != 0))),
+            };
+            return args.add(value);
+        }
         args.add(*self)
     }
 }

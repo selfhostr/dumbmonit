@@ -47,7 +47,7 @@ async fn fake_victoria() -> (String, Arc<Mutex<Vec<String>>>) {
 
 struct Lab {
     app: TestApp,
-    pool: Db,
+    pool: crate::common::TestDb,
     admin: String,
     seen: Arc<Mutex<Vec<String>>>,
     acme: i64,
@@ -94,7 +94,7 @@ async fn lab() -> Lab {
     let dir = tempfile::tempdir().unwrap();
     let mut config = common::base_config(dir.path());
     config.victoria_url = Some(victoria);
-    let pool = db::open(&config.database_path()).await.unwrap();
+    let pool = crate::common::open_db(&config.database_path()).await;
     let app = common::build(dir, config, pool.clone()).await;
     app.create_admin().await;
     let admin = app.admin_cookie().await;
@@ -913,7 +913,7 @@ async fn a_backup_carries_clients_and_what_belongs_to_them() {
     assert_eq!(bundle.summary()["clients"], 3);
 
     let dir = tempfile::tempdir().unwrap();
-    let pool = db::open(&dir.path().join("restored.db")).await.unwrap();
+    let pool = crate::common::open_db(&dir.path().join("restored.db")).await;
     let cipher = db::init_cipher(&pool, "un-autre-secret-de-test-assez-long").await.unwrap();
     let report = backup::restore(&pool, &cipher, &bundle, true).await.unwrap();
     let section = report.sections.iter().find(|s| s.section == "clients").unwrap();

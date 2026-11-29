@@ -39,11 +39,16 @@ async fn the_storage_view_describes_an_external_metrics_store() {
         .iter()
         .map(|usage| usage["key"].as_str().unwrap())
         .collect();
-    assert_eq!(keys, ["metrics", "rollup", "logs_store", "database", "logs", "backups"]);
-    // La base de test existe : elle a une taille.
-    let database =
-        body["disk"]["usage"].as_array().unwrap().iter().find(|u| u["key"] == "database");
-    assert!(database.unwrap()["bytes"].as_u64().unwrap() > 0);
+    if crate::common::database::postgres_url().is_some() {
+        // PostgreSQL : la base n'occupe pas le volume, elle n'est pas listée.
+        assert_eq!(keys, ["metrics", "rollup", "logs_store", "logs", "backups"]);
+    } else {
+        assert_eq!(keys, ["metrics", "rollup", "logs_store", "database", "logs", "backups"]);
+        // La base de test existe : elle a une taille.
+        let database =
+            body["disk"]["usage"].as_array().unwrap().iter().find(|u| u["key"] == "database");
+        assert!(database.unwrap()["bytes"].as_u64().unwrap() > 0);
+    }
     assert!(body["disk"]["free_bytes"].as_u64().is_some());
     assert_eq!(body["growth"]["bytes_per_day"], serde_json::Value::Null);
     assert_eq!(body["limits"]["min_retention_days"], 7);

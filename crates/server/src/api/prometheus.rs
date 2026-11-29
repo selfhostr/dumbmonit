@@ -171,7 +171,7 @@ async fn instance_metrics(State(state): State<AppState>) -> Response {
             (AlertCounts::default(), (0, 0), Extra::empty(), false)
         }
     };
-    let database_bytes = crate::selfmon::database_bytes(&state.config.database_path()).await;
+    let database_bytes = crate::selfmon::database_bytes(&state).await;
     let victoria = state.victoria.health().await.is_ok();
 
     let body = render(
@@ -324,9 +324,9 @@ impl Default for AlertCounts {
 async fn alert_counts(state: &AppState) -> anyhow::Result<AlertCounts> {
     let rows = db::query(
         "SELECT phase, COUNT(*) AS total,
-                CAST(COALESCE(SUM(suppressed), 0) AS INTEGER) AS suppressed,
-                CAST(COALESCE(SUM(silenced), 0) AS INTEGER) AS silenced,
-                CAST(COALESCE(SUM(learning), 0) AS INTEGER) AS learning
+                CAST(COALESCE(SUM(suppressed), 0) AS BIGINT) AS suppressed,
+                CAST(COALESCE(SUM(silenced), 0) AS BIGINT) AS silenced,
+                CAST(COALESCE(SUM(learning), 0) AS BIGINT) AS learning
          FROM alert_state GROUP BY phase",
     )
     .fetch_all(&state.pool)
@@ -358,7 +358,7 @@ async fn agent_counts(state: &AppState) -> anyhow::Result<(u64, u64)> {
     let row = db::query(
         "SELECT COUNT(*) AS total,
                 CAST(COALESCE(SUM(CASE WHEN last_seen_ms IS NULL OR last_seen_ms < ?
-                                       THEN 1 ELSE 0 END), 0) AS INTEGER) AS stale
+                                       THEN 1 ELSE 0 END), 0) AS BIGINT) AS stale
          FROM agent_hosts",
     )
     .bind(cutoff)
@@ -558,7 +558,11 @@ fn render(snapshot: &Snapshot, alerts: &AlertCounts, agents: (u64, u64), health:
     );
     out.value(f64::from(u8::from(health.database)));
 
-    out.metric("dumbmonit_database_bytes", "gauge", "Size of the SQLite database and its WAL.");
+    out.metric(
+        "dumbmonit_database_bytes",
+        "gauge",
+        "Size of the database (SQLite file and WAL, or PostgreSQL database).",
+    );
     out.value(health.database_bytes as f64);
 
     out.metric(

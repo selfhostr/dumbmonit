@@ -84,7 +84,7 @@ nav:
       - Agents behind a proxy: install/agents-behind-proxy.md
       - Backup and restore: install/backup.md
       - High availability: install/high-availability.md
-      - PostgreSQL (preview): install/postgresql.md
+      - PostgreSQL database: install/postgresql.md
       - Running resiliently: operating/high-availability.md
       - Watching DumbMonit itself: install/self-monitoring.md
       - Sentinel mode: install/sentinel.md

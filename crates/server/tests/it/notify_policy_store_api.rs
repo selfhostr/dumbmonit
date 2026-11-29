@@ -17,9 +17,9 @@ use dumbmonit_server::db;
 use dumbmonit_server::db::Db;
 use dumbmonit_server::notify::policy_store as store;
 
-async fn pool() -> (Db, tempfile::TempDir) {
+async fn pool() -> (crate::common::TestDb, tempfile::TempDir) {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
-    let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
+    let pool = crate::common::open_db(&dir.path().join("dumbmonit.db")).await;
     (pool, dir)
 }
 

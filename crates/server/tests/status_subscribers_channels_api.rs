@@ -159,14 +159,9 @@ async fn sms_webhook_and_slack_subscribers() {
     let app = TestApp::configured().await;
     let admin = app.admin_cookie().await;
 
-    // Base de l'instance, pour y poser deux équipements suivis.
-    let db_file = std::fs::read_dir(app._dir.path())
-        .unwrap()
-        .filter_map(Result::ok)
-        .map(|e| e.path())
-        .find(|p| p.extension().is_some_and(|e| e == "db"))
-        .expect("base");
-    let pool = dumbmonit_server::db::open(&db_file).await.expect("base");
+    // Base de l'instance (fichier SQLite ou base PostgreSQL du test), pour y
+    // poser deux équipements suivis.
+    let pool = app.db.db();
 
     let reply = app
         .post(
@@ -363,10 +358,11 @@ async fn sms_webhook_and_slack_subscribers() {
     // un message `text` avec le lien de désabonnement.
     db::query(
         "INSERT INTO status_subscribers (page_id, email, token, kind, confirmed_at)
-         VALUES (?, ?, 'slacktoken', 'slack', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))",
+         VALUES (?, ?, 'slacktoken', 'slack', ?)",
     )
     .bind(page)
     .bind(format!("http://127.0.0.1:{port}/slack"))
+    .bind(db::now_iso_z())
     .execute(&pool)
     .await
     .unwrap();

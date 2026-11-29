@@ -23,7 +23,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::api::{ApiError, ApiResult};
-use crate::browser::client::{Blocked, RunError, StepResult};
+use crate::browser::client::{Blocked, Priority, RunError, StepResult};
 use crate::browser::{self, BrowserCollector, Context, RunResult, TestRequest, store};
 use crate::db;
 use crate::state::AppState;
@@ -119,7 +119,7 @@ impl RunView {
 async fn run(State(state): State<AppState>, Path(id): Path<TargetId>) -> ApiResult<Json<RunView>> {
     let target = load(&state, id).await?;
     let collector = BrowserCollector::new(Context::from_state(&state));
-    Ok(Json(RunView::of(collector.run_once(&target).await, false)))
+    Ok(Json(RunView::of(collector.run_once(&target, Priority::Manual).await, false)))
 }
 
 /// `GET /api/targets/{id}/browser/last` : le dernier passage, `null` avant le

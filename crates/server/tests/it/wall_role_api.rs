@@ -29,7 +29,7 @@ fn max_age() -> String {
 
 struct Lab {
     app: TestApp,
-    pool: Db,
+    pool: crate::common::TestDb,
     admin: String,
     wall_id: i64,
     wall: String,
@@ -38,7 +38,7 @@ struct Lab {
 async fn lab() -> Lab {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let config = common::base_config(dir.path());
-    let pool = db::open(&config.database_path()).await.expect("ouverture de la base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     db::alerts::seed_builtin_rules(&pool).await.expect("règles intégrées");
     let app = common::build(dir, config, pool.clone()).await;
     app.create_admin().await;
@@ -396,7 +396,7 @@ async fn a_token_whose_owner_became_a_wall_display_opens_nothing() {
 #[tokio::test]
 async fn a_wall_display_travels_with_the_backup() {
     let source_dir = tempfile::tempdir().unwrap();
-    let source = db::open(&source_dir.path().join("dumbmonit.db")).await.expect("base");
+    let source = crate::common::open_db(&source_dir.path().join("dumbmonit.db")).await;
     let cipher = db::init_cipher(&source, "secret-de-test-suffisamment-long").await.expect("clé");
     users::insert(
         &source,
@@ -417,7 +417,7 @@ async fn a_wall_display_travels_with_the_backup() {
     assert_eq!(exported.role, "wall");
 
     let target_dir = tempfile::tempdir().unwrap();
-    let pool = db::open(&target_dir.path().join("dumbmonit.db")).await.expect("base");
+    let pool = crate::common::open_db(&target_dir.path().join("dumbmonit.db")).await;
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("clé");
     restore(&pool, &cipher, &lot, true).await.expect("restauration");
     let restored = users::by_username(&pool, "lobby").await.expect("lecture").expect("restauré");

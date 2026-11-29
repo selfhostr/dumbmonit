@@ -57,6 +57,47 @@ pub async fn reset_database(path: &std::path::Path) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Lignes posées par les migrations PostgreSQL (`0310_baseline.sql`), à remettre
+/// après la remise à zéro : le client par défaut et les modules facultatifs
+/// coupés. Toute nouvelle ligne insérée par une migration vient ici aussi
+/// (`tests/it/pg_runtime.rs` compare avec une base neuve).
+const PG_SEEDS: &[&str] = &[
+    "INSERT INTO clients (id, name) VALUES (1, 'Default')",
+    "SELECT setval(pg_get_serial_sequence('clients', 'id'), 1)",
+    "INSERT INTO settings (key, value) VALUES ('features', convert_to('{\"wall\":false,\
+     \"sla_reports\":false,\"status_pages\":false,\"slo\":false,\"threat_map\":false}', \
+     'UTF8'))",
+];
+
+/// Équivalent PostgreSQL de [`reset_database`], la base déjà ouverte et migrée :
+/// vide toutes les tables (identités remises à un) puis remet les lignes des
+/// migrations. Le journal des migrations reste.
+pub async fn truncate_tables(pool: &crate::db::Db) -> anyhow::Result<()> {
+    use anyhow::Context;
+    let tables: Vec<String> = crate::db::query_scalar(
+        "SELECT quote_ident(tablename)::text FROM pg_tables \
+         WHERE schemaname = ANY (current_schemas(false)) AND tablename <> '_sqlx_migrations' \
+         ORDER BY tablename",
+    )
+    .fetch_all(pool)
+    .await
+    .context("listing the tables to empty")?;
+    let mut tx = pool.begin().await?;
+    if !tables.is_empty() {
+        // Noms lus dans le catalogue et cités par `quote_ident`.
+        let sql = format!("TRUNCATE {} RESTART IDENTITY CASCADE", tables.join(", "));
+        crate::db::query(sqlx::AssertSqlSafe(sql))
+            .execute(&mut *tx)
+            .await
+            .context("emptying the demo database")?;
+    }
+    for seed in PG_SEEDS {
+        crate::db::query(*seed).execute(&mut *tx).await.context("restoring the seeded rows")?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
 /// Remplace les sondes de disponibilité par leurs équivalents synthétiques :
 /// en démonstration, aucune ne doit ouvrir de connexion.
 pub fn register_synthetic(registry: &mut crate::collectors::Registry) {

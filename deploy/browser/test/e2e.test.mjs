@@ -12,7 +12,13 @@ const PAGES = {
   '/login': '<html><body><form action="/home" method="get"><input id="u" name="user"><input id="p" name="pass" type="password"><button type="submit">Go</button></form></body></html>',
   '/home': '<html><body><h1>Dashboard</h1></body></html>',
   '/metadata': '<html><body><img src="http://169.254.169.254/latest/x.png"><p>page</p></body></html>',
+  // Sous-ressources : une image redirigée vers les métadonnées cloud (la route
+  // ne voit pas la redirection), un fetch vers une adresse refusée.
+  '/sub': '<html><body><img src="/bounce"><p id="r">page</p><script>fetch("http://127.0.0.2:PORT/api").then(() => (document.getElementById("r").textContent = "leak"), () => (document.getElementById("r").textContent = "refused"));</script></body></html>',
+  '/links': '<html><body><a id="go" href="/redirect">go</a></body></html>',
 };
+// Redirections : vers une adresse refusée (127.0.0.2, boucle locale) et vers les métadonnées.
+const REDIRECTS = { '/redirect': 'http://127.0.0.2:PORT/home?token=abc', '/bounce': 'http://169.254.169.254/latest/x.png' };
 
 let browser = null;
 let skipReason = false;
@@ -28,9 +34,13 @@ before(async () => {
   }
   server = http.createServer((req, res) => {
     const path = req.url.split('?')[0];
-    if (PAGES[path]) {
+    const port = server.address().port;
+    if (REDIRECTS[path]) {
+      res.writeHead(302, { location: REDIRECTS[path].replace('PORT', port) });
+      res.end();
+    } else if (PAGES[path]) {
       res.writeHead(200, { 'content-type': 'text/html' });
-      res.end(PAGES[path]);
+      res.end(PAGES[path].replace('PORT', port));
     } else {
       res.writeHead(404, { 'content-type': 'text/html' });
       res.end('<html><body>missing</body></html>');
@@ -52,11 +62,14 @@ const e2e = (name, fn) =>
     await fn();
   });
 
-const run = (body, network = {}) =>
-  executeRun(
+const run = async (body, network = {}) => {
+  const { body: out, closed } = await executeRun(
     validateRun({ step_timeout_ms: 1500, timeout_ms: 20_000, network: { deny_cidrs: DENY, allow_hosts: ['127.0.0.1'], ...network }, ...body }),
-    { chromium, shared: browser, sandbox: false, lookup: dns.lookup },
+    { shared: browser, lookup: dns.lookup },
   );
+  await closed;
+  return out;
+};
 
 e2e('scénario de connexion réussi, secrets masqués', async () => {
   const out = await run({
@@ -76,7 +89,8 @@ e2e('scénario de connexion réussi, secrets masqués', async () => {
   assert.equal(out.failed_step, null);
   assert.equal(out.steps.length, 8);
   assert.equal(out.steps[0].status, 200);
-  assert.match(out.final_url, /pass=\*\*\*/);
+  // Ni requête ni fragment dans les URL rapportées.
+  assert.equal(out.final_url, `${base}/home`);
   assert.ok(!JSON.stringify(out).replace(out.screenshot.base64, '').includes('s3cr3t'));
   assert.equal(out.screenshot.mime, 'image/jpeg');
   assert.ok(Buffer.from(out.screenshot.base64, 'base64').length < 512 * 1024);
@@ -130,4 +144,36 @@ e2e('budget total dépassé : kind timeout', async () => {
   const out = await run({ timeout_ms: 1000, steps: [{ action: 'sleep', ms: 1500 }, { action: 'sleep', ms: 10 }, { action: 'sleep', ms: 10 }] });
   assert.equal(out.ok, false);
   assert.equal(out.error.kind, 'timeout');
+});
+
+e2e('redirection de la page principale vers une adresse refusée : blocked', async () => {
+  const out = await run({ steps: [{ action: 'goto', url: `${base}/redirect` }, { action: 'assert_text', text: 'Dashboard' }] });
+  assert.equal(out.ok, false, JSON.stringify(out));
+  assert.equal(out.failed_step, 1);
+  assert.equal(out.error.kind, 'blocked');
+  const port = new URL(base).port;
+  assert.ok(out.blocked_requests.some((b) => b.url === `http://127.0.0.2:${port}/home` && b.reason === 'deny_cidr'), JSON.stringify(out.blocked_requests));
+  assert.ok(!JSON.stringify(out).includes('token=abc'));
+});
+
+e2e('redirection refusée après un clic : blocked', async () => {
+  const out = await run({ steps: [{ action: 'goto', url: `${base}/links` }, { action: 'click', selector: '#go' }, { action: 'wait_for', text: 'Dashboard' }] });
+  assert.equal(out.ok, false);
+  assert.equal(out.error.kind, 'blocked', JSON.stringify(out));
+});
+
+e2e('sous-ressources : image redirigée et fetch vers des adresses refusées', async () => {
+  const out = await run({ steps: [{ action: 'goto', url: `${base}/sub` }, { action: 'wait_for', text: 'refused' }] });
+  assert.equal(out.ok, true, JSON.stringify(out));
+  const port = new URL(base).port;
+  assert.ok(out.blocked_requests.some((b) => b.url.startsWith('http://169.254.169.254/') && b.reason === 'deny_cidr'), JSON.stringify(out.blocked_requests));
+  assert.ok(out.blocked_requests.some((b) => b.url === `http://127.0.0.2:${port}/api`), JSON.stringify(out.blocked_requests));
+});
+
+e2e('hôte qui ne se résout pas : refusé, erreur de navigation', async () => {
+  const out = await run({ steps: [{ action: 'goto', url: 'http://nowhere.invalid/' }] });
+  assert.equal(out.ok, false);
+  assert.equal(out.error.kind, 'navigation');
+  assert.match(out.error.message, /ERR_NAME_NOT_RESOLVED/);
+  assert.ok(out.blocked_requests.some((b) => b.reason === 'unresolved'));
 });

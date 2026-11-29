@@ -26,7 +26,6 @@ use dumbmonit_server::backup::offsite::{self, Kind, Retry, Secrets, Settings};
 use dumbmonit_server::backup::{ExportOptions, collect, restore};
 use dumbmonit_server::crypto::Cipher;
 use dumbmonit_server::db;
-use dumbmonit_server::db::Db;
 
 const ACCESS_KEY: &str = "AKTEST";
 const SECRET_KEY: &str = "s3cr3t-key";
@@ -204,7 +203,7 @@ async fn dav_server(files: Objects) -> String {
 // --------------------------------------------------------------------------
 
 struct Instance {
-    pool: Db,
+    pool: crate::common::TestDb,
     cipher: Cipher,
     settings: local::Settings,
     _dir: tempfile::TempDir,
@@ -212,7 +211,7 @@ struct Instance {
 
 async fn instance() -> Instance {
     let dir = tempfile::tempdir().unwrap();
-    let pool = db::open(&dir.path().join("dumbmonit.db")).await.unwrap();
+    let pool = crate::common::open_db(&dir.path().join("dumbmonit.db")).await;
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.unwrap();
     let secret = dir.path().join("secret.key");
     tokio::fs::write(&secret, "secret-de-test-suffisamment-long").await.unwrap();
@@ -267,6 +266,11 @@ async fn local_file(directory: &Path, name: &str) -> Vec<u8> {
 
 #[tokio::test]
 async fn a_backup_goes_to_s3_with_its_key_and_old_copies_are_pruned() {
+    if crate::common::sqlite_only(
+        "copie hors site d'une sauvegarde locale du fichier SQLite (pg_dump sur PostgreSQL)",
+    ) {
+        return;
+    }
     let objects: Objects = Arc::default();
     {
         let mut objects = objects.lock().unwrap();
@@ -333,6 +337,11 @@ async fn a_backup_goes_to_s3_with_its_key_and_old_copies_are_pruned() {
 
 #[tokio::test]
 async fn a_failed_upload_leaves_the_local_backup_alone() {
+    if crate::common::sqlite_only(
+        "copie hors site d'une sauvegarde locale du fichier SQLite (pg_dump sur PostgreSQL)",
+    ) {
+        return;
+    }
     let objects: Objects = Arc::default();
     let base = s3_server(objects.clone()).await;
     let instance = instance().await;
@@ -371,6 +380,11 @@ async fn a_failed_upload_leaves_the_local_backup_alone() {
 
 #[tokio::test]
 async fn webdav_receives_the_database_only_and_the_test_cleans_up() {
+    if crate::common::sqlite_only(
+        "copie hors site d'une sauvegarde locale du fichier SQLite (pg_dump sur PostgreSQL)",
+    ) {
+        return;
+    }
     let files: Objects = Arc::default();
     let base = dav_server(files.clone()).await;
     let settings = json!({ "url": format!("{base}/dav/backups"), "username": DAV_USER });

@@ -11,6 +11,7 @@ pub mod opnsense;
 pub mod pbs;
 pub mod pdm;
 pub mod pmg;
+pub mod postgres;
 pub mod relay_backlog;
 pub mod status_lang;
 pub mod status_pages;
@@ -30,6 +31,9 @@ pub use backend::{
     Target, Tx, TxConn, postgres_sql, query, query_as, query_scalar, rewrite_placeholders,
 };
 
+pub use postgres::DEFAULT_PG_POOL_SIZE;
+
+use crate::config::Config;
 use crate::crypto::{self, Cipher};
 
 static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("src/db/migrations");
@@ -149,6 +153,15 @@ pub async fn open_with(path: &Path, pool_size: u32) -> Result<Db> {
     let pool = connect(path, pool_size).await?;
     MIGRATOR.run(&pool).await.context("application des migrations")?;
     Ok(Db::Sqlite(pool))
+}
+
+/// Ouvre la base choisie par la configuration : PostgreSQL si
+/// `DUMBMONIT_DATABASE_URL` est posée, le fichier SQLite de `data_dir` sinon.
+pub async fn open_configured(config: &Config) -> Result<Db> {
+    match &config.database_url {
+        Some(url) => postgres::open(url, config.db_pool_size).await,
+        None => open_with(&config.database_path(), config.db_pool_size).await,
+    }
 }
 
 /// Ouvre la base en n'appliquant les migrations que jusqu'à `version` incluse.

@@ -8,7 +8,6 @@ use crate::common;
 use std::sync::Arc;
 
 use axum::http::StatusCode;
-use dumbmonit_server::db::Db;
 use dumbmonit_server::netconfig::{self, store};
 use dumbmonit_server::{collectors, db};
 use serde_json::{Value, json};
@@ -27,7 +26,7 @@ const ENABLE_SECRET: &str = "en4ble-s3cret";
 
 struct Lab {
     app: TestApp,
-    pool: Db,
+    pool: crate::common::TestDb,
     admin: String,
     operator: String,
     viewer: String,
@@ -47,7 +46,7 @@ fn config(community: &str) -> String {
 async fn lab() -> Lab {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let config_file = common::base_config(dir.path());
-    let pool = db::open(&config_file.database_path()).await.expect("ouverture de la base");
+    let pool = crate::common::open_db(&config_file.database_path()).await;
     let mut registry = collectors::Registry::new();
     registry.register(Arc::new(collectors::DummyCollector));
     registry.register(Arc::new(netconfig::NetconfigCollector::new(pool.clone())));
