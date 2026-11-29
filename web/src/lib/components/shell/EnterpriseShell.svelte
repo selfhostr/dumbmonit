@@ -197,7 +197,7 @@
 				aria-label={m.misc_nav_home()}
 			>
 				<Logo class="size-8 shrink-0" />
-				<span class="rail-label min-w-0 truncate text-sm font-semibold text-ink" aria-hidden="true">{instanceStore.displayName}</span>
+				<span class="rail-label min-w-0 truncate text-sm font-semibold text-ink" aria-hidden="true" dir="auto">{instanceStore.displayName}</span>
 			</a>
 			<button
 				bind:this={closeButton}
@@ -272,13 +272,13 @@
 		<header class="vt-nav-top sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-line bg-canvas/95 px-4 backdrop-blur sm:gap-3 sm:px-5">
 			<PigeonStatus />
 			<nav aria-label={m.console_breadcrumb()} class="flex min-w-0 items-center gap-2 text-sm text-ink-2">
-				<span class="truncate max-sm:hidden">{instanceStore.displayName}</span>
+				<span class="min-w-0 truncate max-sm:hidden" dir="auto">{instanceStore.displayName}</span>
 				{#if current || offRail}
 					<span aria-hidden="true" class="max-sm:hidden">/</span>
 					{#if current && leaf}
 						<a href={withBase(current.href)} class="truncate hover:text-ink max-sm:hidden">{current.label()}</a>
 						<span aria-hidden="true" class="max-sm:hidden">/</span>
-						<span class="truncate font-medium text-ink" aria-current="page">{leaf}</span>
+						<span class="min-w-0 truncate font-medium text-ink" aria-current="page" dir="auto">{leaf}</span>
 					{:else}
 						<span class="truncate font-medium text-ink" aria-current="page">{current ? current.label() : offRail}</span>
 					{/if}

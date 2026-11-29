@@ -167,7 +167,7 @@
 							<Plate tone="signal" label={m.w9dash_problems_resolved_plate()} class="shrink-0" />
 							<div class="min-w-0 flex-1">
 								<p class="m-0 truncate text-sm">
-									<span class={TEXT_MAIN}>{name}</span>
+									<span class={TEXT_MAIN}><bdi>{name}</bdi></span>
 									{#if entry.target_id !== null && ruleNames.get(entry.rule_uid)}<span class="text-ink-2"> {ruleNames.get(entry.rule_uid)}</span>{/if}
 								</p>
 								{#if entry.lasted !== null}
