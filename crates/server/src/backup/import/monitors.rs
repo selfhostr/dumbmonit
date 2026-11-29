@@ -16,6 +16,7 @@ pub(super) async fn restore_agent_sentinels(
 
     let mut report = SectionReport::new("agent_sentinels");
     for entry in &bundle.agent_sentinels {
+        tx.savepoint().await?;
         let Some(target_id) = refs.get(&entry.agent).copied() else {
             report.skipped += 1;
             report
@@ -114,7 +115,10 @@ pub(super) async fn restore_agent_sentinels(
             } else {
                 RestoreOutcome::Created
             }),
-            Err(error) => report.refused(&entry.agent, &anyhow::Error::from(error)),
+            Err(error) => {
+                tx.rollback_to_savepoint().await?;
+                report.refused(&entry.agent, &anyhow::Error::from(error));
+            }
         }
     }
     Ok(report)
@@ -128,6 +132,7 @@ pub(super) async fn restore_push_monitors(
 ) -> Result<SectionReport> {
     let mut report = SectionReport::new("push_monitors");
     for monitor in &bundle.push_monitors {
+        tx.savepoint().await?;
         let Some(target_id) = refs.get(&monitor.target).copied() else {
             report.skipped += 1;
             report.notes.push(format!(
@@ -174,6 +179,7 @@ pub(super) async fn restore_push_monitors(
         match outcome {
             Ok(outcome) => report.count(outcome),
             Err(error) => {
+                tx.rollback_to_savepoint().await?;
                 report.refused(&format!("Heartbeat token of {}", monitor.target), &error.into())
             }
         }
@@ -195,6 +201,7 @@ pub(super) async fn restore_locations(
 ) -> Result<SectionReport> {
     let mut report = SectionReport::new("locations");
     for entry in &bundle.locations {
+        tx.savepoint().await?;
         let name = entry.name.trim();
         let valid = !name.is_empty()
             && entry.latitude.is_finite()
@@ -247,7 +254,10 @@ pub(super) async fn restore_locations(
         match result {
             Ok(_) if existing.is_some() => report.count(RestoreOutcome::Updated),
             Ok(_) => report.count(RestoreOutcome::Created),
-            Err(error) => report.refused(&format!("location \"{name}\""), &error.into()),
+            Err(error) => {
+                tx.rollback_to_savepoint().await?;
+                report.refused(&format!("location \"{name}\""), &error.into());
+            }
         }
     }
     for target in &bundle.targets {

@@ -149,7 +149,7 @@ pub async fn search(pool: &Db, filter: &Filter, limit: i64, max: i64) -> Result<
         value.as_deref().map(str::trim).filter(|v| !v.is_empty())
     }
     if let Some(actor) = text(&filter.actor) {
-        sql.push_str(" AND actor LIKE ? ESCAPE '\\'");
+        sql.push_str(&format!(" AND actor {} ? ESCAPE '\\'", pool.dialect().like()));
         texts.push(format!("%{}%", like_escape(actor)));
     }
     if let Some(action) = text(&filter.action) {

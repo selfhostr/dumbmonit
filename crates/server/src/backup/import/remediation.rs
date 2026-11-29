@@ -103,6 +103,7 @@ pub(super) async fn restore_remediation_actions(
 ) -> Result<SectionReport> {
     let mut report = SectionReport::new("remediation_actions");
     for entry in &bundle.remediation_actions {
+        tx.savepoint().await?;
         let spec = match crate::remediation::ActionSpec::parse(&entry.kind, &entry.params) {
             Ok(spec) => spec,
             Err(why) => {
@@ -188,7 +189,10 @@ pub(super) async fn restore_remediation_actions(
                 .await;
                 match result {
                     Ok(_) => report.count(RestoreOutcome::Created),
-                    Err(error) => report.refused("action", &error.into()),
+                    Err(error) => {
+                        tx.rollback_to_savepoint().await?;
+                        report.refused("action", &error.into());
+                    }
                 }
             }
         }
@@ -205,6 +209,7 @@ pub(super) async fn restore_remediation_policies(
 ) -> Result<SectionReport> {
     let mut report = SectionReport::new("remediation_policies");
     for entry in &bundle.remediation_policies {
+        tx.savepoint().await?;
         let action: Option<i64> =
             db::query_scalar("SELECT id FROM remediation_actions WHERE name = ?")
                 .bind(&entry.action)
@@ -231,7 +236,7 @@ pub(super) async fn restore_remediation_policies(
         };
         let exists: Option<i64> = db::query_scalar(
             "SELECT id FROM remediation_policies
-             WHERE action_id = ? AND rule_uid = ? AND target_id IS ?",
+             WHERE action_id = ? AND rule_uid = ? AND target_id IS NOT DISTINCT FROM ?",
         )
         .bind(action)
         .bind(&entry.rule_uid)
@@ -259,7 +264,10 @@ pub(super) async fn restore_remediation_policies(
         .await;
         match result {
             Ok(_) => report.count(RestoreOutcome::Created),
-            Err(error) => report.refused("policy", &error.into()),
+            Err(error) => {
+                tx.rollback_to_savepoint().await?;
+                report.refused("policy", &error.into());
+            }
         }
     }
     Ok(report)

@@ -8,7 +8,6 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use common::{PASSWORD, TestApp};
 use dumbmonit_server::db;
-use dumbmonit_server::db::Db;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -66,7 +65,7 @@ struct Lab {
     app: TestApp,
     admin: String,
     token: String,
-    pool: Db,
+    pool: crate::common::TestDb,
 }
 
 impl Lab {
@@ -79,7 +78,7 @@ impl Lab {
         assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
         let token = reply.body["token"].as_str().expect("jeton").to_string();
         let config = common::base_config(app._dir.path());
-        let pool = db::open(&config.database_path()).await.expect("base");
+        let pool = crate::common::open_db(&config.database_path()).await;
         Self { app, admin, token, pool }
     }
 
@@ -218,7 +217,7 @@ async fn the_admin_settings_follow_the_contract() {
     assert!(reply.body.get("token").is_none(), "{}", reply.body);
     assert_eq!(reply.body["token_set"], true);
     let config = common::base_config(app._dir.path());
-    let pool = db::open(&config.database_path()).await.expect("base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let stored: Vec<Vec<u8>> =
         db::query_scalar("SELECT value FROM settings").fetch_all(&pool).await.unwrap();
     assert!(

@@ -107,7 +107,7 @@ pub async fn health(State(state): State<AppState>, headers: HeaderMap) -> Json<H
 /// Place libre du volume des données : un seul `statvfs`, rien de plus.
 async fn data_disk(state: &AppState) -> Option<DataDisk> {
     let (free_bytes, total_bytes) = crate::selfmon::volume(&state.config.data_dir)?;
-    let database_bytes = crate::selfmon::database_bytes(&state.config.database_path()).await;
+    let database_bytes = crate::selfmon::database_bytes(state).await;
     Some(DataDisk { free_bytes, total_bytes, database_bytes })
 }
 

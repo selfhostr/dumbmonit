@@ -19,10 +19,10 @@ use dumbmonit_server::db::{self, Db};
 
 /// Instance dont le test garde la base, réglages de la garde effacés : c'est
 /// l'état d'une installation neuve (le harnais commun les met en automatique).
-async fn fresh_install() -> (TestApp, Db, String) {
+async fn fresh_install() -> (TestApp, crate::common::TestDb, String) {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let config = common::base_config(dir.path());
-    let pool = dumbmonit_server::db::open(&config.database_path()).await.expect("base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let app = common::build(dir, config, pool.clone()).await;
     db::query("DELETE FROM settings WHERE key = 'agent.enrolment'")
         .execute(&pool)

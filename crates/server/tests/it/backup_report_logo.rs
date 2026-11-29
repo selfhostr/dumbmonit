@@ -6,13 +6,13 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use dumbmonit_server::backup::{Bundle, ExportOptions, collect, restore};
 use dumbmonit_server::db;
-use dumbmonit_server::db::Db;
 use dumbmonit_server::reports::logo;
 use serde_json::json;
 
-async fn instance() -> (Db, dumbmonit_server::crypto::Cipher, tempfile::TempDir) {
+async fn instance() -> (crate::common::TestDb, dumbmonit_server::crypto::Cipher, tempfile::TempDir)
+{
     let dir = tempfile::tempdir().expect("répertoire temporaire");
-    let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
+    let pool = crate::common::open_db(&dir.path().join("dumbmonit.db")).await;
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("clé");
     (pool, cipher, dir)
 }

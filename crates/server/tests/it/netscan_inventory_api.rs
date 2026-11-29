@@ -8,15 +8,14 @@ use axum::http::StatusCode;
 use common::TestApp;
 use dumbmonit_proto::{Confidence, DiscoveredHost, DiscoveredService, Transport};
 use dumbmonit_server::db;
-use dumbmonit_server::db::Db;
 use dumbmonit_server::netinventory::store::{self, Unknown};
 use serde_json::{Value, json};
 
 /// Instance configurée, avec un accès direct à la base.
-async fn setup() -> (TestApp, Db) {
+async fn setup() -> (TestApp, crate::common::TestDb) {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let config = common::base_config(dir.path());
-    let pool = db::open(&config.database_path()).await.expect("ouverture de la base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let app = common::build(dir, config, pool.clone()).await;
     app.create_admin().await;
     (app, pool)

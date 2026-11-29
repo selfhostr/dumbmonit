@@ -218,6 +218,7 @@ pub(super) async fn restore_agent_tokens(
 pub(super) async fn restore_api_tokens(tx: &mut db::Tx, bundle: &Bundle) -> Result<SectionReport> {
     let mut report = SectionReport::new("api_tokens");
     for token in &bundle.api_tokens {
+        tx.savepoint().await?;
         let Ok(hash) = BASE64.decode(&token.token_hash) else {
             report.refused(
                 &format!("API token \"{}\"", token.name),
@@ -261,7 +262,10 @@ pub(super) async fn restore_api_tokens(tx: &mut db::Tx, bundle: &Bundle) -> Resu
         .await
         {
             Ok(_) => report.created += 1,
-            Err(error) => report.refused(&format!("API token \"{}\"", token.name), &error.into()),
+            Err(error) => {
+                tx.rollback_to_savepoint().await?;
+                report.refused(&format!("API token \"{}\"", token.name), &error.into());
+            }
         }
     }
     Ok(report)

@@ -121,12 +121,18 @@ async fn run(mut config: Config, startup: Startup) -> Result<()> {
         warn!(
             "DUMBMONIT_DEMO is set: read-only public demo, database recreated with fictional data"
         );
-        demo::reset_database(&config.database_path()).await?;
+        if !config.uses_postgres() {
+            demo::reset_database(&config.database_path()).await?;
+        }
         notify::disable_sending();
     }
-    let pool = db::open_with(&config.database_path(), config.db_pool_size).await?;
+    let pool = db::open_configured(&config).await?;
+    if config.demo && config.uses_postgres() {
+        demo::truncate_tables(&pool).await?;
+    }
     let cipher = db::init_cipher(&pool, &secret).await?;
-    // Réplique de la base vers le répertoire partagé, pour le serveur en attente.
+    // Réplique de la base vers le répertoire partagé, pour le serveur en attente
+    // (SQLite seulement : avec PostgreSQL, les deux serveurs visent la même base).
     if let Some(ha) = &ha {
         ha.spawn_replication(pool.clone());
     }
@@ -143,7 +149,9 @@ async fn run(mut config: Config, startup: Startup) -> Result<()> {
     if let Err(error) = db::alerts::lift_legacy_webhook_headers(&pool, &cipher).await {
         warn!(?error, "webhook headers could not be moved to secrets");
     }
-    info!(database = %config.database_path().display(), "database ready");
+    if !config.uses_postgres() {
+        info!(database = %config.database_path().display(), "database ready");
+    }
     // Les captures d'écran des sites surveillés ont été retirées : leurs
     // fichiers ne servent plus.
     dumbmonit_server::webchange::store::remove_legacy_screenshots(&config.data_dir).await;

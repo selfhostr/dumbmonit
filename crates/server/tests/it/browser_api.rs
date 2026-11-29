@@ -107,7 +107,7 @@ fn steps() -> Value {
 
 struct Lab {
     app: TestApp,
-    pool: Db,
+    pool: crate::common::TestDb,
     settings: Settings,
     admin: String,
     target: i64,
@@ -118,7 +118,7 @@ async fn lab(url: Option<String>) -> Lab {
     let mut config = common::base_config(dir.path());
     config.browser = Settings { url, token: Some(TOKEN.into()), concurrency: 2 };
     let settings = config.browser.clone();
-    let pool = db::open(&config.database_path()).await.expect("ouverture de la base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let mut registry = collectors::Registry::new();
     registry.register(Arc::new(collectors::DummyCollector));
     registry.register(Arc::new(BrowserCollector::new(Context {

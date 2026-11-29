@@ -35,7 +35,7 @@ const WEBHOOK: &str = "https://127.0.0.1:1/hook/jeton-de-canal-secret";
 
 struct TestApp {
     router: Router,
-    pool: Db,
+    pool: crate::common::TestDb,
     secret: String,
     config: Config,
     cookie: String,
@@ -54,7 +54,7 @@ async fn setup(secret: &str) -> TestApp {
     config.secret = Some(secret.to_string());
     config.backup_dir = Some(dir.path().join("backups"));
 
-    let pool = db::open(&config.database_path()).await.expect("database opened");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let cipher = db::init_cipher(&pool, secret).await.expect("cipher initialised");
     db::alerts::seed_builtin_rules(&pool).await.expect("built-in rules seeded");
 
@@ -598,6 +598,9 @@ async fn letat_de_sauvegarde_decrit_le_lot_et_la_planification() {
 
 #[tokio::test]
 async fn une_sauvegarde_locale_produit_une_base_ouvrable_et_tourne() {
+    if crate::common::sqlite_only("sauvegarde locale du fichier SQLite (pg_dump sur PostgreSQL)") {
+        return;
+    }
     let app = setup(SECRET_A).await;
     app.fill().await;
 
@@ -673,6 +676,9 @@ async fn lechec_dune_sauvegarde_locale_est_consigne_et_lisible() {
 
 #[tokio::test]
 async fn la_route_de_sauvegarde_locale_ecrit_tout_de_suite() {
+    if crate::common::sqlite_only("sauvegarde locale du fichier SQLite (pg_dump sur PostgreSQL)") {
+        return;
+    }
     let app = setup(SECRET_A).await;
     let (status, body) = app.request("POST", "/api/backup/local", None).await;
     assert_eq!(status, StatusCode::OK, "{body}");

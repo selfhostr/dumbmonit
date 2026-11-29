@@ -107,6 +107,7 @@ async fn time_helpers_match_sqlite_formats() {
     use dumbmonit_server::db;
 
     let dir = tempfile::tempdir().unwrap();
+    // Référence : le `strftime` de SQLite lui-même, quel que soit le moteur des tests.
     let pool = db::open(&dir.path().join("t.db")).await.unwrap();
     let at = Utc.with_ymd_and_hms(2024, 5, 1, 12, 34, 56).unwrap();
     let cases = [

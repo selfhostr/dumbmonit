@@ -30,6 +30,7 @@ helm install dumbmonit oci://ghcr.io/selfhostr/charts/dumbmonit \
 | `image.tag` | appVersion | Image tag |
 | `secret.existingSecret` / `secret.value` | empty | `DUMBMONIT_SECRET`; empty generates `/data/secret.key` |
 | `publicUrl`, `agentPublicUrl`, `tlsNames`, `trustedProxies` | empty | Matching `DUMBMONIT_*` variables |
+| `database.url` / `database.existingSecret` | empty | `DUMBMONIT_DATABASE_URL` (PostgreSQL); empty keeps SQLite on the volume. The Secret holds the URL under `database.existingSecretKey` (`url`) |
 | `tls.existingSecret` | empty | `kubernetes.io/tls` Secret for the web port |
 | `victoriametrics.externalUrl` | empty | `DUMBMONIT_VM_URL`; disables the bundled VictoriaMetrics |
 | `persistence.size`, `.storageClassName`, `.existingClaim` | 10Gi | Volume for `/data` |

@@ -593,6 +593,9 @@ async fn only_the_status_page_and_its_embed_can_be_framed() {
 /// voisins compris ; les autres scènes ne bougent pas.
 #[tokio::test]
 async fn stored_matterhorn_scenes_become_dubai_after_migration() {
+    if crate::common::sqlite_only("historique des migrations SQLite (open_up_to)") {
+        return;
+    }
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let path = dir.path().join("dumbmonit.db");
     let old = dumbmonit_server::db::open_up_to(&path, 200).await.expect("base ancienne");

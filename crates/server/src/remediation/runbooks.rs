@@ -231,11 +231,12 @@ impl MatchContext {
 /// Procédures qui s'appliquent à ce contexte, sans doublon, par titre.
 pub async fn matching(pool: &Db, context: &MatchContext) -> Result<Vec<Runbook>> {
     let ids: Vec<i64> = db::query_scalar(
-        "SELECT DISTINCT r.id FROM runbooks r JOIN runbook_links l ON l.runbook_id = r.id
+        "SELECT r.id FROM runbooks r JOIN runbook_links l ON l.runbook_id = r.id
          WHERE (l.scope = 'rule' AND l.value = ?)
             OR (l.scope = 'group' AND l.value = ?)
             OR (l.scope = 'kind' AND l.value = ?)
-         ORDER BY r.title COLLATE NOCASE",
+         GROUP BY r.id, r.title
+         ORDER BY r.title COLLATE NOCASE, r.id",
     )
     .bind(&context.rule_uid)
     .bind(&context.group)

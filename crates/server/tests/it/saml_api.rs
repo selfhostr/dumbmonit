@@ -16,7 +16,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use common::{PASSWORD, Reply, TestApp, setup_with};
 use dumbmonit_server::auth::saml::TestHooks;
-use dumbmonit_server::db::{self, Db};
+use dumbmonit_server::db;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -214,10 +214,8 @@ async fn usernames(app: &TestApp, admin: &str) -> Vec<String> {
         .collect()
 }
 
-async fn pool(app: &TestApp) -> Db {
-    dumbmonit_server::db::open(&app._dir.path().join(dumbmonit_server::db::DATABASE_FILE))
-        .await
-        .expect("base")
+async fn pool(app: &TestApp) -> crate::common::TestDb {
+    crate::common::open_db(&app._dir.path().join(dumbmonit_server::db::DATABASE_FILE)).await
 }
 
 // --- Configuration, métadonnées, statut --------------------------------------
