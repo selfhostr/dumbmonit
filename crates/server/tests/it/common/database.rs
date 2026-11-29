@@ -95,7 +95,7 @@ impl Drop for TestDb {
         if let Some(name) = name {
             // Pas tout de suite : un `Db` cloné (état de l'application, tâche de
             // fond) peut survivre à sa poignée le temps de la fin du test. La base
-            // part au plus tôt une minute après, depuis une ouverture suivante ;
+            // part au plus tôt deux minutes après, depuis une ouverture suivante ;
             // celles du dernier test partent au lancement d'après ([`remove_stale`]).
             RELEASED
                 .lock()
@@ -111,7 +111,7 @@ static COUNTER: AtomicU64 = AtomicU64::new(0);
 /// Bases dont la dernière poignée a disparu, et depuis quand.
 static RELEASED: LazyLock<Mutex<Vec<(String, Instant)>>> = LazyLock::new(Mutex::default);
 /// Délai avant de supprimer une base relâchée.
-const DROP_AFTER: Duration = Duration::from_secs(60);
+const DROP_AFTER: Duration = Duration::from_secs(120);
 static TEMPLATE: OnceLock<String> = OnceLock::new();
 
 /// Ouvre (et migre) la base du test désignée par `path`.
