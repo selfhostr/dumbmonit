@@ -12,10 +12,10 @@ use std::collections::HashMap;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use sqlx::{Row, Sqlite, SqlitePool, Transaction};
 
 use crate::backup::import::{RestoreOutcome, SectionReport};
 use crate::crypto::Cipher;
+use crate::db::{self, Db};
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct BundleOncall {
@@ -105,8 +105,8 @@ pub struct BundlePrefs {
 // Export
 // --------------------------------------------------------------------------
 
-async fn names(pool: &SqlitePool, sql: &'static str) -> Result<HashMap<i64, String>> {
-    let rows = sqlx::query(sql).fetch_all(pool).await.context("lecture des noms")?;
+async fn names(pool: &Db, sql: &'static str) -> Result<HashMap<i64, String>> {
+    let rows = db::query(sql).fetch_all(pool).await.context("lecture des noms")?;
     rows.iter().map(|row| Ok((row.try_get("id")?, row.try_get("name")?))).collect()
 }
 
@@ -148,17 +148,16 @@ fn targets_to_names(
     }
 }
 
-pub async fn collect(pool: &SqlitePool, cipher: &Cipher) -> Result<BundleOncall> {
+pub async fn collect(pool: &Db, cipher: &Cipher) -> Result<BundleOncall> {
     let users = names(pool, "SELECT id, username AS name FROM users").await?;
     let schedule_names = names(pool, "SELECT id, name FROM oncall_schedules").await?;
     let channel_names = names(pool, "SELECT id, name FROM notification_channels").await?;
 
     let mut out = BundleOncall::default();
-    let rows =
-        sqlx::query("SELECT name, description, definition FROM oncall_schedules ORDER BY id")
-            .fetch_all(pool)
-            .await
-            .context("export des plannings")?;
+    let rows = db::query("SELECT name, description, definition FROM oncall_schedules ORDER BY id")
+        .fetch_all(pool)
+        .await
+        .context("export des plannings")?;
     for row in &rows {
         let raw: String = row.try_get("definition")?;
         let mut definition: Value = serde_json::from_str(&raw).unwrap_or(json!({}));
@@ -170,7 +169,7 @@ pub async fn collect(pool: &SqlitePool, cipher: &Cipher) -> Result<BundleOncall>
         });
     }
 
-    let rows = sqlx::query(
+    let rows = db::query(
         "SELECT schedule_id, user_id, replaces_user_id, starts_at, ends_at, note, created_by
          FROM oncall_overrides ORDER BY id",
     )
@@ -195,7 +194,7 @@ pub async fn collect(pool: &SqlitePool, cipher: &Cipher) -> Result<BundleOncall>
         });
     }
 
-    let rows = sqlx::query("SELECT name, description, definition FROM oncall_policies ORDER BY id")
+    let rows = db::query("SELECT name, description, definition FROM oncall_policies ORDER BY id")
         .fetch_all(pool)
         .await
         .context("export des politiques d'escalade")?;
@@ -225,7 +224,7 @@ pub async fn collect(pool: &SqlitePool, cipher: &Cipher) -> Result<BundleOncall>
         });
     }
 
-    let rows = sqlx::query("SELECT user_id, timezone, quiet_hours FROM oncall_user_prefs")
+    let rows = db::query("SELECT user_id, timezone, quiet_hours FROM oncall_user_prefs")
         .fetch_all(pool)
         .await
         .context("export des préférences d'astreinte")?;
@@ -246,11 +245,8 @@ pub async fn collect(pool: &SqlitePool, cipher: &Cipher) -> Result<BundleOncall>
 // Restauration
 // --------------------------------------------------------------------------
 
-async fn ids_by_name(
-    tx: &mut Transaction<'_, Sqlite>,
-    sql: &'static str,
-) -> Result<HashMap<String, i64>> {
-    let rows = sqlx::query(sql).fetch_all(&mut **tx).await.context("relecture des noms")?;
+async fn ids_by_name(tx: &mut db::Tx, sql: &'static str) -> Result<HashMap<String, i64>> {
+    let rows = db::query(sql).fetch_all(&mut **tx).await.context("relecture des noms")?;
     rows.iter()
         .map(|row| {
             let name: String = row.try_get("name")?;
@@ -262,7 +258,7 @@ async fn ids_by_name(
 /// Restaure la section : par nom pour les plannings, les politiques et les
 /// contacts (compte + libellé), à l'identique pour les remplacements.
 pub async fn restore(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     cipher: &Cipher,
     bundle: &BundleOncall,
 ) -> Result<SectionReport> {
@@ -292,7 +288,7 @@ pub async fn restore(
             }
         }
         let raw = serde_json::to_string(&definition)?;
-        let existing: Option<(i64, String)> = sqlx::query_as(
+        let existing: Option<(i64, String)> = db::query_as(
             "SELECT id, definition FROM oncall_schedules WHERE name = ? COLLATE NOCASE",
         )
         .bind(&schedule.name)
@@ -306,7 +302,7 @@ pub async fn restore(
                     continue;
                 }
                 Some((id, _)) => {
-                    sqlx::query(
+                    db::query(
                         "UPDATE oncall_schedules SET description = ?, definition = ? WHERE id = ?",
                     )
                     .bind(&schedule.description)
@@ -315,7 +311,7 @@ pub async fn restore(
                     .execute(&mut **tx)
                     .await
                 }
-                None => sqlx::query(
+                None => db::query(
                     "INSERT INTO oncall_schedules (name, description, definition) VALUES (?, ?, ?)",
                 )
                 .bind(&schedule.name)
@@ -344,7 +340,7 @@ pub async fn restore(
             continue;
         };
         let replaces = cover.replaces.as_deref().and_then(user_id);
-        let exists: Option<(i64,)> = sqlx::query_as(
+        let exists: Option<(i64,)> = db::query_as(
             "SELECT id FROM oncall_overrides
              WHERE schedule_id = ? AND user_id = ? AND starts_at = ? AND ends_at = ?",
         )
@@ -359,7 +355,7 @@ pub async fn restore(
             report.count(RestoreOutcome::Skipped);
             continue;
         }
-        let result = sqlx::query(
+        let result = db::query(
             "INSERT INTO oncall_overrides
                  (schedule_id, user_id, replaces_user_id, starts_at, ends_at, note, created_by)
              VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -411,38 +407,37 @@ pub async fn restore(
             }
         }
         let raw = serde_json::to_string(&definition)?;
-        let existing: Option<(i64, String)> = sqlx::query_as(
+        let existing: Option<(i64, String)> = db::query_as(
             "SELECT id, definition FROM oncall_policies WHERE name = ? COLLATE NOCASE",
         )
         .bind(&policy.name)
         .fetch_optional(&mut **tx)
         .await
         .context("recherche d'une politique")?;
-        let result =
-            match &existing {
-                Some((_, current)) if *current == raw => {
-                    report.count(RestoreOutcome::Skipped);
-                    continue;
-                }
-                Some((id, _)) => {
-                    sqlx::query(
-                        "UPDATE oncall_policies SET description = ?, definition = ? WHERE id = ?",
-                    )
+        let result = match &existing {
+            Some((_, current)) if *current == raw => {
+                report.count(RestoreOutcome::Skipped);
+                continue;
+            }
+            Some((id, _)) => {
+                db::query("UPDATE oncall_policies SET description = ?, definition = ? WHERE id = ?")
                     .bind(&policy.description)
                     .bind(&raw)
                     .bind(id)
                     .execute(&mut **tx)
                     .await
-                }
-                None => sqlx::query(
+            }
+            None => {
+                db::query(
                     "INSERT INTO oncall_policies (name, description, definition) VALUES (?, ?, ?)",
                 )
                 .bind(&policy.name)
                 .bind(&policy.description)
                 .bind(&raw)
                 .execute(&mut **tx)
-                .await,
-            };
+                .await
+            }
+        };
         match result {
             Ok(_) if existing.is_some() => report.count(RestoreOutcome::Updated),
             Ok(_) => report.count(RestoreOutcome::Created),
@@ -482,14 +477,14 @@ pub async fn restore(
             if contact.settings.is_object() { contact.settings.clone() } else { json!({}) };
         let severity = crate::alerting::model::Severity::parse(&contact.min_severity);
         let existing: Option<(i64,)> =
-            sqlx::query_as("SELECT id FROM oncall_contacts WHERE user_id = ? AND label = ?")
+            db::query_as("SELECT id FROM oncall_contacts WHERE user_id = ? AND label = ?")
                 .bind(user)
                 .bind(&contact.label)
                 .fetch_optional(&mut **tx)
                 .await
                 .context("recherche d'un contact")?;
         let result = match existing {
-            Some((id,)) => sqlx::query(
+            Some((id,)) => db::query(
                 "UPDATE oncall_contacts SET kind = ?, via_channel_id = ?, address = ?, settings = ?,
                      secret_enc = ?, enabled = ?, min_severity = ?
                  WHERE id = ?",
@@ -504,7 +499,7 @@ pub async fn restore(
             .bind(id)
             .execute(&mut **tx)
             .await,
-            None => sqlx::query(
+            None => db::query(
                 "INSERT INTO oncall_contacts
                      (user_id, label, kind, via_channel_id, address, settings, secret_enc, enabled,
                       min_severity)
@@ -532,7 +527,7 @@ pub async fn restore(
     for prefs in &bundle.prefs {
         let Some(user) = user_id(&prefs.user) else { continue };
         let quiet = prefs.quiet_hours.as_ref().map(Value::to_string);
-        sqlx::query(
+        db::query(
             "INSERT INTO oncall_user_prefs (user_id, timezone, quiet_hours) VALUES (?, ?, ?)
              ON CONFLICT(user_id) DO UPDATE SET timezone = excluded.timezone,
                  quiet_hours = excluded.quiet_hours",

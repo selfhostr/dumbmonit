@@ -17,8 +17,8 @@ use axum::http::{Method, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use serde_json::json;
-use sqlx::SqlitePool;
 
+use crate::db::{self, Db};
 use crate::state::AppState;
 
 /// Message renvoyé pour un objet géré par fichier.
@@ -42,7 +42,7 @@ fn target_of(path: &str) -> Option<(&'static str, i64)> {
     }
 }
 
-async fn is_managed(pool: &SqlitePool, kind: &str, id: i64) -> bool {
+async fn is_managed(pool: &Db, kind: &str, id: i64) -> bool {
     let sql = match kind {
         "rule" => {
             "SELECT 1 FROM alert_rules o JOIN config_managed m
@@ -64,7 +64,7 @@ async fn is_managed(pool: &SqlitePool, kind: &str, id: i64) -> bool {
         }
         _ => return false,
     };
-    sqlx::query(sql).bind(id).fetch_optional(pool).await.ok().flatten().is_some()
+    db::query(sql).bind(id).fetch_optional(pool).await.ok().flatten().is_some()
 }
 
 pub async fn guard(State(state): State<AppState>, request: Request, next: Next) -> Response {

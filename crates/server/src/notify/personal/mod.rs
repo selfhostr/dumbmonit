@@ -22,12 +22,12 @@ use std::collections::{BTreeMap, HashSet};
 use anyhow::{Context, Result};
 use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx::{Row, SqlitePool};
 
 use crate::alerting::group::{GroupItem, NotifyReason};
 use crate::alerting::model::Severity;
 use crate::alerting::silence::Schedule;
 use crate::auth::teams::{folder_covers, normalize_folder};
+use crate::db::{self, Db};
 
 /// Dossiers ou étiquettes choisis, au plus.
 pub const MAX_PICKS: usize = 50;
@@ -268,9 +268,9 @@ pub fn select_items(
 // ---------------------------------------------------------------------------
 
 /// Les choix d'un compte ; rien d'enregistré ou illisible : tout coupé.
-pub async fn load(pool: &SqlitePool, user_id: i64) -> Result<Prefs> {
+pub async fn load(pool: &Db, user_id: i64) -> Result<Prefs> {
     let raw: Option<String> =
-        sqlx::query_scalar("SELECT prefs FROM user_notification_prefs WHERE user_id = ?")
+        db::query_scalar("SELECT prefs FROM user_notification_prefs WHERE user_id = ?")
             .bind(user_id)
             .fetch_optional(pool)
             .await
@@ -285,8 +285,8 @@ fn parse(raw: &str) -> Prefs {
     })
 }
 
-pub async fn save(pool: &SqlitePool, user_id: i64, prefs: &Prefs) -> Result<()> {
-    sqlx::query(
+pub async fn save(pool: &Db, user_id: i64, prefs: &Prefs) -> Result<()> {
+    db::query(
         "INSERT INTO user_notification_prefs (user_id, prefs) VALUES (?, ?)
          ON CONFLICT(user_id) DO UPDATE SET prefs = excluded.prefs,
              updated_at = ?",
@@ -301,13 +301,13 @@ pub async fn save(pool: &SqlitePool, user_id: i64, prefs: &Prefs) -> Result<()> 
 }
 
 /// Les comptes qui ont choisi au moins un moyen de recevoir.
-pub async fn all_active(pool: &SqlitePool) -> Result<Vec<(i64, Prefs)>> {
+pub async fn all_active(pool: &Db) -> Result<Vec<(i64, Prefs)>> {
     Ok(all(pool).await?.into_iter().filter(|(_, prefs)| prefs.active()).collect())
 }
 
 /// Toutes les préférences enregistrées, par compte (sauvegarde).
-pub async fn all(pool: &SqlitePool) -> Result<Vec<(i64, Prefs)>> {
-    let rows = sqlx::query("SELECT user_id, prefs FROM user_notification_prefs ORDER BY user_id")
+pub async fn all(pool: &Db) -> Result<Vec<(i64, Prefs)>> {
+    let rows = db::query("SELECT user_id, prefs FROM user_notification_prefs ORDER BY user_id")
         .fetch_all(pool)
         .await
         .context("lecture des notifications personnelles")?;

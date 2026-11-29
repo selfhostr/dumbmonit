@@ -12,9 +12,9 @@ use anyhow::{Context, Result};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use serde::{Deserialize, Serialize};
-use sqlx::{Row, Sqlite, SqlitePool, Transaction};
 
 use crate::backup::import::SectionReport;
+use crate::db::{self, Db};
 use crate::telegraf::{HostMapping, SETTINGS_KEY, Settings};
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -49,8 +49,8 @@ pub struct BundleTelegrafHost {
     pub target: String,
 }
 
-pub async fn collect(pool: &SqlitePool, refs: &HashMap<i64, String>) -> Result<BundleTelegraf> {
-    let rows = sqlx::query(
+pub async fn collect(pool: &Db, refs: &HashMap<i64, String>) -> Result<BundleTelegraf> {
+    let rows = db::query(
         "SELECT name, prefix, token_hash, created_by, created_at FROM telegraf_tokens ORDER BY id",
     )
     .fetch_all(pool)
@@ -80,7 +80,7 @@ pub async fn collect(pool: &SqlitePool, refs: &HashMap<i64, String>) -> Result<B
 }
 
 pub(crate) async fn restore(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     bundle: &BundleTelegraf,
     refs: &HashMap<String, i64>,
 ) -> Result<SectionReport> {
@@ -92,7 +92,7 @@ pub(crate) async fn restore(
             continue;
         };
         let known: Option<i64> =
-            sqlx::query_scalar("SELECT id FROM telegraf_tokens WHERE token_hash = ?")
+            db::query_scalar("SELECT id FROM telegraf_tokens WHERE token_hash = ?")
                 .bind(&hash)
                 .fetch_optional(&mut **tx)
                 .await
@@ -101,7 +101,7 @@ pub(crate) async fn restore(
             report.skipped += 1;
             continue;
         }
-        match sqlx::query(
+        match db::query(
             "INSERT INTO telegraf_tokens (name, prefix, token_hash, created_by, created_at)
              VALUES (?, ?, ?, ?, ?)",
         )
@@ -142,7 +142,7 @@ pub(crate) async fn restore(
             return Ok(report);
         }
     };
-    sqlx::query(
+    db::query(
         "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value",
     )

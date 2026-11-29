@@ -19,8 +19,9 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use chrono::{SecondsFormat, Utc};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use sqlx::{Row, SqlitePool};
 use subtle::ConstantTimeEq;
+
+use crate::db::{self, Db};
 
 /// Préfixe des jetons de réception : « DumbMonit ingestion ».
 pub const TOKEN_PREFIX: &str = "dmi_";
@@ -71,7 +72,7 @@ fn display_prefix(token: &str) -> String {
     token.chars().take(DISPLAY_LEN).collect()
 }
 
-fn record(row: &sqlx::sqlite::SqliteRow) -> Result<IngestToken> {
+fn record(row: &db::Row) -> Result<IngestToken> {
     Ok(IngestToken {
         id: row.try_get("id")?,
         name: row.try_get("name")?,
@@ -83,8 +84,8 @@ fn record(row: &sqlx::sqlite::SqliteRow) -> Result<IngestToken> {
     })
 }
 
-pub async fn list(pool: &SqlitePool) -> Result<Vec<IngestToken>> {
-    let rows = sqlx::query(
+pub async fn list(pool: &Db) -> Result<Vec<IngestToken>> {
+    let rows = db::query(
         "SELECT id, name, prefix, created_by, created_at, last_used_at, last_used_ip
          FROM telegraf_tokens ORDER BY id",
     )
@@ -94,21 +95,17 @@ pub async fn list(pool: &SqlitePool) -> Result<Vec<IngestToken>> {
     rows.iter().map(record).collect()
 }
 
-pub async fn count(pool: &SqlitePool) -> Result<i64> {
-    sqlx::query_scalar("SELECT COUNT(*) FROM telegraf_tokens")
+pub async fn count(pool: &Db) -> Result<i64> {
+    db::query_scalar("SELECT COUNT(*) FROM telegraf_tokens")
         .fetch_one(pool)
         .await
         .context("counting the Telegraf tokens")
 }
 
 /// Crée un jeton et renvoie sa forme en clair, la seule fois.
-pub async fn create(
-    pool: &SqlitePool,
-    name: &str,
-    created_by: &str,
-) -> Result<(IngestToken, String)> {
+pub async fn create(pool: &Db, name: &str, created_by: &str) -> Result<(IngestToken, String)> {
     let clear = generate();
-    let row = sqlx::query(
+    let row = db::query(
         "INSERT INTO telegraf_tokens (name, prefix, token_hash, created_by, created_at)
          VALUES (?, ?, ?, ?, ?)
          RETURNING id, name, prefix, created_by, created_at, last_used_at, last_used_ip",
@@ -125,9 +122,9 @@ pub async fn create(
 }
 
 /// Efface un jeton ; renvoie son nom s'il existait.
-pub async fn revoke(pool: &SqlitePool, id: i64) -> Result<Option<String>> {
+pub async fn revoke(pool: &Db, id: i64) -> Result<Option<String>> {
     let name: Option<String> =
-        sqlx::query_scalar("DELETE FROM telegraf_tokens WHERE id = ? RETURNING name")
+        db::query_scalar("DELETE FROM telegraf_tokens WHERE id = ? RETURNING name")
             .bind(id)
             .fetch_optional(pool)
             .await
@@ -158,11 +155,11 @@ pub fn presented(headers: &HeaderMap) -> Option<String> {
 /// Le jeton correspondant, ou `None`. L'empreinte est comparée en temps
 /// constant à chaque candidat de même préfixe.
 pub async fn authenticate(
-    pool: &SqlitePool,
+    pool: &Db,
     clear: &str,
     ip: Option<IpAddr>,
 ) -> Result<Option<(i64, String)>> {
-    let rows = sqlx::query(
+    let rows = db::query(
         "SELECT id, name, token_hash, last_used_at, last_used_ip
          FROM telegraf_tokens WHERE prefix = ?",
     )
@@ -191,7 +188,7 @@ static TOUCHED: LazyLock<Mutex<HashMap<i64, Instant>>> =
 
 /// Note la dernière utilisation, au plus une fois par minute, sauf changement
 /// d'adresse. Un échec n'empêche pas l'écriture : c'est un indice d'affichage.
-async fn touch(pool: &SqlitePool, id: i64, seen: bool, last_ip: Option<&str>, ip: Option<IpAddr>) {
+async fn touch(pool: &Db, id: i64, seen: bool, last_ip: Option<&str>, ip: Option<IpAddr>) {
     let ip_text = ip.map(|ip| ip.to_string());
     let now = Instant::now();
     {
@@ -203,7 +200,7 @@ async fn touch(pool: &SqlitePool, id: i64, seen: bool, last_ip: Option<&str>, ip
         touched.insert(id, now);
     }
     let result =
-        sqlx::query("UPDATE telegraf_tokens SET last_used_at = ?, last_used_ip = ? WHERE id = ?")
+        db::query("UPDATE telegraf_tokens SET last_used_at = ?, last_used_ip = ? WHERE id = ?")
             .bind(now_text())
             .bind(ip_text)
             .bind(id)

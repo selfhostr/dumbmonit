@@ -2,9 +2,9 @@
 
 use anyhow::{Context, Result};
 use dumbmonit_proto::TargetId;
-use sqlx::{Row, SqlitePool};
 
 use crate::crypto::Cipher;
+use crate::db::{self, Db};
 
 use super::token;
 
@@ -50,12 +50,12 @@ pub struct Monitor {
 /// Créer à la demande plutôt qu'à l'insertion de la cible : une cible peut
 /// changer de type, ou avoir été créée par un client qui ignore ce module. La
 /// page de l'équipement obtient ainsi toujours une URL.
-pub async fn ensure(pool: &SqlitePool, cipher: &Cipher, target_id: TargetId) -> Result<Monitor> {
+pub async fn ensure(pool: &Db, cipher: &Cipher, target_id: TargetId) -> Result<Monitor> {
     if let Some(monitor) = get(pool, cipher, target_id).await? {
         return Ok(monitor);
     }
     let token = token::generate();
-    sqlx::query(
+    db::query(
         "INSERT INTO push_monitors (target_id, token_hash, token_enc) VALUES (?, ?, ?)
          ON CONFLICT DO NOTHING",
     )
@@ -71,14 +71,10 @@ pub async fn ensure(pool: &SqlitePool, cipher: &Cipher, target_id: TargetId) -> 
 /// Remplace le jeton : l'ancienne URL cesse de répondre immédiatement. Le
 /// compteur et le dernier appel sont conservés — c'est le même travail qu'on
 /// surveille, seule la clé change.
-pub async fn regenerate(
-    pool: &SqlitePool,
-    cipher: &Cipher,
-    target_id: TargetId,
-) -> Result<Monitor> {
+pub async fn regenerate(pool: &Db, cipher: &Cipher, target_id: TargetId) -> Result<Monitor> {
     ensure(pool, cipher, target_id).await?;
     let token = token::generate();
-    sqlx::query("UPDATE push_monitors SET token_hash = ?, token_enc = ? WHERE target_id = ?")
+    db::query("UPDATE push_monitors SET token_hash = ?, token_enc = ? WHERE target_id = ?")
         .bind(token::fingerprint(&token))
         .bind(cipher.encrypt(token.as_bytes())?)
         .bind(target_id)
@@ -88,12 +84,8 @@ pub async fn regenerate(
     get(pool, cipher, target_id).await?.context("push monitor missing after its regeneration")
 }
 
-pub async fn get(
-    pool: &SqlitePool,
-    cipher: &Cipher,
-    target_id: TargetId,
-) -> Result<Option<Monitor>> {
-    let row = sqlx::query(
+pub async fn get(pool: &Db, cipher: &Cipher, target_id: TargetId) -> Result<Option<Monitor>> {
+    let row = db::query(
         "SELECT target_id, token_enc, last_seen_ms, last_seen_at, last_status, last_message,
                 received_total, created_at
          FROM push_monitors WHERE target_id = ?",
@@ -116,8 +108,8 @@ pub struct Freshness {
     pub created_ms: i64,
 }
 
-pub async fn freshness(pool: &SqlitePool, target_id: TargetId) -> Result<Option<Freshness>> {
-    let row = sqlx::query(
+pub async fn freshness(pool: &Db, target_id: TargetId) -> Result<Option<Freshness>> {
+    let row = db::query(
         "SELECT last_seen_ms, last_status, received_total, created_at
          FROM push_monitors WHERE target_id = ?",
     )
@@ -147,14 +139,14 @@ pub async fn freshness(pool: &SqlitePool, target_id: TargetId) -> Result<Option<
 /// Une seule requête, atomique : l'empreinte est cherchée et la ligne mise à
 /// jour d'un coup, sans fenêtre entre la vérification et l'écriture.
 pub async fn record_ping(
-    pool: &SqlitePool,
+    pool: &Db,
     token_hash: &str,
     received_at_ms: i64,
     status: Status,
     message: &str,
 ) -> Result<Option<TargetId>> {
     let message: String = message.chars().take(MAX_MESSAGE_CHARS).collect();
-    let row = sqlx::query(
+    let row = db::query(
         "UPDATE push_monitors
          SET last_seen_ms = ?,
              last_seen_at = ?,
@@ -175,7 +167,7 @@ pub async fn record_ping(
     row.map(|row| row.try_get("target_id").context("target of the push monitor")).transpose()
 }
 
-fn row_to_monitor(row: &sqlx::sqlite::SqliteRow, cipher: &Cipher) -> Result<Monitor> {
+fn row_to_monitor(row: &db::Row, cipher: &Cipher) -> Result<Monitor> {
     let token_enc: Vec<u8> = row.try_get("token_enc")?;
     let token = String::from_utf8(cipher.decrypt(&token_enc)?).context("push token is not text")?;
     let last_status: String = row.try_get("last_status")?;
@@ -266,7 +258,7 @@ macro_rules! run_columns {
     };
 }
 
-fn row_to_run(row: &sqlx::sqlite::SqliteRow) -> Result<Run> {
+fn row_to_run(row: &db::Row) -> Result<Run> {
     let status: String = row.try_get("status")?;
     Ok(Run {
         id: row.try_get("id")?,
@@ -282,13 +274,13 @@ fn row_to_run(row: &sqlx::sqlite::SqliteRow) -> Result<Run> {
 
 /// Ouvre une exécution. Celle qui tournait encore est déclarée perdue : un
 /// travail qui recommence n'a pas fini le précédent.
-pub async fn start_run(pool: &SqlitePool, target_id: TargetId, now_ms: i64) -> Result<()> {
-    sqlx::query("UPDATE push_runs SET status = 'lost' WHERE target_id = ? AND status = 'running'")
+pub async fn start_run(pool: &Db, target_id: TargetId, now_ms: i64) -> Result<()> {
+    db::query("UPDATE push_runs SET status = 'lost' WHERE target_id = ? AND status = 'running'")
         .bind(target_id)
         .execute(pool)
         .await
         .context("closing the previous run")?;
-    sqlx::query("INSERT INTO push_runs (target_id, started_ms, status) VALUES (?, ?, 'running')")
+    db::query("INSERT INTO push_runs (target_id, started_ms, status) VALUES (?, ?, 'running')")
         .bind(target_id)
         .bind(now_ms)
         .execute(pool)
@@ -300,7 +292,7 @@ pub async fn start_run(pool: &SqlitePool, target_id: TargetId, now_ms: i64) -> R
 /// Termine l'exécution en cours, ou en crée une sans début (durée inconnue)
 /// quand aucun `/start` ne l'a précédée.
 pub async fn finish_run(
-    pool: &SqlitePool,
+    pool: &Db,
     target_id: TargetId,
     now_ms: i64,
     failed: bool,
@@ -308,7 +300,7 @@ pub async fn finish_run(
     output: &str,
 ) -> Result<()> {
     let status = if failed { RunStatus::Failed } else { RunStatus::Success };
-    let open: Option<(i64, i64)> = sqlx::query_as(
+    let open: Option<(i64, i64)> = db::query_as(
         "SELECT id, started_ms FROM push_runs
          WHERE target_id = ? AND status = 'running' ORDER BY id DESC LIMIT 1",
     )
@@ -318,7 +310,7 @@ pub async fn finish_run(
     .context("looking for the open run")?;
     match open {
         Some((id, started_ms)) => {
-            sqlx::query(
+            db::query(
                 "UPDATE push_runs
                  SET finished_ms = ?, duration_ms = ?, status = ?, exit_code = ?, output = ?
                  WHERE id = ?",
@@ -334,7 +326,7 @@ pub async fn finish_run(
             .context("closing the run")?;
         }
         None => {
-            sqlx::query(
+            db::query(
                 "INSERT INTO push_runs (target_id, finished_ms, status, exit_code, output)
                  VALUES (?, ?, ?, ?, ?)",
             )
@@ -353,9 +345,9 @@ pub async fn finish_run(
 
 /// Garde les [`KEEP_RUNS`] dernières exécutions de la cible, et rien de plus
 /// vieux que [`KEEP_DAYS`].
-async fn purge_runs(pool: &SqlitePool, target_id: TargetId, now_ms: i64) -> Result<()> {
+async fn purge_runs(pool: &Db, target_id: TargetId, now_ms: i64) -> Result<()> {
     let oldest_ms = now_ms - KEEP_DAYS * 86_400_000;
-    sqlx::query(
+    db::query(
         "DELETE FROM push_runs
          WHERE target_id = ?
            AND (id NOT IN (SELECT id FROM push_runs WHERE target_id = ? ORDER BY id DESC LIMIT ?)
@@ -374,12 +366,12 @@ async fn purge_runs(pool: &SqlitePool, target_id: TargetId, now_ms: i64) -> Resu
 /// Exécutions d'une cible, les plus récentes d'abord. `before` est l'identifiant
 /// de la dernière exécution déjà vue (pagination par curseur).
 pub async fn list_runs(
-    pool: &SqlitePool,
+    pool: &Db,
     target_id: TargetId,
     before: Option<i64>,
     limit: i64,
 ) -> Result<Vec<Run>> {
-    let rows = sqlx::query(concat!(
+    let rows = db::query(concat!(
         "SELECT ",
         run_columns!(),
         " FROM push_runs WHERE target_id = ? AND id < ? ORDER BY id DESC LIMIT ?"
@@ -402,8 +394,8 @@ pub struct RunState {
     pub running: Option<Run>,
 }
 
-pub async fn run_state(pool: &SqlitePool, target_id: TargetId) -> Result<RunState> {
-    let finished = sqlx::query(concat!(
+pub async fn run_state(pool: &Db, target_id: TargetId) -> Result<RunState> {
+    let finished = db::query(concat!(
         "SELECT ",
         run_columns!(),
         " FROM push_runs WHERE target_id = ? AND status IN ('success', 'failed')
@@ -413,7 +405,7 @@ pub async fn run_state(pool: &SqlitePool, target_id: TargetId) -> Result<RunStat
     .fetch_optional(pool)
     .await
     .context("reading the last finished run")?;
-    let running = sqlx::query(concat!(
+    let running = db::query(concat!(
         "SELECT ",
         run_columns!(),
         " FROM push_runs WHERE target_id = ? AND status = 'running' ORDER BY id DESC LIMIT 1"
@@ -430,8 +422,8 @@ pub async fn run_state(pool: &SqlitePool, target_id: TargetId) -> Result<RunStat
 
 /// Dernière exécution terminée de chaque cible dont elle a échoué : la sortie
 /// que l'alerte « échec » cite.
-pub async fn failed_last_runs(pool: &SqlitePool) -> Result<Vec<Run>> {
-    let rows = sqlx::query(concat!(
+pub async fn failed_last_runs(pool: &Db) -> Result<Vec<Run>> {
+    let rows = db::query(concat!(
         "SELECT ",
         run_columns!(),
         " FROM push_runs r

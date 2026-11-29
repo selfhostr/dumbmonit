@@ -2,10 +2,12 @@
 
 use super::*;
 
+use crate::db;
+
 /// Planification des sauvegardes locales : remplacée par celle du lot, après
 /// contrôle et mise dans les bornes. Un lot sans section ne touche à rien.
 pub(super) async fn restore_backup_schedule(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     bundle: &Bundle,
 ) -> Result<SectionReport> {
     use crate::backup::local::{SETTINGS_KEY, ScheduleOverride};
@@ -17,7 +19,7 @@ pub(super) async fn restore_backup_schedule(
         return Ok(report);
     };
     let value = serde_json::to_vec(&stored.clamped())?;
-    let existing = sqlx::query("SELECT value FROM settings WHERE key = ?")
+    let existing = db::query("SELECT value FROM settings WHERE key = ?")
         .bind(SETTINGS_KEY)
         .fetch_optional(&mut **tx)
         .await
@@ -28,7 +30,7 @@ pub(super) async fn restore_backup_schedule(
         report.skipped += 1;
         return Ok(report);
     }
-    sqlx::query(
+    db::query(
         "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value,
              updated_at = ?",
@@ -50,7 +52,7 @@ pub(super) async fn restore_backup_schedule(
 /// Météo du mur (lieu et unité) : remplacée par celle du lot, après contrôle.
 /// Un lot sans section ne touche pas au réglage de l'instance.
 pub(super) async fn restore_wall_weather(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     bundle: &Bundle,
 ) -> Result<SectionReport> {
     use crate::weather::{SETTINGS_KEY, Settings};
@@ -65,7 +67,7 @@ pub(super) async fn restore_wall_weather(
         }
     };
     let value = serde_json::to_vec(&settings)?;
-    let existing = sqlx::query("SELECT value FROM settings WHERE key = ?")
+    let existing = db::query("SELECT value FROM settings WHERE key = ?")
         .bind(SETTINGS_KEY)
         .fetch_optional(&mut **tx)
         .await
@@ -76,7 +78,7 @@ pub(super) async fn restore_wall_weather(
         report.skipped += 1;
         return Ok(report);
     }
-    sqlx::query(
+    db::query(
         "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value,
              updated_at = ?",
@@ -99,7 +101,7 @@ pub(super) async fn restore_wall_weather(
 /// passe compris (rechiffré par la clé de cette instance). Un lot sans section
 /// ne touche pas au réglage ; un réglage illisible est signalé et laissé de côté.
 pub(super) async fn restore_mail_server(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     cipher: &Cipher,
     bundle: &Bundle,
 ) -> Result<SectionReport> {
@@ -117,12 +119,12 @@ pub(super) async fn restore_mail_server(
         return Ok(report);
     }
     let value = serde_json::to_vec(&server)?;
-    let existing: Option<Vec<u8>> = sqlx::query_scalar("SELECT value FROM settings WHERE key = ?")
+    let existing: Option<Vec<u8>> = db::query_scalar("SELECT value FROM settings WHERE key = ?")
         .bind(SETTINGS_KEY)
         .fetch_optional(&mut **tx)
         .await
         .context("lecture du serveur de courriel")?;
-    let sealed: Option<Vec<u8>> = sqlx::query_scalar("SELECT value FROM settings WHERE key = ?")
+    let sealed: Option<Vec<u8>> = db::query_scalar("SELECT value FROM settings WHERE key = ?")
         .bind(PASSWORD_KEY)
         .fetch_optional(&mut **tx)
         .await
@@ -137,7 +139,7 @@ pub(super) async fn restore_mail_server(
     let write = "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value,
              updated_at = ?";
-    sqlx::query(write)
+    db::query(write)
         .bind(SETTINGS_KEY)
         .bind(&value)
         .bind(crate::db::now_iso_z())
@@ -146,7 +148,7 @@ pub(super) async fn restore_mail_server(
         .context("écriture du serveur de courriel")?;
     match password {
         Some(password) => {
-            sqlx::query(write)
+            db::query(write)
                 .bind(PASSWORD_KEY)
                 .bind(cipher.encrypt(password.as_bytes())?)
                 .bind(crate::db::now_iso_z())
@@ -155,7 +157,7 @@ pub(super) async fn restore_mail_server(
                 .context("écriture du mot de passe du serveur de courriel")?;
         }
         None => {
-            sqlx::query("DELETE FROM settings WHERE key = ?")
+            db::query("DELETE FROM settings WHERE key = ?")
                 .bind(PASSWORD_KEY)
                 .execute(&mut **tx)
                 .await
@@ -179,12 +181,12 @@ pub(super) async fn restore_mail_server(
 /// comme l'a fait la migration 0233 sur l'instance d'origine. Sans cela, tout
 /// le parc restauré attendrait une validation.
 pub(super) async fn restore_agent_enrolment(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     bundle: &Bundle,
 ) -> Result<SectionReport> {
     use crate::collectors::agent::enrolment::{EnrolmentSettings, SETTINGS_KEY};
     let mut report = SectionReport::new("agent_enrolment");
-    let existing = sqlx::query("SELECT value FROM settings WHERE key = ?")
+    let existing = db::query("SELECT value FROM settings WHERE key = ?")
         .bind(SETTINGS_KEY)
         .fetch_optional(&mut **tx)
         .await
@@ -211,7 +213,7 @@ pub(super) async fn restore_agent_enrolment(
         report.skipped += 1;
         return Ok(report);
     }
-    sqlx::query(
+    db::query(
         "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value,
              updated_at = ?",
@@ -234,7 +236,7 @@ pub(super) async fn restore_agent_enrolment(
 /// lot, après contrôle. Un réglage illisible ou invalide est signalé et laissé
 /// de côté, l'instance garde le sien ; un lot d'avant cette section n'y touche pas.
 pub(super) async fn restore_agent_update_rollout(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     bundle: &Bundle,
 ) -> Result<SectionReport> {
     use crate::collectors::agent::rollout::{Rollout, SETTINGS_KEY};
@@ -249,7 +251,7 @@ pub(super) async fn restore_agent_update_rollout(
             return Ok(report);
         }
     };
-    let existing = sqlx::query("SELECT value FROM settings WHERE key = ?")
+    let existing = db::query("SELECT value FROM settings WHERE key = ?")
         .bind(SETTINGS_KEY)
         .fetch_optional(&mut **tx)
         .await
@@ -267,7 +269,7 @@ pub(super) async fn restore_agent_update_rollout(
         }
         _ => {}
     }
-    sqlx::query(
+    db::query(
         "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value,
              updated_at = ?",
@@ -289,14 +291,11 @@ pub(super) async fn restore_agent_update_rollout(
 /// Réglages d'instance (`crate::instance`). L'assistant de démarrage reste
 /// terminé s'il l'était ici : restaurer une instance n'oblige pas à le refaire,
 /// et un lot d'une instance déjà installée le marque terminé.
-pub(super) async fn restore_instance(
-    tx: &mut Transaction<'_, Sqlite>,
-    bundle: &Bundle,
-) -> Result<SectionReport> {
+pub(super) async fn restore_instance(tx: &mut db::Tx, bundle: &Bundle) -> Result<SectionReport> {
     let mut report = SectionReport::new("instance");
     let Some(incoming) = &bundle.instance else { return Ok(report) };
 
-    let existing = sqlx::query("SELECT value FROM settings WHERE key = ?")
+    let existing = db::query("SELECT value FROM settings WHERE key = ?")
         .bind(crate::instance::KEY)
         .fetch_optional(&mut **tx)
         .await
@@ -323,7 +322,7 @@ pub(super) async fn restore_instance(
         return Ok(report);
     }
 
-    sqlx::query(
+    db::query(
         "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value,
              updated_at = ?",
@@ -344,14 +343,11 @@ pub(super) async fn restore_instance(
 
 /// Modules facultatifs (`crate::features`) : ceux du lot remplacent ceux de
 /// l'instance. Un lot d'avant cette section ne touche à rien.
-pub(super) async fn restore_features(
-    tx: &mut Transaction<'_, Sqlite>,
-    bundle: &Bundle,
-) -> Result<SectionReport> {
+pub(super) async fn restore_features(tx: &mut db::Tx, bundle: &Bundle) -> Result<SectionReport> {
     let mut report = SectionReport::new("features");
     let Some(incoming) = &bundle.features else { return Ok(report) };
 
-    let existing = sqlx::query("SELECT value FROM settings WHERE key = ?")
+    let existing = db::query("SELECT value FROM settings WHERE key = ?")
         .bind(crate::features::KEY)
         .fetch_optional(&mut **tx)
         .await
@@ -364,7 +360,7 @@ pub(super) async fn restore_features(
         report.skipped += 1;
         return Ok(report);
     }
-    sqlx::query(
+    db::query(
         "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value,
              updated_at = ?",
@@ -386,14 +382,11 @@ pub(super) async fn restore_features(
 /// Lot d'avant les modules facultatifs (sans section `features`) : chaque module
 /// dont les données viennent d'être restaurées est rallumé, comme le fait la
 /// migration 0309 pour une instance existante. Rien n'est jamais éteint ici.
-pub(super) async fn enable_restored_features(
-    tx: &mut Transaction<'_, Sqlite>,
-    bundle: &Bundle,
-) -> Result<()> {
+pub(super) async fn enable_restored_features(tx: &mut db::Tx, bundle: &Bundle) -> Result<()> {
     if bundle.features.is_some() {
         return Ok(());
     }
-    let existing = sqlx::query("SELECT value FROM settings WHERE key = ?")
+    let existing = db::query("SELECT value FROM settings WHERE key = ?")
         .bind(crate::features::KEY)
         .fetch_optional(&mut **tx)
         .await
@@ -405,7 +398,7 @@ pub(super) async fn enable_restored_features(
         None => crate::features::Features::default(),
     };
     let before = features;
-    let used = sqlx::query(
+    let used = db::query(
         "SELECT CAST(EXISTS (SELECT 1 FROM users WHERE role = 'wall') AS INTEGER) AS wall,
                 CAST(EXISTS (SELECT 1 FROM report_schedules) AS INTEGER) AS sla_reports,
                 CAST(EXISTS (SELECT 1 FROM status_pages) AS INTEGER) AS status_pages,
@@ -421,7 +414,7 @@ pub(super) async fn enable_restored_features(
     if existing.is_some() && features == before {
         return Ok(());
     }
-    sqlx::query(
+    db::query(
         "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value,
              updated_at = ?",
@@ -438,10 +431,7 @@ pub(super) async fn enable_restored_features(
 /// Politique d'authentification (`auth::policy`) : remplacée par celle du lot.
 /// Un réglage illisible est signalé et laissé de côté ; un lot d'avant cette
 /// section, ou qui n'en a pas, ne touche pas à celle de l'instance.
-pub(super) async fn restore_auth_policy(
-    tx: &mut Transaction<'_, Sqlite>,
-    bundle: &Bundle,
-) -> Result<SectionReport> {
+pub(super) async fn restore_auth_policy(tx: &mut db::Tx, bundle: &Bundle) -> Result<SectionReport> {
     use crate::auth::policy::{Policy, SETTINGS_KEY};
     let mut report = SectionReport::new("auth_policy");
     let Some(raw) = &bundle.auth_policy else { return Ok(report) };
@@ -451,7 +441,7 @@ pub(super) async fn restore_auth_policy(
         return Ok(report);
     };
     let value = serde_json::to_vec(&policy)?;
-    let existing = sqlx::query("SELECT value FROM settings WHERE key = ?")
+    let existing = db::query("SELECT value FROM settings WHERE key = ?")
         .bind(SETTINGS_KEY)
         .fetch_optional(&mut **tx)
         .await
@@ -468,7 +458,7 @@ pub(super) async fn restore_auth_policy(
         }
         _ => {}
     }
-    sqlx::query(
+    db::query(
         "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value,
              updated_at = ?",
@@ -489,7 +479,7 @@ pub(super) async fn restore_auth_policy(
 
 /// Adresse du registre de paquets : remplacée par celle du lot si elle est lisible.
 pub(super) async fn restore_pack_registry(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     bundle: &Bundle,
 ) -> Result<SectionReport> {
     use crate::packs::registry::{SETTINGS_KEY, Settings, validate_url};
@@ -503,7 +493,7 @@ pub(super) async fn restore_pack_registry(
             return Ok(report);
         }
     };
-    sqlx::query(
+    db::query(
         "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value",
     )
@@ -520,10 +510,7 @@ pub(super) async fn restore_pack_registry(
 /// que la politique d'authentification : illisible, il est signalé et laissé
 /// de côté ; absent du lot, celui de l'instance ne bouge pas. Le récepteur en
 /// service prend le réglage restauré au prochain démarrage.
-pub(super) async fn restore_flows(
-    tx: &mut Transaction<'_, Sqlite>,
-    bundle: &Bundle,
-) -> Result<SectionReport> {
+pub(super) async fn restore_flows(tx: &mut db::Tx, bundle: &Bundle) -> Result<SectionReport> {
     use crate::flows::{SETTINGS_KEY, Settings};
     let mut report = SectionReport::new("flows");
     let Some(raw) = &bundle.flows else { return Ok(report) };
@@ -535,7 +522,7 @@ pub(super) async fn restore_flows(
         return Ok(report);
     };
     let value = serde_json::to_vec(&settings)?;
-    let existing = sqlx::query("SELECT value FROM settings WHERE key = ?")
+    let existing = db::query("SELECT value FROM settings WHERE key = ?")
         .bind(SETTINGS_KEY)
         .fetch_optional(&mut **tx)
         .await
@@ -551,7 +538,7 @@ pub(super) async fn restore_flows(
         }
         _ => {}
     }
-    sqlx::query(
+    db::query(
         "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value,
              updated_at = ?",

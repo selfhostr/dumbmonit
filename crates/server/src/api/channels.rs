@@ -13,7 +13,6 @@ use axum::http::StatusCode;
 use chrono::Utc;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
-use sqlx::{Row, SqlitePool};
 
 use crate::alerting::matcher::{ChannelMatcher, Condition};
 use crate::alerting::notify_policy::ChannelPolicy;
@@ -24,6 +23,7 @@ use crate::auth::middleware::CurrentPrincipal;
 use crate::auth::teams::TeamAccess;
 use crate::auth::{audit, clients};
 use crate::db;
+use crate::db::Db;
 use crate::notify::policy_store;
 use crate::notify::{self, CHANNEL_KINDS, ChannelConfig, ChannelSummary, DeliveryReport};
 use crate::state::AppState;
@@ -175,8 +175,8 @@ pub async fn list(
 ///
 /// Volontairement sans déchiffrement : vérifier une référence n'exige pas de
 /// manipuler le moindre secret.
-pub(crate) async fn existing_ids(pool: &SqlitePool) -> ApiResult<HashSet<i64>> {
-    let rows = sqlx::query("SELECT id FROM notification_channels").fetch_all(pool).await?;
+pub(crate) async fn existing_ids(pool: &Db) -> ApiResult<HashSet<i64>> {
+    let rows = db::query("SELECT id FROM notification_channels").fetch_all(pool).await?;
     Ok(rows.iter().filter_map(|row| row.try_get("id").ok()).collect())
 }
 
@@ -185,8 +185,8 @@ pub(crate) async fn existing_ids(pool: &SqlitePool) -> ApiResult<HashSet<i64>> {
 /// `has_secret` est déduit de la présence de la colonne chiffrée et non d'un
 /// déchiffrement réussi : le résumé reste exact même quand le secret d'instance a
 /// changé et que le contenu est devenu illisible.
-async fn summaries(pool: &SqlitePool, only: Option<i64>) -> ApiResult<Vec<ChannelSummary>> {
-    let rows = sqlx::query(
+async fn summaries(pool: &Db, only: Option<i64>) -> ApiResult<Vec<ChannelSummary>> {
+    let rows = db::query(
         "SELECT id, name, kind, enabled, settings, secret_enc IS NOT NULL AS has_secret,
                 last_error, last_sent_at, policy
          FROM notification_channels
@@ -238,7 +238,7 @@ async fn summaries(pool: &SqlitePool, only: Option<i64>) -> ApiResult<Vec<Channe
         .map_err(ApiError::from)
 }
 
-async fn summary(pool: &SqlitePool, id: i64) -> ApiResult<ChannelSummary> {
+async fn summary(pool: &Db, id: i64) -> ApiResult<ChannelSummary> {
     summaries(pool, Some(id)).await?.into_iter().next().ok_or_else(|| not_found(id))
 }
 

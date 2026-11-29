@@ -11,9 +11,9 @@ use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use sqlx::{Row, SqlitePool};
 
 use crate::crypto::Cipher;
+use crate::db::{self, Db};
 
 /// Longueur maximale conservée d'une erreur d'envoi.
 const MAX_ERROR_LEN: usize = 300;
@@ -67,7 +67,7 @@ fn push_service(endpoint: &str) -> String {
 /// existante change de propriétaire et de clés au lieu d'en créer une seconde,
 /// qui recevrait chaque alerte en double.
 pub async fn upsert(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     user_id: i64,
     endpoint: &str,
@@ -77,7 +77,7 @@ pub async fn upsert(
 ) -> Result<Device> {
     let p256dh_enc = cipher.encrypt(p256dh)?;
     let auth_enc = cipher.encrypt(auth)?;
-    let id: i64 = sqlx::query_scalar(
+    let id: i64 = db::query_scalar(
         "INSERT INTO webpush_subscriptions (user_id, endpoint, p256dh_enc, auth_enc, device)
          VALUES (?, ?, ?, ?, ?)
          ON CONFLICT(endpoint) DO UPDATE SET
@@ -99,7 +99,7 @@ pub async fn upsert(
     get(pool, id).await?.context("push subscription missing after insert")
 }
 
-fn device_from(row: &sqlx::sqlite::SqliteRow) -> Result<Device> {
+fn device_from(row: &db::Row) -> Result<Device> {
     let endpoint: String = row.try_get("endpoint")?;
     Ok(Device {
         id: row.try_get("id")?,
@@ -112,8 +112,8 @@ fn device_from(row: &sqlx::sqlite::SqliteRow) -> Result<Device> {
     })
 }
 
-async fn get(pool: &SqlitePool, id: i64) -> Result<Option<Device>> {
-    let row = sqlx::query(
+async fn get(pool: &Db, id: i64) -> Result<Option<Device>> {
+    let row = db::query(
         "SELECT id, endpoint, device, created_at, last_success_at, last_error
          FROM webpush_subscriptions WHERE id = ?",
     )
@@ -124,8 +124,8 @@ async fn get(pool: &SqlitePool, id: i64) -> Result<Option<Device>> {
 }
 
 /// Nombre d'appareils abonnés d'un compte.
-pub async fn count_for_user(pool: &SqlitePool, user_id: i64) -> Result<i64> {
-    sqlx::query_scalar("SELECT COUNT(*) FROM webpush_subscriptions WHERE user_id = ?")
+pub async fn count_for_user(pool: &Db, user_id: i64) -> Result<i64> {
+    db::query_scalar("SELECT COUNT(*) FROM webpush_subscriptions WHERE user_id = ?")
         .bind(user_id)
         .fetch_one(pool)
         .await
@@ -134,21 +134,20 @@ pub async fn count_for_user(pool: &SqlitePool, user_id: i64) -> Result<i64> {
 
 /// Vrai si cette adresse d'abonnement appartient déjà au compte : un
 /// réabonnement du même navigateur ne compte pas comme un appareil de plus.
-pub async fn owns_endpoint(pool: &SqlitePool, user_id: i64, endpoint: &str) -> Result<bool> {
-    let found: Option<i64> = sqlx::query_scalar(
-        "SELECT id FROM webpush_subscriptions WHERE user_id = ? AND endpoint = ?",
-    )
-    .bind(user_id)
-    .bind(endpoint)
-    .fetch_optional(pool)
-    .await
-    .context("looking up a push subscription")?;
+pub async fn owns_endpoint(pool: &Db, user_id: i64, endpoint: &str) -> Result<bool> {
+    let found: Option<i64> =
+        db::query_scalar("SELECT id FROM webpush_subscriptions WHERE user_id = ? AND endpoint = ?")
+            .bind(user_id)
+            .bind(endpoint)
+            .fetch_optional(pool)
+            .await
+            .context("looking up a push subscription")?;
     Ok(found.is_some())
 }
 
 /// Appareils abonnés d'un compte, du plus récent au plus ancien.
-pub async fn list_for_user(pool: &SqlitePool, user_id: i64) -> Result<Vec<Device>> {
-    let rows = sqlx::query(
+pub async fn list_for_user(pool: &Db, user_id: i64) -> Result<Vec<Device>> {
+    let rows = db::query(
         "SELECT id, endpoint, device, created_at, last_success_at, last_error
              FROM webpush_subscriptions WHERE user_id = ? ORDER BY id DESC",
     )
@@ -161,8 +160,8 @@ pub async fn list_for_user(pool: &SqlitePool, user_id: i64) -> Result<Vec<Device
 
 /// Supprime un abonnement du compte. Faux si l'abonnement n'existe pas ou
 /// appartient à quelqu'un d'autre — les deux cas se confondent volontairement.
-pub async fn delete_for_user(pool: &SqlitePool, user_id: i64, id: i64) -> Result<bool> {
-    let result = sqlx::query("DELETE FROM webpush_subscriptions WHERE id = ? AND user_id = ?")
+pub async fn delete_for_user(pool: &Db, user_id: i64, id: i64) -> Result<bool> {
+    let result = db::query("DELETE FROM webpush_subscriptions WHERE id = ? AND user_id = ?")
         .bind(id)
         .bind(user_id)
         .execute(pool)
@@ -171,13 +170,13 @@ pub async fn delete_for_user(pool: &SqlitePool, user_id: i64, id: i64) -> Result
 }
 
 /// Supprime un abonnement que le service de push a déclaré expiré (404/410).
-pub async fn delete(pool: &SqlitePool, id: i64) -> Result<()> {
-    sqlx::query("DELETE FROM webpush_subscriptions WHERE id = ?").bind(id).execute(pool).await?;
+pub async fn delete(pool: &Db, id: i64) -> Result<()> {
+    db::query("DELETE FROM webpush_subscriptions WHERE id = ?").bind(id).execute(pool).await?;
     Ok(())
 }
 
-pub async fn mark_success(pool: &SqlitePool, id: i64, at: DateTime<Utc>) -> Result<()> {
-    sqlx::query(
+pub async fn mark_success(pool: &Db, id: i64, at: DateTime<Utc>) -> Result<()> {
+    db::query(
         "UPDATE webpush_subscriptions SET last_success_at = ?, last_error = NULL WHERE id = ?",
     )
     .bind(at.format("%Y-%m-%d %H:%M:%S").to_string())
@@ -187,9 +186,9 @@ pub async fn mark_success(pool: &SqlitePool, id: i64, at: DateTime<Utc>) -> Resu
     Ok(())
 }
 
-pub async fn mark_error(pool: &SqlitePool, id: i64, error: &str) -> Result<()> {
+pub async fn mark_error(pool: &Db, id: i64, error: &str) -> Result<()> {
     let error: String = error.chars().take(MAX_ERROR_LEN).collect();
-    sqlx::query("UPDATE webpush_subscriptions SET last_error = ? WHERE id = ?")
+    db::query("UPDATE webpush_subscriptions SET last_error = ? WHERE id = ?")
         .bind(error)
         .bind(id)
         .execute(pool)
@@ -209,11 +208,11 @@ pub enum Audience<'a> {
 /// reçoivent pas. Un abonnement illisible (secret d'instance changé, ligne
 /// abîmée) est ignoré : il ne doit pas bloquer les autres.
 pub async fn recipients(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     audience: &Audience<'_>,
 ) -> Result<Vec<Subscription>> {
-    let rows = sqlx::query(
+    let rows = db::query(
         "SELECT s.id, s.user_id, s.endpoint, s.p256dh_enc, s.auth_enc, u.username, u.role
          FROM webpush_subscriptions s JOIN users u ON u.id = s.user_id
          WHERE u.disabled = 0 ORDER BY s.id",

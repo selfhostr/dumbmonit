@@ -22,13 +22,13 @@ use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
 use dumbmonit_proto::{AgentIdentity, AgentUpdateOffer, TargetId};
 use serde::Serialize;
-use sqlx::{Row, SqlitePool};
 
 use crate::alerting::silence;
 use crate::api::agent_files::{self, ShippedBinary};
 use crate::collectors::agent::rollout::{self, Hold, Member, MemberState, Plan, Rollout};
 use crate::collectors::agent::selfupdate_compat as compat;
 use crate::db;
+use crate::db::Db;
 use crate::state::AppState;
 
 /// Réglage « mise à jour automatique des agents » : `on` / `off` (absent : `on`).
@@ -317,15 +317,15 @@ pub fn gate(canaries: &[Canary], minutes: u32, now_ms: i64) -> Gate {
 
 // ------------------------------------------------------------------ réglages
 
-async fn read_setting(pool: &SqlitePool, key: &str) -> Result<Option<String>> {
-    Ok(sqlx::query_scalar("SELECT value FROM app_settings WHERE key = ?")
+async fn read_setting(pool: &Db, key: &str) -> Result<Option<String>> {
+    Ok(db::query_scalar("SELECT value FROM app_settings WHERE key = ?")
         .bind(key)
         .fetch_optional(pool)
         .await?)
 }
 
-async fn write_setting(pool: &SqlitePool, key: &str, value: &str) -> Result<()> {
-    sqlx::query(
+async fn write_setting(pool: &Db, key: &str, value: &str) -> Result<()> {
+    db::query(
         "INSERT INTO app_settings (key, value) VALUES (?, ?) \
          ON CONFLICT(key) DO UPDATE SET value = excluded.value",
     )
@@ -337,7 +337,7 @@ async fn write_setting(pool: &SqlitePool, key: &str, value: &str) -> Result<()> 
 }
 
 /// Réglages globaux, défauts compris.
-pub async fn settings(pool: &SqlitePool) -> Result<Settings> {
+pub async fn settings(pool: &Db) -> Result<Settings> {
     let mut settings = Settings::default();
     if let Some(value) = read_setting(pool, SETTING_ENABLED).await? {
         settings.enabled = value != "off";
@@ -369,7 +369,7 @@ pub struct SettingsChange {
     pub allow_unsigned: Option<bool>,
 }
 
-pub async fn change_settings(pool: &SqlitePool, change: &SettingsChange) -> Result<()> {
+pub async fn change_settings(pool: &Db, change: &SettingsChange) -> Result<()> {
     let on_off = |flag: bool| if flag { "on" } else { "off" };
     if let Some(enabled) = change.enabled {
         write_setting(pool, SETTING_ENABLED, on_off(enabled)).await?;
@@ -396,17 +396,13 @@ pub async fn change_settings(pool: &SqlitePool, change: &SettingsChange) -> Resu
 
 /// Range ce que l'agent dit de lui-même (empreinte, capacité, dernière
 /// tentative), à chaque lot.
-pub async fn record(
-    pool: &SqlitePool,
-    target_id: TargetId,
-    identity: &AgentIdentity,
-) -> Result<()> {
+pub async fn record(pool: &Db, target_id: TargetId, identity: &AgentIdentity) -> Result<()> {
     let info = identity.self_update.as_ref();
     let sha = info.and_then(|info| info.sha256.as_deref()).map(str::to_ascii_lowercase);
     let platform = info.and_then(|info| info.platform.clone());
     let ability = info.map(|info| info.ability.as_str());
     let now = Utc::now().timestamp_millis();
-    sqlx::query(
+    db::query(
         "UPDATE agent_hosts
          SET agent_sha_since_ms = CASE WHEN agent_sha256 IS ? THEN agent_sha_since_ms ELSE ? END,
              agent_sha256 = ?, agent_platform = ?, update_ability = ?
@@ -423,7 +419,7 @@ pub async fn record(
     .context("recording the agent binary")?;
 
     if let Some(last) = info.and_then(|info| info.last.as_ref()) {
-        sqlx::query(
+        db::query(
             "UPDATE agent_hosts
              SET update_outcome = ?, update_outcome_sha = ?, update_outcome_reason = ?,
                  update_outcome_ms = ?, update_outcome_to = ?
@@ -473,7 +469,7 @@ fn at(ms: i64) -> Option<String> {
     DateTime::<Utc>::from_timestamp_millis(ms).map(|at| at.format("%Y-%m-%dT%H:%M:%S").to_string())
 }
 
-fn row_to_host(row: &sqlx::sqlite::SqliteRow) -> Result<HostRow> {
+fn row_to_host(row: &db::Row) -> Result<HostRow> {
     let outcome = match row.try_get::<Option<String>, _>("update_outcome")? {
         Some(outcome) => {
             let at_ms: i64 = row.try_get::<Option<i64>, _>("update_outcome_ms")?.unwrap_or(0);
@@ -521,8 +517,8 @@ fn row_to_host(row: &sqlx::sqlite::SqliteRow) -> Result<HostRow> {
 }
 
 /// Toutes les machines à agent.
-pub async fn hosts(pool: &SqlitePool) -> Result<Vec<HostRow>> {
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+pub async fn hosts(pool: &Db) -> Result<Vec<HostRow>> {
+    let rows = db::query(sqlx::AssertSqlSafe(format!(
         "SELECT {HOST_COLUMNS} FROM agent_hosts h JOIN targets t ON t.id = h.target_id
          ORDER BY t.name"
     )))
@@ -532,8 +528,8 @@ pub async fn hosts(pool: &SqlitePool) -> Result<Vec<HostRow>> {
     rows.iter().map(row_to_host).collect()
 }
 
-async fn host_row(pool: &SqlitePool, target_id: TargetId) -> Result<Option<HostRow>> {
-    let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+async fn host_row(pool: &Db, target_id: TargetId) -> Result<Option<HostRow>> {
+    let row = db::query(sqlx::AssertSqlSafe(format!(
         "SELECT {HOST_COLUMNS} FROM agent_hosts h JOIN targets t ON t.id = h.target_id
          WHERE h.target_id = ?"
     )))
@@ -724,7 +720,7 @@ pub async fn offer_for(state: &AppState, target_id: TargetId) -> Result<Option<A
     if !verdict.offer {
         return Ok(None);
     }
-    sqlx::query(
+    db::query(
         "UPDATE agent_hosts
          SET update_offered_ms =
                  CASE WHEN update_offered_sha IS ? THEN update_offered_ms ELSE ? END,
@@ -756,8 +752,8 @@ fn answered(host: &HostState) -> bool {
     }
 }
 
-async fn clear_request(pool: &SqlitePool, target_id: TargetId) -> Result<()> {
-    sqlx::query(
+async fn clear_request(pool: &Db, target_id: TargetId) -> Result<()> {
+    db::query(
         "UPDATE agent_hosts SET update_requested_ms = NULL, update_allow_downgrade = 0
          WHERE target_id = ? AND update_requested_ms IS NOT NULL",
     )
@@ -774,7 +770,7 @@ fn now_ms() -> i64 {
 
 /// Réglage propre à une machine.
 pub async fn set_host(
-    pool: &SqlitePool,
+    pool: &Db,
     target_id: TargetId,
     mode: Option<Option<bool>>,
     canary: Option<bool>,
@@ -782,7 +778,7 @@ pub async fn set_host(
     let mut found = false;
     if let Some(mode) = mode {
         let value = mode.map(|on| if on { "on" } else { "off" });
-        let result = sqlx::query("UPDATE agent_hosts SET update_mode = ? WHERE target_id = ?")
+        let result = db::query("UPDATE agent_hosts SET update_mode = ? WHERE target_id = ?")
             .bind(value)
             .bind(target_id)
             .execute(pool)
@@ -790,7 +786,7 @@ pub async fn set_host(
         found |= result.rows_affected() > 0;
     }
     if let Some(canary) = canary {
-        let result = sqlx::query("UPDATE agent_hosts SET update_canary = ? WHERE target_id = ?")
+        let result = db::query("UPDATE agent_hosts SET update_canary = ? WHERE target_id = ?")
             .bind(i64::from(canary))
             .bind(target_id)
             .execute(pool)
@@ -814,7 +810,7 @@ pub struct RolloutChange {
 /// Change la politique de vagues (champs absents inchangés). Rend le message
 /// d'erreur de l'API quand elle ne tient pas.
 pub async fn change_rollout(
-    pool: &SqlitePool,
+    pool: &Db,
     change: RolloutChange,
 ) -> Result<std::result::Result<(), String>> {
     let mut rollout = rollout::load(pool).await?;
@@ -835,7 +831,7 @@ pub async fn change_rollout(
 }
 
 /// Pause manuelle : plus aucune offre automatique, « Update now » mis à part.
-pub async fn pause_rollout(pool: &SqlitePool) -> Result<()> {
+pub async fn pause_rollout(pool: &Db) -> Result<()> {
     let mut rollout = rollout::load(pool).await?;
     if !rollout.paused {
         rollout.paused = true;
@@ -867,12 +863,8 @@ pub async fn resume_rollout(state: &AppState) -> Result<()> {
 
 /// « Update now » : la machine reçoit l'offre à son prochain lot, hors
 /// fenêtre et hors déploiement progressif, et retente une version en échec.
-pub async fn request(
-    pool: &SqlitePool,
-    target_id: TargetId,
-    allow_downgrade: bool,
-) -> Result<bool> {
-    let result = sqlx::query(
+pub async fn request(pool: &Db, target_id: TargetId, allow_downgrade: bool) -> Result<bool> {
+    let result = db::query(
         "UPDATE agent_hosts SET update_requested_ms = ?, update_allow_downgrade = ?
          WHERE target_id = ?",
     )

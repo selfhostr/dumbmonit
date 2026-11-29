@@ -2,6 +2,8 @@
 
 use super::*;
 
+use crate::db;
+
 /// Rend au sélecteur ses identifiants locaux.
 fn selector_from_bundle(
     report: &mut SectionReport,
@@ -37,7 +39,7 @@ fn selector_from_bundle(
 }
 
 pub(super) async fn restore_rules(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     bundle: &Bundle,
     refs: &HashMap<String, i64>,
     channels: &HashMap<String, i64>,
@@ -65,7 +67,7 @@ pub(super) async fn restore_rules(
 }
 
 async fn upsert_rule(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     rule: &BundleRule,
     selector: &str,
     channels: &[i64],
@@ -73,7 +75,7 @@ async fn upsert_rule(
     let channel_json = serde_json::to_string(channels)?;
     let params = serde_json::to_string(&rule.params)?;
 
-    let existing = sqlx::query(
+    let existing = db::query(
         "SELECT id, name, description, kind, query, operator, threshold, clear_threshold,
                 for_secs, severity, selector, channels, params, unit, repeat_secs,
                 escalate_after_secs, enabled
@@ -109,7 +111,7 @@ async fn upsert_rule(
         }
     }
 
-    sqlx::query(
+    db::query(
         "INSERT INTO alert_rules
              (uid, name, description, kind, query, operator, threshold, clear_threshold,
               for_secs, severity, selector, channels, params, unit, repeat_secs,
@@ -153,7 +155,7 @@ async fn upsert_rule(
 }
 
 pub(super) async fn restore_overrides(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     bundle: &Bundle,
     refs: &HashMap<String, i64>,
 ) -> Result<SectionReport> {
@@ -167,7 +169,7 @@ pub(super) async fn restore_overrides(
             ));
             continue;
         };
-        let existing = sqlx::query(
+        let existing = db::query(
             "SELECT threshold, clear_threshold, enabled FROM rule_overrides
              WHERE rule_uid = ? AND target_id = ?",
         )
@@ -188,7 +190,7 @@ pub(super) async fn restore_overrides(
             }
         }
 
-        sqlx::query(
+        db::query(
             "INSERT INTO rule_overrides (rule_uid, target_id, threshold, clear_threshold, enabled)
              VALUES (?, ?, ?, ?, ?)
              ON CONFLICT(rule_uid, target_id) DO UPDATE SET
@@ -214,14 +216,14 @@ pub(super) async fn restore_overrides(
 }
 
 pub(super) async fn restore_notify_policy(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     bundle: &Bundle,
 ) -> Result<SectionReport> {
     let mut report = SectionReport::new("notify_policy");
     let Some(policy) = &bundle.notify_policy else { return Ok(report) };
     let value = serde_json::to_vec(policy)?;
 
-    let existing = sqlx::query("SELECT value FROM settings WHERE key = ?")
+    let existing = db::query("SELECT value FROM settings WHERE key = ?")
         .bind(crate::notify::policy_store::POLICY_KEY)
         .fetch_optional(&mut **tx)
         .await
@@ -233,7 +235,7 @@ pub(super) async fn restore_notify_policy(
         return Ok(report);
     }
 
-    sqlx::query(
+    db::query(
         "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value,
              updated_at = ?",

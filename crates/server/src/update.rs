@@ -19,10 +19,10 @@ use std::time::Duration;
 
 use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx::SqlitePool;
 use tokio::sync::Mutex;
 
 use crate::config::{env_flag_or, env_var};
+use crate::db::{self, Db};
 
 /// Seule adresse jamais contactée.
 pub const RELEASES_URL: &str =
@@ -241,16 +241,16 @@ pub fn env_disabled() -> bool {
     env_var("DUMBMONIT_UPDATE_CHECK").is_some() && !env_flag_or("DUMBMONIT_UPDATE_CHECK", true)
 }
 
-pub async fn setting_enabled(pool: &SqlitePool) -> sqlx::Result<bool> {
-    let value: Option<String> = sqlx::query_scalar("SELECT value FROM app_settings WHERE key = ?")
+pub async fn setting_enabled(pool: &Db) -> sqlx::Result<bool> {
+    let value: Option<String> = db::query_scalar("SELECT value FROM app_settings WHERE key = ?")
         .bind(SETTING_KEY)
         .fetch_optional(pool)
         .await?;
     Ok(value.as_deref() != Some("off"))
 }
 
-pub async fn set_setting_enabled(pool: &SqlitePool, enabled: bool) -> sqlx::Result<()> {
-    sqlx::query(
+pub async fn set_setting_enabled(pool: &Db, enabled: bool) -> sqlx::Result<()> {
+    db::query(
         "INSERT INTO app_settings (key, value) VALUES (?, ?) \
          ON CONFLICT(key) DO UPDATE SET value = excluded.value",
     )

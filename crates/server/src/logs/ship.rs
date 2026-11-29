@@ -16,12 +16,12 @@ use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use serde::Serialize;
-use sqlx::SqlitePool;
 use tokio::sync::mpsc;
 
 use super::sinks::{SEND_TIMEOUT, Sink};
 use super::{Level, Record, catalog, hub, store};
 use crate::crypto::Cipher;
+use crate::db::Db;
 
 /// Capacité de la file d'une destination.
 pub const QUEUE: usize = 10_000;
@@ -199,7 +199,7 @@ fn embedded_route(routes: &Routes) -> Option<Route> {
 ///
 /// Les anciennes tâches s'arrêtent d'elles-mêmes : leur file, dont la couche
 /// ne tient plus l'émetteur, se vide puis se ferme.
-pub async fn reload(pool: &SqlitePool, cipher: &Cipher) -> anyhow::Result<()> {
+pub async fn reload(pool: &Db, cipher: &Cipher) -> anyhow::Result<()> {
     let routes = &hub().routes;
     let destinations = store::list(pool).await?;
     let mut active = Vec::new();

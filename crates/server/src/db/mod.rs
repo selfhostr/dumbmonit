@@ -2,6 +2,7 @@ pub mod abb_runs;
 pub mod activedirectory;
 pub mod alert_insights;
 pub mod alerts;
+mod backend;
 pub mod copy;
 pub mod lun_links;
 pub mod monitor_templates;
@@ -21,8 +22,13 @@ use std::path::Path;
 
 use anyhow::{Context, Result};
 use chrono::{DateTime, NaiveDateTime, TimeDelta, Utc};
+use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
-use sqlx::{Row, SqlitePool};
+
+pub use backend::{
+    Bind, Db, Decodable, Dialect, Executor, Index, Query, QueryAs, QueryResult, QueryScalar, Row,
+    Target, Tx, TxConn, postgres_sql, query, query_as, query_scalar, rewrite_placeholders,
+};
 
 use crate::crypto::{self, Cipher};
 
@@ -133,26 +139,26 @@ pub const DEFAULT_POOL_SIZE: u32 = 4;
 pub const DATABASE_FILE: &str = "dumbmonit.db";
 
 /// Ouvre la base, applique les migrations et règle SQLite pour notre profil d'usage.
-pub async fn open(path: &Path) -> Result<SqlitePool> {
+pub async fn open(path: &Path) -> Result<Db> {
     open_with(path, DEFAULT_POOL_SIZE).await
 }
 
 /// Comme [`open`], avec un nombre maximal de connexions choisi par l'appelant
 /// (`DUMBMONIT_DB_POOL` côté serveur).
-pub async fn open_with(path: &Path, pool_size: u32) -> Result<SqlitePool> {
+pub async fn open_with(path: &Path, pool_size: u32) -> Result<Db> {
     let pool = connect(path, pool_size).await?;
     MIGRATOR.run(&pool).await.context("application des migrations")?;
-    Ok(pool)
+    Ok(Db::Sqlite(pool))
 }
 
 /// Ouvre la base en n'appliquant les migrations que jusqu'à `version` incluse.
 ///
 /// Sert aux tests qui reconstituent une instance ancienne avant de vérifier
 /// qu'[`open`] la fait avancer sans perte ; le serveur, lui, n'en a pas l'usage.
-pub async fn open_up_to(path: &Path, version: i64) -> Result<SqlitePool> {
+pub async fn open_up_to(path: &Path, version: i64) -> Result<Db> {
     let pool = connect(path, DEFAULT_POOL_SIZE).await?;
     MIGRATOR.run_to(version, &pool).await.context("application partielle des migrations")?;
-    Ok(pool)
+    Ok(Db::Sqlite(pool))
 }
 
 async fn connect(path: &Path, pool_size: u32) -> Result<SqlitePool> {
@@ -199,8 +205,8 @@ async fn connect(path: &Path, pool_size: u32) -> Result<SqlitePool> {
 ///
 /// Au premier démarrage, génère le sel et enregistre le témoin. Ensuite, vérifie que
 /// le secret fourni est bien celui d'origine et échoue explicitement sinon.
-pub async fn init_cipher(pool: &SqlitePool, secret: &str) -> Result<Cipher> {
-    let existing = sqlx::query("SELECT salt, canary FROM instance WHERE id = 1")
+pub async fn init_cipher(pool: &Db, secret: &str) -> Result<Cipher> {
+    let existing = query("SELECT salt, canary FROM instance WHERE id = 1")
         .fetch_optional(pool)
         .await
         .context("reading instance metadata")?;
@@ -217,7 +223,7 @@ pub async fn init_cipher(pool: &SqlitePool, secret: &str) -> Result<Cipher> {
             let salt = crypto::generate_salt();
             let cipher = Cipher::derive(secret, &salt)?;
             let canary = cipher.encrypt_canary()?;
-            sqlx::query("INSERT INTO instance (id, salt, canary) VALUES (1, ?, ?)")
+            query("INSERT INTO instance (id, salt, canary) VALUES (1, ?, ?)")
                 .bind(&salt)
                 .bind(&canary)
                 .execute(pool)

@@ -9,13 +9,13 @@ use axum::extract::State;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Serialize;
-use sqlx::Row;
 
 use crate::auth::client_ip::ClientIp;
 use crate::auth::middleware::Authenticated;
 use crate::auth::teams::{self, TeamAccess};
 use crate::auth::users::User;
 use crate::auth::{AuthError, AuthResult, account_mail, audit};
+use crate::db;
 use crate::notify::personal::{self, Prefs};
 use crate::notify::webpush;
 use crate::state::AppState;
@@ -58,7 +58,7 @@ async fn view(
         .into_iter()
         .filter(|folder| access.folder_level(folder).is_some())
         .collect();
-    let team_names: Vec<String> = sqlx::query_scalar(
+    let team_names: Vec<String> = db::query_scalar(
         "SELECT t.name FROM teams t JOIN team_members m ON m.team_id = t.id
          WHERE m.user_id = ? ORDER BY t.name COLLATE NOCASE",
     )
@@ -79,7 +79,7 @@ async fn view(
 /// Les étiquettes des équipements visibles, en `clé=valeur`.
 async fn tag_options(state: &AppState, access: &teams::Access) -> AuthResult<Vec<String>> {
     let visible = access.visible_targets(&state.pool).await?;
-    let rows = sqlx::query("SELECT id, tags FROM targets").fetch_all(&state.pool).await?;
+    let rows = db::query("SELECT id, tags FROM targets").fetch_all(&state.pool).await?;
     let mut out = BTreeSet::new();
     for row in &rows {
         let id: i64 = row.try_get("id")?;

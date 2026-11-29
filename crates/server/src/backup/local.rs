@@ -21,9 +21,9 @@ use std::time::Duration;
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
-use sqlx::{Row, SqlitePool};
 
 use crate::config::Config;
+use crate::db::{self, Db};
 
 /// Préfixe des fichiers écrits ici. Sert aussi à la rotation : rien d'autre
 /// n'est jamais supprimé du répertoire.
@@ -101,7 +101,7 @@ impl Settings {
     }
 
     /// Réglages effectifs : l'environnement, puis ce qui est enregistré.
-    pub async fn load(pool: &SqlitePool, config: &Config) -> Self {
+    pub async fn load(pool: &Db, config: &Config) -> Self {
         let base = Self::from_config(config);
         match stored_override(pool).await {
             Ok(Some(stored)) => base.with_override(&stored, EnvManaged::from_env()),
@@ -162,11 +162,11 @@ impl EnvManaged {
 }
 
 /// Le réglage enregistré, `None` s'il n'a jamais été écrit.
-pub async fn stored_override(pool: &SqlitePool) -> Result<Option<ScheduleOverride>> {
+pub async fn stored_override(pool: &Db) -> Result<Option<ScheduleOverride>> {
     crate::auth::settings::get::<ScheduleOverride>(pool, SETTINGS_KEY).await
 }
 
-pub async fn save_override(pool: &SqlitePool, value: &ScheduleOverride) -> Result<()> {
+pub async fn save_override(pool: &Db, value: &ScheduleOverride) -> Result<()> {
     crate::auth::settings::set(pool, SETTINGS_KEY, value).await
 }
 
@@ -216,7 +216,7 @@ pub struct Status {
 ///
 /// N'échoue jamais du point de vue de l'appelant : l'échec est la chose qu'il
 /// faut consigner et signaler, pas propager.
-pub async fn run_once(pool: &SqlitePool, settings: &Settings) -> RunRecord {
+pub async fn run_once(pool: &Db, settings: &Settings) -> RunRecord {
     let started = std::time::Instant::now();
     let now = chrono::Utc::now();
     let stamp = now.format("%Y%m%d-%H%M%S").to_string();
@@ -259,11 +259,7 @@ pub async fn run_once(pool: &SqlitePool, settings: &Settings) -> RunRecord {
 
 /// Écrit la base puis le secret. Rend le nom du fichier, sa taille et si le
 /// secret l'accompagne.
-async fn write_backup(
-    pool: &SqlitePool,
-    settings: &Settings,
-    stamp: &str,
-) -> Result<(String, u64, bool)> {
+async fn write_backup(pool: &Db, settings: &Settings, stamp: &str) -> Result<(String, u64, bool)> {
     tokio::fs::create_dir_all(&settings.directory).await.with_context(|| {
         format!(
             "creating the backup directory {}. Check that the volume is writable by the \
@@ -283,9 +279,14 @@ async fn write_backup(
     // il vient de la configuration, et l'assembler dans le SQL serait une
     // injection qui n'attend que le jour où il sera pris ailleurs.
     let target = path.to_string_lossy().to_string();
+    let Some(sqlite) = pool.sqlite() else {
+        anyhow::bail!(
+            "local backups copy the SQLite database file: with PostgreSQL, back up with pg_dump"
+        );
+    };
     sqlx::query("VACUUM INTO ?")
         .bind(&target)
-        .execute(pool)
+        .execute(sqlite)
         .await
         .with_context(|| format!("writing the database copy to {target}"))?;
 
@@ -400,8 +401,8 @@ fn readable_stamp(stem: &str) -> String {
     }
 }
 
-async fn record_run(pool: &SqlitePool, record: &RunRecord) -> Result<()> {
-    sqlx::query(
+async fn record_run(pool: &Db, record: &RunRecord) -> Result<()> {
+    db::query(
         "INSERT INTO backup_runs (at, ok, file, bytes, duration_ms, with_secret, error)
          VALUES (?, ?, ?, ?, ?, ?, ?)",
     )
@@ -416,7 +417,7 @@ async fn record_run(pool: &SqlitePool, record: &RunRecord) -> Result<()> {
     .await
     .context("consignation de la sauvegarde")?;
 
-    sqlx::query(
+    db::query(
         "DELETE FROM backup_runs WHERE id NOT IN
              (SELECT id FROM backup_runs ORDER BY id DESC LIMIT ?)",
     )
@@ -427,7 +428,7 @@ async fn record_run(pool: &SqlitePool, record: &RunRecord) -> Result<()> {
     Ok(())
 }
 
-fn run_from_row(row: &sqlx::sqlite::SqliteRow) -> Result<RunRecord> {
+fn run_from_row(row: &db::Row) -> Result<RunRecord> {
     Ok(RunRecord {
         at: row.try_get("at")?,
         ok: row.try_get::<i64, _>("ok")? != 0,
@@ -440,8 +441,8 @@ fn run_from_row(row: &sqlx::sqlite::SqliteRow) -> Result<RunRecord> {
 }
 
 /// Dernière tentative, réussie ou non.
-pub async fn last_run(pool: &SqlitePool) -> Result<Option<RunRecord>> {
-    let row = sqlx::query(
+pub async fn last_run(pool: &Db) -> Result<Option<RunRecord>> {
+    let row = db::query(
         "SELECT at, ok, file, bytes, duration_ms, with_secret, error
          FROM backup_runs ORDER BY id DESC LIMIT 1",
     )
@@ -452,8 +453,8 @@ pub async fn last_run(pool: &SqlitePool) -> Result<Option<RunRecord>> {
 }
 
 /// Dernière tentative **réussie**, qui est ce que la métrique publie.
-pub async fn last_success(pool: &SqlitePool) -> Result<Option<RunRecord>> {
-    let row = sqlx::query(
+pub async fn last_success(pool: &Db) -> Result<Option<RunRecord>> {
+    let row = db::query(
         "SELECT at, ok, file, bytes, duration_ms, with_secret, error
          FROM backup_runs WHERE ok = 1 ORDER BY id DESC LIMIT 1",
     )
@@ -464,7 +465,7 @@ pub async fn last_success(pool: &SqlitePool) -> Result<Option<RunRecord>> {
 }
 
 /// État complet, pour l'API et l'interface.
-pub async fn status(pool: &SqlitePool, settings: &Settings) -> Result<Status> {
+pub async fn status(pool: &Db, settings: &Settings) -> Result<Status> {
     let (files, directory_error) = match list_files(&settings.directory).await {
         Ok(files) => (files, None),
         Err(error) => (Vec::new(), Some(format!("{error:#}"))),

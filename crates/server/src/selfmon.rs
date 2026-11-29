@@ -206,7 +206,7 @@ pub async fn components(state: &AppState) -> Vec<Component> {
     let idle = stats().scheduler_idle();
     let scheduler = scheduler_verdict(idle);
 
-    let query = sqlx::query("SELECT 1").execute(&state.pool);
+    let query = db::query("SELECT 1").execute(&state.pool);
     let database = match tokio::time::timeout(CHECK_TIMEOUT, query).await {
         Ok(Ok(_)) => Ok(()),
         Ok(Err(error)) => Err(error.to_string()),

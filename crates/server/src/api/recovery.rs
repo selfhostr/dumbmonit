@@ -29,6 +29,7 @@ use crate::auth::rate_limit::Key;
 use crate::auth::recovery::{self, RecoverySettings};
 use crate::auth::users::{self, User};
 use crate::auth::{AuthError, AuthResult, AuthState, account_mail, audit, password};
+use crate::db::{self, Db};
 use crate::state::AppState;
 
 /// Durée minimale d'une réponse à « mot de passe oublié » : qu'un compte
@@ -163,7 +164,7 @@ async fn request_links(
 /// Les comptes que vise une saisie : l'identifiant d'abord, sinon l'adresse
 /// (plusieurs comptes peuvent la partager). Seuls ceux qui ont droit au lien
 /// par courriel sont rendus.
-async fn matching_accounts(pool: &sqlx::SqlitePool, login: &str) -> anyhow::Result<Vec<User>> {
+async fn matching_accounts(pool: &Db, login: &str) -> anyhow::Result<Vec<User>> {
     if let Some(user) = users::by_username(pool, login).await? {
         return Ok(if recovery::can_reset_by_email(&user) { vec![user] } else { Vec::new() });
     }
@@ -171,7 +172,7 @@ async fn matching_accounts(pool: &sqlx::SqlitePool, login: &str) -> anyhow::Resu
         return Ok(Vec::new());
     }
     let ids: Vec<i64> =
-        sqlx::query_scalar("SELECT id FROM users WHERE email = ? COLLATE NOCASE ORDER BY id")
+        db::query_scalar("SELECT id FROM users WHERE email = ? COLLATE NOCASE ORDER BY id")
             .bind(login)
             .fetch_all(pool)
             .await?;

@@ -15,7 +15,6 @@ use axum::http::StatusCode;
 use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sqlx::Row;
 
 use crate::alerting::machine::{EffectivePhase, Phase};
 use crate::alerting::model::{
@@ -34,6 +33,7 @@ use crate::auth::clients;
 use crate::auth::middleware::{AdminIdentity, OperatorIdentity};
 use crate::auth::teams::{Access, Level, TeamAccess};
 use crate::db;
+use crate::db::Db;
 use crate::notify::policy_store;
 use crate::state::AppState;
 
@@ -144,10 +144,7 @@ impl From<Rule> for RuleView {
 }
 
 /// Complète des vues de règles avec leurs surcharges par équipement.
-async fn with_overrides(
-    pool: &sqlx::SqlitePool,
-    mut views: Vec<RuleView>,
-) -> ApiResult<Vec<RuleView>> {
+async fn with_overrides(pool: &Db, mut views: Vec<RuleView>) -> ApiResult<Vec<RuleView>> {
     let overrides = policy_store::list_overrides(pool, None, None).await?;
     let fired = db::alerts::last_fired_by_rule(pool).await?;
     for view in &mut views {
@@ -157,7 +154,7 @@ async fn with_overrides(
     Ok(views)
 }
 
-async fn view_with_overrides(pool: &sqlx::SqlitePool, rule: Rule) -> ApiResult<RuleView> {
+async fn view_with_overrides(pool: &Db, rule: Rule) -> ApiResult<RuleView> {
     let mut views = with_overrides(pool, vec![RuleView::from(rule)]).await?;
     Ok(views.remove(0))
 }

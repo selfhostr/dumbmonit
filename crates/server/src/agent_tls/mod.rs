@@ -60,7 +60,6 @@ use dumbmonit_proto::{AGENT_ALPN, TargetId, TlsOffer};
 use rustls::ServerConfig;
 use rustls::crypto::CryptoProvider;
 use rustls::server::WebPkiClientVerifier;
-use sqlx::SqlitePool;
 
 pub use listener::{AgentIo, AgentListener, AgentPeer, Transport, listen};
 pub(crate) use listener::{Ready, peer_of};
@@ -68,6 +67,7 @@ pub use routes::{AgentCert, router};
 pub use websocket::WsIo;
 
 use crate::auth::rate_limit::Buckets;
+use crate::db::{self, Db};
 use crate::state::AppState;
 
 /// Réglage « exiger mTLS pour les agents » : `on` / `off`.
@@ -273,7 +273,7 @@ pub async fn init(state: &AppState) -> Result<()> {
         tracing::info!("agent channel: internal certificate authority created");
     }
     if read_setting(&state.pool, SETTING_REQUIRED).await?.is_none() {
-        let hosts: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM agent_hosts")
+        let hosts: i64 = db::query_scalar("SELECT COUNT(*) FROM agent_hosts")
             .fetch_one(&state.pool)
             .await
             .context("counting agents")?;
@@ -388,26 +388,22 @@ pub async fn legacy_deadline(state: &AppState) -> Result<Option<i64>> {
 }
 
 /// Pose le réglage d'exigence.
-pub async fn set_required(pool: &SqlitePool, required: bool) -> Result<()> {
+pub async fn set_required(pool: &Db, required: bool) -> Result<()> {
     write_setting(pool, SETTING_REQUIRED, if required { "on" } else { "off" }).await
 }
 
 /// Lu tel que l'administrateur l'a posé (sans l'échéance automatique).
-pub async fn required_setting(pool: &SqlitePool) -> Result<bool> {
+pub async fn required_setting(pool: &Db) -> Result<bool> {
     Ok(read_setting(pool, SETTING_REQUIRED).await?.as_deref() == Some("on"))
 }
 
 /// Note par quel canal une machine vient de parler, et par quel relais.
-pub async fn note_channel(
-    pool: &SqlitePool,
-    target_id: TargetId,
-    cert: Option<&AgentCert>,
-) -> Result<()> {
+pub async fn note_channel(pool: &Db, target_id: TargetId, cert: Option<&AgentCert>) -> Result<()> {
     let now = chrono::Utc::now().timestamp_millis();
     note_route(pool, target_id, cert.and_then(|cert| cert.via_relay)).await?;
     match cert {
         Some(cert) => {
-            sqlx::query(
+            db::query(
                 "UPDATE agent_hosts SET tls_seen_ms = ?, tls_group = ?, tls_websocket = ?
                  WHERE target_id = ?",
             )
@@ -419,7 +415,7 @@ pub async fn note_channel(
             .await?
         }
         None => {
-            sqlx::query("UPDATE agent_hosts SET legacy_seen_ms = ? WHERE target_id = ?")
+            db::query("UPDATE agent_hosts SET legacy_seen_ms = ? WHERE target_id = ?")
                 .bind(now)
                 .bind(target_id)
                 .execute(pool)
@@ -434,12 +430,8 @@ pub async fn note_channel(
 /// et la suppression des alertes la tient pour « derrière » ce relais — s'il
 /// tombe, la machine passe en `suppressed`, pas en panne. Sans effet quand rien
 /// ne change.
-pub async fn note_route(
-    pool: &SqlitePool,
-    target_id: TargetId,
-    via_relay: Option<TargetId>,
-) -> Result<()> {
-    sqlx::query(
+pub async fn note_route(pool: &Db, target_id: TargetId, via_relay: Option<TargetId>) -> Result<()> {
+    db::query(
         "UPDATE targets SET via_agent = ? \
          WHERE id = ? AND kind = 'agent' AND via_agent IS NOT ?",
     )
@@ -452,15 +444,15 @@ pub async fn note_route(
     Ok(())
 }
 
-async fn read_setting(pool: &SqlitePool, key: &str) -> Result<Option<String>> {
-    Ok(sqlx::query_scalar("SELECT value FROM app_settings WHERE key = ?")
+async fn read_setting(pool: &Db, key: &str) -> Result<Option<String>> {
+    Ok(db::query_scalar("SELECT value FROM app_settings WHERE key = ?")
         .bind(key)
         .fetch_optional(pool)
         .await?)
 }
 
-async fn write_setting(pool: &SqlitePool, key: &str, value: &str) -> Result<()> {
-    sqlx::query(
+async fn write_setting(pool: &Db, key: &str, value: &str) -> Result<()> {
+    db::query(
         "INSERT INTO app_settings (key, value) VALUES (?, ?) \
          ON CONFLICT(key) DO UPDATE SET value = excluded.value",
     )
