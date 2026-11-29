@@ -4,7 +4,7 @@
 use axum::http::StatusCode;
 use serde_json::json;
 
-use crate::common::{self, TestApp};
+use crate::common::TestApp;
 
 #[tokio::test]
 async fn password_attempts_are_rate_limited() {

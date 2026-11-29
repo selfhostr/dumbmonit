@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 
-use crate::common::{self, TestApp};
+use crate::common::TestApp;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use http_body_util::BodyExt;

@@ -17,7 +17,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 use tower::ServiceExt;
 
-use crate::common::{self, TestApp};
+use crate::common::TestApp;
 
 use dumbmonit_server::db;
 

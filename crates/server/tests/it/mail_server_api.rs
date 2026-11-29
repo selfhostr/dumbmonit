@@ -9,7 +9,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
 
-use crate::common::{self, TestApp};
+use crate::common::TestApp;
 
 const PASSWORD: &str = "mot-de-passe-smtp-tres-long";
 

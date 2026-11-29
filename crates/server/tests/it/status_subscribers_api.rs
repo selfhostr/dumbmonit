@@ -16,7 +16,7 @@ use tokio::net::TcpListener;
 use tokio::sync::mpsc;
 use tower::ServiceExt;
 
-use crate::common::{self, TestApp};
+use crate::common::TestApp;
 
 /// Faux serveur SMTP : accepte tout, rend chaque message reçu.
 async fn fake_smtp() -> (u16, mpsc::UnboundedReceiver<String>) {

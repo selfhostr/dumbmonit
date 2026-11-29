@@ -4,7 +4,7 @@
 use axum::http::StatusCode;
 use serde_json::json;
 
-use crate::common::{self, TestApp};
+use crate::common::TestApp;
 
 async fn smtp_channel(app: &TestApp, cookie: &str) -> i64 {
     let reply = app
