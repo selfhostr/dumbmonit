@@ -35,12 +35,16 @@ All notable changes to this project are documented here. The format follows
   `{{secret.totp}}`; the TOTP code is computed by the server and secret values are masked in
   results and screenshots. Every page and request of the browser goes through the same network
   guard as other checks. The monitor page shows the last run step by step, with a screenshot of
-  the latest failure. See the browser scenarios guide.
+  the latest failure. The sidecar filters every connection of the browser (redirects included),
+  not only the first request, and a request whose host does not resolve is reported as
+  `unresolved`. The sidecar sandbox is chosen automatically (auto mode). See the browser
+  scenarios guide.
 - **Telegraf**: Telegraf can write to DumbMonit. `outputs.http`, `outputs.influxdb` and
   `outputs.influxdb_v2` send the InfluxDB line protocol to `/api/telegraf` under a dedicated
   ingestion token (Settings, Monitoring, Telegraf: created there, shown once, revoked there).
-  Each line goes to the device named by its `host` tag, or to the device chosen in the host
-  mappings; numeric fields become `telegraf_<measurement>_<field>` series. Limits: 1 MiB per
+  Each line goes to the device chosen in the host mappings (any device type) or, failing that,
+  to the **Telegraf host** or agent device whose address or name equals its `host` tag (other
+  device types need an explicit mapping); numeric fields become `telegraf_<measurement>_<field>` series. Limits: 1 MiB per
   request (gzip accepted, 8 MiB decompressed), 10,000 lines, 600 requests per minute per token.
   New **Telegraf host** device type, which reports when its host goes quiet.
 - Add monitor, Import: **Telegraf** reads a `telegraf.conf` and turns `ping`, `http_response`,
@@ -50,6 +54,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Zabbix XML template import now refuses documents nested deeper than 64 levels instead of
+  exhausting memory.
 - Dutch interface translation completed and reviewed.
 - Polish interface translation completed and reviewed.
 - Japanese interface translation completed and reviewed.
