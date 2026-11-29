@@ -6,9 +6,7 @@
 // l'attend pendant un `await`.
 #![allow(clippy::await_holding_lock)]
 
-#[path = "it/common/mod.rs"]
-mod common;
-
+use crate::common;
 use std::sync::{Arc, Mutex};
 
 use axum::Router;

@@ -29,9 +29,10 @@ The first build takes about ten minutes; later ones reuse the dependency layers.
 docker build -t dumbmonit-devenv --target builder .
 alias devenv='docker run --rm -v "$PWD:/build" -w /build dumbmonit-devenv'
 
-devenv cargo test                                            # whole workspace
-devenv cargo test -p dumbmonit-server --test alerts_api       # one integration test file
-devenv cargo test -p dumbmonit-server name_of_the_test        # one test by name
+devenv cargo nextest run --all-features                      # whole workspace (CI and the build VPS use cargo-nextest)
+devenv cargo nextest run -p dumbmonit-server alerts_api::     # one integration test module
+devenv cargo nextest run -p dumbmonit-server name_of_the_test # one test by name
+devenv cargo test --doc                                      # doctests (not run by nextest)
 devenv cargo clippy --all-targets --all-features -- -D warnings
 devenv cargo fmt --all --check
 devenv cargo deny check licenses bans                        # needs cargo-deny in the image, see below
@@ -76,7 +77,7 @@ API calls. Never run two `vite build`s at once: they share `.svelte-kit/output`.
 
 1. `cargo fmt --all --check`
 2. `cargo clippy --all-targets --all-features -- -D warnings`
-3. `cargo test --all-features`
+3. `cargo nextest run --all-features` and `cargo test --doc`
 4. `cargo deny check licenses bans` and `cargo deny check advisories`
    (licences, banned crates, RustSec advisories)
 5. In `web/`: `npm run check` (svelte-check, which also compiles the Paraglide
@@ -111,7 +112,8 @@ every pull request.
   anything with an API surface, `web/tests/*.test.mjs` for logic in the web UI.
 - Every bug fix SHOULD add a regression test that fails without the fix. If a
   fix cannot reasonably be tested, say why in the pull request.
-- Run them with `cargo test --all-features` (see above for Docker) and
+- Run them with `cargo nextest run --all-features` (see above for Docker; each test
+  runs in its own process, so tests may rely on process-global state) and
   `npm test` in `web/`. A pull request is not merged while CI is red.
 
 ## Coding standards

@@ -1,13 +1,10 @@
 //! Tests d'intégration des rapports périodiques : droits, validation, cycle de
 //! vie du calendrier et aperçu sans canal courriel.
 
-#[path = "it/common/mod.rs"]
-mod common;
-
 use axum::http::StatusCode;
 use serde_json::json;
 
-use common::TestApp;
+use crate::common::{self, TestApp};
 
 async fn smtp_channel(app: &TestApp, cookie: &str) -> i64 {
     let reply = app
