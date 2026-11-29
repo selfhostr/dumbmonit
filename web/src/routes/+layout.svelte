@@ -287,7 +287,7 @@
 	<title>{docTitle('')}</title>
 </svelte:head>
 
-<div class="flex min-h-dvh flex-col pe-[var(--safe-right)] ps-[var(--safe-left)] max-sm:pt-[var(--safe-top)]">
+<div class="flex min-h-dvh flex-col pr-[var(--safe-right)] pl-[var(--safe-left)] max-sm:pt-[var(--safe-top)]">
 	<!-- Opaque strip under the status bar: pages scroll beneath it, never behind the clock. -->
 	<div class="pointer-events-none fixed inset-x-0 top-0 z-[45] h-[var(--safe-top)] bg-canvas" aria-hidden="true"></div>
 	{#if statusHost}

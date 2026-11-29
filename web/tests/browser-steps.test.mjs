@@ -122,3 +122,10 @@ test('test options are typed for the API', () => {
 		{ timeout_seconds: 30, insecure_tls: true, allow_private_targets: false, viewport: '800x600' }
 	);
 });
+
+test('the catalogue keeps the step editors instead of falling back to a text field', async () => {
+	const { readFileSync } = await import('node:fs');
+	const source = readFileSync(new URL('../src/lib/api/types/collectors.ts', import.meta.url), 'utf8');
+	const list = source.match(/const OPTION_INPUTS[^=]*= \[([^\]]*)\]/)?.[1] ?? '';
+	for (const input of ['steps', 'browser_steps']) assert.ok(list.includes(`'${input}'`), input);
+});

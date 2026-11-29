@@ -54,7 +54,7 @@
 		{:else}
 			<Wrench class="size-4 shrink-0 text-info-ink" aria-hidden="true" />
 		{/if}
-		<span class="min-w-0 truncate">{text}</span>
+		<span class="min-w-0 truncate" dir="auto">{text}</span>
 		{#if notices.length > 1}
 			<span class="shrink-0 text-ink-3">{m.w1wall_notice_more({ count: notices.length - 1 })}</span>
 		{/if}
