@@ -128,6 +128,7 @@ pub async fn restore(
                 continue;
             }
             let (sealed, fields) = store::seal(cipher, &secrets)?;
+            tx.savepoint().await?;
             let result = db::query(
                 "UPDATE backup_destinations
                  SET kind = ?, enabled = ?, keep = ?, include_key = ?, settings = ?, secrets = ?,
@@ -145,7 +146,7 @@ pub async fn restore(
             .bind(*id)
             .execute(&mut **tx)
             .await;
-            match result {
+            match tx.settle(result).await? {
                 Ok(_) => report.count(RestoreOutcome::Updated),
                 Err(error) => report.refused(&what, &anyhow::Error::from(error)),
             }
@@ -153,6 +154,7 @@ pub async fn restore(
         }
 
         let (sealed, fields) = store::seal(cipher, &secrets)?;
+        tx.savepoint().await?;
         let result = db::query(
             "INSERT INTO backup_destinations
                  (name, kind, enabled, keep, include_key, settings, secrets, secret_fields)
@@ -168,7 +170,7 @@ pub async fn restore(
         .bind(fields)
         .execute(&mut **tx)
         .await;
-        match result {
+        match tx.settle(result).await? {
             Ok(_) => report.count(RestoreOutcome::Created),
             Err(error) => report.refused(&what, &anyhow::Error::from(error)),
         }

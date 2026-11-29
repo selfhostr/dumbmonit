@@ -17,7 +17,10 @@
 //!   toutes les [`HaConfig::snapshot_every`] (30 s par défaut) quand elle a
 //!   changé, sous son bail seulement. Le serveur en attente le recopie en
 //!   continu, vérifie son empreinte, son intégrité et qu'il se déchiffre avec
-//!   son propre secret d'instance.
+//!   son propre secret d'instance. Sur PostgreSQL, rien n'est répliqué : les
+//!   deux serveurs visent la même base, et l'actif y tient en plus un verrou
+//!   consultatif de session ([`pg_lock`]). Sans ce verrou, pas d'actif ; s'il
+//!   le perd, il s'arrête (code [`EXIT_FENCED`]).
 //! - **En attente**, le serveur n'ouvre ni sa base, ni VictoriaMetrics, ni
 //!   aucun port, et ne sonde rien : il ne peut rien écrire. Il devient actif
 //!   sur `dumbmonit ha promote` (refusé tant que l'actif renouvelle son bail,
@@ -37,6 +40,7 @@
 pub mod cli;
 
 mod active;
+pub mod pg_lock;
 mod shared;
 mod standby;
 
@@ -390,12 +394,27 @@ pub async fn start(config: &Config, secret: &str) -> Result<Option<Active>> {
             Start::Wait => (true, standby::wait(&ha, &shared, &work, secret).await?),
         };
         // PostgreSQL : les deux serveurs visent la même base, aucune réplique à
-        // installer ; le bail seul garantit qu'un seul écrit.
+        // installer ; le bail et le verrou de l'actif garantissent qu'un seul écrit.
         let restore = restore && !config.uses_postgres();
         standby::write_status(&work, &standby::promoting_status(&ha)).await;
         let Some(lease) = acquire(&ha, &shared, previous.as_ref(), &instance).await? else {
             warn!("another server took the lease at the same time, waiting again");
             continue;
+        };
+        // PostgreSQL : le verrou de l'actif en plus du bail. Tant que l'ancien
+        // actif le tient, ce serveur attend, sans rien démarrer.
+        let pg_lock = match &config.database_url {
+            Some(url) => {
+                let options = crate::db::postgres::connect_options(url)?;
+                match pg_lock::wait(&options, ha.timing.beat, &shared, &lease).await {
+                    Some(lock) => Some(lock),
+                    None => {
+                        warn!("the lease changed hands while waiting for the PostgreSQL lock");
+                        continue;
+                    }
+                }
+            }
+            None => None,
         };
         if restore {
             let installed = standby::install_latest(&shared, &work, &database, secret).await;
@@ -408,7 +427,7 @@ pub async fn start(config: &Config, secret: &str) -> Result<Option<Active>> {
             }
         }
         info!(epoch = lease.epoch, restored = restore, "this server is now the active one");
-        return Ok(Some(Active::start(ha, shared, lease, work, database)));
+        return Ok(Some(Active::start(ha, shared, lease, work, database, pg_lock)));
     }
 }
 
