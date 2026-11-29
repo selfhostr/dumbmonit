@@ -16,7 +16,7 @@
 //! 3. Les marques `{{secret.…}}` sont remplacées depuis l'identifiant chiffré
 //!    ([`template`]), le code TOTP calculé sur place ([`totp`]).
 //! 4. Le conteneur joue le scénario, avec la liste des réseaux interdits pour
-//!    chaque requête du navigateur ([`deny_list`]).
+//!    chaque connexion du navigateur ([`deny_list`]), vérifiée par son mandataire.
 //! 5. Le résultat est nettoyé, rangé ([`store`]) et traduit ([`outcome`]).
 //!
 //! # Étiquettes
@@ -55,7 +55,7 @@ use tracing::warn;
 use crate::db::Db;
 use crate::state::AppState;
 pub use client::Settings;
-use client::{Network, RunRequest, Viewport};
+use client::{Network, Priority, RunRequest, Viewport};
 use model::Scenario;
 pub use outcome::RunResult;
 use template::Secrets;
@@ -215,7 +215,11 @@ async fn own_addresses() -> Vec<IpAddr> {
 }
 
 /// Joue le scénario de `target` sans rien ranger.
-async fn execute(context: &Context, target: &Target) -> Result<RunResult, ProbeError> {
+async fn execute(
+    context: &Context,
+    target: &Target,
+    priority: Priority,
+) -> Result<RunResult, ProbeError> {
     let options = Options::from_target(target)?;
     // Le garde-fou côté serveur : l'adresse et chaque page ouverte.
     let mut urls = vec![options.address.clone()];
@@ -227,6 +231,7 @@ async fn execute(context: &Context, target: &Target) -> Result<RunResult, ProbeE
     let rendered = options.scenario.render(&secrets).map_err(ProbeError::Config)?;
     let request = RunRequest {
         run_id: format!("t{}-{}", target.id, chrono::Utc::now().timestamp()),
+        priority: "scheduled",
         timeout_ms: options.timeout.as_millis() as u64,
         step_timeout_ms: options.step_timeout.as_millis() as u64,
         viewport: options.viewport,
@@ -241,7 +246,7 @@ async fn execute(context: &Context, target: &Target) -> Result<RunResult, ProbeE
         },
         steps: rendered.steps,
     };
-    let response = client::run(&context.settings, request, options.timeout).await?;
+    let response = client::run(&context.settings, request, options.timeout, priority).await?;
     Ok(RunResult::from_response(response, &secrets.scrub_list(), options.timeout))
 }
 
@@ -258,12 +263,46 @@ impl BrowserCollector {
     /// capture s'il a échoué). `Err` : rien n'a été joué (réglage, conteneur
     /// absent, délai) ; un passage arrivé au conteneur rend toujours `Ok`,
     /// même en échec, et [`RunResult::verdict`] dit ce qu'il signifie.
-    pub async fn run_once(&self, target: &Target) -> Result<RunResult, ProbeError> {
-        let run = execute(&self.context, target).await?;
+    /// `priority` : [`Priority::Manual`] pour un passage demandé depuis
+    /// l'interface, qui ne prend jamais la place gardée aux planifiés.
+    pub async fn run_once(
+        &self,
+        target: &Target,
+        priority: Priority,
+    ) -> Result<RunResult, ProbeError> {
+        let run = execute(&self.context, target, priority).await?;
         if let Err(error) = store::save(&self.context.pool, target.id, &run).await {
             warn!(target = target.id, ?error, "browser run not stored");
         }
         Ok(run)
+    }
+
+    /// Un passage planifié sauté faute de place ne change pas l'état du
+    /// moniteur : un moniteur en panne le reste (même message), un moniteur
+    /// sain reçoit une erreur de configuration, jamais une panne.
+    async fn skipped(&self, target: &Target, error: ProbeError) -> ProbeError {
+        let previous = match store::previous_error(&self.context.pool, target.id).await {
+            Ok(previous) => previous,
+            Err(error) => {
+                warn!(target = target.id, ?error, "previous verdict unreadable");
+                None
+            }
+        };
+        skip_verdict(previous.as_deref(), error)
+    }
+}
+
+/// Le verdict d'un passage sauté, d'après le dernier verdict enregistré.
+fn skip_verdict(previous: Option<&str>, error: ProbeError) -> ProbeError {
+    const UNREACHABLE: &str = "Monitor unreachable: ";
+    match previous {
+        Some(message) if message.starts_with(UNREACHABLE) => {
+            ProbeError::Unreachable(message[UNREACHABLE.len()..].to_string())
+        }
+        Some(message) if crate::db::targets::error_means_down(message) => {
+            ProbeError::Unreachable(format!("{message} ({})", client::SKIPPED))
+        }
+        _ => error,
     }
 }
 
@@ -274,7 +313,11 @@ impl Collector for BrowserCollector {
     }
 
     async fn probe(&self, target: &Target) -> Result<Vec<Sample>, ProbeError> {
-        self.run_once(target).await?.verdict()
+        match self.run_once(target, Priority::Scheduled).await {
+            Ok(run) => run.verdict(),
+            Err(error) if client::is_skipped(&error) => Err(self.skipped(target, error).await),
+            Err(error) => Err(error),
+        }
     }
 
     fn measures(&self, _kind: &str) -> Option<Measures> {
@@ -319,7 +362,7 @@ pub async fn test_run(context: Context, request: TestRequest) -> Result<RunResul
         group_name: String::new(),
         position: 0,
     };
-    execute(&context, &target).await
+    execute(&context, &target, Priority::Manual).await
 }
 
 #[cfg(test)]
@@ -383,10 +426,24 @@ mod tests {
             settings: Settings::default(),
         };
         let steps = r#"[{"action":"goto","url":"http://127.0.0.1:8428/api/v1/admin"}]"#;
-        let error = execute(&context, &target("https://93.184.216.34", &[("steps", steps)]))
-            .await
-            .unwrap_err();
+        let target = target("https://93.184.216.34", &[("steps", steps)]);
+        let error = execute(&context, &target, Priority::Scheduled).await.unwrap_err();
         assert!(matches!(error, ProbeError::Config(_)), "{error:?}");
         assert!(error.to_string().contains(guard::OPTION), "{error}");
+    }
+
+    #[test]
+    fn un_passage_saute_ne_change_pas_letat() {
+        let skip = || ProbeError::Config(format!("{}: busy", client::SKIPPED));
+        // Sain ou jamais joué : erreur de configuration, pas de panne.
+        for previous in [None, Some("Invalid configuration: x"), Some("Service down: the x")] {
+            let verdict = skip_verdict(previous, skip());
+            assert!(!verdict.means_down(), "{previous:?}");
+        }
+        // En panne : le même message, toujours une panne.
+        let down = skip_verdict(Some("Monitor unreachable: net::ERR_CONNECTION_REFUSED"), skip());
+        assert!(down.means_down());
+        assert_eq!(down.to_string(), "Monitor unreachable: net::ERR_CONNECTION_REFUSED");
+        assert!(skip_verdict(Some("Timed out after 62s"), skip()).means_down());
     }
 }

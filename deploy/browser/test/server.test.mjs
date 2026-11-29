@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createApp, tokenMatches } from '../src/server.mjs';
+import { createApp, hasRoom, tokenMatches } from '../src/server.mjs';
 
 const TOKEN = 't'.repeat(40);
 const body = JSON.stringify({ steps: [{ action: 'sleep', ms: 1 }] });
@@ -82,5 +82,41 @@ test("429 à pleine capacité, 503 pendant l'arrêt", async () => {
     await stopping;
   } finally {
     release();
+  }
+});
+
+test('places : un passage manuel ne prend jamais la dernière', () => {
+  const st = (busy, manual) => ({ busy, manual });
+  assert.equal(hasRoom(st(0, 0), 2, 'manual'), true);
+  assert.equal(hasRoom(st(1, 1), 2, 'manual'), false);
+  assert.equal(hasRoom(st(1, 1), 2, 'scheduled'), true);
+  assert.equal(hasRoom(st(1, 0), 2, 'manual'), true);
+  assert.equal(hasRoom(st(2, 0), 2, 'scheduled'), false);
+  assert.equal(hasRoom(st(0, 0), 1, 'manual'), true);
+  assert.equal(hasRoom(st(1, 1), 1, 'scheduled'), false);
+  assert.equal(hasRoom(st(2, 2), 4, 'manual'), true);
+  assert.equal(hasRoom(st(3, 3), 4, 'manual'), false);
+});
+
+test('la réponse part avant la fermeture du contexte ; la place reste prise', async () => {
+  let release;
+  const closed = new Promise((r) => (release = r));
+  const s = await start({ capacity: 2, run: async () => ({ body: { ok: true }, closed }) });
+  const manual = JSON.stringify({ priority: 'manual', steps: [{ action: 'sleep', ms: 1 }] });
+  try {
+    const r = await s.post('/v1/run', { payload: manual });
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { ok: true });
+    assert.deepEqual([s.app.state.busy, s.app.state.manual], [1, 1]);
+    // La place libre restante est gardée aux passages planifiés.
+    assert.equal((await s.post('/v1/run', { payload: manual })).status, 429);
+    release();
+    while (s.app.state.busy > 0) await new Promise((res) => setTimeout(res, 5));
+    assert.equal(s.app.state.manual, 0);
+    const bad = await s.post('/v1/run', { payload: JSON.stringify({ priority: 'urgent', steps: [{ action: 'sleep', ms: 1 }] }) });
+    assert.equal(bad.status, 400);
+  } finally {
+    release();
+    await s.stop();
   }
 });
