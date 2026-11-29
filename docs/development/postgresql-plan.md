@@ -254,6 +254,17 @@ one `Db` where it had the pool (`state.rs`). The SQLite-only code
 (`backup/local.rs`, `ha/`, `demo/`) asks `Db::sqlite()` for the native pool.
 Placeholder rewriting is a no-op on SQLite. Still one backend for users.
 
+Status: done in `crates/server/src/db/backend/`. Queries go through
+`db::query`, `db::query_as` and `db::query_scalar` on `&Db`, `&mut *tx` or
+`&mut tx`; rows are `db::Row`; transactions are `db::Tx`; the small SQL
+differences left go through `Db::dialect()` (`json_text`, `epoch`). Native
+`sqlx` remains only where SQLite is the point: `db/mod.rs` (pool and
+migrations), `backup/local.rs` and `ha/active.rs` (`VACUUM INTO` through
+`Db::sqlite()`), `ha/standby.rs` (checks a replica file), `api/kuma_db.rs`
+(uploaded Uptime Kuma file) and the copy tool. One SQLite-only statement still
+runs through the facade: the one-off Meraki tag cleanup in `packs/mod.rs`
+(`json_remove`, `json_valid`), to port with phase 4.
+
 **Phase 3: PostgreSQL schema (5-7 days).** The baseline described above
 (128 tables, 92 indexes, 8 triggers), the second migrator, the version-parity
 test and the schema comparison test. The rule "write each migration twice"
