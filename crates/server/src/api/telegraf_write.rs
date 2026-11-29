@@ -188,6 +188,8 @@ fn sort_lines(
         };
         total_samples += samples.len();
         if total_samples > ingest::MAX_SAMPLES {
+            // Rien ne sera écrit : les séries déjà admises ne comptent pas.
+            budget.rollback();
             return Err(format!(
                 "More than {} values in one request: lower metric_batch_size.",
                 ingest::MAX_SAMPLES
@@ -212,6 +214,11 @@ fn sort_lines(
         entry.0.extend(samples);
         entry.1 += 1;
         out.written += 1;
+    }
+    if out.written == 0 {
+        budget.rollback();
+    } else {
+        budget.commit();
     }
     Ok(out)
 }

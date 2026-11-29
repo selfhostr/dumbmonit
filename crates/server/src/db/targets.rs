@@ -159,6 +159,7 @@ pub async fn create_in(
     crate::first_run::record(pool, crate::first_run::Milestone::FirstTarget).await;
     // Sondé tout de suite, pas au prochain rechargement du planificateur.
     crate::scheduler::wake();
+    crate::telegraf::directory::invalidate();
     Ok(id)
 }
 
@@ -220,6 +221,7 @@ pub async fn update(pool: &Db, cipher: &Cipher, id: TargetId, input: &TargetInpu
     // Nouvelle adresse, nouvelle période ou remise en service : pris en compte
     // au tour suivant du planificateur.
     crate::scheduler::wake();
+    crate::telegraf::directory::invalidate();
     Ok(result.rows_affected() > 0)
 }
 
@@ -293,6 +295,7 @@ pub async fn delete(pool: &Db, id: TargetId) -> Result<bool> {
         .execute(pool)
         .await
         .context("suppression de la cible")?;
+    crate::telegraf::directory::invalidate();
     Ok(result.rows_affected() > 0)
 }
 
