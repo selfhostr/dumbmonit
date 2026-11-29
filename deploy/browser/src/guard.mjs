@@ -59,22 +59,15 @@ export async function resolveHost(host, lookup = dns.lookup) {
   }
 }
 
-// Verdict pour un hôte : { ok, addrs, reason }. Toutes les adresses doivent être autorisées.
+// Verdict pour un hôte : { ok, addrs, reason }. Le nom est toujours résolu : le
+// mandataire se connecte à ces adresses-là, jamais à une seconde résolution.
+// Un hôte qui ne se résout pas est refusé ; avec allow_private ou allow_hosts,
+// les adresses ne sont pas comparées à deny_cidrs.
 export async function checkHost(host, { denyList, allowPrivate, allowHosts }, lookup) {
-  const h = host.toLowerCase().replace(/^\[|\]$/g, '');
-  if (allowPrivate || allowHosts.has(h)) return { ok: true, addrs: [], reason: null };
+  const h = host.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
   const addrs = await resolveHost(h, lookup);
-  if (addrs.length === 0) return { ok: true, addrs, reason: 'unresolved' }; // le navigateur échouera seul
+  if (addrs.length === 0 || addrs.some((a) => !isIP(a))) return { ok: false, addrs: [], reason: 'unresolved' };
+  if (allowPrivate || allowHosts.has(h)) return { ok: true, addrs, reason: null };
   if (addrs.some((a) => isDenied(denyList, a))) return { ok: false, addrs, reason: 'deny_cidr' };
   return { ok: true, addrs, reason: null };
-}
-
-// Règle --host-resolver-rules : fige les hôtes des goto déjà validés (anti DNS rebinding).
-export function hostResolverRules(mappings) {
-  const rules = [];
-  for (const [host, addr] of mappings) {
-    if (!/^[a-z0-9.-]+$/.test(host)) continue; // jamais d'injection dans la ligne de commande
-    rules.push(`MAP ${host} ${isIP(addr) === 6 ? `[${addr}]` : addr}`);
-  }
-  return rules.join(', ');
 }
