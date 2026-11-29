@@ -4,15 +4,16 @@
 //! par hôte distinct et par requête, l'annuaire lit une fois la table de
 //! correspondance et les équipements, puis répond en mémoire. Il est relu
 //! quand il a plus de [`TTL`], quand la table de correspondance change
-//! ([`invalidate`]) ou quand un équipement a été ajouté (le plus grand
-//! identifiant a bougé : une requête sur la clé primaire, pas un parcours).
+//! ([`invalidate`]) ou quand un équipement a été créé, modifié ou supprimé
+//! (les écritures sur `targets` appellent [`invalidate`]) ; le plus grand
+//! identifiant sert de filet pour les écritures qui l'auraient oubliée.
 //!
 //! # Rattachement automatique
 //!
-//! Seuls les équipements « hôte Telegraf » et les agents se rattachent par
-//! leur adresse ou leur nom : un jeton de réception ne peut pas écrire sous
-//! l'identité d'un équipement d'un autre type (un site web, un routeur…) sans
-//! qu'un administrateur l'ait choisi dans la table de correspondance.
+//! Seuls les équipements « hôte Telegraf » se rattachent par leur adresse ou
+//! leur nom : un jeton de réception ne peut pas écrire sous l'identité d'un
+//! équipement d'un autre type (un agent, un site web, un routeur…) sans qu'un
+//! administrateur l'ait choisi dans la table de correspondance.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -28,7 +29,7 @@ use crate::db::{self, Db};
 /// Durée de vie d'un annuaire lu.
 pub const TTL: Duration = Duration::from_secs(30);
 /// Types d'équipement rattachés automatiquement, du préféré au moins préféré.
-pub const AUTO_KINDS: &[&str] = &[crate::collectors::telegraf::KIND, "agent"];
+pub const AUTO_KINDS: &[&str] = &[crate::collectors::telegraf::KIND];
 
 /// Génération de la table de correspondance, avancée à chaque enregistrement.
 static GENERATION: AtomicU64 = AtomicU64::new(0);
@@ -169,6 +170,7 @@ mod tests {
             (0, 2, "Web Telegraf".into(), "WEB01".into()),
             (1, 3, "nas".into(), "10.0.0.3".into()),
         ];
+        assert_eq!(AUTO_KINDS, &["telegraf"], "jamais d'agent en rattachement automatique");
         let directory = Directory::assemble(&settings, &ids, devices);
         assert_eq!(directory.resolve(" Web01 "), Some(2), "hôte Telegraf préféré à l'agent");
         assert_eq!(directory.resolve("nas"), Some(3), "par le nom aussi");
