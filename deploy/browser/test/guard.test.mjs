@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildDenyList, checkHost, hostResolverRules, isDenied, normalizeIp } from '../src/guard.mjs';
+import { buildDenyList, checkHost, isDenied, normalizeIp } from '../src/guard.mjs';
 
 const DENY = ['127.0.0.0/8', '169.254.0.0/16', '::1/128', 'fe80::/10', 'fd00:ec2::254/128', '0.0.0.0/8', '10.0.0.0/8'];
 const list = buildDenyList(DENY);
@@ -40,13 +40,13 @@ test('checkHost : DNS, littéraux, allow_private et allow_hosts', async () => {
   const failing = async () => {
     throw new Error('ENOTFOUND');
   };
-  assert.equal((await checkHost('gone.test', guard(), failing)).reason, 'unresolved');
-});
-
-test('hostResolverRules', () => {
-  assert.equal(
-    hostResolverRules(new Map([['a.test', '1.2.3.4'], ['b.test', '2001:db8::1']])),
-    'MAP a.test 1.2.3.4, MAP b.test [2001:db8::1]',
-  );
-  assert.equal(hostResolverRules(new Map([['a b,c', '1.2.3.4']])), '');
+  // Un hôte qui ne se résout pas est refusé, même exempté.
+  for (const g of [guard(), guard({ allowPrivate: true }), guard({ allowHosts: new Set(['gone.test']) })]) {
+    const v = await checkHost('gone.test', g, failing);
+    assert.deepEqual([v.ok, v.reason], [false, 'unresolved']);
+  }
+  assert.equal((await checkHost('empty.test', guard(), fake([]))).ok, false);
+  // Les adresses sont toujours rendues : le mandataire s'y connecte, sans seconde résolution.
+  assert.deepEqual((await checkHost('internal.test', guard({ allowPrivate: true }), fake(['10.0.0.1']))).addrs, ['10.0.0.1']);
+  assert.deepEqual((await checkHost('a.test.', guard(), fake(['93.184.216.34']))).addrs, ['93.184.216.34']);
 });

@@ -12,8 +12,24 @@
 //! |---|---|
 //! | URL absente, connexion refusée, 401, 5xx, 413 | configuration (« browser sidecar unavailable ») |
 //! | 400 (scénario refusé) | configuration |
-//! | 429, délai dépassé | délai ([`ProbeError::Timeout`]) |
+//! | 429, pas de place à temps | passage sauté ([`SKIPPED`], configuration : pas une panne) |
+//! | délai de la réponse dépassé | délai ([`ProbeError::Timeout`]) |
 //! | 200 | le résultat, interprété par [`super::outcome`] |
+//!
+//! # Places
+//!
+//! Les passages demandés depuis l'interface ([`Priority::Manual`] : « lancer »,
+//! essai du formulaire) ne prennent jamais la dernière place : avec une borne
+//! de 2 ou plus, un passage planifié en trouve toujours une que les essais ne
+//! peuvent pas occuper. Le conteneur applique la même règle (`priority`).
+//!
+//! # Budget
+//!
+//! Le registre des collecteurs coupe la sonde à `timeout_seconds` + 2 s. Tout
+//! tient dedans : l'attente d'une place (au plus [`MAX_SLOT_WAIT`], un dixième
+//! du budget) est retirée du budget du scénario, le conteneur garde
+//! [`SHOT_RESERVE`] pour la capture et répond avant de fermer le contexte, et
+//! la réponse est attendue au plus [`RESPONSE_MARGIN`] au-delà.
 
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
@@ -23,13 +39,38 @@ use dumbmonit_proto::ProbeError;
 use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tokio::sync::Semaphore;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 /// Passages simultanés par défaut, comme le conteneur.
 pub const DEFAULT_CONCURRENCY: usize = 2;
-/// Marge laissée au conteneur au-delà du budget du scénario : il répond
-/// lui-même `timeout` à l'échéance, il lui faut le temps de l'écrire.
-const RESPONSE_MARGIN: Duration = Duration::from_secs(5);
+/// Marge laissée au conteneur au-delà du budget : il répond lui-même `timeout`
+/// à l'échéance, il lui faut le temps de l'écrire. Inférieure à la marge du
+/// registre (2 s), pour qu'un passage lent reste un passage, pas une coupure.
+pub const RESPONSE_MARGIN: Duration = Duration::from_millis(1500);
+/// Part du budget gardée pour la capture d'écran après la dernière étape.
+pub const SHOT_RESERVE: Duration = Duration::from_secs(1);
+/// Attente d'une place au plus (et au plus un dixième du budget).
+pub const MAX_SLOT_WAIT: Duration = Duration::from_secs(5);
+/// Préfixe d'un passage sauté faute de place : pas une panne.
+pub const SKIPPED: &str = "browser run skipped";
+
+/// Origine d'un passage, pour le partage des places.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Priority {
+    /// Le planificateur.
+    Scheduled,
+    /// L'interface : « lancer maintenant », essai du formulaire.
+    Manual,
+}
+
+impl Priority {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Scheduled => "scheduled",
+            Self::Manual => "manual",
+        }
+    }
+}
 /// Réponse lue au plus : le résultat et une capture de 512 Kio en base64.
 const MAX_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
 /// Préfixe des erreurs de disponibilité du conteneur.
@@ -95,6 +136,8 @@ impl Settings {
 #[derive(Serialize)]
 pub struct RunRequest {
     pub run_id: String,
+    /// `scheduled` ou `manual`, posé par [`run`].
+    pub priority: &'static str,
     pub timeout_ms: u64,
     pub step_timeout_ms: u64,
     pub viewport: Viewport,
@@ -113,7 +156,8 @@ pub struct Viewport {
     pub height: u32,
 }
 
-/// Filtre réseau appliqué par le conteneur à chaque requête du navigateur.
+/// Filtre réseau appliqué par le conteneur à chaque connexion du navigateur
+/// (mandataire local qui résout, vérifie puis se connecte à l'adresse vérifiée).
 #[derive(Debug, Serialize)]
 pub struct Network {
     pub allow_private: bool,
@@ -215,14 +259,68 @@ fn http() -> &'static reqwest::Client {
     })
 }
 
-/// Le sémaphore des passages, créé au premier passage avec la borne d'instance.
-fn slots(concurrency: usize) -> Arc<Semaphore> {
-    static SLOTS: OnceLock<Arc<Semaphore>> = OnceLock::new();
-    SLOTS.get_or_init(|| Arc::new(Semaphore::new(concurrency.max(1)))).clone()
+/// Les places : toutes (`total`), et celles que les passages manuels peuvent
+/// prendre (`manual`, une de moins dès qu'il y en a deux). Créées au premier
+/// passage avec la borne d'instance.
+struct Slots {
+    total: Arc<Semaphore>,
+    manual: Arc<Semaphore>,
+}
+
+fn slots(concurrency: usize) -> &'static Slots {
+    static SLOTS: OnceLock<Slots> = OnceLock::new();
+    SLOTS.get_or_init(|| Slots::new(concurrency))
+}
+
+impl Slots {
+    fn new(concurrency: usize) -> Self {
+        let total = concurrency.max(1);
+        Self {
+            total: Arc::new(Semaphore::new(total)),
+            manual: Arc::new(Semaphore::new(total.saturating_sub(1).max(1))),
+        }
+    }
+
+    /// Prend une place pour `priority`, en attendant au plus `wait`. `None` :
+    /// pas de place à temps.
+    async fn acquire(
+        &self,
+        priority: Priority,
+        wait: Duration,
+    ) -> Option<(Option<OwnedSemaphorePermit>, OwnedSemaphorePermit)> {
+        let take = async {
+            let manual = match priority {
+                Priority::Manual => Some(self.manual.clone().acquire_owned().await.ok()?),
+                Priority::Scheduled => None,
+            };
+            let total = self.total.clone().acquire_owned().await.ok()?;
+            Some((manual, total))
+        };
+        tokio::time::timeout(wait, take).await.ok().flatten()
+    }
 }
 
 fn unavailable(detail: impl std::fmt::Display) -> ProbeError {
     ProbeError::Config(format!("{UNAVAILABLE}: {detail}"))
+}
+
+/// Passage sauté faute de place : une erreur de configuration (pas une panne),
+/// reconnaissable à [`SKIPPED`].
+fn skipped(detail: &str) -> ProbeError {
+    ProbeError::Config(format!(
+        "{SKIPPED}: {detail}; it runs again at the next interval. Lower the number of browser \
+         monitors running at once or raise DUMBMONIT_BROWSER_CONCURRENCY and BROWSER_CONCURRENCY."
+    ))
+}
+
+/// Vrai si l'erreur est celle d'un passage sauté faute de place.
+pub fn is_skipped(error: &ProbeError) -> bool {
+    matches!(error, ProbeError::Config(message) if message.starts_with(SKIPPED))
+}
+
+/// Attente d'une place permise pour un passage de budget `budget`.
+fn slot_wait(budget: Duration) -> Duration {
+    (budget / 10).min(MAX_SLOT_WAIT)
 }
 
 /// Envoie un scénario et attend son résultat, dans le budget `budget`
@@ -231,22 +329,23 @@ pub async fn run(
     settings: &Settings,
     mut request: RunRequest,
     budget: Duration,
+    priority: Priority,
 ) -> Result<RunResponse, ProbeError> {
     let Some(base) = settings.url.as_deref() else {
         return Err(unavailable("DUMBMONIT_BROWSER_URL is not set on the server"));
     };
     let started = Instant::now();
-    let deadline = budget + RESPONSE_MARGIN;
-    let _slot = tokio::time::timeout(deadline, slots(settings.concurrency).acquire_owned())
-        .await
-        .map_err(|_| ProbeError::Timeout(budget))?
-        .map_err(|_| unavailable("shutting down"))?;
-    // Le temps passé à attendre une place est retiré du budget du scénario.
+    let Some(_slot) = slots(settings.concurrency).acquire(priority, slot_wait(budget)).await else {
+        return Err(skipped("every browser slot was busy"));
+    };
+    // L'attente est retirée du budget du scénario, et la capture garde sa part.
     let left = budget.saturating_sub(started.elapsed());
-    if left < Duration::from_secs(1) {
-        return Err(ProbeError::Timeout(budget));
+    let scenario = left.saturating_sub(SHOT_RESERVE);
+    if scenario < Duration::from_secs(1) {
+        return Err(skipped("not enough time left after waiting for a browser slot"));
     }
-    request.timeout_ms = request.timeout_ms.min(left.as_millis() as u64);
+    request.priority = priority.as_str();
+    request.timeout_ms = request.timeout_ms.min(scenario.as_millis() as u64);
     request.step_timeout_ms = request.step_timeout_ms.min(request.timeout_ms);
 
     let mut call =
@@ -275,7 +374,7 @@ pub async fn run(
     match status {
         StatusCode::OK => serde_json::from_slice(&body)
             .map_err(|error| unavailable(format!("unreadable answer ({error})"))),
-        StatusCode::TOO_MANY_REQUESTS => Err(ProbeError::Timeout(budget)),
+        StatusCode::TOO_MANY_REQUESTS => Err(skipped("the browser sidecar was at capacity")),
         StatusCode::UNAUTHORIZED => Err(unavailable(
             "the sidecar refused the token: DUMBMONIT_BROWSER_TOKEN must equal its BROWSER_TOKEN",
         )),
@@ -332,6 +431,7 @@ mod tests {
     async fn sans_url_le_conteneur_est_indisponible() {
         let request = RunRequest {
             run_id: "t".into(),
+            priority: "scheduled",
             timeout_ms: 1000,
             step_timeout_ms: 1000,
             viewport: Viewport { width: 1280, height: 800 },
@@ -346,9 +446,43 @@ mod tests {
             },
             steps: Vec::new(),
         };
-        let error = run(&Settings::default(), request, Duration::from_secs(1)).await.unwrap_err();
+        let error = run(&Settings::default(), request, Duration::from_secs(1), Priority::Scheduled)
+            .await
+            .unwrap_err();
         assert!(matches!(error, ProbeError::Config(_)), "{error:?}");
         assert!(error.to_string().contains(UNAVAILABLE));
         assert!(!error.means_down());
+        assert!(!is_skipped(&error));
+    }
+
+    #[tokio::test]
+    async fn les_passages_manuels_laissent_une_place_aux_planifies() {
+        let slots = Slots::new(2);
+        let wait = Duration::from_millis(20);
+        let manual = slots.acquire(Priority::Manual, wait).await.expect("une place manuelle");
+        // La seconde place est gardée : un autre essai attend, un planifié passe.
+        assert!(slots.acquire(Priority::Manual, wait).await.is_none());
+        let scheduled = slots.acquire(Priority::Scheduled, wait).await.expect("place gardée");
+        assert!(slots.acquire(Priority::Scheduled, wait).await.is_none());
+        drop(manual);
+        drop(scheduled);
+        // Sans essai en cours, les planifiés prennent tout.
+        let a = slots.acquire(Priority::Scheduled, wait).await;
+        let b = slots.acquire(Priority::Scheduled, wait).await;
+        assert!(a.is_some() && b.is_some());
+        // Avec une seule place, un essai ne passe qu'à vide.
+        let single = Slots::new(1);
+        let held = single.acquire(Priority::Manual, wait).await.expect("à vide");
+        assert!(single.acquire(Priority::Scheduled, wait).await.is_none());
+        drop(held);
+    }
+
+    #[test]
+    fn un_passage_saute_nest_pas_une_panne() {
+        let error = skipped("every browser slot was busy");
+        assert!(is_skipped(&error));
+        assert!(!error.means_down());
+        assert_eq!(slot_wait(Duration::from_secs(60)), MAX_SLOT_WAIT);
+        assert_eq!(slot_wait(Duration::from_secs(10)), Duration::from_secs(1));
     }
 }
