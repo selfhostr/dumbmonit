@@ -17,7 +17,7 @@ use crate::common::database::postgres_url;
 
 /// Colonnes déclarées `COLLATE NOCASE` dans le schéma PostgreSQL.
 fn nocase_columns() -> BTreeSet<String> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/db/migrations_pg");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../migrations/postgres");
     let mut columns = BTreeSet::new();
     for entry in std::fs::read_dir(root).unwrap() {
         let sql = std::fs::read_to_string(entry.unwrap().path()).unwrap();

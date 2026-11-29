@@ -36,12 +36,13 @@ pub use postgres::DEFAULT_PG_POOL_SIZE;
 use crate::config::Config;
 use crate::crypto::{self, Cipher};
 
-static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("src/db/migrations");
+// Migrations incorporées par `dumbmonit-migrations` (`crates/migrations/sqlite`).
+use dumbmonit_migrations::SQLITE as MIGRATOR;
 
-/// Migrations PostgreSQL : un schéma de référence au numéro de la dernière
-/// migration SQLite de l'époque, puis chaque nouvelle migration écrite une
-/// seconde fois, même numéro et même nom, dans `src/db/migrations_pg`.
-pub static MIGRATOR_PG: sqlx::migrate::Migrator = sqlx::migrate!("src/db/migrations_pg");
+/// Migrations PostgreSQL (`crates/migrations/postgres`) : un schéma de référence
+/// au numéro de la dernière migration SQLite de l'époque, puis chaque nouvelle
+/// migration écrite une seconde fois, même numéro et même nom.
+pub use dumbmonit_migrations::POSTGRES as MIGRATOR_PG;
 
 /// Horodatage tel que stocké en base et rendu par l'API : UTC, sans suffixe.
 pub fn timestamp(at: DateTime<Utc>) -> String {

@@ -16,10 +16,12 @@ crates/server    the binary
   collectors/    snmp (profiles/*.yaml loaded at startup), proxmox, pbs, synology, agent, uptime
   scheduler.rs   runs every enabled target on its interval through the collector registry
   tsdb/          VictoriaMetrics writer (batched flush) + query proxy; embedded.rs supervises the child VictoriaMetrics
-  db/            SQLite + numbered migrations in db/migrations/
+  db/            SQLite and PostgreSQL access; numbered migrations in crates/migrations
   alerting/      rules, state machine (Phase/EffectivePhase), suppression by parent, silences, seasonal baseline
   notify/        22 notification channels, described to the UI by notify/catalog.rs
   crypto.rs      AES-256-GCM for credentials/tokens, key derived from /data/secret.key or DUMBMONIT_SECRET
+crates/migrations  SQLite (sqlite/) and PostgreSQL (postgres/) migrations, embedded by sqlx::migrate!
+crates/web-assets  web/build embedded in the binary (rust_embed)
 crates/agent     Linux/macOS/FreeBSD/Windows agent; install/ holds install.sh/.ps1 served by the server
 web/             SvelteKit (Svelte 5 runes, Tailwind 4, uPlot, Leaflet), adapter-static SPA fallback, ssr=false
 profiles/        SNMP collection profiles, auto-applied by sysObjectID

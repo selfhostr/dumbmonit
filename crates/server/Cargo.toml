@@ -24,6 +24,8 @@ dumbmonit-collectors = { path = "../collectors" }
 dumbmonit-pack = { path = "../pack" }
 # Build de l'interface incorporé (`rust-embed`), recompilé seulement quand il change.
 dumbmonit-web-assets = { path = "../web-assets" }
+# Migrations SQLite et PostgreSQL incorporées (`sqlx::migrate!`).
+dumbmonit-migrations = { path = "../migrations" }
 
 anyhow.workspace = true
 async-trait.workspace = true
@@ -42,12 +44,8 @@ axum = { version = "0.8", features = ["http2"] }
 tower-http = { version = "0.7", features = ["trace", "compression-gzip", "compression-br"] }
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
-# `postgres` : moteur facultatif (`DUMBMONIT_DATABASE_URL`). TLS par rustls avec le
-# moteur aws-lc-rs de reqwest et les racines du magasin système, comme reqwest.
-sqlx = { version = "0.9.1", default-features = false, features = [
-    "runtime-tokio", "sqlite", "postgres", "migrate", "chrono", "macros",
-    "tls-rustls-aws-lc-rs-native-roots",
-] }
+# Fonctions communes (moteurs, TLS) déclarées dans le manifeste du workspace.
+sqlx.workspace = true
 
 # Les racines TLS sont lues dans le magasin système. L'image finale embarque le
 # bundle Mozilla ; le monter en volume suffit alors à faire accepter une autorité
