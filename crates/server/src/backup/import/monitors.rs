@@ -16,7 +16,6 @@ pub(super) async fn restore_agent_sentinels(
 
     let mut report = SectionReport::new("agent_sentinels");
     for entry in &bundle.agent_sentinels {
-        tx.savepoint().await?;
         let Some(target_id) = refs.get(&entry.agent).copied() else {
             report.skipped += 1;
             report
@@ -89,6 +88,7 @@ pub(super) async fn restore_agent_sentinels(
             Some(channel) => Some(cipher.encrypt(&serde_json::to_vec(channel)?)?),
             None => None,
         };
+        tx.savepoint().await?;
         let outcome = db::query(
             "INSERT INTO agent_sentinel \
                  (target_id, enabled, urls, pins, interval_secs, threshold, channel_enc) \
@@ -109,14 +109,13 @@ pub(super) async fn restore_agent_sentinels(
         .bind(crate::db::now())
         .execute(&mut **tx)
         .await;
-        match outcome {
+        match tx.settle(outcome).await? {
             Ok(_) => report.count(if existing.is_some() {
                 RestoreOutcome::Updated
             } else {
                 RestoreOutcome::Created
             }),
             Err(error) => {
-                tx.rollback_to_savepoint().await?;
                 report.refused(&entry.agent, &anyhow::Error::from(error));
             }
         }
@@ -132,7 +131,6 @@ pub(super) async fn restore_push_monitors(
 ) -> Result<SectionReport> {
     let mut report = SectionReport::new("push_monitors");
     for monitor in &bundle.push_monitors {
-        tx.savepoint().await?;
         let Some(target_id) = refs.get(&monitor.target).copied() else {
             report.skipped += 1;
             report.notes.push(format!(
@@ -156,6 +154,7 @@ pub(super) async fn restore_push_monitors(
         }
 
         let encrypted = cipher.encrypt(monitor.token.as_bytes())?;
+        tx.savepoint().await?;
         let outcome = match &existing {
             Some(_) => db::query(
                 "UPDATE push_monitors SET token_hash = ?, token_enc = ? WHERE target_id = ?",
@@ -176,10 +175,9 @@ pub(super) async fn restore_push_monitors(
             .await
             .map(|_| RestoreOutcome::Created),
         };
-        match outcome {
+        match tx.settle(outcome).await? {
             Ok(outcome) => report.count(outcome),
             Err(error) => {
-                tx.rollback_to_savepoint().await?;
                 report.refused(&format!("Heartbeat token of {}", monitor.target), &error.into())
             }
         }
@@ -201,7 +199,6 @@ pub(super) async fn restore_locations(
 ) -> Result<SectionReport> {
     let mut report = SectionReport::new("locations");
     for entry in &bundle.locations {
-        tx.savepoint().await?;
         let name = entry.name.trim();
         let valid = !name.is_empty()
             && entry.latitude.is_finite()
@@ -236,6 +233,7 @@ pub(super) async fn restore_locations(
             report.skipped += 1;
             continue;
         }
+        tx.savepoint().await?;
         let result = db::query(
             "INSERT INTO locations (name, address, latitude, longitude, site, code)
              VALUES (?, ?, ?, ?, ?, ?)
@@ -251,11 +249,10 @@ pub(super) async fn restore_locations(
         .bind(&code)
         .execute(&mut **tx)
         .await;
-        match result {
+        match tx.settle(result).await? {
             Ok(_) if existing.is_some() => report.count(RestoreOutcome::Updated),
             Ok(_) => report.count(RestoreOutcome::Created),
             Err(error) => {
-                tx.rollback_to_savepoint().await?;
                 report.refused(&format!("location \"{name}\""), &error.into());
             }
         }

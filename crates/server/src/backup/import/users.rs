@@ -218,7 +218,6 @@ pub(super) async fn restore_agent_tokens(
 pub(super) async fn restore_api_tokens(tx: &mut db::Tx, bundle: &Bundle) -> Result<SectionReport> {
     let mut report = SectionReport::new("api_tokens");
     for token in &bundle.api_tokens {
-        tx.savepoint().await?;
         let Ok(hash) = BASE64.decode(&token.token_hash) else {
             report.refused(
                 &format!("API token \"{}\"", token.name),
@@ -245,7 +244,8 @@ pub(super) async fn restore_api_tokens(tx: &mut db::Tx, bundle: &Bundle) -> Resu
                 .map(|row| row.try_get("id"))
                 .transpose()?,
         };
-        match db::query(
+        tx.savepoint().await?;
+        let result = db::query(
             "INSERT INTO api_tokens (name, prefix, token_hash, scope, created_at, revoked_at,
                                      user_id)
              VALUES (?, ?, ?, ?, COALESCE(?, ?), ?, ?)",
@@ -259,11 +259,10 @@ pub(super) async fn restore_api_tokens(tx: &mut db::Tx, bundle: &Bundle) -> Resu
         .bind(&token.revoked_at)
         .bind(owner)
         .execute(&mut **tx)
-        .await
-        {
+        .await;
+        match tx.settle(result).await? {
             Ok(_) => report.created += 1,
             Err(error) => {
-                tx.rollback_to_savepoint().await?;
                 report.refused(&format!("API token \"{}\"", token.name), &error.into());
             }
         }

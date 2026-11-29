@@ -295,9 +295,11 @@ pub async fn restore(
         .fetch_optional(&mut **tx)
         .await
         .context("recherche d'un planning")?;
+        tx.savepoint().await?;
         let result =
             match &existing {
                 Some((_, current)) if *current == raw => {
+                    tx.release_savepoint().await?;
                     report.count(RestoreOutcome::Skipped);
                     continue;
                 }
@@ -320,7 +322,7 @@ pub async fn restore(
                 .execute(&mut **tx)
                 .await,
             };
-        match result {
+        match tx.settle(result).await? {
             Ok(_) if existing.is_some() => report.count(RestoreOutcome::Updated),
             Ok(_) => report.count(RestoreOutcome::Created),
             Err(error) => report.refused(&format!("schedule \"{}\"", schedule.name), &error.into()),
@@ -355,6 +357,7 @@ pub async fn restore(
             report.count(RestoreOutcome::Skipped);
             continue;
         }
+        tx.savepoint().await?;
         let result = db::query(
             "INSERT INTO oncall_overrides
                  (schedule_id, user_id, replaces_user_id, starts_at, ends_at, note, created_by)
@@ -369,7 +372,7 @@ pub async fn restore(
         .bind(&cover.created_by)
         .execute(&mut **tx)
         .await;
-        match result {
+        match tx.settle(result).await? {
             Ok(_) => report.count(RestoreOutcome::Created),
             Err(error) => {
                 report.refused(&format!("replacement by \"{}\"", cover.user), &error.into())
@@ -414,8 +417,10 @@ pub async fn restore(
         .fetch_optional(&mut **tx)
         .await
         .context("recherche d'une politique")?;
+        tx.savepoint().await?;
         let result = match &existing {
             Some((_, current)) if *current == raw => {
+                tx.release_savepoint().await?;
                 report.count(RestoreOutcome::Skipped);
                 continue;
             }
@@ -438,7 +443,7 @@ pub async fn restore(
                 .await
             }
         };
-        match result {
+        match tx.settle(result).await? {
             Ok(_) if existing.is_some() => report.count(RestoreOutcome::Updated),
             Ok(_) => report.count(RestoreOutcome::Created),
             Err(error) => report.refused(&format!("policy \"{}\"", policy.name), &error.into()),
@@ -483,6 +488,7 @@ pub async fn restore(
                 .fetch_optional(&mut **tx)
                 .await
                 .context("recherche d'un contact")?;
+        tx.savepoint().await?;
         let result = match existing {
             Some((id,)) => db::query(
                 "UPDATE oncall_contacts SET kind = ?, via_channel_id = ?, address = ?, settings = ?,
@@ -517,7 +523,7 @@ pub async fn restore(
             .execute(&mut **tx)
             .await,
         };
-        match result {
+        match tx.settle(result).await? {
             Ok(_) if existing.is_some() => report.count(RestoreOutcome::Updated),
             Ok(_) => report.count(RestoreOutcome::Created),
             Err(error) => report.refused(&format!("contact \"{}\"", contact.label), &error.into()),

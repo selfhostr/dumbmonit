@@ -31,6 +31,7 @@ pub(super) async fn restore_netconfig_host_keys(
             report.skipped += 1;
             continue;
         }
+        tx.savepoint().await?;
         let outcome = db::query(
             "INSERT INTO netconfig_state (target_id, host_key, host_key_pinned_at)
              VALUES (?, ?, ?)
@@ -47,7 +48,7 @@ pub(super) async fn restore_netconfig_host_keys(
             Some(_) => RestoreOutcome::Updated,
             None => RestoreOutcome::Created,
         });
-        match outcome {
+        match tx.settle(outcome).await? {
             Ok(outcome) => report.count(outcome),
             Err(error) => {
                 report.refused(&format!("SSH host key of {}", entry.target), &error.into())
@@ -219,6 +220,7 @@ pub(super) async fn restore_netconfig_versions(
         }
         let sealed = crate::netconfig::seal(cipher, &entry.content)?;
         let digest = crate::netconfig::digest_of(cipher, &entry.profile, &entry.content);
+        tx.savepoint().await?;
         let outcome = db::query(
             "INSERT INTO netconfig_versions
                  (target_id, fetched_at, last_seen_at, profile, digest, size_bytes, lines,
@@ -238,7 +240,7 @@ pub(super) async fn restore_netconfig_versions(
         .execute(&mut **tx)
         .await
         .map(|_| RestoreOutcome::Created);
-        match outcome {
+        match tx.settle(outcome).await? {
             Ok(outcome) => report.count(outcome),
             Err(error) => report.refused(
                 &format!("Configuration version of {} ({})", entry.target, entry.fetched_at),

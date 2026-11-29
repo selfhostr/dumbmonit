@@ -101,7 +101,8 @@ pub(crate) async fn restore(
             report.skipped += 1;
             continue;
         }
-        match db::query(
+        tx.savepoint().await?;
+        let result = db::query(
             "INSERT INTO telegraf_tokens (name, prefix, token_hash, created_by, created_at)
              VALUES (?, ?, ?, ?, ?)",
         )
@@ -111,8 +112,8 @@ pub(crate) async fn restore(
         .bind(&token.created_by)
         .bind(&token.created_at)
         .execute(&mut **tx)
-        .await
-        {
+        .await;
+        match tx.settle(result).await? {
             Ok(_) => report.created += 1,
             Err(error) => report.refused(&what, &error.into()),
         }

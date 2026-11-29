@@ -65,10 +65,11 @@ impl Db {
 
     /// Ouvre une transaction (différée sur SQLite, `READ COMMITTED` sur PostgreSQL).
     pub async fn begin(&self) -> sqlx::Result<Tx> {
-        Ok(Tx(match self {
+        let conn = match self {
             Db::Sqlite(pool) => TxConn::Sqlite(pool.begin().await?),
             Db::Postgres(pool) => TxConn::Postgres(pool.begin().await?),
-        }))
+        };
+        Ok(Tx { conn, item: false })
     }
 
     /// Ferme le pool et attend la fin des connexions en cours.
@@ -106,7 +107,11 @@ impl From<PgPool> for Db {
 /// Les requêtes s'y exécutent avec `&mut *tx` (ou `&mut **tx` depuis un
 /// `&mut Tx`), comme sur une transaction de `sqlx`.
 #[derive(Debug)]
-pub struct Tx(TxConn);
+pub struct Tx {
+    conn: TxConn,
+    /// Vrai tant que le point de reprise `dm_item` est ouvert.
+    item: bool,
+}
 
 /// Connexion d'une transaction, obtenue en déréférençant un [`Tx`].
 #[derive(Debug)]
@@ -118,7 +123,7 @@ pub enum TxConn {
 impl Tx {
     /// Valide la transaction.
     pub async fn commit(self) -> sqlx::Result<()> {
-        match self.0 {
+        match self.conn {
             TxConn::Sqlite(tx) => tx.commit().await,
             TxConn::Postgres(tx) => tx.commit().await,
         }
@@ -130,7 +135,7 @@ impl Tx {
     /// plus devancée par une transaction concurrente. Sans effet sur SQLite, où
     /// l'écrivain unique le garantit déjà.
     pub async fn lock(&mut self, key: i64) -> sqlx::Result<()> {
-        if let TxConn::Postgres(tx) = &mut self.0 {
+        if let TxConn::Postgres(tx) = &mut self.conn {
             sqlx::query("SELECT pg_advisory_xact_lock($1)").bind(key).execute(&mut **tx).await?;
         }
         Ok(())
@@ -140,19 +145,56 @@ impl Tx {
     /// restauration, par exemple) : [`Tx::rollback_to_savepoint`] annule ce que
     /// l'élément avait écrit et garde la transaction utilisable. Indispensable
     /// sur PostgreSQL, où une erreur invalide toute la transaction ; sur SQLite,
-    /// l'élément à moitié écrit est défait de même.
+    /// l'élément à moitié écrit est défait de même. [`Tx::release_savepoint`]
+    /// le referme une fois l'élément réussi ou sauté.
+    ///
+    /// Un seul point de reprise est ouvert à la fois : celui d'un élément
+    /// précédent resté ouvert est d'abord libéré, pour ne jamais empiler de
+    /// sous-transactions (au-delà de 64 par transaction, PostgreSQL déborde sur
+    /// `pg_subtrans` et ralentit nettement).
     pub async fn savepoint(&mut self) -> sqlx::Result<()> {
-        super::query("SAVEPOINT dm_item").execute(&mut **self).await.map(|_| ())
+        self.release_savepoint().await?;
+        super::query("SAVEPOINT dm_item").execute(&mut **self).await?;
+        self.item = true;
+        Ok(())
     }
 
-    /// Revient au dernier [`Tx::savepoint`].
+    /// Revient au dernier [`Tx::savepoint`] et le libère : ce que l'élément
+    /// avait écrit est défait, la transaction reste utilisable.
     pub async fn rollback_to_savepoint(&mut self) -> sqlx::Result<()> {
-        super::query("ROLLBACK TO SAVEPOINT dm_item").execute(&mut **self).await.map(|_| ())
+        super::query("ROLLBACK TO SAVEPOINT dm_item").execute(&mut **self).await?;
+        self.release_savepoint().await
+    }
+
+    /// Libère le point de reprise de l'élément, réussi ou sauté : ses écritures
+    /// restent dans la transaction. Sans effet si aucun n'est ouvert.
+    pub async fn release_savepoint(&mut self) -> sqlx::Result<()> {
+        if self.item {
+            super::query("RELEASE SAVEPOINT dm_item").execute(&mut **self).await?;
+            self.item = false;
+        }
+        Ok(())
+    }
+
+    /// Referme le point de reprise de l'élément selon le sort de son écriture :
+    /// libéré si elle a réussi, rejoué ([`Tx::rollback_to_savepoint`]) sinon.
+    /// Rend le résultat tel quel, pour compter l'élément ou noter son refus.
+    pub async fn settle<T, E>(&mut self, result: Result<T, E>) -> sqlx::Result<Result<T, E>> {
+        match &result {
+            Ok(_) => self.release_savepoint().await?,
+            Err(_) => self.rollback_to_savepoint().await?,
+        }
+        Ok(result)
+    }
+
+    /// Vrai tant qu'un point de reprise d'élément est ouvert.
+    pub fn has_savepoint(&self) -> bool {
+        self.item
     }
 
     /// Annule la transaction.
     pub async fn rollback(self) -> sqlx::Result<()> {
-        match self.0 {
+        match self.conn {
             TxConn::Sqlite(tx) => tx.rollback().await,
             TxConn::Postgres(tx) => tx.rollback().await,
         }
@@ -173,13 +215,13 @@ impl Deref for Tx {
     type Target = TxConn;
 
     fn deref(&self) -> &TxConn {
-        &self.0
+        &self.conn
     }
 }
 
 impl DerefMut for Tx {
     fn deref_mut(&mut self) -> &mut TxConn {
-        &mut self.0
+        &mut self.conn
     }
 }
 
@@ -219,7 +261,7 @@ impl<'c> Executor<'c> for &'c mut TxConn {
 
 impl<'c> Executor<'c> for &'c mut Tx {
     fn target(self) -> Target<'c> {
-        (&mut self.0).target()
+        (&mut self.conn).target()
     }
 }
 

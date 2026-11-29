@@ -73,7 +73,19 @@ When both servers use the same [PostgreSQL](postgresql.md) database
 shared, so there is no replica:
 
 - the lease works as described above, and still decides which server is
-  active: only one server at a time connects to the database;
+  active: only one server at a time uses the database;
+- the active server also holds a PostgreSQL session advisory lock, on a
+  connection of its own (shown as `dumbmonit-ha` in `pg_stat_activity`). A
+  server that took the lease does not start until it gets this lock: after
+  `ha promote --force`, it waits until the old active server sees the lease
+  taken and stops, so two servers never run probes and alerts on the same
+  database, not even for the few seconds before the old one notices. The
+  active server checks the lock at every heartbeat (10 seconds). If its
+  connection drops it reconnects once and takes the lock again if it is still
+  free; if another server holds it, or PostgreSQL does not answer, it logs
+  `the PostgreSQL active lock is lost` and stops at once (exit code 75), like
+  a lost lease. PostgreSQL frees the lock as soon as the session ends, even
+  when the server crashes;
 - the active server publishes no copy of the database, and the standby
   installs none when it takes over: it simply opens the shared database.
   `DUMBMONIT_HA_SNAPSHOT_SECS` has no effect;
@@ -193,7 +205,9 @@ Run them in the container (`docker compose exec dumbmonit /dumbmonit ha …`):
 - `ha promote --force`: take over even though the active server renews its
   lease. It stops itself at its next renewal (within 10 seconds), but its
   changes since its last replica are lost. Use it when the active server is
-  cut off from you but not from the shared directory.
+  cut off from you but not from the shared directory. With PostgreSQL the
+  promoted server waits for the old one to release its advisory lock before
+  starting, and nothing is lost.
 
 The container health check reports a standby that is doing its job as
 healthy, although no port is open.
