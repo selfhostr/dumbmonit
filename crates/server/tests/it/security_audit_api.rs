@@ -1,9 +1,9 @@
 //! Régressions de l'audit de sécurité d'octobre 2026 : ce qu'un lecteur (ou un
 //! jeton `read`) ne doit plus lire, et les limites posées aux gestes coûteux.
 
+use crate::common::{self, TestApp};
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
-use crate::common::{self, TestApp};
 use dumbmonit_server::db;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
