@@ -65,6 +65,7 @@ export type ServiceImport =
 	| { provider: 'uptimerobot'; apiKey: string }
 	| { provider: 'uptimerobot'; csv: string }
 	| { provider: 'gatus'; yaml: string }
+	| { provider: 'telegraf'; conf: string }
 	| { provider: 'healthchecks'; apiKey: string; baseUrl?: string };
 
 /** Largest CSV/YAML accepted by the server. */
@@ -74,6 +75,7 @@ export const SERVICE_IMPORT_MAX_BYTES = 4 * 1024 * 1024;
 export function importFromService(source: ServiceImport, dryRun: boolean, rows?: number[], viaAgent?: number | null): Promise<KumaImportReport> {
 	let body: Record<string, unknown>;
 	if (source.provider === 'gatus') body = { yaml: source.yaml };
+	else if (source.provider === 'telegraf') body = { conf: source.conf };
 	else if (source.provider === 'healthchecks') body = { api_key: source.apiKey, base_url: source.baseUrl || undefined };
 	else body = 'csv' in source ? { csv: source.csv } : { api_key: source.apiKey };
 	return request<KumaImportReport>(`/targets/import/${source.provider}`, {

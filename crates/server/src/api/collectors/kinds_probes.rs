@@ -671,6 +671,35 @@ pub(super) fn view(kind: &str) -> Option<CollectorView> {
             },
             options: &[],
         },
+        // Hôte Telegraf : rien n'est interrogé, Telegraf écrit par
+        // `/api/telegraf/write` ; l'adresse est l'étiquette `host` qu'il envoie.
+        "telegraf" => CollectorView {
+            kind: "telegraf",
+            label: "Telegraf host",
+            summary: "Receives the metrics a Telegraf agent already collects (InfluxDB line protocol): every numeric field is stored as telegraf_<measurement>_<field> and can be graphed and alerted on.",
+            examples: &["Linux server with Telegraf", "Existing TIG stack", "Raspberry Pi"],
+            credential_types: &["none"],
+            credentials: &[NO_AUTH],
+            address_hint: "web01",
+            default_port: 0,
+            setup: Setup {
+                title: "Point Telegraf at DumbMonit",
+                steps: &[
+                    "In the address, write the host tag Telegraf sends: its hostname, unless [agent] hostname says otherwise.",
+                    "In Settings, Monitoring, Telegraf, create an ingestion token. It is shown once.",
+                    "Add an output to telegraf.conf, then restart Telegraf.\n[[outputs.influxdb_v2]]\n  urls = [\"https://monit.example.com/api/telegraf\"]\n  token = \"dmi_...\"\n  organization = \"dumbmonit\"\n  bucket = \"telegraf\"",
+                    "Other hosts can share the token: each one lands on the device whose address or name matches its host tag, or on the device chosen in the host mappings.",
+                ],
+                ports: &[to_server!(
+                    8080,
+                    "tcp",
+                    "Telegraf output (default port, 443 behind a proxy)",
+                )],
+                permissions: &[],
+                warning: "The token can only write Telegraf series: keep it in Telegraf's secrets all the same. String fields are not stored.",
+            },
+            options: &[],
+        },
         "dummy" => CollectorView {
             kind: "dummy",
             label: "Demo device",

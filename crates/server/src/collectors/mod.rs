@@ -22,6 +22,7 @@ pub mod pmg_history;
 pub mod push;
 pub mod relay;
 pub mod synology_history;
+pub mod telegraf;
 pub mod truenas_history;
 
 /// Antériorité maximale d'un échantillon accepté.
@@ -162,6 +163,7 @@ pub fn builtin(
     // Collecteur de démonstration : des graphes sans matériel, le temps de
     // configurer un premier équipement réel.
     registry.register(Arc::new(otlp::OtlpCollector));
+    registry.register(Arc::new(telegraf::TelegrafCollector));
     registry.register(Arc::new(DummyCollector));
     declare_options(&mut registry);
     registry

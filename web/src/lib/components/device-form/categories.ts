@@ -39,7 +39,7 @@ export const CATEGORY_KINDS: Record<Exclude<CategoryId, 'packs'>, string[]> = {
 	web: ['http', 'http_steps', 'website', 'webchange', 'tls', 'websocket', 'grpc', 'nginx', 'apache', 'traefik', 'caddy', 'npm'],
 	checks: ['ping', 'tcp', 'udp', 'dns', 'ntp', 'ssh', 'push', 'snmp_oid', 'radius', 'ip_blacklist'],
 	mail: ['smtp', 'imap', 'pop3', 'mailcow', 'mdaemon', 'securitygateway', 'pmg', 'mail_blacklist'],
-	observability: ['victoriametrics', 'victorialogs', 'loki', 'graylog', 'prometheus', 'otlp'],
+	observability: ['victoriametrics', 'victorialogs', 'loki', 'graylog', 'prometheus', 'otlp', 'telegraf'],
 	security: ['activedirectory', 'keycloak', 'authentik', 'entra', 'vaultwarden', 'crowdsec', 'pihole', 'adguard'],
 	cloud: ['m365', 'azure', 'aws', 'gcp', 'cloudflare', 'hetzner', 'ovh', 'infomaniak', 'domain', 'provider'],
 	apps: ['nextcloud', 'immich', 'paperless', 'papra', 'gitlab', 'forgejo'],

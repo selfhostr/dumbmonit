@@ -13,6 +13,17 @@ All notable changes to this project are documented here. The format follows
 - Community registry: while no address is set, **Use the official registry** (in Add monitor
   and in Settings) fills in `https://dumbmonit.selfhostr.io/hub/registry/index.json`. The pack
   list can be searched.
+- **Telegraf**: Telegraf can write to DumbMonit. `outputs.http`, `outputs.influxdb` and
+  `outputs.influxdb_v2` send the InfluxDB line protocol to `/api/telegraf` under a dedicated
+  ingestion token (Settings, Monitoring, Telegraf: created there, shown once, revoked there).
+  Each line goes to the device named by its `host` tag, or to the device chosen in the host
+  mappings; numeric fields become `telegraf_<measurement>_<field>` series. Limits: 1 MiB per
+  request (gzip accepted, 8 MiB decompressed), 10,000 lines, 600 requests per minute per token.
+  New **Telegraf host** device type, which reports when its host goes quiet.
+- Add monitor, Import: **Telegraf** reads a `telegraf.conf` and turns `ping`, `http_response`,
+  `net_response`, `dns_query`, `x509_cert` and `snmp` inputs into native monitors, and `cpu`,
+  `mem`, `disk` and the other local inputs into one Telegraf host device. Other inputs are listed
+  as received through ingestion. Credentials are never imported.
 
 ## 0.22.1 — 2026-11-28
 

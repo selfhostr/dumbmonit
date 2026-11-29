@@ -30669,6 +30669,50 @@
     ]
   },
   {
+    "kind": "telegraf",
+    "label": "Telegraf host",
+    "summary": "Receives the metrics a Telegraf agent already collects (InfluxDB line protocol): every numeric field is stored as telegraf_<measurement>_<field> and can be graphed and alerted on.",
+    "examples": [
+      "Linux server with Telegraf",
+      "Existing TIG stack",
+      "Raspberry Pi"
+    ],
+    "credential_types": [
+      "none"
+    ],
+    "credentials": [
+      {
+        "kind": "none",
+        "label": "No authentication",
+        "help": "Nothing is sent: the monitor answers without credentials.",
+        "fields": []
+      }
+    ],
+    "address_hint": "web01",
+    "default_port": 0,
+    "setup": {
+      "title": "Point Telegraf at DumbMonit",
+      "steps": [
+        "In the address, write the host tag Telegraf sends: its hostname, unless [agent] hostname says otherwise.",
+        "In Settings, Monitoring, Telegraf, create an ingestion token. It is shown once.",
+        "Add an output to telegraf.conf, then restart Telegraf.\n[[outputs.influxdb_v2]]\n  urls = [\"https://monit.example.com/api/telegraf\"]\n  token = \"dmi_...\"\n  organization = \"dumbmonit\"\n  bucket = \"telegraf\"",
+        "Other hosts can share the token: each one lands on the device whose address or name matches its host tag, or on the device chosen in the host mappings."
+      ],
+      "ports": [
+        {
+          "port": 8080,
+          "protocol": "tcp",
+          "direction": "to_server",
+          "purpose": "Telegraf output (default port, 443 behind a proxy)",
+          "optional": false
+        }
+      ],
+      "warning": "The token can only write Telegraf series: keep it in Telegraf's secrets all the same. String fields are not stored.",
+      "doc_url": ""
+    },
+    "options": []
+  },
+  {
     "kind": "tls",
     "label": "TLS certificate",
     "summary": "A certificate is valid on any TLS port, with a warning well before it expires.",

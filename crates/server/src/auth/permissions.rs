@@ -65,6 +65,7 @@ const MONITORS_MANAGE: &[(&str, &str)] = &[
     ("POST", "/targets/import/uptimerobot"),
     ("POST", "/targets/import/gatus"),
     ("POST", "/targets/import/healthchecks"),
+    ("POST", "/targets/import/telegraf"),
     ("POST", "/targets/reorder"),
     ("POST", "/targets/folders/rename"),
     ("PATCH", "/targets/bulk"),
