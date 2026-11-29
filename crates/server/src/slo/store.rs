@@ -47,12 +47,13 @@ pub async fn count(pool: &Db) -> Result<i64> {
 
 /// Vrai si un autre SLO que `except` porte déjà ce nom.
 pub async fn name_taken(pool: &Db, name: &str, except: Option<i64>) -> Result<bool> {
-    let found: Option<i64> = db::query_scalar("SELECT id FROM slos WHERE name = ? AND id IS NOT ?")
-        .bind(name)
-        .bind(except)
-        .fetch_optional(pool)
-        .await
-        .context("recherche du nom d'un SLO")?;
+    let found: Option<i64> =
+        db::query_scalar("SELECT id FROM slos WHERE name = ? AND id IS DISTINCT FROM ?")
+            .bind(name)
+            .bind(except)
+            .fetch_optional(pool)
+            .await
+            .context("recherche du nom d'un SLO")?;
     Ok(found.is_some())
 }
 

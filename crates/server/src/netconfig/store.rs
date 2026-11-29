@@ -196,7 +196,7 @@ pub async fn host_key_mismatch(pool: &Db, id: TargetId, seen: &str) -> Result<()
     db::query(
         "UPDATE netconfig_state
          SET last_attempt_at = ?,
-             host_key_seen_at = CASE WHEN host_key_seen IS ? THEN host_key_seen_at
+             host_key_seen_at = CASE WHEN host_key_seen IS NOT DISTINCT FROM ? THEN host_key_seen_at
                                      ELSE ? END,
              host_key_seen = ?,
              last_error = 'The SSH host key changed: the connection was refused before \

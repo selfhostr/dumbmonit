@@ -66,9 +66,9 @@ pub(super) async fn restore_clients(tx: &mut db::Tx, bundle: &Bundle) -> Result<
                     sla_report = ?5, sla_objective = ?6, report_timezone = ?7,
                     logo_type = ?8, logo = ?9
              WHERE id = ?10
-               AND (description IS NOT ?1 OR contacts IS NOT ?2 OR monitor_quota IS NOT ?3
-                    OR idp_groups IS NOT ?4 OR sla_report IS NOT ?5 OR sla_objective IS NOT ?6
-                    OR report_timezone IS NOT ?7 OR logo_type IS NOT ?8 OR logo IS NOT ?9)",
+               AND (description IS DISTINCT FROM ?1 OR contacts IS DISTINCT FROM ?2 OR monitor_quota IS DISTINCT FROM ?3
+                    OR idp_groups IS DISTINCT FROM ?4 OR sla_report IS DISTINCT FROM ?5 OR sla_objective IS DISTINCT FROM ?6
+                    OR report_timezone IS DISTINCT FROM ?7 OR logo_type IS DISTINCT FROM ?8 OR logo IS DISTINCT FROM ?9)",
         )
         .bind(&client.description)
         .bind(serde_json::to_string(&contacts)?)
@@ -201,7 +201,7 @@ pub(super) async fn restore_client_assignments(
                 let (name, target) =
                     assignment.key.split_once('\n').unwrap_or((assignment.key.as_str(), ""));
                 let target = if target.is_empty() { None } else { refs.get(target).copied() };
-                db::query("UPDATE silences SET client_id = ? WHERE name = ? AND target_id IS ?")
+                db::query("UPDATE silences SET client_id = ? WHERE name = ? AND target_id IS NOT DISTINCT FROM ?")
                     .bind(client)
                     .bind(name)
                     .bind(target)

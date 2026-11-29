@@ -598,6 +598,9 @@ async fn letat_de_sauvegarde_decrit_le_lot_et_la_planification() {
 
 #[tokio::test]
 async fn une_sauvegarde_locale_produit_une_base_ouvrable_et_tourne() {
+    if crate::common::sqlite_only("sauvegarde locale du fichier SQLite (pg_dump sur PostgreSQL)") {
+        return;
+    }
     let app = setup(SECRET_A).await;
     app.fill().await;
 
@@ -673,6 +676,9 @@ async fn lechec_dune_sauvegarde_locale_est_consigne_et_lisible() {
 
 #[tokio::test]
 async fn la_route_de_sauvegarde_locale_ecrit_tout_de_suite() {
+    if crate::common::sqlite_only("sauvegarde locale du fichier SQLite (pg_dump sur PostgreSQL)") {
+        return;
+    }
     let app = setup(SECRET_A).await;
     let (status, body) = app.request("POST", "/api/backup/local", None).await;
     assert_eq!(status, StatusCode::OK, "{body}");

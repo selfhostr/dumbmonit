@@ -58,9 +58,13 @@ pub(super) async fn restore_rules(
                 )),
             }
         }
+        tx.savepoint().await?;
         match upsert_rule(tx, rule, &selector, &ids).await {
             Ok(outcome) => report.count(outcome),
-            Err(error) => report.refused(&format!("Rule \"{}\"", rule.name), &error),
+            Err(error) => {
+                tx.rollback_to_savepoint().await?;
+                report.refused(&format!("Rule \"{}\"", rule.name), &error);
+            }
         }
     }
     Ok(report)
