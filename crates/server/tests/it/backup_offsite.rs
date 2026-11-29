@@ -26,7 +26,6 @@ use dumbmonit_server::backup::offsite::{self, Kind, Retry, Secrets, Settings};
 use dumbmonit_server::backup::{ExportOptions, collect, restore};
 use dumbmonit_server::crypto::Cipher;
 use dumbmonit_server::db;
-use dumbmonit_server::db::Db;
 
 const ACCESS_KEY: &str = "AKTEST";
 const SECRET_KEY: &str = "s3cr3t-key";
@@ -204,7 +203,7 @@ async fn dav_server(files: Objects) -> String {
 // --------------------------------------------------------------------------
 
 struct Instance {
-    pool: Db,
+    pool: crate::common::TestDb,
     cipher: Cipher,
     settings: local::Settings,
     _dir: tempfile::TempDir,
@@ -212,7 +211,7 @@ struct Instance {
 
 async fn instance() -> Instance {
     let dir = tempfile::tempdir().unwrap();
-    let pool = db::open(&dir.path().join("dumbmonit.db")).await.unwrap();
+    let pool = crate::common::open_db(&dir.path().join("dumbmonit.db")).await;
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.unwrap();
     let secret = dir.path().join("secret.key");
     tokio::fs::write(&secret, "secret-de-test-suffisamment-long").await.unwrap();

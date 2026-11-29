@@ -12,7 +12,6 @@ use axum::Router;
 use axum::extract::{Request, State};
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use dumbmonit_server::db::Db;
 use dumbmonit_server::webchange::{self, WebchangeCollector};
 use dumbmonit_server::{collectors, db};
 use serde_json::{Value, json};
@@ -90,14 +89,14 @@ fn page_a(middle: &str, stamp: u32) -> String {
 
 struct Setup {
     app: TestApp,
-    pool: Db,
+    pool: crate::common::TestDb,
     cookie: String,
 }
 
 async fn setup() -> Setup {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let config = common::base_config(dir.path());
-    let pool = db::open(&config.database_path()).await.expect("base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let mut registry = collectors::Registry::new();
     registry.register(Arc::new(collectors::DummyCollector));
     registry.register(Arc::new(WebchangeCollector::new(webchange::Context { pool: pool.clone() })));

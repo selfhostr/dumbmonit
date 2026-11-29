@@ -93,7 +93,7 @@ async fn setup_off() -> (TestApp, Vec<i64>) {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let mut config = common::base_config(dir.path());
     config.victoria_url = Some(victoria);
-    let pool = db::open(&config.database_path()).await.expect("ouverture de la base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let app = common::build(dir, config, pool.clone()).await;
     app.create_admin().await;
     let cipher = db::init_cipher(&pool, SECRET).await.expect("chiffrement");

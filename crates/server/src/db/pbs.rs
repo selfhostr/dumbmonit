@@ -45,12 +45,12 @@ pub async fn record_probe(pool: &Db, target_id: TargetId, view: &ProbeView) -> R
     for task in &view.tasks {
         db::query(
             "INSERT INTO pbs_task_history
-                (target_id, upid, worker_type, worker_id, user, starttime, endtime, status)
+                (target_id, upid, worker_type, worker_id, \"user\", starttime, endtime, status)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT(target_id, upid) DO UPDATE SET
                 worker_type = excluded.worker_type,
                 worker_id = excluded.worker_id,
-                user = COALESCE(excluded.user, pbs_task_history.user),
+                \"user\" = COALESCE(excluded.\"user\", pbs_task_history.\"user\"),
                 endtime = COALESCE(excluded.endtime, pbs_task_history.endtime),
                 status = COALESCE(excluded.status, pbs_task_history.status)",
         )
@@ -129,7 +129,7 @@ pub async fn load_view(pool: &Db, target_id: TargetId) -> Result<Option<ProbeVie
 /// récentes d'abord.
 pub async fn list_tasks(pool: &Db, target_id: TargetId, since: i64) -> Result<Vec<TaskRow>> {
     db::query_as(
-        "SELECT upid, worker_type, worker_id, user, starttime, endtime, status
+        "SELECT upid, worker_type, worker_id, \"user\", starttime, endtime, status
          FROM pbs_task_history
          WHERE target_id = ? AND starttime >= ?
          ORDER BY starttime DESC",

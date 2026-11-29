@@ -10,10 +10,10 @@ use dumbmonit_server::db;
 use dumbmonit_server::db::Db;
 use serde_json::{Value, json};
 
-async fn lab() -> (TestApp, Db) {
+async fn lab() -> (TestApp, crate::common::TestDb) {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let config = common::base_config(dir.path());
-    let pool = db::open(&config.database_path()).await.expect("base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let app = common::build(dir, config, pool.clone()).await;
     app.create_admin().await;
     (app, pool)

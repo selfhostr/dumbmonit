@@ -14,7 +14,6 @@ use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Request, StatusCode, header};
 use common::{PASSWORD, TestApp};
 use dumbmonit_server::db;
-use dumbmonit_server::db::Db;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -83,9 +82,9 @@ fn secret(created: &Value) -> String {
 }
 
 /// Seconde connexion à la base de l'instance de test, pour vieillir un jeton.
-async fn pool(app: &TestApp) -> Db {
+async fn pool(app: &TestApp) -> crate::common::TestDb {
     let config = common::base_config(app._dir.path());
-    db::open(&config.database_path()).await.expect("base")
+    crate::common::open_db(&config.database_path()).await
 }
 
 // --------------------------------------------------------------------------

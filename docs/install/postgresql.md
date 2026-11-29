@@ -1,18 +1,87 @@
 # PostgreSQL
 
-!!! warning "Not released yet"
-    DumbMonit stores its configuration in SQLite, and that is still the only
-    database the server runs on. PostgreSQL support is being built in stages
-    (schema, copy tool, then the server itself). This page describes the copy
-    tool, which already exists so that the migration path can be tested; a
-    server cannot use the copied database until runtime PostgreSQL support is
-    released and announced in the changelog.
+DumbMonit stores its configuration, users, alert states and history in a
+SQLite file (`/data/dumbmonit.db`) by default, and that stays the right choice
+for most installations: nothing to run or back up besides `/data`.
 
-## Copying a SQLite database to PostgreSQL
+PostgreSQL is optional. It suits you when you already run and back up a
+PostgreSQL server, when you want the database on another machine than the
+server, or for [high availability](high-availability.md) without the file
+replica. Metrics stay in VictoriaMetrics with either database.
+
+## Requirements
+
+- **PostgreSQL 15 or later.** Version 14 reached end of life in
+  November 2026. The tests run on the latest release (19).
+- A database with the **UTF8** encoding. The **C** locale is recommended:
+  text then sorts as with SQLite. Another locale works, with a warning at
+  start-up, and lists may sort slightly differently.
+- A server built with **ICU** (the official images and the distribution
+  packages are). DumbMonit creates a case-insensitive collation named
+  `nocase` for user names, team names and similar columns.
+- A user that owns the database: the server creates and migrates its schema
+  at start-up.
+
+```sql
+CREATE USER dumbmonit WITH PASSWORD 'change-me';
+CREATE DATABASE dumbmonit OWNER dumbmonit ENCODING 'UTF8' LOCALE 'C' TEMPLATE template0;
+```
+
+## Configuration
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `DUMBMONIT_DATABASE_URL` | unset | `postgres://USER[:PASSWORD]@HOST[:PORT]/DATABASE[?sslmode=…]`. Unset: SQLite in `/data`, as always. |
+| `DUMBMONIT_DATABASE_PASSWORD_FILE` | unset | File holding the password, read when the URL carries none (Docker or Kubernetes secret). |
+| `DUMBMONIT_DB_POOL` | `10` with PostgreSQL, `4` with SQLite | Maximum number of connections. |
+
+`sslmode` is honoured: `disable`, `prefer` (the default: TLS when the server
+offers it), `require`, `verify-ca` and `verify-full`. Certificates are checked
+against the system trust store of the image; add `sslrootcert=/path/ca.pem`
+to the URL for a private authority.
+
+```yaml
+services:
+  dumbmonit:
+    environment:
+      DUMBMONIT_DATABASE_URL: postgres://dumbmonit@db:5432/dumbmonit?sslmode=prefer
+      DUMBMONIT_DATABASE_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
+```
+
+A complete example with a PostgreSQL container is in
+`docker-compose.postgres.yml`, an overlay of the main Compose file:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d
+```
+
+With the Helm chart, set `database.url`, or `database.existingSecret` to read
+the URL from the `url` key of an existing Secret.
+
+### Start-up checks
+
+Before serving anything, the server checks, and refuses to start with a
+message that says what to fix, when:
+
+- the server version is older than 15;
+- the database encoding is not UTF8;
+- the server has no ICU collations;
+- the migrations cannot be applied, for instance because a newer DumbMonit
+  already migrated the database (downgrades are not supported, as with
+  SQLite);
+- the `nocase` collation is missing or case-sensitive.
+
+A database collation other than C only logs a warning.
+
+The `/data` volume is still needed: it holds `secret.key`, the server logs
+and the embedded VictoriaMetrics data.
+
+## Moving an existing installation to PostgreSQL
 
 `dumbmonit db copy` copies everything in `/data/dumbmonit.db` into a new,
-empty PostgreSQL database. Metrics stay in VictoriaMetrics and are not
-concerned.
+empty PostgreSQL database.
 
 ### What the tool checks
 
@@ -50,13 +119,7 @@ back.
 
 ### Procedure
 
-1. Create an empty database and a user that owns it (the minimum
-   PostgreSQL version is not settled yet; the tests run on PostgreSQL 19):
-
-    ```sql
-    CREATE USER dumbmonit WITH PASSWORD 'change-me';
-    CREATE DATABASE dumbmonit OWNER dumbmonit;
-    ```
+1. Create an empty database and its owner (see [Requirements](#requirements)).
 
 2. Stop DumbMonit and make a backup of `/data` (see
    [Backup and restore](backup.md)), `secret.key` included:
@@ -86,21 +149,47 @@ back.
 
     Other options: `--from PATH` to copy another SQLite file than
     `/data/dumbmonit.db`, and `--batch-size N` (500 rows per insert by
-    default).
+    default). `sslmode` in the URL is honoured, as for the server.
 
 4. Read the report. It ends with the total number of rows copied and confirms
    that row counts and key checksums match.
 
-5. Start DumbMonit again: it keeps running on SQLite. Once runtime PostgreSQL
-   support is released, pointing the server at the copied database will be a
-   matter of setting `DUMBMONIT_DATABASE_URL`; until then, the copy is only a
-   rehearsal, and a later real migration starts again from step 1 with a new
-   empty database.
+5. Set `DUMBMONIT_DATABASE_URL` (and `DUMBMONIT_DATABASE_PASSWORD_FILE` if
+   needed) on the server and start it. Keep the SQLite file for a while: going
+   back is a matter of removing the variable, but changes made on PostgreSQL
+   in the meantime stay there (the copy goes from SQLite to PostgreSQL only).
 
-### Limits
+## Backups
 
-- The connection does not use TLS yet: run the copy on a trusted network, or
-  on the same host as PostgreSQL.
-- The copy goes from SQLite to PostgreSQL only.
-- The copy must run with the binary of the release that last migrated the
-  SQLite file.
+The scheduled local backups (Settings, Backups) copy the SQLite file, so they
+are turned off with PostgreSQL and the server says so in its log. Back up the
+database with the tools of PostgreSQL, for instance a nightly `pg_dump`:
+
+```sh
+pg_dump --format=custom --file=dumbmonit-$(date +%F).dump \
+  postgres://dumbmonit@db.example.lan:5432/dumbmonit
+```
+
+Restore into an empty database with `pg_restore --no-owner --dbname=…`. Keep
+`secret.key` (or `DUMBMONIT_SECRET`) with the dumps: without it, the encrypted
+secrets in the database cannot be read. Continuous archiving and
+point-in-time recovery are PostgreSQL features that work as usual.
+
+The configuration export (Settings, Backups, Export) does not depend on the
+database and works the same.
+
+## Differences from SQLite
+
+- Local backups and off-site copies of them are off (see [Backups](#backups)).
+- The storage view (Settings, Storage) no longer lists the database: it does
+  not live on the data volume. The database size shown in self-monitoring
+  comes from `pg_database_size()`.
+- [High availability](high-availability.md) keeps the lease but publishes no
+  replica: both servers use the same database.
+- The public demo mode empties all tables at start-up instead of deleting the
+  file.
+- Still one active server at a time: the scheduler, the alerting engine and
+  the agents' connections live in the server's memory. Two servers started
+  against the same database without high availability would both probe and
+  alert.
+- Importing an Uptime Kuma database still reads an uploaded SQLite file.

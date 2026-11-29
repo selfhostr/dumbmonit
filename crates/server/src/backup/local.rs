@@ -70,7 +70,8 @@ pub struct Settings {
 impl Settings {
     pub fn from_config(config: &Config) -> Self {
         Self {
-            enabled: config.backup_enabled,
+            // Copie du fichier SQLite : sans objet sur PostgreSQL (pg_dump).
+            enabled: config.backup_enabled && !config.uses_postgres(),
             directory: config.backup_path(),
             interval: config.backup_interval,
             keep: config.backup_keep,
@@ -103,14 +104,16 @@ impl Settings {
     /// Réglages effectifs : l'environnement, puis ce qui est enregistré.
     pub async fn load(pool: &Db, config: &Config) -> Self {
         let base = Self::from_config(config);
-        match stored_override(pool).await {
+        let mut settings = match stored_override(pool).await {
             Ok(Some(stored)) => base.with_override(&stored, EnvManaged::from_env()),
             Ok(None) => base,
             Err(error) => {
                 tracing::warn!(%error, "backup schedule setting unreadable, defaults used");
                 base
             }
-        }
+        };
+        settings.enabled &= !(config.uses_postgres() || pool.dialect().is_postgres());
+        settings
     }
 }
 
@@ -493,6 +496,13 @@ pub async fn status(pool: &Db, settings: &Settings) -> Result<Status> {
 /// Les réglages sont relus à chaque minute : une planification modifiée dans
 /// l'interface prend effet sans redémarrer.
 pub fn spawn(state: crate::state::AppState) {
+    if state.pool.dialect().is_postgres() {
+        tracing::info!(
+            "scheduled local backups are disabled with PostgreSQL: back up the database with \
+             pg_dump (see docs/install/postgresql.md)"
+        );
+        return;
+    }
     tokio::spawn(async move {
         // Rien au démarrage : un serveur qu'on redémarre dix fois en réglant sa
         // configuration n'a pas à écrire dix copies. La première a lieu à la

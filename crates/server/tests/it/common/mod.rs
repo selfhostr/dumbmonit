@@ -4,6 +4,11 @@
 
 #![allow(dead_code)]
 
+pub mod database;
+
+#[allow(unused_imports)]
+pub use database::{TestDb, sqlite_only};
+
 use std::sync::Arc;
 
 use axum::Router;
@@ -26,6 +31,8 @@ pub const VIEWER_PASSWORD: &str = "mot-de-passe-du-lecteur";
 
 pub struct TestApp {
     pub router: Router,
+    /// Base du test : la base PostgreSQL disparaît avec elle.
+    pub db: TestDb,
     pub _dir: tempfile::TempDir,
 }
 
@@ -56,7 +63,7 @@ pub async fn setup_with(adjust: impl FnOnce(&mut Config)) -> TestApp {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let mut config = base_config(dir.path());
     adjust(&mut config);
-    let pool = db::open(&config.database_path()).await.expect("ouverture de la base");
+    let pool = open_db(&config.database_path()).await;
     build(dir, config, pool).await
 }
 
@@ -70,29 +77,44 @@ pub fn base_config(dir: &std::path::Path) -> Config {
     config
 }
 
+/// Ouvre la base du test désignée par `path` : ce fichier SQLite, ou une base
+/// PostgreSQL propre au test avec `DUMBMONIT_TEST_DATABASE_URL` (voir
+/// [`database`]).
+pub async fn open_db(path: &std::path::Path) -> TestDb {
+    database::open(path).await
+}
+
 /// Code de première configuration des instances de test.
 pub const SETUP_CODE: &str = "TESTS-SETUP";
 
 /// Monte l'application sur une base déjà ouverte — utile pour préparer une
 /// instance « ancienne » avant que les migrations ne la fassent avancer.
-pub async fn build(dir: tempfile::TempDir, config: Config, pool: Db) -> TestApp {
+pub async fn build(dir: tempfile::TempDir, config: Config, pool: impl Into<TestDb>) -> TestApp {
+    let pool = pool.into();
     let mut registry = collectors::Registry::new();
     registry.register(Arc::new(collectors::DummyCollector));
     // Le type `http` sert aux tests du relais : une sonde vers un serveur local ;
     // le type `agent` y est le relais lui-même.
     registry.register(Arc::new(collectors::HttpCollector::new()));
-    registry.register(Arc::new(collectors::AgentCollector::new(pool.clone())));
-    registry.register(Arc::new(collectors::AgentServiceCollector::new(pool.clone())));
+    registry.register(Arc::new(collectors::AgentCollector::new(pool.db())));
+    registry.register(Arc::new(collectors::AgentServiceCollector::new(pool.db())));
     build_with_registry(dir, config, pool, registry).await
 }
 
 /// Le même montage, avec les collecteurs choisis par le test.
 pub async fn build_with_registry(
     dir: tempfile::TempDir,
-    config: Config,
-    pool: Db,
+    mut config: Config,
+    pool: impl Into<TestDb>,
     registry: collectors::Registry,
 ) -> TestApp {
+    let test_db = pool.into();
+    let pool = test_db.db();
+    // Sur PostgreSQL, la configuration le dit aussi : sauvegardes locales,
+    // taille de la base et réplique suivent le moteur.
+    if config.database_url.is_none() {
+        config.database_url = database::url_of(&pool);
+    }
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long")
         .await
         .expect("initialisation du chiffrement");
@@ -120,7 +142,7 @@ pub async fn build_with_registry(
 
     let state = AppState::new(Inner { config, pool, cipher, victoria, sink, collectors: registry });
 
-    TestApp { router: api::router(state), _dir: dir }
+    TestApp { router: api::router(state), db: test_db, _dir: dir }
 }
 
 /// Les tests des autres fonctions enrôlent leurs agents avec des jetons de

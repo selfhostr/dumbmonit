@@ -127,10 +127,12 @@ jobs:
       - if: env.RUN == 'true' && !(github.event_name == 'pull_request' && github.base_ref == 'dev')
         run: cargo test --all-features
 
-  # PostgreSQL backend (in progress, docs/development/postgresql-plan.md): for
-  # now the PostgreSQL schema is migrated and compared with the SQLite one, and
-  # a seeded SQLite database is copied into it (`dumbmonit db copy`).
-  # Later phases run the whole suite here.
+  # PostgreSQL backend (docs/install/postgresql.md): every integration test of
+  # the server runs against PostgreSQL, each test in its own database created
+  # from a migrated template (tests/it/common/database.rs). Tests of the SQLite
+  # migration history skip themselves. Like the SQLite job, a PR into dev only
+  # runs the schema comparison and the copy tool; the full suite gates the push
+  # to dev and the dev -> main PR.
   rust-postgres:
     name: Rust (PostgreSQL)
     needs: changes
@@ -182,8 +184,20 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.event_name == 'push' }}
-      - if: env.RUN == 'true'
+      - if: env.RUN == 'true' && github.event_name == 'pull_request' && github.base_ref == 'dev'
         run: cargo test -p dumbmonit-server --all-features --test it -- pg_schema pg_copy --nocapture
+      - if: env.RUN == 'true' && !(github.event_name == 'pull_request' && github.base_ref == 'dev')
+        run: cargo test -p dumbmonit-server --all-features --test '*'
+      # Oldest supported release (15, docs/install/postgresql.md): schema,
+      # start-up checks and copy tool, with the test binary already built.
+      - name: PostgreSQL 15
+        if: env.RUN == 'true'
+        env:
+          DUMBMONIT_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5433/postgres
+        run: |
+          docker run -d --name pg-oldest -e POSTGRES_PASSWORD=postgres -p 5433:5432 postgres:15-alpine
+          until docker exec pg-oldest pg_isready -U postgres -h 127.0.0.1; do sleep 1; done
+          cargo test -p dumbmonit-server --all-features --test it -- pg_
 
   # Test coverage of the Rust workspace, on pushes to dev only (main receives
   # the same code through a PR, and its cache stays for the release): the

@@ -5,21 +5,20 @@ use crate::common;
 
 use axum::http::StatusCode;
 use dumbmonit_server::db;
-use dumbmonit_server::db::Db;
 use serde_json::{Value, json};
 
 use common::TestApp;
 
 struct Lab {
     app: TestApp,
-    pool: Db,
+    pool: crate::common::TestDb,
     admin: String,
 }
 
 async fn lab() -> Lab {
     let dir = tempfile::tempdir().unwrap();
     let config = common::base_config(dir.path());
-    let pool = db::open(&config.database_path()).await.unwrap();
+    let pool = crate::common::open_db(&config.database_path()).await;
     let app = common::build(dir, config, pool.clone()).await;
     app.create_admin().await;
     let admin = app.admin_cookie().await;

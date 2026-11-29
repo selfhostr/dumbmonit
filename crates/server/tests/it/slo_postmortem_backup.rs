@@ -13,9 +13,10 @@ use dumbmonit_server::db::status_pages::{
 use dumbmonit_server::reports::layout::Scope;
 use dumbmonit_server::slo::{self, SloInput};
 
-async fn instance() -> (Db, dumbmonit_server::crypto::Cipher, tempfile::TempDir) {
+async fn instance() -> (crate::common::TestDb, dumbmonit_server::crypto::Cipher, tempfile::TempDir)
+{
     let dir = tempfile::tempdir().expect("répertoire temporaire");
-    let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
+    let pool = crate::common::open_db(&dir.path().join("dumbmonit.db")).await;
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("clé");
     (pool, cipher, dir)
 }

@@ -171,7 +171,7 @@ async fn instance_metrics(State(state): State<AppState>) -> Response {
             (AlertCounts::default(), (0, 0), Extra::empty(), false)
         }
     };
-    let database_bytes = crate::selfmon::database_bytes(&state.config.database_path()).await;
+    let database_bytes = crate::selfmon::database_bytes(&state).await;
     let victoria = state.victoria.health().await.is_ok();
 
     let body = render(
@@ -558,7 +558,11 @@ fn render(snapshot: &Snapshot, alerts: &AlertCounts, agents: (u64, u64), health:
     );
     out.value(f64::from(u8::from(health.database)));
 
-    out.metric("dumbmonit_database_bytes", "gauge", "Size of the SQLite database and its WAL.");
+    out.metric(
+        "dumbmonit_database_bytes",
+        "gauge",
+        "Size of the database (SQLite file and WAL, or PostgreSQL database).",
+    );
     out.value(health.database_bytes as f64);
 
     out.metric(

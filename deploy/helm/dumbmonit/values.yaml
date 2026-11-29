@@ -1,5 +1,6 @@
-# DumbMonit runs as ONE replica: SQLite has a single writer. Do not scale the
-# StatefulSet; resilience comes from the PVC and a fast restart.
+# DumbMonit runs as ONE replica: the scheduler and alerting live in the server's
+# memory (and SQLite has a single writer). Do not scale the StatefulSet;
+# resilience comes from the PVC and a fast restart.
 
 image:
   repository: ghcr.io/selfhostr/dumbmonit
@@ -20,6 +21,17 @@ secret:
   existingSecret: ""
   existingSecretKey: DUMBMONIT_SECRET
   value: ""
+
+# Optional PostgreSQL database (DUMBMONIT_DATABASE_URL, PostgreSQL 15 or later),
+# instead of SQLite on the volume. See docs/install/postgresql.md.
+#   url: postgres://USER[:PASSWORD]@HOST[:PORT]/DATABASE[?sslmode=...]
+#   existingSecret: name of a Secret whose key below holds that URL (preferred
+#     when the URL carries a password)
+# The volume is still needed (instance secret, logs, embedded VictoriaMetrics).
+database:
+  url: ""
+  existingSecret: ""
+  existingSecretKey: url
 
 # Public URL of the web interface (DUMBMONIT_PUBLIC_URL), e.g. https://monit.example.com
 publicUrl: ""

@@ -64,6 +64,16 @@ spec:
                   name: {{ include "dumbmonit.secretName" . }}
                   key: {{ .Values.secret.existingSecretKey }}
             {{- end }}
+            {{- if .Values.database.existingSecret }}
+            - name: DUMBMONIT_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.database.existingSecret }}
+                  key: {{ .Values.database.existingSecretKey }}
+            {{- else if .Values.database.url }}
+            - name: DUMBMONIT_DATABASE_URL
+              value: {{ .Values.database.url | quote }}
+            {{- end }}
             {{- with .Values.publicUrl }}
             - name: DUMBMONIT_PUBLIC_URL
               value: {{ . | quote }}
