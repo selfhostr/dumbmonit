@@ -32,7 +32,7 @@
 	<h3 class="m-0 text-sm font-semibold text-ink">
 		<button
 			type="button"
-			class="flex min-h-11 w-full items-center gap-2 rounded-[inherit] px-4 py-2.5 text-left transition-colors duration-150 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-signal"
+			class="flex min-h-11 w-full items-center gap-2 rounded-[inherit] px-4 py-2.5 text-start transition-colors duration-150 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-signal"
 			aria-expanded={open}
 			aria-controls={bodyId}
 			onclick={() => (open = !open)}

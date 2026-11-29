@@ -74,7 +74,7 @@
 						{formatAgo(failure.start)} · {formatDuration(failure.start, failure.end)}
 					</span>
 					{#if failure.user}<span class="tnum truncate text-[0.8125rem] text-ink-3">{failure.user}</span>{/if}
-					<span class="sm:ml-auto">
+					<span class="sm:ms-auto">
 						<Button variant="ghost" size="sm" class="max-sm:h-10" onclick={() => void toggle(failure)} aria-expanded={open[failure.upid] ?? false}>
 							{#if open[failure.upid]}
 								{m.devicesb_pbs_failures_hide_log()} <ChevronUp class="size-3.5" aria-hidden="true" />

@@ -474,20 +474,20 @@
 		min-height: 2.5rem;
 		padding: 0.25rem 0.5rem;
 		border-radius: 0.5rem;
-		text-align: left;
+		text-align: start;
 		font: inherit;
 		font-size: 0.8125rem;
 		color: var(--c-ink);
-		border-left: 3px solid var(--c-ink-3);
+		border-inline-start: 3px solid var(--c-ink-3);
 	}
 	.wm :global(.wm-group__item[data-verdict='down']) {
-		border-left-color: var(--c-warning);
+		border-inline-start-color: var(--c-warning);
 	}
 	.wm :global(.wm-group__item[data-verdict='warn']) {
-		border-left-color: var(--c-advisory);
+		border-inline-start-color: var(--c-advisory);
 	}
 	.wm :global(.wm-group__item[data-verdict='ok']) {
-		border-left-color: var(--c-signal);
+		border-inline-start-color: var(--c-signal);
 	}
 	.wm :global(.wm-group__item:hover),
 	.wm :global(.wm-group__item:focus-visible) {

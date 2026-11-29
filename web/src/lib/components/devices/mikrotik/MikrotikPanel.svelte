@@ -194,13 +194,13 @@
 				<div class="hidden overflow-x-auto sm:block">
 					<table class="w-full min-w-[36rem] text-sm">
 						<thead>
-							<tr class="border-b border-line text-left text-[0.75rem] text-ink-3">
+							<tr class="border-b border-line text-start text-[0.75rem] text-ink-3">
 								<th scope="col" class="px-5 py-2 font-medium">{m.devices_mikrotik_col_interface()}</th>
 								<th scope="col" class="px-3 py-2 font-medium">{m.devices_mikrotik_col_link()}</th>
-								<th scope="col" class="px-3 py-2 text-right font-medium">{m.devices_mikrotik_col_in()}</th>
-								<th scope="col" class="px-3 py-2 text-right font-medium">{m.devices_mikrotik_col_out()}</th>
-								<th scope="col" class="px-3 py-2 text-right font-medium">{m.devices_mikrotik_col_errors()}</th>
-								<th scope="col" class="px-5 py-2 text-right font-medium">{m.devices_mikrotik_col_linkloss()}</th>
+								<th scope="col" class="px-3 py-2 text-end font-medium">{m.devices_mikrotik_col_in()}</th>
+								<th scope="col" class="px-3 py-2 text-end font-medium">{m.devices_mikrotik_col_out()}</th>
+								<th scope="col" class="px-3 py-2 text-end font-medium">{m.devices_mikrotik_col_errors()}</th>
+								<th scope="col" class="px-5 py-2 text-end font-medium">{m.devices_mikrotik_col_linkloss()}</th>
 							</tr>
 						</thead>
 						<tbody class="divide-y divide-line">
@@ -208,7 +208,7 @@
 								<tr>
 									<td class="px-5 py-2.5">
 										<span class="font-medium break-all text-ink">{port.name}</span>
-										{#if port.type}<span class="ml-2 text-[0.75rem] text-ink-3">{port.type}</span>{/if}
+										{#if port.type}<span class="ms-2 text-[0.75rem] text-ink-3">{port.type}</span>{/if}
 									</td>
 									<td class="px-3 py-2.5">
 										{#if port.running === null}
@@ -217,10 +217,10 @@
 											<Plate tone={port.running ? 'signal' : 'ghost'} label={port.running ? m.devices_mikrotik_up() : m.devices_mikrotik_nolink()} />
 										{/if}
 									</td>
-									<td class="tnum px-3 py-2.5 text-right text-ink">{formatBits(port.rxRate)}</td>
-									<td class="tnum px-3 py-2.5 text-right text-ink">{formatBits(port.txRate)}</td>
-									<td class={`tnum px-3 py-2.5 text-right ${port.errors ? 'font-semibold text-advisory-ink' : 'text-ink-2'}`}>{port.errors ?? '—'}</td>
-									<td class={`tnum px-5 py-2.5 text-right ${port.linkDowns ? 'font-semibold text-advisory-ink' : 'text-ink-2'}`}>{port.linkDowns ?? '—'}</td>
+									<td class="tnum px-3 py-2.5 text-end text-ink">{formatBits(port.rxRate)}</td>
+									<td class="tnum px-3 py-2.5 text-end text-ink">{formatBits(port.txRate)}</td>
+									<td class={`tnum px-3 py-2.5 text-end ${port.errors ? 'font-semibold text-advisory-ink' : 'text-ink-2'}`}>{port.errors ?? '—'}</td>
+									<td class={`tnum px-5 py-2.5 text-end ${port.linkDowns ? 'font-semibold text-advisory-ink' : 'text-ink-2'}`}>{port.linkDowns ?? '—'}</td>
 								</tr>
 							{/each}
 						</tbody>

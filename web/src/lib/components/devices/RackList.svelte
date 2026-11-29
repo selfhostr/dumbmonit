@@ -231,7 +231,7 @@
 			{#if selection}
 				<label
 					class={layout === 'tiles'
-						? 'absolute -top-2 -left-2 z-10 flex size-10 cursor-pointer items-center justify-center'
+						? 'absolute -top-2 -inset-s-2 z-10 flex size-10 cursor-pointer items-center justify-center'
 						: 'flex w-9 shrink-0 cursor-pointer items-center justify-center'}
 				>
 					<input

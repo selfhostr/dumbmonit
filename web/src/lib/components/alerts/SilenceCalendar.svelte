@@ -177,7 +177,7 @@
 	{@const Icon = meta.icon}
 	<button
 		type="button"
-		class={`flex w-full min-w-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-left text-[0.75rem] leading-tight focus-visible:outline-2 focus-visible:outline-signal ${compact ? '' : 'max-sm:min-h-10'} ${meta.classes} ${selectedId === segment.occurrence.silence_id && selectedDay === segment.day ? 'ring-2 ring-signal' : ''} ${segment.occurrence.enabled ? '' : 'opacity-60'}`}
+		class={`flex w-full min-w-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-start text-[0.75rem] leading-tight focus-visible:outline-2 focus-visible:outline-signal ${compact ? '' : 'max-sm:min-h-10'} ${meta.classes} ${selectedId === segment.occurrence.silence_id && selectedDay === segment.day ? 'ring-2 ring-signal' : ''} ${segment.occurrence.enabled ? '' : 'opacity-60'}`}
 		onclick={() => pickOccurrence(segment)}
 	>
 		<Icon class="size-3 shrink-0" aria-hidden="true" />
@@ -234,7 +234,7 @@
 									tabindex={day === focused ? 0 : -1}
 									aria-label={dayLabel(day)}
 									aria-current={day === today ? 'date' : undefined}
-									class={`flex min-h-10 w-full items-center justify-between gap-1 px-1.5 text-left text-sm tnum hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-signal ${day === today ? 'font-bold text-ink underline decoration-2 underline-offset-4' : day.slice(0, 7) === monthKey ? 'text-ink' : 'text-ink-3'}`}
+									class={`flex min-h-10 w-full items-center justify-between gap-1 px-1.5 text-start text-sm tnum hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-signal ${day === today ? 'font-bold text-ink underline decoration-2 underline-offset-4' : day.slice(0, 7) === monthKey ? 'text-ink' : 'text-ink-3'}`}
 									onclick={() => pickDay(day)}
 									onfocus={() => (focused = day)}
 								>
@@ -248,7 +248,7 @@
 										{@render chip(segment, true)}
 									{/each}
 									{#if segments.length > 2}
-										<button type="button" class="px-1.5 text-left text-[0.75rem] font-medium text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-signal" onclick={() => pickDay(day)}>
+										<button type="button" class="px-1.5 text-start text-[0.75rem] font-medium text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-signal" onclick={() => pickDay(day)}>
 											{m.w5calendar_more({ count: segments.length - 2 })}
 										</button>
 									{/if}
@@ -272,7 +272,7 @@
 						tabindex={day === focused ? 0 : -1}
 						aria-label={dayLabel(day)}
 						aria-current={day === today ? 'date' : undefined}
-						class={`flex min-h-10 w-full items-center gap-2 rounded-md px-1.5 text-left text-sm hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-signal ${day === today ? 'font-bold text-ink underline decoration-2 underline-offset-4' : 'text-ink-2'}`}
+						class={`flex min-h-10 w-full items-center gap-2 rounded-md px-1.5 text-start text-sm hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-signal ${day === today ? 'font-bold text-ink underline decoration-2 underline-offset-4' : 'text-ink-2'}`}
 						onclick={() => pickDay(day)}
 						onfocus={() => (focused = day)}
 					>

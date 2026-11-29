@@ -27,7 +27,7 @@
 			<li class="py-2.5">
 				<button
 					type="button"
-					class="flex min-h-10 w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-md text-left focus-visible:outline-2 focus-visible:outline-signal"
+					class="flex min-h-10 w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-md text-start focus-visible:outline-2 focus-visible:outline-signal"
 					aria-expanded={open === run.id}
 					onclick={() => (open = open === run.id ? null : run.id)}
 				>

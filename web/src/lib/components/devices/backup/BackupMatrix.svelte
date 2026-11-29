@@ -151,7 +151,7 @@
 				? m.backup_matrix_summary_today_failing({ ok: okToday, total: jobs.length, failing: failingCount })
 				: m.backup_matrix_summary_today({ ok: okToday, total: jobs.length })}
 		</span>
-		<ul class="m-0 flex list-none flex-wrap items-center gap-x-3 gap-y-1 p-0 sm:ml-auto" aria-label={m.backup_matrix_legend()}>
+		<ul class="m-0 flex list-none flex-wrap items-center gap-x-3 gap-y-1 p-0 sm:ms-auto" aria-label={m.backup_matrix_legend()}>
 			{#each LEGEND as state (state)}
 				<li class="inline-flex items-center gap-1.5">
 					<span class={`inline-block h-3 w-3 ${CELL[state]}`} aria-hidden="true"></span>{stateWord(state)}

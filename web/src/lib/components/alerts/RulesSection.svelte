@@ -592,11 +592,11 @@
 	<div class="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
 		<label class="relative min-w-0 flex-1 lg:max-w-sm">
 			<span class="sr-only">{m.alerts_rules_search_label()}</span>
-			<Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
+			<Search class="pointer-events-none absolute top-1/2 inset-s-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
 			<input
 				type="search"
 				data-page-search
-				class="input !pl-9"
+				class="input !ps-9"
 				placeholder={m.alerts_rules_search_placeholder()}
 				bind:value={search}
 				autocomplete="off"

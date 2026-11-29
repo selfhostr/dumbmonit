@@ -491,7 +491,7 @@
 				onclick={() => focusCve(g.cve_id)}
 			>{g.cve_id}</button>
 			<a href={withBase(g.link)} target="_blank" rel="noopener" class="inline-flex size-8 items-center justify-center rounded text-ink-3 hover:text-ink" aria-label={m.security_view_external({ cve: g.cve_id })}><ExternalLink class="size-3.5" aria-hidden="true" /></a>
-			<span class="tnum ml-auto flex items-center gap-1.5 text-[0.75rem] text-ink-2">
+			<span class="tnum ms-auto flex items-center gap-1.5 text-[0.75rem] text-ink-2">
 				{#if g.cvss !== null}{g.cvss.toFixed(1)}{/if}
 				<Plate tone={severityTone(g.severity)} size="sm">{SEVERITY[g.severity]()}</Plate>
 			</span>
@@ -538,7 +538,7 @@
 				onclick={() => focusMachine(g.target_id)}
 			><Server class="size-3.5 shrink-0 text-ink-3" aria-hidden="true" /><span class="truncate">{g.target_name}</span></button>
 			<a href={withBase(`/targets/${g.target_id}`)} class="inline-flex size-8 items-center justify-center rounded text-ink-3 hover:text-ink" aria-label={m.security_cves_open_device({ name: g.target_name })}><ExternalLink class="size-3.5" aria-hidden="true" /></a>
-			<span class="ml-auto"><Plate tone={severityTone(g.worst)} size="sm">{SEVERITY[g.worst]()}</Plate></span>
+			<span class="ms-auto"><Plate tone={severityTone(g.worst)} size="sm">{SEVERITY[g.worst]()}</Plate></span>
 		</div>
 		<div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
 			{#if g.exploited > 0}<Plate tone="warning" title={m.security_cves_exploited_hint()}>{m.security_cves_exploited()}: {g.exploited}</Plate>{/if}
@@ -592,7 +592,7 @@
 				{@render countCell(m.security_cves_count_unknown(), counts.unknown, 'advisory')}
 				{@render countCell(m.security_cves_count_patched(), counts.patched, 'signal')}
 				{@render countCell(m.security_cves_count_ignored(), counts.ignored, 'muted')}
-				<div class="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1">
+				<div class="ms-auto flex flex-wrap items-center gap-x-3 gap-y-1">
 					<p class="m-0 text-[0.8125rem] text-ink-2" aria-live="polite">
 						{#if refreshing}{m.security_cves_refreshing()}{:else if summary?.last_refresh}{m.security_cves_last_refresh({ when: formatRelative(summary.last_refresh) })}{:else}{m.security_cves_never_refreshed()}{/if}
 					</p>
@@ -622,8 +622,8 @@
 					{/each}
 				</div>
 				<div class="relative min-w-48 flex-1">
-					<Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
-					<input type="search" class="input !pl-9" bind:value={view.q} placeholder={m.security_view_search_placeholder()} aria-label={m.security_view_search_label()} autocomplete="off" />
+					<Search class="pointer-events-none absolute top-1/2 inset-s-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
+					<input type="search" class="input !ps-9" bind:value={view.q} placeholder={m.security_view_search_placeholder()} aria-label={m.security_view_search_label()} autocomplete="off" />
 				</div>
 			</div>
 
@@ -671,13 +671,13 @@
 			{#if view.cve || view.machine !== null}
 				<div class="flex flex-wrap items-center gap-2" aria-label={m.security_view_focus_label()}>
 					{#if view.cve}
-						<span class="inline-flex min-h-10 items-center gap-1 rounded-full border border-ink bg-surface-2 pr-1 pl-3 text-sm text-ink">
+						<span class="inline-flex min-h-10 items-center gap-1 rounded-full border border-ink bg-surface-2 pe-1 ps-3 text-sm text-ink">
 							<span class="font-mono font-semibold">{view.cve}</span>
 							<button type="button" class="inline-flex size-8 items-center justify-center rounded-full hover:bg-surface focus-visible:outline-2 focus-visible:outline-signal" aria-label={m.security_view_focus_clear({ what: view.cve })} onclick={() => (view.cve = '')}><X class="size-4" aria-hidden="true" /></button>
 						</span>
 					{/if}
 					{#if view.machine !== null}
-						<span class="inline-flex min-h-10 items-center gap-1 rounded-full border border-ink bg-surface-2 pr-1 pl-3 text-sm text-ink">
+						<span class="inline-flex min-h-10 items-center gap-1 rounded-full border border-ink bg-surface-2 pe-1 ps-3 text-sm text-ink">
 							<Server class="size-3.5" aria-hidden="true" /><span class="font-semibold">{machineName(view.machine)}</span>
 							<button type="button" class="inline-flex size-8 items-center justify-center rounded-full hover:bg-surface focus-visible:outline-2 focus-visible:outline-signal" aria-label={m.security_view_focus_clear({ what: machineName(view.machine) })} onclick={() => (view.machine = null)}><X class="size-4" aria-hidden="true" /></button>
 						</span>
@@ -714,7 +714,7 @@
 							<h2 class="m-0 text-sm font-semibold text-ink">
 								<button
 									type="button"
-									class="flex min-h-10 w-full items-center gap-2 rounded-md border-b border-line px-1 text-left hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-signal"
+									class="flex min-h-10 w-full items-center gap-2 rounded-md border-b border-line px-1 text-start hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-signal"
 									aria-expanded={!folded[section.key]}
 									onclick={() => (folded[section.key] = !folded[section.key])}
 								>
@@ -770,7 +770,7 @@
 										<span class="min-w-0 font-semibold text-ink [overflow-wrap:anywhere]">{c.component}</span>
 										<span class="font-mono text-ink-2" title={m.security_cves_inventory_version()}>{c.version}</span>
 										<span class="text-ink-3" title={m.security_cves_inventory_origin()}>{c.origin}</span>
-										<span class="tnum ml-auto text-ink-2">{m.security_cves_inventory_findings({ count: c.findings })}</span>
+										<span class="tnum ms-auto text-ink-2">{m.security_cves_inventory_findings({ count: c.findings })}</span>
 									</li>
 								{/each}
 							</ul>

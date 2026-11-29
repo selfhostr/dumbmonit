@@ -194,7 +194,7 @@
 			<p class="text-sm text-ink-2">{m.website_seo_none()}</p>
 		{:else}
 			<div class="rounded-lg border border-line">
-				<table class="w-full table-fixed text-left text-[0.8125rem]">
+				<table class="w-full table-fixed text-start text-[0.8125rem]">
 					<tbody>
 						{#each overview.fields as f (f.field)}
 							<tr class="border-t border-line align-top first:border-t-0">
@@ -202,7 +202,7 @@
 								<td class="px-3 py-2 break-words">
 									{#if f.value}{f.value}{:else}<span class="text-ink-3">{m.website_value_empty()}</span>{/if}
 									{#if f.recently_changed}
-										<Plate tone="advisory" label={m.website_changed()} size="sm" class="ml-1" />
+										<Plate tone="advisory" label={m.website_changed()} size="sm" class="ms-1" />
 									{/if}
 									{#if f.pending !== null}
 										<p class="mt-1 text-ink-3">{m.website_pending({ value: f.pending || m.website_value_empty() })}</p>

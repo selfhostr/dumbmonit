@@ -179,7 +179,7 @@
 			</div>
 			<button
 				type="button"
-				class="-mt-1.5 -mr-2 inline-flex size-10 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-ink"
+				class="-mt-1.5 -me-2 inline-flex size-10 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-ink"
 				aria-label={m.devices_import_close()}
 				onclick={close}
 			>
@@ -220,7 +220,7 @@
 				{m.devices_kuma_credentials()}
 			</p>
 			<div class="mt-3 max-h-[46dvh] overflow-auto rounded-lg border border-line">
-				<table class="block w-full text-left text-[0.8125rem] sm:table sm:min-w-[40rem]">
+				<table class="block w-full text-start text-[0.8125rem] sm:table sm:min-w-[40rem]">
 					<thead class="bg-surface-2 text-ink-2 max-sm:sr-only sm:sticky sm:top-0">
 						<tr>
 							<th scope="col" class="w-10 px-3 py-2 font-medium max-sm:hidden">
@@ -267,7 +267,7 @@
 								<td class="px-3 py-2 break-words sm:max-w-[16rem] max-sm:block max-sm:px-0 max-sm:py-0.5">
 									{#if row.kind}
 										<span class="font-medium">{row.kind}</span>
-										<span class="block truncate text-ink-3" title={row.address}>{row.address}</span>
+										<span class="ltr block truncate text-ink-3" title={row.address}>{row.address}</span>
 										<span class="block text-ink-3">
 											{#if row.interval_secs}{m.devices_kuma_every({ seconds: row.interval_secs })}{/if}
 											{#if row.tags.length}· {row.tags.join(', ')}{/if}

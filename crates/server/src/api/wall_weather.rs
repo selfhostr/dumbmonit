@@ -126,6 +126,7 @@ mod tests {
         assert_eq!(language(Some("pt-BR")), "pt");
         assert_eq!(language(Some("zh-Hans")), "zh");
         assert_eq!(language(Some("zh-Hant")), "zh");
+        assert_eq!(language(Some("ar")), "ar");
         assert_eq!(language(Some("DE")), "de");
         assert_eq!(language(Some("x")), "en");
         assert_eq!(language(Some("fr;drop")), "en");

@@ -61,7 +61,7 @@
 			<p>
 				<strong class="text-ink">{m.status_domain_what_title()}</strong> {m.status_domain_what_body()}
 			</p>
-			<ol class="grid list-decimal gap-1 pl-5">
+			<ol class="grid list-decimal gap-1 ps-5">
 				<li>{m.status_domain_step_dns()}</li>
 				<li>
 					{m.status_domain_step_proxy({ url: 'https://dumbmonit:8080' })}

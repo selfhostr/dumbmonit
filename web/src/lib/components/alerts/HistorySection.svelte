@@ -335,10 +335,10 @@
 	<div id="history-top" class="mb-4 flex scroll-mt-20 flex-wrap items-center gap-x-4 gap-y-3">
 		<label class="relative w-full sm:w-56">
 			<span class="sr-only">{m.w1alerts_history_search_label()}</span>
-			<Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
+			<Search class="pointer-events-none absolute top-1/2 inset-s-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
 			<input
 				type="search"
-				class="input !min-h-10 !pl-9 py-0 text-[0.8125rem] sm:!min-h-8"
+				class="input !min-h-10 !ps-9 py-0 text-[0.8125rem] sm:!min-h-8"
 				placeholder={m.w1alerts_history_search_placeholder()}
 				bind:value={search}
 				autocomplete="off"
@@ -377,7 +377,7 @@
 			<Toggle id="history-cleared" checked={showCleared} onchange={toggleShowCleared} />
 			<label for="history-cleared" class="text-[0.8125rem] font-medium text-ink">{m.alerts_history_show_cleared()}</label>
 		</div>
-		<div class="flex flex-wrap items-center gap-3 sm:ml-auto">
+		<div class="flex flex-wrap items-center gap-3 sm:ms-auto">
 			<span class="tnum text-[0.8125rem] text-ink-2" aria-live="polite">
 				{m.alerts_history_count({ shown: filtered.length, total: all.length })}
 			</span>

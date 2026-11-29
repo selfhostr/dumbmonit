@@ -618,10 +618,13 @@ time,
 }
 select.input {
 	appearance: none;
-	padding-right: 2.25rem;
+	padding-inline-end: 2.25rem;
 	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%237c8aa5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 	background-repeat: no-repeat;
 	background-position: right 0.75rem center;
+}
+[dir='rtl'] select.input {
+	background-position: left 0.75rem center;
 }
 textarea.input {
 	min-height: 6rem;
@@ -742,9 +745,9 @@ textarea.input {
 .rail-tip {
 	position: absolute;
 	top: 50%;
-	left: 100%;
+	inset-inline-start: 100%;
 	z-index: 50;
-	margin-left: 0.625rem;
+	margin-inline-start: 0.625rem;
 	padding: 0.3125rem 0.5rem;
 	border: 1px solid var(--c-line-strong);
 	border-radius: 6px;
@@ -766,9 +769,12 @@ textarea.input {
 	content: '';
 	position: absolute;
 	top: 0;
-	right: 100%;
+	inset-inline-end: 100%;
 	bottom: 0;
 	width: 0.875rem;
+}
+[dir='rtl'] .rail-tip {
+	transform: translate(4px, -50%);
 }
 .rail-item:hover > .rail-tip,
 .rail-item:focus-visible > .rail-tip {
@@ -985,7 +991,7 @@ html[data-vt='tab']::view-transition-new(root) {
 		padding: 0.3125rem 0.625rem;
 	}
 	html.density-compact select.input {
-		padding-right: 2rem;
+		padding-inline-end: 2rem;
 	}
 	html.density-compact textarea.input {
 		min-height: 4.5rem;
@@ -1045,4 +1051,65 @@ html.reduce-motion *::after {
 	html[data-print-clean] a {
 		text-decoration: underline;
 	}
+}
+
+/* ---------------------------------------------------------------------------
+   Right-to-left. `dir` on <html> comes from src/lib/i18n/direction.ts (and the
+   inline script of app.html, before the first paint). Layout uses logical
+   properties (ms-, pe-, inset-s-, text-start...); what remains here is what
+   cannot be logical.
+   --------------------------------------------------------------------------- */
+
+/* Text that reads left to right in any language: addresses, hostnames, URLs,
+   codes, IDs, numbers with their unit. Isolated, so it neither reorders nor is
+   reordered by the sentence around it, and aligned like its parent. */
+@layer components {
+	.ltr {
+		direction: ltr;
+		unicode-bidi: isolate;
+		text-align: match-parent;
+	}
+}
+/* Monospace is what the console uses for exactly that kind of text, and
+   addresses go in url/email fields: each paragraph takes its direction from
+   its own content, isolated from the sentence around it, while the box (its
+   padding, its adornments) keeps the page's direction. Base layer: an explicit
+   text-start/end on the element still wins. */
+@layer base {
+	[dir='rtl'] :is(.font-mono, input[type='url'], input[type='email']) {
+		unicode-bidi: plaintext;
+		text-align: match-parent;
+	}
+}
+
+/* Arabic letters join: any letter spacing (tracking-*, uppercase labels, the
+   wall's tight figures) breaks the words apart. */
+:lang(ar),
+:lang(ar) * {
+	letter-spacing: 0 !important;
+}
+
+/* Icons that point along the reading direction (back, next, open, collapse)
+   mirror; a disclosure chevron turned down (rotate-90) still ends up down. */
+[dir='rtl']
+	:is(
+		.lucide-chevron-left,
+		.lucide-chevron-right,
+		.lucide-chevrons-left,
+		.lucide-chevrons-right,
+		.lucide-arrow-left,
+		.lucide-arrow-right,
+		.lucide-undo-2,
+		.lucide-redo-2,
+		.lucide-panel-left-open,
+		.lucide-panel-left-close,
+		.lucide-corner-down-right,
+		.lucide-log-out,
+		.lucide-send,
+		.rtl-mirror
+	) {
+	transform: scaleX(-1);
+}
+[dir='rtl'] :is(.lucide-chevron-right, .lucide-chevron-left).rotate-90 {
+	rotate: -90deg;
 }

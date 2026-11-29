@@ -147,7 +147,7 @@
 	const itemClass = (active: boolean) =>
 		`rail-item relative flex h-10 w-full min-w-0 items-center gap-3 rounded-[10px] px-2.5 text-sm font-medium transition-colors duration-150 ${active ? 'bg-surface-2 text-ink' : 'text-ink-2 hover:bg-surface-2 hover:text-ink'}`;
 	/** Unfolded, the name sits beside the icon; folded, it becomes the tooltip. */
-	const labelClass = $derived(expanded ? 'rail-label min-w-0 flex-1 truncate text-left' : 'rail-tip');
+	const labelClass = $derived(expanded ? 'rail-label min-w-0 flex-1 truncate text-start' : 'rail-tip');
 </script>
 
 {#snippet railLink(entry: NavEntry)}
@@ -159,7 +159,7 @@
 			<span
 				transition:scale={badgeOut()}
 				aria-hidden="true"
-				class={`flex h-4 min-w-4 items-center justify-center rounded-full bg-warning px-1 font-mono text-[0.625rem] font-semibold text-canvas ${expanded ? 'ml-auto' : 'absolute top-1 right-1'}`}
+				class={`flex h-4 min-w-4 items-center justify-center rounded-full bg-warning px-1 font-mono text-[0.625rem] font-semibold text-canvas ${expanded ? 'ms-auto' : 'absolute top-1 inset-e-1'}`}
 				>{badge}</span
 			>
 			<span class="sr-only">{m.misc_nav_alerts_badge({ count: badge })}</span>
@@ -170,7 +170,7 @@
 <a
 	href="#main"
 	onclick={skipToContent}
-	class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:flex focus:h-10 focus:items-center focus:rounded-lg focus:bg-primary focus:px-4 focus:text-sm focus:font-semibold focus:text-on-primary"
+	class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:inset-s-2 focus:z-[100] focus:flex focus:h-10 focus:items-center focus:rounded-lg focus:bg-primary focus:px-4 focus:text-sm focus:font-semibold focus:text-on-primary"
 	>{m.shell_skip()}</a
 >
 
@@ -182,7 +182,7 @@
 		id="main-rail"
 		bind:this={railEl}
 		aria-label={m.misc_nav_main()}
-		class={`rail vt-nav-side sticky top-0 z-40 hidden h-dvh shrink-0 flex-col self-start border-r border-line bg-canvas px-2 py-3 transition-[width] duration-200 ease-standard sm:flex ${expanded ? 'w-[13.5rem]' : 'w-14'} ${tipsOff ? 'rail-tips-off' : ''}`}
+		class={`rail vt-nav-side sticky top-0 z-40 hidden h-dvh shrink-0 flex-col self-start border-e border-line bg-canvas px-2 py-3 transition-[width] duration-200 ease-standard sm:flex ${expanded ? 'w-[13.5rem]' : 'w-14'} ${tipsOff ? 'rail-tips-off' : ''}`}
 		onkeydown={(event) => {
 			if (event.key === 'Escape') tipsOff = true;
 		}}
@@ -202,7 +202,7 @@
 			<button
 				bind:this={closeButton}
 				type="button"
-				class="rail-item brand-close absolute top-3 right-2 flex size-10 items-center justify-center rounded-[10px] text-ink-2 transition-colors duration-150 hover:bg-surface-2 hover:text-ink"
+				class="rail-item brand-close absolute top-3 inset-e-2 flex size-10 items-center justify-center rounded-[10px] text-ink-2 transition-colors duration-150 hover:bg-surface-2 hover:text-ink"
 				aria-expanded="true"
 				aria-controls="main-rail"
 				aria-label={m.shell_nav_collapse()}
@@ -210,7 +210,7 @@
 				onclick={() => void toggleRail(true)}
 			>
 				<PanelLeftClose class="size-5" strokeWidth={1.75} aria-hidden="true" />
-				<span class="rail-tip" aria-hidden="true">{m.shell_nav_collapse()}<kbd class="ml-2 rounded border border-line-strong px-1 font-mono text-[0.6875rem] text-ink-2">{toggleHint}</kbd></span>
+				<span class="rail-tip" aria-hidden="true">{m.shell_nav_collapse()}<kbd class="ms-2 rounded border border-line-strong px-1 font-mono text-[0.6875rem] text-ink-2">{toggleHint}</kbd></span>
 			</button>
 		{:else}
 			<!-- Folded: the logo is the switch; under the pointer or the focus it turns into the "open" icon. -->
@@ -226,7 +226,7 @@
 			>
 				<span class="brand-logo"><Logo class="size-8" /></span>
 				<span class="brand-glyph text-ink"><PanelLeftOpen class="size-5" strokeWidth={1.75} aria-hidden="true" /></span>
-				<span class="rail-tip" aria-hidden="true">{m.shell_nav_expand()}<kbd class="ml-2 rounded border border-line-strong px-1 font-mono text-[0.6875rem] text-ink-2">{toggleHint}</kbd></span>
+				<span class="rail-tip" aria-hidden="true">{m.shell_nav_expand()}<kbd class="ms-2 rounded border border-line-strong px-1 font-mono text-[0.6875rem] text-ink-2">{toggleHint}</kbd></span>
 			</button>
 		{/if}
 		<!-- On a very short window only this list scrolls (the foot below stays in reach). -->
@@ -299,7 +299,7 @@
 				<p role="status" class="rise-in m-0 min-w-0 truncate font-mono text-xs text-signal-ink max-lg:hidden">{m.console_egg({ count: beats })}</p>
 			{/if}
 
-			<div class="ml-auto flex min-w-0 items-center gap-2">
+			<div class="ms-auto flex min-w-0 items-center gap-2">
 				<!-- MSP mode: which client every page shows (hidden when there is nothing to pick). -->
 				<div class="empty:hidden max-sm:hidden"><ClientSwitcher id="client-switcher-console" /></div>
 				{#if onOverview}
@@ -322,7 +322,7 @@
 					aria-keyshortcuts="Control+K Meta+K"
 				>
 					<Search class="size-4 shrink-0" aria-hidden="true" />
-					<span class="flex-1 truncate text-left text-sm max-lg:hidden">{m.console_search_placeholder()}</span>
+					<span class="flex-1 truncate text-start text-sm max-lg:hidden">{m.console_search_placeholder()}</span>
 					<kbd class="rounded border border-line-strong px-1.5 py-px font-mono text-[0.6875rem] text-ink-2 max-lg:hidden">{palette.shortcutLabel}</kbd>
 				</button>
 				<div class="sm:hidden"><UserMenu /></div>
@@ -339,7 +339,7 @@
 </div>
 
 <!-- Phones: the same five destinations as tabs. -->
-<nav aria-label={m.misc_nav_main()} class="vt-nav-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas pr-[var(--safe-right)] pb-[var(--safe-bottom)] pl-[var(--safe-left)] sm:hidden">
+<nav aria-label={m.misc_nav_main()} class="vt-nav-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas pe-[var(--safe-right)] pb-[var(--safe-bottom)] ps-[var(--safe-left)] sm:hidden">
 	<ul class="m-0 grid list-none p-0" style:grid-template-columns={`repeat(${entries.length}, minmax(0, 1fr))`}>
 		{#each entries as entry (entry.href)}
 			{@const active = isActive(entry, path)}
@@ -354,7 +354,7 @@
 					<entry.icon class="size-5" strokeWidth={1.75} aria-hidden="true" />
 					<span class="max-w-full truncate px-0.5">{entry.label()}</span>
 					{#if entry.badge && badge > 0}
-						<span aria-hidden="true" class="absolute top-1.5 right-[calc(50%-1.4rem)] flex h-4 min-w-4 items-center justify-center rounded-full bg-warning px-1 font-mono text-[0.625rem] font-semibold text-canvas">{badge}</span>
+						<span aria-hidden="true" class="absolute top-1.5 inset-e-[calc(50%-1.4rem)] flex h-4 min-w-4 items-center justify-center rounded-full bg-warning px-1 font-mono text-[0.625rem] font-semibold text-canvas">{badge}</span>
 						<span class="sr-only">{m.misc_nav_alerts_badge({ count: badge })}</span>
 					{/if}
 				</a>

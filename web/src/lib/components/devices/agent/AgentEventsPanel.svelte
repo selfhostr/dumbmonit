@@ -379,7 +379,7 @@
 								<span class="tnum text-sm font-semibold text-ink">{m.agent_events_recent_event({ id: event.event_id })}</span>
 								<span class="min-w-0 truncate text-[0.8125rem] text-ink-2">{event.provider || event.channel}</span>
 								{#if event.occurred_at}
-									<time class="tnum ml-auto text-[0.8125rem] text-ink-2" datetime={`${event.occurred_at}Z`} title={formatDateTime(event.occurred_at)}>
+									<time class="tnum ms-auto text-[0.8125rem] text-ink-2" datetime={`${event.occurred_at}Z`} title={formatDateTime(event.occurred_at)}>
 										{formatRelative(event.occurred_at)}
 									</time>
 								{/if}

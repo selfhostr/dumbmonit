@@ -162,8 +162,8 @@
 				{#snippet aside()}
 					<label class="relative block w-full sm:w-56">
 						<span class="sr-only">{m.devices_target_search_families()}</span>
-						<Search class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
-						<input class="input h-10 w-full text-sm" style="padding-left: 2rem" type="search" placeholder={m.devices_target_filter_families()} bind:value={otherQuery} />
+						<Search class="pointer-events-none absolute top-1/2 inset-s-2.5 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
+						<input class="input h-10 w-full text-sm" style="padding-inline-start: 2rem" type="search" placeholder={m.devices_target_filter_families()} bind:value={otherQuery} />
 					</label>
 				{/snippet}
 				{#if otherShown.length === 0}
@@ -186,7 +186,7 @@
 						<div class={otherMoving.length > 0 ? 'border-t border-line' : ''}>
 							<button
 								type="button"
-								class="flex min-h-10 w-full items-center gap-2 px-4 py-2 text-left text-sm font-medium text-ink-2 hover:text-ink sm:px-5"
+								class="flex min-h-10 w-full items-center gap-2 px-4 py-2 text-start text-sm font-medium text-ink-2 hover:text-ink sm:px-5"
 								aria-expanded={showSteady || otherQuery.trim() !== ''}
 								aria-controls="steady-families"
 								onclick={() => (showSteady = !showSteady)}

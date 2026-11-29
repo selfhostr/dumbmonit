@@ -228,7 +228,7 @@
 				<Button variant="ghost" onclick={() => (editing = false)}>{m.remediation_cancel()}</Button>
 				{#if draft.id !== null}
 					{@const id = draft.id}
-					<Confirm confirmLabel={m.remediation_delete_confirm()} onconfirm={() => remove(id)} class="ml-auto">
+					<Confirm confirmLabel={m.remediation_delete_confirm()} onconfirm={() => remove(id)} class="ms-auto">
 						{m.remediation_delete()}
 					</Confirm>
 				{/if}

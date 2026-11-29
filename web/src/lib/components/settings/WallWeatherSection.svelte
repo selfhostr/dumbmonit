@@ -184,7 +184,7 @@
 									<li>
 										<button
 											type="button"
-											class="flex min-h-10 w-full items-center gap-2.5 rounded-[var(--radius-plate)] border border-line px-3 py-1.5 text-left text-sm text-ink hover:bg-surface-2 disabled:opacity-60"
+											class="flex min-h-10 w-full items-center gap-2.5 rounded-[var(--radius-plate)] border border-line px-3 py-1.5 text-start text-sm text-ink hover:bg-surface-2 disabled:opacity-60"
 											disabled={saving}
 											aria-busy={busy}
 											onclick={() => void pick(place, i)}

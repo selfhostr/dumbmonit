@@ -26,7 +26,7 @@
 </script>
 
 {#if version}
-	<div class={inline ? 'inline-flex items-center gap-1' : 'mr-4 mb-3 hidden items-center gap-1 self-end sm:mr-6 sm:flex'}>
+	<div class={inline ? 'inline-flex items-center gap-1' : 'me-4 mb-3 hidden items-center gap-1 self-end sm:me-6 sm:flex'}>
 		<a
 			href={withBase('/settings/system#about')}
 			class={`tnum rounded-md px-1.5 py-0.5 text-[0.6875rem] font-medium transition-opacity hover:text-ink-2 hover:opacity-100 ${inline ? 'text-ink-3' : 'text-ink-3/70 opacity-70'}`}

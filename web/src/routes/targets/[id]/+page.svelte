@@ -743,7 +743,7 @@
 				{service ? m.devices_target_availability() : m.devices_target_metrics()}
 				<!-- A service's figures each name their own window (24 h, last hour, the range):
 				     the heading does not claim one for all of them. -->
-				{#if !service}<span class="ml-1 font-normal text-ink-2">{m.devices_target_last_range({ range: rangeLabel })}</span>{/if}
+				{#if !service}<span class="ms-1 font-normal text-ink-2">{m.devices_target_last_range({ range: rangeLabel })}</span>{/if}
 			</h2>
 			<Segmented options={rangeOptions} value={range} onchange={setRange} label={m.devices_target_time_range()} size="sm" />
 		</div>

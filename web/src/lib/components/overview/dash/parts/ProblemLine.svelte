@@ -80,7 +80,7 @@
 		<span class={`block truncate ${TEXT_BODY}`} title={what}>{what}</span>
 		{#if detail}<span class={meta} title={detail}>{detail}</span>{/if}
 	</div>
-	<div class="order-2 min-w-0 text-right @3xl:order-none @3xl:text-left">
+	<div class="order-2 min-w-0 text-end @3xl:order-none @3xl:text-start">
 		{#if since}
 			<span class="block text-sm font-medium whitespace-nowrap text-ink tabular-nums">{age}</span>
 			<span class={meta}>{m.w9dash_problems_since({ time: clockText(since) })}</span>

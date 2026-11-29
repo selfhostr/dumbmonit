@@ -305,7 +305,7 @@
 				<ul class="mt-3 grid gap-1 text-sm text-ink-2 sm:grid-cols-2">
 					{#each status.contents as section (section.section)}
 						<li class="flex items-baseline gap-2">
-							<span class="tnum w-8 shrink-0 text-right font-semibold text-ink">{section.count}</span>
+							<span class="tnum w-8 shrink-0 text-end font-semibold text-ink">{section.count}</span>
 							<span>{sectionText(section.section, section.description)}</span>
 						</li>
 					{/each}
@@ -436,20 +436,20 @@
 						<div class="mt-3 overflow-x-auto">
 							<table class="table-stack w-full text-sm [--stack-inset:0] sm:min-w-[26rem]">
 								<thead>
-									<tr class="text-left text-ink-3">
+									<tr class="text-start text-ink-3">
 										<th class="py-1 font-medium">{m.settings_backup_col_section()}</th>
-										<th class="py-1 text-right font-medium">{m.settings_backup_col_created()}</th>
-										<th class="py-1 text-right font-medium">{m.settings_backup_col_updated()}</th>
-										<th class="py-1 text-right font-medium">{m.settings_backup_col_unchanged()}</th>
+										<th class="py-1 text-end font-medium">{m.settings_backup_col_created()}</th>
+										<th class="py-1 text-end font-medium">{m.settings_backup_col_updated()}</th>
+										<th class="py-1 text-end font-medium">{m.settings_backup_col_unchanged()}</th>
 									</tr>
 								</thead>
 								<tbody>
 									{#each report.sections.filter((s) => s.created + s.updated + s.skipped > 0) as section (section.section)}
 										<tr class="border-t border-line">
 											<td class="py-1 text-ink">{section.section.replace(/_/g, ' ')}</td>
-											<td class="tnum py-1 text-right text-ink-2" data-label={m.settings_backup_col_created()}>{section.created}</td>
-											<td class="tnum py-1 text-right text-ink-2" data-label={m.settings_backup_col_updated()}>{section.updated}</td>
-											<td class="tnum py-1 text-right text-ink-3" data-label={m.settings_backup_col_unchanged()}>{section.skipped}</td>
+											<td class="tnum py-1 text-end text-ink-2" data-label={m.settings_backup_col_created()}>{section.created}</td>
+											<td class="tnum py-1 text-end text-ink-2" data-label={m.settings_backup_col_updated()}>{section.updated}</td>
+											<td class="tnum py-1 text-end text-ink-3" data-label={m.settings_backup_col_unchanged()}>{section.skipped}</td>
 										</tr>
 									{/each}
 								</tbody>
@@ -583,7 +583,7 @@
 								{#if !file.with_secret && status.schedule.includes_secret_key}
 									<Plate tone="warning" label={m.settings_backup_without_key()} />
 								{/if}
-								<Button class="ml-auto" variant="ghost" size="sm" href={localBackupUrl(file.name)} download aria-label={m.w2ops_backup_download_label({ name: file.name })}>
+								<Button class="ms-auto" variant="ghost" size="sm" href={localBackupUrl(file.name)} download aria-label={m.w2ops_backup_download_label({ name: file.name })}>
 									<Download class="size-4" aria-hidden="true" />
 									{m.w2ops_backup_download()}
 								</Button>

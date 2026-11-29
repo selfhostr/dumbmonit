@@ -173,7 +173,7 @@
 	const end = $derived(muted ? muteEnd(muted) : null);
 
 	const item =
-		'flex min-h-10 w-full items-center rounded-lg px-2.5 text-left text-sm font-medium text-ink transition-colors hover:bg-surface focus-visible:bg-surface disabled:opacity-50';
+		'flex min-h-10 w-full items-center rounded-lg px-2.5 text-start text-sm font-medium text-ink transition-colors hover:bg-surface focus-visible:bg-surface disabled:opacity-50';
 </script>
 
 {#if muted}
@@ -234,7 +234,7 @@
 					<p class="m-0 px-2.5 pt-1 pb-1.5 text-xs text-ink-3">{m.overview_mute_hint()}</p>
 					<div class="mt-1 border-t border-line pt-1">
 						<button type="button" role="menuitem" class={item} disabled={busy} onclick={() => void acknowledge()}>
-							<Check class="mr-2 size-4 shrink-0" aria-hidden="true" />{m.overview_ack_item()}
+							<Check class="me-2 size-4 shrink-0" aria-hidden="true" />{m.overview_ack_item()}
 						</button>
 						<p class="m-0 px-2.5 pt-0.5 pb-1.5 text-xs text-ink-3">{m.overview_ack_hint()}</p>
 					</div>
