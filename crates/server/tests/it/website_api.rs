@@ -13,6 +13,7 @@ use axum::extract::{Request, State};
 use axum::http::{HeaderName, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use dumbmonit_proto::{Collector, ProbeError, Sample, Target};
+use dumbmonit_server::db::Db;
 use dumbmonit_server::website::{self, WebsiteCollector};
 use dumbmonit_server::{collectors, db};
 use serde_json::{Value, json};
@@ -86,7 +87,7 @@ struct Setup {
     app: TestApp,
     cookie: String,
     collector: WebsiteCollector,
-    pool: sqlx::SqlitePool,
+    pool: Db,
 }
 
 async fn setup() -> Setup {
@@ -141,7 +142,7 @@ impl Setup {
 
     /// Recule la dernière comparaison des métadonnées de `minutes`.
     async fn age_check(&self, target: &Target, minutes: i64) {
-        sqlx::query(
+        db::query(
             "UPDATE website_state SET changes_checked_at = datetime('now', ?) WHERE target_id = ?",
         )
         .bind(format!("-{minutes} minutes"))

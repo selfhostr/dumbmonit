@@ -19,11 +19,11 @@ use dumbmonit_server::alerting::group::AlertOutcome;
 use dumbmonit_server::alerting::machine::{AlertState, Phase, Transition};
 use dumbmonit_server::alerting::model::Severity;
 use dumbmonit_server::config::Config;
+use dumbmonit_server::db::Db;
 use dumbmonit_server::state::{AppState, Inner};
 use dumbmonit_server::{api, collectors, db, tsdb};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
-use sqlx::SqlitePool;
 use tower::ServiceExt;
 
 /// Adresse volontairement inexploitable : toute tentative d'écriture échoue vite.
@@ -41,7 +41,7 @@ const PASSWORD: &str = "mot-de-passe-du-homelab";
 
 struct TestApp {
     router: Router,
-    pool: SqlitePool,
+    pool: Db,
     /// Session d'administrateur : sans elle, l'API ne répond que 401.
     cookie: String,
     _dir: tempfile::TempDir,
@@ -381,13 +381,13 @@ async fn disabling_a_rule_through_an_update_clears_its_alerts_with_a_trace() {
     assert_eq!(status, StatusCode::OK, "update refused: {body}");
     assert_eq!(body["enabled"], json!(false));
 
-    let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM alert_state WHERE rule_uid = ?")
+    let left: i64 = db::query_scalar("SELECT COUNT(*) FROM alert_state WHERE rule_uid = ?")
         .bind("cpu_high")
         .fetch_one(&app.pool)
         .await
         .unwrap();
     assert_eq!(left, 0, "a rule disabled by an update must not leave alerts behind");
-    let reason: String = sqlx::query_scalar(
+    let reason: String = db::query_scalar(
         "SELECT reason FROM alert_history WHERE fingerprint = ? ORDER BY id DESC LIMIT 1",
     )
     .bind("cpu_high@0000000000000001")
@@ -562,7 +562,7 @@ async fn alerts_of_missing_or_paused_devices_are_never_listed() {
     .await
     .expect("states saved");
     // La quatrième porte un `target` non résolu, comme le moteur l'écrivait avant.
-    sqlx::query("UPDATE alert_state SET labels = ? WHERE fingerprint = ?")
+    db::query("UPDATE alert_state SET labels = ? WHERE fingerprint = ?")
         .bind(json!({"host": "orphan", "target": "998"}).to_string())
         .bind("cpu_high@0000000000000004")
         .execute(&app.pool)
@@ -626,7 +626,7 @@ async fn deleting_a_device_clears_its_alerts_without_notifying() {
     .expect("states saved");
     // Une ligne retenue dans la file de regroupement pour l'équipement supprimé :
     // elle ne doit jamais partir.
-    sqlx::query(
+    db::query(
         "INSERT INTO notify_queue (channel_id, fingerprint, target_id, target_name, hold, item, queued_at)
          VALUES (1, 'cpu_high@0000000000000001', ?, 'nas', 'batch', '{}', ?)",
     )
@@ -647,7 +647,7 @@ async fn deleting_a_device_clears_its_alerts_without_notifying() {
     // L'état a bien disparu de la base, pas seulement de la liste.
     let states = db::alerts::load_states(&app.pool).await.expect("states");
     assert!(states.iter().all(|alert| alert.target_id != Some(nas)));
-    let queued: i64 = sqlx::query_scalar("SELECT count(*) FROM notify_queue WHERE target_id = ?")
+    let queued: i64 = db::query_scalar("SELECT count(*) FROM notify_queue WHERE target_id = ?")
         .bind(nas)
         .fetch_one(&app.pool)
         .await
@@ -1332,7 +1332,7 @@ async fn a_rule_accepts_a_clear_threshold_on_the_right_side_only() {
 #[tokio::test]
 async fn a_rule_can_be_overridden_per_device() {
     let app = setup().await;
-    sqlx::query(
+    db::query(
         "INSERT INTO targets (id, name, address, kind, parent_id, tags)
          VALUES (7, 'backup-nas', '10.0.0.7', 'dummy', NULL, '{}')",
     )

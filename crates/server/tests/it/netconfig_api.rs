@@ -8,10 +8,10 @@ use crate::common;
 use std::sync::Arc;
 
 use axum::http::StatusCode;
+use dumbmonit_server::db::Db;
 use dumbmonit_server::netconfig::{self, store};
 use dumbmonit_server::{collectors, db};
 use serde_json::{Value, json};
-use sqlx::SqlitePool;
 
 use common::TestApp;
 
@@ -27,7 +27,7 @@ const ENABLE_SECRET: &str = "en4ble-s3cret";
 
 struct Lab {
     app: TestApp,
-    pool: SqlitePool,
+    pool: Db,
     admin: String,
     operator: String,
     viewer: String,
@@ -125,14 +125,14 @@ fn text_of(body: &Value) -> String {
 async fn versions_are_stored_encrypted() {
     let lab = lab().await;
     let stored: Vec<u8> =
-        sqlx::query_scalar("SELECT content_enc FROM netconfig_versions WHERE id = ?")
+        db::query_scalar("SELECT content_enc FROM netconfig_versions WHERE id = ?")
             .bind(lab.second)
             .fetch_one(&lab.pool)
             .await
             .expect("contenu");
     let needle = COMMUNITY.as_bytes();
     assert!(!stored.windows(needle.len()).any(|w| w == needle), "stored in clear");
-    let digest: String = sqlx::query_scalar("SELECT digest FROM netconfig_versions WHERE id = ?")
+    let digest: String = db::query_scalar("SELECT digest FROM netconfig_versions WHERE id = ?")
         .bind(lab.second)
         .fetch_one(&lab.pool)
         .await
@@ -187,7 +187,7 @@ async fn each_role_sees_what_it_may() {
     let reply = app.get(&format!("{version}?unmasked=true"), Some(&lab.admin)).await;
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
     assert!(reply.body["content"].as_str().unwrap_or("").contains(COMMUNITY));
-    let audited: i64 = sqlx::query_scalar(
+    let audited: i64 = db::query_scalar(
         "SELECT COUNT(*) FROM audit_log
          WHERE action IN ('netconfig.revealed', 'netconfig.downloaded')",
     )
@@ -198,7 +198,7 @@ async fn each_role_sees_what_it_may() {
     let reply = app.request("GET", &download, None, Some(&lab.admin)).await;
     assert_eq!(reply.status, StatusCode::OK);
     let audited: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM audit_log WHERE action = 'netconfig.downloaded'")
+        db::query_scalar("SELECT COUNT(*) FROM audit_log WHERE action = 'netconfig.downloaded'")
             .fetch_one(&lab.pool)
             .await
             .expect("journal");
@@ -262,7 +262,7 @@ async fn a_changed_host_key_waits_for_an_administrator() {
     let state = store::state(&lab.pool, id).await.expect("état").expect("ligne");
     assert_eq!(state.host_key.as_deref(), Some(new));
     assert_eq!(state.host_key_seen, None);
-    let audited: i64 = sqlx::query_scalar(
+    let audited: i64 = db::query_scalar(
         "SELECT COUNT(*) FROM audit_log WHERE action = 'netconfig.host_key_accepted'",
     )
     .fetch_one(&lab.pool)

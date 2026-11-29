@@ -13,6 +13,8 @@ use tower::ServiceExt;
 
 use common::TestApp;
 
+use dumbmonit_server::db;
+
 /// Ce que le propriétaire n'a pas choisi de publier.
 const SECRET_NAME: &str = "zz-internal-hostname";
 const SECRET_ADDRESS: &str = "10.66.77.88";
@@ -602,7 +604,7 @@ async fn stored_matterhorn_scenes_become_dubai_after_migration() {
         ("other", "newyork"),
         ("none", ""),
     ] {
-        sqlx::query("INSERT INTO status_pages (slug, title, scenes) VALUES (?, ?, ?)")
+        db::query("INSERT INTO status_pages (slug, title, scenes) VALUES (?, ?, ?)")
             .bind(slug)
             .bind(slug)
             .bind(scenes)
@@ -614,7 +616,7 @@ async fn stored_matterhorn_scenes_become_dubai_after_migration() {
 
     let pool = dumbmonit_server::db::open(&path).await.expect("migrations appliquées");
     let rows: Vec<(String, String)> =
-        sqlx::query_as("SELECT slug, scenes FROM status_pages ORDER BY slug")
+        db::query_as("SELECT slug, scenes FROM status_pages ORDER BY slug")
             .fetch_all(&pool)
             .await
             .expect("pages relues");

@@ -12,10 +12,10 @@ use axum::Router;
 use axum::extract::{Request, State};
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use dumbmonit_server::db::Db;
 use dumbmonit_server::webchange::{self, WebchangeCollector};
 use dumbmonit_server::{collectors, db};
 use serde_json::{Value, json};
-use sqlx::SqlitePool;
 
 use common::TestApp;
 
@@ -90,7 +90,7 @@ fn page_a(middle: &str, stamp: u32) -> String {
 
 struct Setup {
     app: TestApp,
-    pool: SqlitePool,
+    pool: Db,
     cookie: String,
 }
 
@@ -131,7 +131,7 @@ impl Setup {
         assert_eq!(reply.body["started"], true);
         for _ in 0..300 {
             let running: Option<String> =
-                sqlx::query_scalar("SELECT running_since FROM webchange_state WHERE target_id = ?")
+                db::query_scalar("SELECT running_since FROM webchange_state WHERE target_id = ?")
                     .bind(id)
                     .fetch_one(&self.pool)
                     .await
@@ -391,7 +391,7 @@ async fn reference_puis_changements_pages_nouvelles_et_disparues() {
     let reply = s.app.delete(&format!("/api/targets/{id}"), Some(&s.cookie)).await;
     assert_eq!(reply.status, StatusCode::NO_CONTENT);
     let left: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM webchange_snapshots WHERE target_id = ?")
+        db::query_scalar("SELECT COUNT(*) FROM webchange_snapshots WHERE target_id = ?")
             .bind(id)
             .fetch_one(&s.pool)
             .await

@@ -4,9 +4,9 @@
 
 use dumbmonit_server::backup::{ExportOptions, RestoreReport, collect, restore};
 use dumbmonit_server::db;
-use sqlx::SqlitePool;
+use dumbmonit_server::db::Db;
 
-async fn instance(dir: &tempfile::TempDir) -> (SqlitePool, dumbmonit_server::crypto::Cipher) {
+async fn instance(dir: &tempfile::TempDir) -> (Db, dumbmonit_server::crypto::Cipher) {
     let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("clé");
     (pool, cipher)
@@ -21,7 +21,7 @@ fn counts(report: &RestoreReport, name: &str) -> (usize, usize, usize) {
 async fn le_reglage_multi_emplacements_est_restaure() {
     let source_dir = tempfile::tempdir().unwrap();
     let (source, cipher) = instance(&source_dir).await;
-    sqlx::query(
+    db::query(
         "INSERT INTO targets (id, name, address, kind, interval_secs, enabled, tags) VALUES
          (1, 'site', 'https://example.org', 'http', 60, 1, '{}'),
          (2, 'relais-a', 'relais-a', 'agent', 60, 1, '{}'),
@@ -30,13 +30,11 @@ async fn le_reglage_multi_emplacements_est_restaure() {
     .execute(&source)
     .await
     .unwrap();
-    sqlx::query(
-        "INSERT INTO target_multisite (target_id, include_server, quorum) VALUES (1, 0, 2)",
-    )
-    .execute(&source)
-    .await
-    .unwrap();
-    sqlx::query("INSERT INTO target_multisite_agents (target_id, agent_id) VALUES (1, 2), (1, 3)")
+    db::query("INSERT INTO target_multisite (target_id, include_server, quorum) VALUES (1, 0, 2)")
+        .execute(&source)
+        .await
+        .unwrap();
+    db::query("INSERT INTO target_multisite_agents (target_id, agent_id) VALUES (1, 2), (1, 3)")
         .execute(&source)
         .await
         .unwrap();
@@ -52,14 +50,14 @@ async fn le_reglage_multi_emplacements_est_restaure() {
     let target_dir = tempfile::tempdir().unwrap();
     let (pool, cipher) = instance(&target_dir).await;
     let report = restore(&pool, &cipher, &lot, true).await.expect("restauration");
-    let id: i64 = sqlx::query_scalar("SELECT id FROM targets WHERE name = 'site'")
+    let id: i64 = db::query_scalar("SELECT id FROM targets WHERE name = 'site'")
         .fetch_one(&pool)
         .await
         .unwrap();
     let config = db::multisite::get(&pool, id).await.unwrap().expect("réglage restauré");
     assert!(!config.server, "{report:#?}");
     assert_eq!(config.quorum, Some(2));
-    let names: Vec<String> = sqlx::query_scalar(
+    let names: Vec<String> = db::query_scalar(
         "SELECT t.name FROM target_multisite_agents m JOIN targets t ON t.id = m.agent_id
          WHERE m.target_id = ? ORDER BY t.name",
     )
@@ -77,14 +75,14 @@ async fn le_reglage_multi_emplacements_est_restaure() {
 async fn les_politiques_de_conteneurs_voyagent_avec_la_sauvegarde() {
     let source_dir = tempfile::tempdir().unwrap();
     let (source, cipher) = instance(&source_dir).await;
-    sqlx::query(
+    db::query(
         "INSERT INTO targets (id, name, address, kind, interval_secs, enabled, tags)
          VALUES (1, 'nas', 'nas', 'agent', 60, 1, '{}')",
     )
     .execute(&source)
     .await
     .unwrap();
-    sqlx::query(
+    db::query(
         "INSERT INTO container_policies
              (target_id, container, auto_restart, auto_update, prune_old_image, only_in_maintenance)
          VALUES (1, 'web', 1, 1, 0, 0), (1, 'db', 1, 0, 1, 1)",
@@ -100,7 +98,7 @@ async fn les_politiques_de_conteneurs_voyagent_avec_la_sauvegarde() {
     let target_dir = tempfile::tempdir().unwrap();
     let (pool, cipher) = instance(&target_dir).await;
     restore(&pool, &cipher, &lot, true).await.expect("restauration");
-    let id: i64 = sqlx::query_scalar("SELECT id FROM targets WHERE name = 'nas'")
+    let id: i64 = db::query_scalar("SELECT id FROM targets WHERE name = 'nas'")
         .fetch_one(&pool)
         .await
         .unwrap();

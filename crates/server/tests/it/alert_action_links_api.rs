@@ -18,12 +18,12 @@ use dumbmonit_server::alerting::machine::{AlertState, Phase};
 use dumbmonit_server::alerting::model::Severity;
 use dumbmonit_server::config::Config;
 use dumbmonit_server::crypto::Cipher;
+use dumbmonit_server::db::Db;
 use dumbmonit_server::notify::action_link::{Action, ActionKey, AlertRef, Claims};
 use dumbmonit_server::state::{AppState, Inner};
 use dumbmonit_server::{api, collectors, db, tsdb};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
-use sqlx::SqlitePool;
 use tower::ServiceExt;
 
 const UNREACHABLE_VICTORIA: &str = "http://127.0.0.1:1";
@@ -32,7 +32,7 @@ const PASSWORD: &str = "mot-de-passe-du-homelab";
 
 struct TestApp {
     router: Router,
-    pool: SqlitePool,
+    pool: Db,
     key: ActionKey,
     admin: String,
     _dir: tempfile::TempDir,
@@ -465,7 +465,7 @@ async fn a_link_never_acknowledges_a_later_episode_of_the_same_alert() {
     // Résolue puis redéclenchée : même empreinte, autre épisode.
     let later =
         (Utc::now() + TimeDelta::minutes(10)).to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
-    sqlx::query("UPDATE alert_state SET firing_since = ? WHERE fingerprint = 'cpu_high@1'")
+    db::query("UPDATE alert_state SET firing_since = ? WHERE fingerprint = 'cpu_high@1'")
         .bind(later)
         .execute(&app.pool)
         .await

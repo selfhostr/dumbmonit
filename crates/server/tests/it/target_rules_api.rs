@@ -13,6 +13,7 @@ use axum::extract::Query;
 use axum::http::StatusCode;
 use axum::routing::get;
 use dumbmonit_server::db;
+use dumbmonit_server::db::Db;
 use serde_json::{Value, json};
 
 use common::TestApp;
@@ -46,7 +47,7 @@ async fn fake_victoria() -> String {
     format!("http://{address}")
 }
 
-async fn create(pool: &sqlx::SqlitePool, name: &str) -> i64 {
+async fn create(pool: &Db, name: &str) -> i64 {
     let cipher = db::init_cipher(pool, SECRET).await.expect("chiffrement");
     db::targets::create(
         pool,

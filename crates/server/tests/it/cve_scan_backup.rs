@@ -3,9 +3,9 @@
 
 use dumbmonit_server::backup::{ExportOptions, RestoreReport, collect, restore};
 use dumbmonit_server::db;
-use sqlx::SqlitePool;
+use dumbmonit_server::db::Db;
 
-async fn instance(dir: &tempfile::TempDir) -> (SqlitePool, dumbmonit_server::crypto::Cipher) {
+async fn instance(dir: &tempfile::TempDir) -> (Db, dumbmonit_server::crypto::Cipher) {
     let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("clé");
     (pool, cipher)
@@ -16,8 +16,8 @@ fn counts(report: &RestoreReport, name: &str) -> (usize, usize, usize) {
     (section.created, section.updated, section.skipped)
 }
 
-async fn flag(pool: &SqlitePool, address: &str) -> i64 {
-    sqlx::query_scalar("SELECT cve_scan FROM targets WHERE address = ?")
+async fn flag(pool: &Db, address: &str) -> i64 {
+    db::query_scalar("SELECT cve_scan FROM targets WHERE address = ?")
         .bind(address)
         .fetch_one(pool)
         .await
@@ -28,7 +28,7 @@ async fn flag(pool: &SqlitePool, address: &str) -> i64 {
 async fn le_controle_cve_par_equipement_est_sauvegarde_et_restaure() {
     let source_dir = tempfile::tempdir().unwrap();
     let (source, cipher) = instance(&source_dir).await;
-    sqlx::query(
+    db::query(
         "INSERT INTO targets (name, address, kind, interval_secs, enabled, tags, cve_scan)
          VALUES ('banc', '10.0.0.2', 'dummy', 60, 1, '{}', 0),
                 ('nas', '10.0.0.3', 'dummy', 60, 1, '{}', 1)",
@@ -53,7 +53,7 @@ async fn le_controle_cve_par_equipement_est_sauvegarde_et_restaure() {
     assert_eq!(counts(&again, "targets"), (0, 0, 2), "rien ne bouge : {again:#?}");
 
     // Un équipement déjà présent reprend le réglage du lot.
-    sqlx::query("UPDATE targets SET cve_scan = 1 WHERE address = '10.0.0.2'")
+    db::query("UPDATE targets SET cve_scan = 1 WHERE address = '10.0.0.2'")
         .execute(&pool)
         .await
         .unwrap();

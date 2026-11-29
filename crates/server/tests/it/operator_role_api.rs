@@ -376,31 +376,33 @@ async fn the_users_table_accepts_the_operator_role_after_migration() {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let path = dir.path().join("dumbmonit.db");
     let old = db::open_up_to(&path, 41).await.expect("base ancienne");
-    sqlx::query("INSERT INTO users (username, role) VALUES ('legacy', 'viewer')")
+    db::query("INSERT INTO users (username, role) VALUES ('legacy', 'viewer')")
         .execute(&old)
         .await
         .expect("compte ancien");
-    let refused = sqlx::query("INSERT INTO users (username, role) VALUES ('early', 'operator')")
+    let refused = db::query("INSERT INTO users (username, role) VALUES ('early', 'operator')")
         .execute(&old)
         .await;
     assert!(refused.is_err(), "avant la migration, le rôle est inconnu");
     old.close().await;
 
     let pool = db::open(&path).await.expect("migrations appliquées");
-    sqlx::query("INSERT INTO users (username, role) VALUES ('ops', 'operator')")
+    db::query("INSERT INTO users (username, role) VALUES ('ops', 'operator')")
         .execute(&pool)
         .await
         .expect("le rôle operator est admis");
-    let refused = sqlx::query("INSERT INTO users (username, role) VALUES ('root', 'root')")
+    let refused = db::query("INSERT INTO users (username, role) VALUES ('root', 'root')")
         .execute(&pool)
         .await;
     assert!(refused.is_err(), "la contrainte reste en place pour le reste");
-    let legacy: (String,) = sqlx::query_as("SELECT role FROM users WHERE username = 'legacy'")
+    let legacy: (String,) = db::query_as("SELECT role FROM users WHERE username = 'legacy'")
         .fetch_one(&pool)
         .await
         .expect("compte conservé");
     assert_eq!(legacy.0, "viewer");
-    let check: Vec<(String,)> =
-        sqlx::query_as("PRAGMA integrity_check").fetch_all(&pool).await.expect("intégrité");
+    let check: Vec<(String,)> = sqlx::query_as("PRAGMA integrity_check")
+        .fetch_all(pool.sqlite().unwrap())
+        .await
+        .expect("intégrité");
     assert_eq!(check, vec![("ok".to_string(),)]);
 }

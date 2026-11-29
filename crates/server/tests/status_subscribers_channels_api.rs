@@ -22,6 +22,8 @@ use tower::ServiceExt;
 
 use common::TestApp;
 
+use dumbmonit_server::db;
+
 /// Une requête reçue par le faux serveur.
 #[derive(Debug, Clone)]
 struct Received {
@@ -176,7 +178,7 @@ async fn sms_webhook_and_slack_subscribers() {
     assert_eq!(reply.status, StatusCode::CREATED);
     let page = reply.body["id"].as_i64().unwrap();
     for (name, address) in [("nas", "10.0.0.2"), ("gw", "10.0.0.1")] {
-        sqlx::query(
+        db::query(
             "INSERT INTO targets (name, address, kind, interval_secs, enabled, tags, group_name)
              VALUES (?, ?, 'dummy', 60, 1, '{}', 'Rack')",
         )
@@ -186,16 +188,16 @@ async fn sms_webhook_and_slack_subscribers() {
         .await
         .unwrap();
     }
-    let nas: i64 = sqlx::query_scalar("SELECT id FROM targets WHERE name = 'nas'")
+    let nas: i64 = db::query_scalar("SELECT id FROM targets WHERE name = 'nas'")
         .fetch_one(&pool)
         .await
         .unwrap();
-    let gw: i64 = sqlx::query_scalar("SELECT id FROM targets WHERE name = 'gw'")
+    let gw: i64 = db::query_scalar("SELECT id FROM targets WHERE name = 'gw'")
         .fetch_one(&pool)
         .await
         .unwrap();
     for (target, label) in [(nas, "NAS"), (gw, "Gateway")] {
-        sqlx::query("INSERT INTO status_page_items (page_id, target_id, label) VALUES (?, ?, ?)")
+        db::query("INSERT INTO status_page_items (page_id, target_id, label) VALUES (?, ?, ?)")
             .bind(page)
             .bind(target)
             .bind(label)
@@ -359,7 +361,7 @@ async fn sms_webhook_and_slack_subscribers() {
 
     // Un abonné Slack déjà confirmé (l'hôte est celui de Slack en vrai) reçoit
     // un message `text` avec le lien de désabonnement.
-    sqlx::query(
+    db::query(
         "INSERT INTO status_subscribers (page_id, email, token, kind, confirmed_at)
          VALUES (?, ?, 'slacktoken', 'slack', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))",
     )
@@ -411,14 +413,13 @@ async fn sms_webhook_and_slack_subscribers() {
     )
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
-    let token: String =
-        sqlx::query_scalar("SELECT token FROM status_subscribers WHERE kind = 'sms'")
-            .fetch_one(&pool)
-            .await
-            .unwrap();
+    let token: String = db::query_scalar("SELECT token FROM status_subscribers WHERE kind = 'sms'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
     // Le code réel est parti par SMS : on pose ici une empreinte connue.
     let known = hex::encode(Sha256::digest(format!("{token}:123456").as_bytes()));
-    sqlx::query("UPDATE status_subscribers SET code_hash = ? WHERE kind = 'sms'")
+    db::query("UPDATE status_subscribers SET code_hash = ? WHERE kind = 'sms'")
         .bind(known)
         .execute(&pool)
         .await

@@ -12,6 +12,7 @@ use axum::http::StatusCode;
 use axum::routing::get;
 use dumbmonit_collectors::synology::DeviceRun;
 use dumbmonit_server::db;
+use dumbmonit_server::db::Db;
 use serde_json::json;
 
 use common::TestApp;
@@ -48,7 +49,7 @@ async fn fake_victoria() -> String {
 
 /// Instance configurée, avec un NAS Synology créé directement en base — le
 /// harnais ne connaît que le collecteur de démonstration.
-async fn setup() -> (TestApp, sqlx::SqlitePool, i64) {
+async fn setup() -> (TestApp, Db, i64) {
     let victoria = fake_victoria().await;
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let mut config = common::base_config(dir.path());

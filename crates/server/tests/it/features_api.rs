@@ -71,7 +71,7 @@ async fn la_migration_active_ce_qu_une_instance_utilise_deja() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join(db::DATABASE_FILE);
     let old = db::open_up_to(&path, 308).await.expect("base ancienne");
-    sqlx::query("INSERT INTO status_pages (slug, title) VALUES ('main', 'Main')")
+    db::query("INSERT INTO status_pages (slug, title) VALUES ('main', 'Main')")
         .execute(&old)
         .await
         .expect("page de statut");

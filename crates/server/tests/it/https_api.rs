@@ -223,7 +223,7 @@ async fn the_self_signed_certificate_survives_a_restart_with_its_key() {
     let second = state.web_tls().summary().unwrap();
     assert_eq!(first.fingerprint_sha256, second.fingerprint_sha256);
     // La clé n'est jamais rangée en clair.
-    let raw: Vec<u8> = sqlx::query_scalar("SELECT value FROM settings WHERE key = 'web_tls_key'")
+    let raw: Vec<u8> = db::query_scalar("SELECT value FROM settings WHERE key = 'web_tls_key'")
         .fetch_one(&state.pool)
         .await
         .unwrap();
