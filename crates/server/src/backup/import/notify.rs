@@ -12,10 +12,10 @@ pub(super) async fn restore_channels(
     let mut report = SectionReport::new("channels");
     for channel in &bundle.channels {
         tx.savepoint().await?;
-        match upsert_channel(tx, cipher, channel).await {
+        let result = upsert_channel(tx, cipher, channel).await;
+        match tx.settle(result).await? {
             Ok(outcome) => report.count(outcome),
             Err(error) => {
-                tx.rollback_to_savepoint().await?;
                 report.refused(&format!("Channel \"{}\"", channel.name), &error);
             }
         }

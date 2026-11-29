@@ -325,8 +325,8 @@ Status: done for the integration tests. `tests/it/common/database.rs` gives
 each test a database copied from a template migrated once per schema version
 (`dmt_tpl_<hash>`), dropped when the test's last handle goes; tests that
 rebuild an old SQLite schema call `common::sqlite_only(reason)` and skip.
-The "Rust (PostgreSQL)" CI job runs every server integration test on
-PostgreSQL 19, then the `pg_` tests on PostgreSQL 15. Unit tests inside
+The "Rust (PostgreSQL 15)" and "Rust (PostgreSQL 19)" CI jobs run every server
+integration test on the oldest supported and the latest release. Unit tests inside
 `src/` still use SQLite.
 
 **Phase 6: copy tool (4-5 days).** `dumbmonit db copy --to

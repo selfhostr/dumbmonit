@@ -103,7 +103,6 @@ pub(super) async fn restore_remediation_actions(
 ) -> Result<SectionReport> {
     let mut report = SectionReport::new("remediation_actions");
     for entry in &bundle.remediation_actions {
-        tx.savepoint().await?;
         let spec = match crate::remediation::ActionSpec::parse(&entry.kind, &entry.params) {
             Ok(spec) => spec,
             Err(why) => {
@@ -176,6 +175,7 @@ pub(super) async fn restore_remediation_actions(
                 report.count(RestoreOutcome::Updated);
             }
             None => {
+                tx.savepoint().await?;
                 let result = db::query(
                     "INSERT INTO remediation_actions (name, kind, params, secrets, target_id)
                      VALUES (?, ?, ?, ?, ?)",
@@ -187,12 +187,9 @@ pub(super) async fn restore_remediation_actions(
                 .bind(target)
                 .execute(&mut **tx)
                 .await;
-                match result {
+                match tx.settle(result).await? {
                     Ok(_) => report.count(RestoreOutcome::Created),
-                    Err(error) => {
-                        tx.rollback_to_savepoint().await?;
-                        report.refused("action", &error.into());
-                    }
+                    Err(error) => report.refused("action", &error.into()),
                 }
             }
         }
@@ -209,7 +206,6 @@ pub(super) async fn restore_remediation_policies(
 ) -> Result<SectionReport> {
     let mut report = SectionReport::new("remediation_policies");
     for entry in &bundle.remediation_policies {
-        tx.savepoint().await?;
         let action: Option<i64> =
             db::query_scalar("SELECT id FROM remediation_actions WHERE name = ?")
                 .bind(&entry.action)
@@ -248,6 +244,7 @@ pub(super) async fn restore_remediation_policies(
             report.skipped += 1;
             continue;
         }
+        tx.savepoint().await?;
         let result = db::query(
             "INSERT INTO remediation_policies
                  (action_id, rule_uid, target_id, after_minutes, max_attempts, window_minutes,
@@ -262,12 +259,9 @@ pub(super) async fn restore_remediation_policies(
         .bind(entry.window_minutes)
         .execute(&mut **tx)
         .await;
-        match result {
+        match tx.settle(result).await? {
             Ok(_) => report.count(RestoreOutcome::Created),
-            Err(error) => {
-                tx.rollback_to_savepoint().await?;
-                report.refused("policy", &error.into());
-            }
+            Err(error) => report.refused("policy", &error.into()),
         }
     }
     Ok(report)
