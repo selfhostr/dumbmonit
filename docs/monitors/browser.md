@@ -207,11 +207,16 @@ reachable, as for HTTP scenarios.
 - Memory: about 300 MB per scenario running at the same time, plus the browser. The Compose service
   is limited to 1 GB (`mem_limit`) and `shm_size` 256 MB, enough for the default concurrency of 2.
   Raise both before raising the concurrency.
-- Runs started from the interface (**Run now**, **Test**) never take the last free slot, so
-  scheduled runs always find one when the concurrency is 2 or more.
+- Runs started from the interface (**Run now**, **Test**) are admitted only while at least one slot
+  stays free for scheduled runs (running runs < concurrency - 1), whatever kind of run holds the
+  others, so scheduled runs always find a slot when the concurrency is 2 or more. With a
+  concurrency of 1 no slot can be reserved: a manual run waits until the slot is idle (the
+  sidecar answers 429).
 - A scheduled run that finds no free slot within a tenth of its budget (5 s at most), or that the
   sidecar refuses with 429, is skipped for that round: it reports "browser run skipped", a
-  configuration message, never an outage. A monitor already down stays down.
+  configuration message, never an outage. A monitor already down stays down. The collector model
+  has no "no result this round" outcome (an empty result would clear the last error), so the
+  skip is reported as that configuration message and keeps the previous down state.
 - Run browser scenarios every few minutes, not every few seconds.
 
 ## Troubleshooting

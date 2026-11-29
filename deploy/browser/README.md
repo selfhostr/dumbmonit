@@ -10,7 +10,7 @@ User documentation: `docs/monitors/browser.md`.
 | Variable | Default | Meaning |
 |---|---|---|
 | `BROWSER_TOKEN` | required, 32 characters or more | bearer token the server must send |
-| `BROWSER_CONCURRENCY` | `2` | simultaneous runs (1 to 16), the next one gets `429`; runs with `"priority": "manual"` never take the last free slot |
+| `BROWSER_CONCURRENCY` | `2` | simultaneous runs (1 to 16), the next one gets `429`; a `"priority": "manual"` run is admitted only while at least one slot stays free for scheduled runs (`429` otherwise; with a concurrency of 1 only when idle) |
 | `BROWSER_PORT` | `3000` | listening port |
 | `BROWSER_SANDBOX` | `auto` | `auto` tries the Chromium sandbox and falls back without it, `1` requires it (startup fails otherwise), `0` disables it. `GET /v1/health` reports `sandbox` |
 | `BROWSER_SHUTDOWN_GRACE_MS` | `30000` | time given to running scenarios after SIGTERM |
