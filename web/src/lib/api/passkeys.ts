@@ -1,6 +1,6 @@
 /**
  * Passkeys (WebAuthn): sign in without a password, and manage the passkeys of
- * the current account. Mirrors `crates/server/src/api/passkeys.rs`.
+ * the current account. Mirrors `crates/api/src/api/passkeys.rs`.
  *
  * The server builds the ceremony options (challenge, relying-party id) and
  * verifies the answer; this file only moves bytes between the browser's

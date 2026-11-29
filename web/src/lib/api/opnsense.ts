@@ -1,6 +1,6 @@
 /**
  * OPNsense: the device page's gateways, traffic and health. Mirrors
- * `crates/server/src/api/opnsense.rs`. Everything is read from what the probe
+ * `crates/api/src/api/opnsense.rs`. Everything is read from what the probe
  * stored — opening the page never queries the firewall itself, which is the
  * machine routing every packet in the house.
  */

@@ -1,0 +1,29 @@
+[package]
+name = "dumbmonit"
+description = "Binaire du serveur DumbMonit : sous-commandes, démarrage et assemblage de l'API et du serveur."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# Distribué par image Docker, jamais sur crates.io.
+publish = false
+
+[[bin]]
+name = "dumbmonit"
+path = "src/main.rs"
+
+[dependencies]
+dumbmonit-api = { path = "../api" }
+dumbmonit-server = { path = "../server" }
+dumbmonit-collectors = { path = "../collectors" }
+# Commandes `dumbmonit pack lint|test`.
+dumbmonit-pack = { path = "../pack" }
+
+anyhow.workspace = true
+# `fs` : répertoire de données et fichier du secret d'instance.
+tokio = { workspace = true, features = ["fs"] }
+tracing.workspace = true
+
+axum.workspace = true
+tracing-subscriber.workspace = true

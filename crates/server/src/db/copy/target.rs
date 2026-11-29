@@ -13,7 +13,7 @@ use super::source::Table;
 use super::value::{KeySum, PgType, Value};
 
 /// Lignes posées par les migrations elles-mêmes sur une base neuve (voir la
-/// fin de `migrations_pg/0310_baseline.sql`) : `(table, condition SQL)`. Une
+/// fin de `crates/migrations/postgres/0310_baseline.sql`) : `(table, condition SQL)`. Une
 /// cible qui n'a rien d'autre est vide ; ces lignes sont remplacées par celles
 /// de la source, qui les a aussi.
 const SEEDED: &[(&str, &str)] = &[("clients", "id = 1"), ("settings", "key = 'features'")];

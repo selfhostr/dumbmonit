@@ -1,5 +1,5 @@
 /**
- * Service level objectives. Mirrors `crates/server/src/api/slos.rs`.
+ * Service level objectives. Mirrors `crates/api/src/api/slos.rs`.
  * Everyone reads; administrators write (the server's session guard decides).
  */
 import { request } from './client';

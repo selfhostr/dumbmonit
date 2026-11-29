@@ -1,0 +1,13 @@
+[package]
+name = "dumbmonit-alert-rules"
+description = "Règles d'alerte livrées avec DumbMonit, insérées au premier démarrage."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# Distribué par image Docker, jamais sur crates.io.
+publish = false
+
+[dependencies]
+dumbmonit-alerting-model = { path = "../alerting-model" }

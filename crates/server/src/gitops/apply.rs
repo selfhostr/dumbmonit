@@ -116,7 +116,7 @@ pub async fn apply(
     // Les domaines publics des pages ont pu changer.
     crate::status_host::invalidate();
     for id in gone {
-        crate::api::targets::forget(state, id).await;
+        crate::web::targets::forget(state, id).await;
     }
     tracing::info!(
         actor,

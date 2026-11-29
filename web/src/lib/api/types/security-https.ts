@@ -2,7 +2,7 @@ import type { GatewayProblem } from './agents.js';
 import type { HttpsStatus, LdapStatus, OidcStatus, Role, SamlStatus, User } from './auth.js';
 
 // --- HTTPS and cleartext report (Settings → Security) -----------------------
-// Mirrors `GET /api/security/https` (crates/server/src/api/https.rs).
+// Mirrors `GET /api/security/https` (crates/api/src/api/https.rs).
 
 export interface HttpsCertificate {
 	source: 'provided' | 'self_signed';

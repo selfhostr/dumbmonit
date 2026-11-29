@@ -1,7 +1,7 @@
 /**
  * Web Push for the signed-in account: the server's VAPID public key, this
  * account's subscribed devices, and a test send. Mirrors
- * `crates/server/src/api/webpush.rs`.
+ * `crates/api/src/api/webpush.rs`.
  */
 import { request } from './client';
 import type { PushDevice, PushOverview, PushTestReport } from './types';

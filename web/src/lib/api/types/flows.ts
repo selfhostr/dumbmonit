@@ -1,6 +1,6 @@
 /**
  * Network flows (beta): the receiver settings and the top talkers of one
- * device. Mirrors `crates/server/src/api/flows.rs` and `crates/server/src/flows`.
+ * device. Mirrors `crates/api/src/api/flows.rs` and `crates/server/src/flows`.
  */
 import type { TargetId } from './targets.js';
 

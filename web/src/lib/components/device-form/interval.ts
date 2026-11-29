@@ -1,7 +1,7 @@
 /**
  * The free check interval of the monitor form: a number and a unit beside the
  * presets. The bounds mirror `MIN_INTERVAL_SECS` and `MAX_INTERVAL_SECS` in
- * `crates/server/src/api/targets.rs` (10 s to 7 days).
+ * `crates/api/src/api/targets.rs` (10 s to 7 days).
  */
 export const MIN_INTERVAL_SECS = 10;
 export const MAX_INTERVAL_SECS = 7 * 24 * 3600;

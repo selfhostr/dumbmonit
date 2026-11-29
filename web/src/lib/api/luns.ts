@@ -1,7 +1,7 @@
 /**
  * iSCSI LUNs (Synology) and zvols (TrueNAS) of a NAS, the volumes that host
  * them, and the manual link "this LUN is entity X of monitor Y". Mirrors
- * `crates/server/src/api/luns.rs`; nothing here asks the NAS itself.
+ * `crates/api/src/api/luns.rs`; nothing here asks the NAS itself.
  */
 import { request } from './client';
 import type { LunLinkPayload, TargetId, TargetLuns } from './types';

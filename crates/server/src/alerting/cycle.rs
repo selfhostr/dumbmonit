@@ -186,14 +186,14 @@ pub struct CycleOutcome {
 
 /// Index de résolution série → cible. Partagé avec le rejeu sur l'historique
 /// ([`crate::alerting::replay`]), qui rattache ses séries de la même façon.
-pub(crate) struct TargetIndex {
+pub struct TargetIndex {
     by_id: HashMap<TargetId, TargetNode>,
     by_name: HashMap<String, TargetId>,
     by_address: HashMap<String, TargetId>,
 }
 
 impl TargetIndex {
-    pub(crate) fn new(targets: &[TargetNode]) -> Self {
+    pub fn new(targets: &[TargetNode]) -> Self {
         Self {
             by_id: targets.iter().map(|t| (t.id, t.clone())).collect(),
             by_name: targets.iter().map(|t| (t.name.clone(), t.id)).collect(),
@@ -209,7 +209,7 @@ impl TargetIndex {
     /// autres conventions d'étiquettes : l'identité posée sur les échantillons
     /// relève des collecteurs, et une règle écrite à la main par l'utilisateur
     /// peut parfaitement agréger en ne gardant que `host`.
-    pub(crate) fn resolve(&self, labels: &BTreeMap<String, String>) -> Option<&TargetNode> {
+    pub fn resolve(&self, labels: &BTreeMap<String, String>) -> Option<&TargetNode> {
         if model::carries_target_id(labels) {
             return TARGET_ID_LABELS.iter().find_map(|label| {
                 labels.get(*label)?.parse::<TargetId>().ok().and_then(|id| self.by_id.get(&id))

@@ -1,5 +1,5 @@
 /**
- * Periodic email reports. Mirrors `crates/server/src/api/reports.rs`.
+ * Periodic email reports. Mirrors `crates/api/src/api/reports.rs`.
  * Administrators only, reading included: the list holds recipients' addresses.
  */
 import { m } from '#lib/paraglide/messages.js';

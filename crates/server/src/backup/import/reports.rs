@@ -7,7 +7,7 @@ use crate::db;
 /// Logo des rapports : remplacé par celui du lot s'il se lit et s'incorpore au
 /// PDF (mêmes contrôles que l'API). Un lot sans logo ne touche à rien.
 pub(super) async fn restore_report_logo(tx: &mut db::Tx, bundle: &Bundle) -> Result<SectionReport> {
-    use crate::api::status_pages::branding::{MAX_LOGO_BYTES, sniff};
+    use crate::web::status_pages::{MAX_LOGO_BYTES, sniff};
     let mut report = SectionReport::new("report_logo");
     let Some(item) = &bundle.report_logo else { return Ok(report) };
     let decoded = BASE64

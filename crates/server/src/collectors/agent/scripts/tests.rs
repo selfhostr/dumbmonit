@@ -196,6 +196,11 @@ fn the_deadline_covers_three_periods_and_the_timeout() {
 
 #[test]
 fn a_verdict_becomes_labelled_series_without_the_settings() {
+    // Les tables des types vivent dans l'API, absente ici : leurs clés sont posées
+    // à la main, comme le binaire les pose au démarrage.
+    crate::web::collector_options::install(|_| {
+        [OPTION_AGENT, OPTION_COMMAND, OPTION_ARGS].into_iter().map(String::from).collect()
+    });
     let target = target(&[
         (OPTION_AGENT, "3"),
         (OPTION_COMMAND, "check_disk"),

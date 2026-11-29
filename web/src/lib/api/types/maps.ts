@@ -4,7 +4,7 @@ import type { TargetId } from './targets.js';
 
 /**
  * `GET /api/relays`: an agent as the device form offers it under "Reached
- * through". Mirrors `RelayView` in `crates/server/src/api/relay.rs`.
+ * through". Mirrors `RelayView` in `crates/api/src/api/relay.rs`.
  */
 export interface RelayAgent {
 	/** Id of the agent's target. */
@@ -40,7 +40,7 @@ export type TopologyOrigin = 'deduced' | 'manual' | 'rule';
 /** Where a node's site comes from: the location it is placed at, its `site` tag, an agent's declaration, or the relay agent that polls it. */
 export type TopologySiteSource = 'tag' | 'agent' | 'relay' | 'location' | 'manual';
 
-/** A node of `GET /api/topology`. Mirrors `NodeView` in `crates/server/src/api/topology.rs`. */
+/** A node of `GET /api/topology`. Mirrors `NodeView` in `crates/api/src/api/topology.rs`. */
 export interface TopologyNode {
 	/** `t<id>` for a device, `g<host>:<name>` for an unmonitored guest. */
 	id: string;

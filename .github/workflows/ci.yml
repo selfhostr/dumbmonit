@@ -80,6 +80,8 @@ jobs:
       # The test binaries of the whole workspace no longer fit the runner's
       # disk with debug info: none is needed to read a failing assertion.
       CARGO_INCREMENTAL: 0
+      RUSTC_WRAPPER: sccache
+      SCCACHE_GHA_ENABLED: "true"
       CARGO_PROFILE_DEV_DEBUG: 0
       CARGO_PROFILE_TEST_DEBUG: 0
     steps:
@@ -117,6 +119,14 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.event_name == 'push' }}
+      # sccache keeps the compiled crates in the GitHub Actions cache; rust-cache
+      # stays for the cargo registry.
+      - if: env.RUN == 'true'
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+      - if: env.RUN == 'true'
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-nextest
       - if: env.RUN == 'true'
         run: cargo fmt --all --check
       - if: env.RUN == 'true'
@@ -125,7 +135,9 @@ jobs:
       # the full check already ran on the build VPS, and they run again on the
       # push to dev and on the dev -> main PR, which is where they gate.
       - if: env.RUN == 'true' && !(github.event_name == 'pull_request' && github.base_ref == 'dev')
-        run: cargo test --all-features
+        run: cargo nextest run --all-features --no-fail-fast --profile ci
+      - if: env.RUN == 'true' && !(github.event_name == 'pull_request' && github.base_ref == 'dev')
+        run: cargo test --doc --all-features
 
   # PostgreSQL backend (docs/install/postgresql.md): every integration test of
   # the server runs against PostgreSQL, each test in its own database created
@@ -148,6 +160,8 @@ jobs:
     env:
       RUN: ${{ needs.changes.outputs.rust }}
       CARGO_INCREMENTAL: 0
+      RUSTC_WRAPPER: sccache
+      SCCACHE_GHA_ENABLED: "true"
       CARGO_PROFILE_DEV_DEBUG: 0
       CARGO_PROFILE_TEST_DEBUG: 0
       DUMBMONIT_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
@@ -179,6 +193,14 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.event_name == 'push' }}
+      # sccache keeps the compiled crates in the GitHub Actions cache; rust-cache
+      # stays for the cargo registry.
+      - if: env.RUN == 'true'
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+      - if: env.RUN == 'true'
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-nextest
       # Started here rather than as a service, to pass server options: each test
       # creates and drops a database, and every drop waits for a checkpoint,
       # which durable writes make slow. The data is thrown away anyway.
@@ -190,9 +212,9 @@ jobs:
             -c fsync=off -c full_page_writes=off -c synchronous_commit=off -c max_connections=300
           until docker exec pg pg_isready -U postgres -h 127.0.0.1; do sleep 1; done
       - if: env.RUN == 'true' && github.event_name == 'pull_request' && github.base_ref == 'dev'
-        run: cargo test -p dumbmonit-server --all-features --test it -- pg_ --nocapture
+        run: cargo nextest run -p dumbmonit-server -p dumbmonit-api --all-features --no-fail-fast --profile ci --no-capture pg_
       - if: env.RUN == 'true' && !(github.event_name == 'pull_request' && github.base_ref == 'dev')
-        run: cargo test -p dumbmonit-server --all-features --test '*'
+        run: cargo nextest run -p dumbmonit-server -p dumbmonit-api --all-features --no-fail-fast --profile ci
 
   # Test coverage of the Rust workspace, on pushes to dev only (main receives
   # the same code through a PR, and its cache stays for the release): the

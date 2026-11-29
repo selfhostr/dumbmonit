@@ -1,7 +1,7 @@
 /**
  * Fill-up forecasts of a device: one entry per capacity entity (mountpoint,
  * datastore, pool, volume, licence…) with its growth per day, "full in N days"
- * and the confidence of the fit. Mirrors `crates/server/src/api/forecasts.rs`;
+ * and the confidence of the fit. Mirrors `crates/api/src/api/forecasts.rs`;
  * the numbers come from the same engine as the `capacity_forecast` rule.
  */
 import { request } from './client';
