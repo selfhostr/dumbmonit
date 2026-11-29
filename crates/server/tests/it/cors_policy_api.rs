@@ -1,22 +1,19 @@
 //! Politique CORS restreinte par `DUMBMONIT_API_CORS_ORIGINS`, et la même
 //! politique appliquée à l'en-tête `Origin` du serveur MCP.
 //!
-//! Un seul test dans ce fichier : la variable d'environnement est globale au
-//! processus, et chaque fichier de tests est un processus à part.
-
-#[path = "it/common/mod.rs"]
-mod common;
+//! La variable d'environnement est globale au processus : nextest lance chaque
+//! test dans son propre processus.
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
-use common::TestApp;
+use crate::common::{self, TestApp};
 use serde_json::json;
 use tower::ServiceExt;
 
 #[tokio::test]
 async fn only_listed_origins_may_call_the_api_or_the_mcp_server() {
-    // SAFETY : seul test de ce binaire, rien d'autre ne lit l'environnement en
-    // même temps.
+    // SAFETY : un processus par test (nextest), rien d'autre ne lit l'environnement
+    // en même temps.
     unsafe { std::env::set_var("DUMBMONIT_API_CORS_ORIGINS", "https://dash.example/") };
     let app = TestApp::configured().await;
     let admin = app.admin_cookie().await;

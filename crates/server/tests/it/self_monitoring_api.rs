@@ -3,9 +3,6 @@
 //! L'URL du battement porte souvent son propre secret : aucune réponse ne doit
 //! la rendre, ni en clair ni dans un message d'erreur.
 
-#[path = "it/common/mod.rs"]
-mod common;
-
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -15,7 +12,7 @@ use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
-use common::TestApp;
+use crate::common::{self, TestApp};
 
 const SECRET_URL: &str = "https://hc-ping.com/0d3c1a2b-secret-uuid";
 

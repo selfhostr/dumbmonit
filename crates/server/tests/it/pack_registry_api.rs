@@ -1,17 +1,14 @@
-//! Registre communautaire de paquets, contre un faux registre local. Dans son
-//! propre binaire de test : le garde des envois sortants est global au processus.
-
-#[path = "it/common/mod.rs"]
-mod common;
+//! Registre communautaire de paquets, contre un faux registre local. Le garde
+//! des envois sortants est global au processus : nextest isole chaque test.
 
 use axum::Router;
 use axum::http::StatusCode;
 use axum::routing::get;
-use common::TestApp;
+use crate::common::{self, TestApp};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
-const PACK: &str = include_str!("../../../packs/shelly-plug/pack.yaml");
+const PACK: &str = include_str!("../../../../packs/shelly-plug/pack.yaml");
 
 async fn fake_registry(license: &'static str, sha: String) -> String {
     let index = json!({ "packs": [{
