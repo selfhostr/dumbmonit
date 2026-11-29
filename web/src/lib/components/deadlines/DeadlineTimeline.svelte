@@ -34,7 +34,7 @@
 	const pct = (days: number) => `${(days / HORIZON_DAYS) * 100}%`;
 </script>
 
-<div class={`max-sm:hidden ${cls}`} role="group" aria-label={m.deadlines_timeline_label({ days: HORIZON_DAYS })}>
+<div class={`max-sm:hidden ${cls}`} dir="ltr" role="group" aria-label={m.deadlines_timeline_label({ days: HORIZON_DAYS })}>
 	<div class="relative mx-5" style:height={`${lanes * LANE_REM + 1.75}rem`}>
 		<div class="absolute inset-x-0 top-0 overflow-hidden rounded-[var(--radius-plate)]" style:height={`${lanes * LANE_REM}rem`}>
 			{#each BANDS as band (band.from)}

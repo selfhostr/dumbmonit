@@ -255,6 +255,7 @@ mod tests {
         assert_eq!(canonical("pt-PT"), Some("pt"));
         assert_eq!(canonical("zh-CN"), Some("zh-Hans"));
         assert_eq!(canonical("zh-Hans"), Some("zh-Hans"));
+        assert_eq!(canonical("ar-EG"), Some("ar"));
         assert_eq!(canonical("ja-JP"), Some("ja"));
         assert_eq!(canonical("zh-TW"), Some("zh-Hant"));
         assert_eq!(canonical("zh-HK"), Some("zh-Hant"));

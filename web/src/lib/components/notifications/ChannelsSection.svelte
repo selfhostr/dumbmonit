@@ -261,8 +261,8 @@
 				{#if allChannels.length > 3}
 					<label class="relative mb-3 block max-w-sm">
 						<span class="sr-only">{m.w1alerts_channels_search_label()}</span>
-						<Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
-						<input type="search" class="input !pl-9" placeholder={m.w1alerts_channels_search_placeholder()} bind:value={search} autocomplete="off" />
+						<Search class="pointer-events-none absolute top-1/2 inset-s-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
+						<input type="search" class="input !ps-9" placeholder={m.w1alerts_channels_search_placeholder()} bind:value={search} autocomplete="off" />
 					</label>
 				{/if}
 				{#if shownChannels.length === 0}
@@ -371,7 +371,7 @@
 												<p>{m.w1alerts_channels_test_filter_none()}</p>
 											{:else}
 												<p class="font-medium text-ink">{m.w1alerts_channels_test_filter_title()}</p>
-												<ul class="mt-0.5 list-disc pl-5">
+												<ul class="mt-0.5 list-disc ps-5">
 													{#each testResult.filters as code (code)}
 														<li>{filterNote(code)}</li>
 													{/each}

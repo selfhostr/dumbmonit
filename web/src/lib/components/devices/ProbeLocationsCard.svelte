@@ -147,7 +147,7 @@
 							<SIcon class="size-4 shrink-0" aria-hidden="true" />
 							{STATE_TEXT[l.state]()}
 						</span>
-						<span class="text-sm tabular-nums text-ink-2 sm:text-right">{l.latency_ms === null ? '—' : formatLatency(l.latency_ms / 1000)}</span>
+						<span class="text-sm tabular-nums text-ink-2 sm:text-end">{l.latency_ms === null ? '—' : formatLatency(l.latency_ms / 1000)}</span>
 						<span class="text-xs text-ink-2">{l.checked_at ? formatRelative(l.checked_at) : '—'}</span>
 						{#if reason}
 							<p class="break-words text-xs text-ink-2 sm:col-span-4">{reason}</p>

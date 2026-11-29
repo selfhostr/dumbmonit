@@ -9,9 +9,9 @@ use sqlx::{Row, SqlitePool};
 
 /// Les langues de l'interface, les seules acceptées (un test du front vérifie
 /// que la liste suit `project.inlang/settings.json`).
-pub const SUPPORTED: [&str; 15] = [
+pub const SUPPORTED: [&str; 16] = [
     "en", "de", "es", "fr", "it", "pt", "pt-BR", "ru", "zh-Hans", "zh-Hant", "ja", "ko", "nl",
-    "pl", "tr",
+    "pl", "tr", "ar",
 ];
 
 /// Les textes d'une page dans une langue ; un champ vide garde le texte écrit.

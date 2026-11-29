@@ -120,7 +120,7 @@
 
 	/** One look for the entries of the monitor menu (inline): icon, label, 40 px row. */
 	const itemClass =
-		'flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-sm font-semibold text-ink hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-signal disabled:opacity-50';
+		'flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-start text-sm font-semibold text-ink hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-signal disabled:opacity-50';
 
 	const triggerLabel = $derived(own ? m.devices_silence_silenced({ until: untilLabel(own) }) : m.devices_silence_menu());
 </script>

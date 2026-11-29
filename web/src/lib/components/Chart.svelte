@@ -661,6 +661,7 @@
 	{/if}
 	<div class="relative">
 		<div
+			dir="ltr"
 			bind:this={container}
 			class="w-full"
 			style="min-height: {height}px"

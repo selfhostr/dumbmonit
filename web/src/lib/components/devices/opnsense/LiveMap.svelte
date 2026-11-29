@@ -183,7 +183,7 @@
 					{/snippet}
 				</GeoMap>
 			</div>
-			<div class="space-y-4 border-t border-line px-4 py-3 text-sm lg:border-t-0 lg:border-l">
+			<div class="space-y-4 border-t border-line px-4 py-3 text-sm lg:border-t-0 lg:border-s">
 				<dl class="grid grid-cols-3 gap-2 text-center">
 					<div class="rounded-lg bg-warning-soft px-2 py-1.5">
 						<dt class="text-xs text-warning-ink">{m.livemap_blocked()}</dt>

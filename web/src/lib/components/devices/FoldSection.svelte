@@ -55,7 +55,7 @@
 	<div class={`flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5 ${open ? 'border-b border-line' : ''}`}>
 		<button
 			type="button"
-			class="inline-flex min-w-0 flex-1 items-center gap-2 rounded-lg text-left text-base font-semibold tracking-tight text-ink hover:text-signal-ink"
+			class="inline-flex min-w-0 flex-1 items-center gap-2 rounded-lg text-start text-base font-semibold tracking-tight text-ink hover:text-signal-ink"
 			aria-expanded={open}
 			aria-controls={bodyId}
 			onclick={toggle}

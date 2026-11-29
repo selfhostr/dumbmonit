@@ -120,7 +120,7 @@
 						{#if run.output}
 							<button
 								type="button"
-								class="ml-auto inline-flex min-h-10 items-center gap-1 rounded-md px-2 text-[0.8125rem] font-medium text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-signal"
+								class="ms-auto inline-flex min-h-10 items-center gap-1 rounded-md px-2 text-[0.8125rem] font-medium text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-signal"
 								aria-expanded={open[run.id] === true}
 								aria-controls={`push-run-${run.id}`}
 								onclick={() => (open[run.id] = !open[run.id])}

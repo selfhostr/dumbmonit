@@ -349,7 +349,7 @@
 		position: absolute;
 		top: 2rem;
 		bottom: -2rem;
-		left: calc(1rem - 1px);
+		inset-inline-start: calc(1rem - 1px);
 		width: 2px;
 		background: var(--c-line);
 		transition: background-color 300ms ease-out;

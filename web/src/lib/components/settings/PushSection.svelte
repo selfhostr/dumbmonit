@@ -188,7 +188,7 @@
 								<div class="min-w-0">
 									<p class="text-sm text-ink">
 										{device.device || m.settings_push_browser()}
-										{#if device.fingerprint === here}<span class="ml-1 text-[0.75rem] font-semibold text-signal-ink">{m.settings_push_this_device_tag()}</span>{/if}
+										{#if device.fingerprint === here}<span class="ms-1 text-[0.75rem] font-semibold text-signal-ink">{m.settings_push_this_device_tag()}</span>{/if}
 									</p>
 									<p class="text-[0.75rem] text-ink-2">
 										{device.last_success_at

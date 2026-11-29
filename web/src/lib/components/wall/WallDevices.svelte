@@ -137,7 +137,7 @@
 			<li class="min-w-0" class:wide={chip.word !== null && chip.tone !== 'ghost'} data-chip>
 				<svelte:element this={auth.isWall ? 'span' : 'a'} href={auth.isWall ? undefined : withBase(`/targets/${chip.id}`)} class="chip chip--{chip.tone}">
 					<Icon class="icon shrink-0" aria-hidden="true" />
-					<span class="min-w-0 flex-1 truncate">{chip.name}</span>
+					<span class="min-w-0 flex-1 truncate" dir="auto">{chip.name}</span>
 					{#if chip.word}
 						<span class="word shrink-0">{chip.word}</span>
 					{:else}

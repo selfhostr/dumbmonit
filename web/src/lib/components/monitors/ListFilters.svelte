@@ -112,7 +112,7 @@
 	</div>
 	{#if activeFilters > 0}
 		<div>
-			<Button variant="ghost" class="-ml-3" onclick={onclear}>{m.devices_targets_clear_filters()}</Button>
+			<Button variant="ghost" class="-ms-3" onclick={onclear}>{m.devices_targets_clear_filters()}</Button>
 		</div>
 	{/if}
 </section>

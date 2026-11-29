@@ -179,12 +179,12 @@
 {#snippet searchBox(id: string)}
 	<div class="relative">
 		<label for={id} class="sr-only">{m.settings_search_label()}</label>
-		<Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
+		<Search class="pointer-events-none absolute top-1/2 inset-s-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
 		<input
 			{id}
 			type="search"
 			data-page-search
-			class="input h-10 w-full !pl-9"
+			class="input h-10 w-full !ps-9"
 			placeholder={m.settings_search_placeholder()}
 			autocomplete="off"
 			bind:value={query}

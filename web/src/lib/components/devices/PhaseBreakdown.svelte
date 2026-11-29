@@ -57,7 +57,7 @@
 				<span class="size-3 shrink-0 rounded-sm" style="background: var(--c-{part.token})" aria-hidden="true"></span>
 				<span class="min-w-0 flex-1 truncate text-ink-2">{phaseLabel(part.phase)}</span>
 				<span class="tabular-nums text-ink">{formatLatency(part.ms / 1000)}</span>
-				<span class="w-10 text-right tabular-nums text-ink-3">{share(part.ms)}</span>
+				<span class="w-10 text-end tabular-nums text-ink-3">{share(part.ms)}</span>
 			</li>
 		{/each}
 	</ul>

@@ -174,7 +174,7 @@
 									<span class={`block truncate ${TEXT_SUB}`}>{m.w9dash_problems_lasted({ span: durationText(entry.lasted) })}</span>
 								{/if}
 							</div>
-							<span class={`shrink-0 text-right text-ink-2 ${TEXT_SIDE}`}>{clockText(entry.at)}</span>
+							<span class={`shrink-0 text-end text-ink-2 ${TEXT_SIDE}`}>{clockText(entry.at)}</span>
 						</li>
 					{/each}
 				</ul>

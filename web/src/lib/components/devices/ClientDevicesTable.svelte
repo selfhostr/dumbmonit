@@ -73,7 +73,7 @@
 		<div class="hidden overflow-x-auto sm:block">
 			<table class="w-full min-w-[40rem] text-sm">
 				<thead>
-					<tr class="border-b border-line text-left text-[0.75rem] font-semibold tracking-wide text-ink-3 uppercase">
+					<tr class="border-b border-line text-start text-[0.75rem] font-semibold tracking-wide text-ink-3 uppercase">
 						<th class="px-5 py-2 font-semibold">{m.devices_clients_col_device()}</th>
 						<th class="px-3 py-2 font-semibold">{m.devices_clients_col_type()}</th>
 						<th class="px-3 py-2 font-semibold">{m.devices_clients_col_user()}</th>

@@ -98,7 +98,7 @@
 	</Field>
 
 	{#if enabled}
-		<div class="grid gap-3 pl-1">
+		<div class="grid gap-3 ps-1">
 			<div>
 				<span class="mb-1.5 block text-sm font-semibold text-ink">{m.notifications_quiet_days()}</span>
 				<div class="flex flex-wrap gap-2">

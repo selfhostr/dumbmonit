@@ -197,7 +197,7 @@
 		<div class="mx-auto flex h-14 w-full max-w-5xl items-center gap-3 px-4 sm:px-6">
 			<Logo class="size-7 shrink-0" />
 			<span class="min-w-0 truncate font-semibold">{m.wizard_title()}</span>
-			<Button variant="ghost" size="sm" class="ml-auto !h-10 shrink-0" disabled={busy} onclick={finish}>{m.wizard_skip_all()}</Button>
+			<Button variant="ghost" size="sm" class="ms-auto !h-10 shrink-0" disabled={busy} onclick={finish}>{m.wizard_skip_all()}</Button>
 		</div>
 		<!-- Progress: a hairline along the header's foot; the counter above the title says it in words. -->
 		<div class="absolute inset-x-0 -bottom-px h-0.5" aria-hidden="true">
@@ -252,7 +252,7 @@
 			{#if index > 0}
 				<Button variant="ghost" class="!h-10" disabled={busy} onclick={() => go(index - 1)}>{m.wizard_back()}</Button>
 			{/if}
-			<div class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+			<div class="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
 				{#if step.optional}
 					<Button variant="ghost" class="!h-10" disabled={busy} onclick={() => (last ? finish() : go(index + 1))}>{m.wizard_skip_step()}</Button>
 				{/if}

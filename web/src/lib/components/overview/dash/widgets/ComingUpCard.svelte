@@ -179,7 +179,7 @@
 							<span class={`block truncate ${TEXT_MAIN}`}>{row.title}</span>
 							<span class={`block truncate ${TEXT_SUB}`} title={row.meta}>{row.meta}</span>
 						</span>
-						<span class="shrink-0 text-right">
+						<span class="shrink-0 text-end">
 							{#if row.day}<span class={`block font-medium text-ink ${TEXT_SIDE}`}>{row.day}</span>{/if}
 							{#if row.when}<span class={`block ${TEXT_SIDE} ${WHEN[row.tone]}`}>{row.when}</span>{/if}
 						</span>

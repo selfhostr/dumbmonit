@@ -35,9 +35,9 @@
 		{#if item.external}
 			<span class="shrink-0 rounded-full border border-line px-1.5 text-[0.6875rem] font-semibold text-ink-2" title={m.status_service_external_hint()}>{m.status_service_external()}</span>
 		{/if}
-		<span class="ml-auto flex shrink-0 items-center gap-2.5">
+		<span class="ms-auto flex shrink-0 items-center gap-2.5">
 			<Plate tone={state.tone} label={state.label} pulse={item.state === 'down'} />
-			<span class="tnum min-w-[3.25rem] text-right text-sm font-semibold text-ink" title={over}>{formatPercent(item.uptime_history)}</span>
+			<span class="tnum min-w-[3.25rem] text-end text-sm font-semibold text-ink" title={over}>{formatPercent(item.uptime_history)}</span>
 		</span>
 	</div>
 	<div class="mt-2">

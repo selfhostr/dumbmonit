@@ -158,10 +158,10 @@
 							<span class="min-w-0 flex-1">
 								<span class="text-sm font-semibold text-ink">{list.name}</span>
 								{#if list.major}
-									<span class="ml-1.5 text-[0.75rem] text-ink-3">{m.devicesb_blacklist_list_major()}</span>
+									<span class="ms-1.5 text-[0.75rem] text-ink-3">{m.devicesb_blacklist_list_major()}</span>
 								{/if}
 								{#if list.custom}
-									<span class="ml-1.5 text-[0.75rem] text-ink-3">{m.devicesb_blacklist_list_custom()}</span>
+									<span class="ms-1.5 text-[0.75rem] text-ink-3">{m.devicesb_blacklist_list_custom()}</span>
 								{/if}
 								<span class="block truncate text-[0.75rem] text-ink-3">
 									<span class="font-mono" title={list.zone}>{list.zone}</span>

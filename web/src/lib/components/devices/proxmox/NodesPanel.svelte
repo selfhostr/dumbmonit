@@ -146,7 +146,7 @@
 						<Led tone={node.up ? 'signal' : 'warning'} label={node.up ? m.devicesb_proxmox_nodes_online() : m.devicesb_proxmox_nodes_offline()} size="sm" />
 						<h4 class="text-sm font-semibold text-ink">{node.name}</h4>
 						<Plate tone={node.up ? 'signal' : 'warning'} label={node.up ? m.devicesb_proxmox_nodes_online() : m.devicesb_proxmox_nodes_offline()} bare size="sm" />
-						<span class="ml-auto tnum text-[0.75rem] text-ink-3">
+						<span class="ms-auto tnum text-[0.75rem] text-ink-3">
 							{#if node.version}{m.devicesb_proxmox_nodes_pve_version({ version: node.version })}{/if}
 							{#if node.uptime_seconds !== null}{' '}· {m.devicesb_proxmox_nodes_uptime({ duration: formatDuration(node.uptime_seconds) })}{/if}
 						</span>
@@ -213,11 +213,11 @@
 						<div class="mt-3 overflow-x-auto">
 						<table class="table-stack w-full border-collapse text-[0.8125rem] [--stack-inset:0] sm:min-w-[20rem]">
 							<thead>
-								<tr class="text-left text-[0.75rem] uppercase tracking-wide text-ink-3">
+								<tr class="text-start text-[0.75rem] uppercase tracking-wide text-ink-3">
 									<th scope="col" class="py-1 font-semibold">{m.devicesb_proxmox_nodes_th_storage()}</th>
-									<th scope="col" class="py-1 text-right font-semibold">{m.devicesb_proxmox_nodes_th_size()}</th>
-									<th scope="col" class="py-1 text-right font-semibold">{m.devicesb_proxmox_nodes_th_used()}</th>
-									<th scope="col" class="py-1 text-right font-semibold">{m.devicesb_proxmox_nodes_th_metadata()}</th>
+									<th scope="col" class="py-1 text-end font-semibold">{m.devicesb_proxmox_nodes_th_size()}</th>
+									<th scope="col" class="py-1 text-end font-semibold">{m.devicesb_proxmox_nodes_th_used()}</th>
+									<th scope="col" class="py-1 text-end font-semibold">{m.devicesb_proxmox_nodes_th_metadata()}</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -229,9 +229,9 @@
 											{pool.vg}/{pool.name}
 											<span class="text-ink-3"> {m.devicesb_proxmox_nodes_thin_pool()}</span>
 										</td>
-										<td class="tnum py-1 text-right text-ink-2" data-label={m.devicesb_proxmox_nodes_th_size()}>{formatBytes(pool.size_bytes)}</td>
-										<td class={`tnum py-1 text-right ${dataTone === 'warning' ? 'text-warning-ink' : dataTone === 'advisory' ? 'text-advisory-ink' : 'text-ink'}`} data-label={m.devicesb_proxmox_nodes_th_used()}>{formatPercent(pool.used_percent)}</td>
-										<td class={`tnum py-1 text-right ${metaTone === 'warning' ? 'text-warning-ink' : metaTone === 'advisory' ? 'text-advisory-ink' : 'text-ink-2'}`} data-label={m.devicesb_proxmox_nodes_th_metadata()}>{formatPercent(pool.metadata_used_percent)}</td>
+										<td class="tnum py-1 text-end text-ink-2" data-label={m.devicesb_proxmox_nodes_th_size()}>{formatBytes(pool.size_bytes)}</td>
+										<td class={`tnum py-1 text-end ${dataTone === 'warning' ? 'text-warning-ink' : dataTone === 'advisory' ? 'text-advisory-ink' : 'text-ink'}`} data-label={m.devicesb_proxmox_nodes_th_used()}>{formatPercent(pool.used_percent)}</td>
+										<td class={`tnum py-1 text-end ${metaTone === 'warning' ? 'text-warning-ink' : metaTone === 'advisory' ? 'text-advisory-ink' : 'text-ink-2'}`} data-label={m.devicesb_proxmox_nodes_th_metadata()}>{formatPercent(pool.metadata_used_percent)}</td>
 									</tr>
 								{/each}
 								{#each node.volume_groups as group (group.name)}
@@ -240,15 +240,15 @@
 											{group.name}
 											<span class="text-ink-3">{m.devicesb_proxmox_nodes_volume_group()}</span>
 										</td>
-										<td class="tnum py-1 text-right text-ink-2" data-label={m.devicesb_proxmox_nodes_th_size()}>{formatBytes(group.size_bytes)}</td>
+										<td class="tnum py-1 text-end text-ink-2" data-label={m.devicesb_proxmox_nodes_th_size()}>{formatBytes(group.size_bytes)}</td>
 										<!--
 											Sans teinte : un groupe de volumes entièrement distribué à ses
 											volumes logiques est l'état normal d'une installation Proxmox, et
 											le peindre en rouge ferait crier un nœud parfaitement sain. Ce qui
 											sature vraiment, c'est le pool fin au-dessus — lui est teinté.
 										-->
-										<td class="tnum py-1 text-right text-ink" data-label={m.devicesb_proxmox_nodes_th_used()}>{formatPercent(group.used_percent)}</td>
-										<td class="py-1 text-right text-ink-3" data-stack-hide>—</td>
+										<td class="tnum py-1 text-end text-ink" data-label={m.devicesb_proxmox_nodes_th_used()}>{formatPercent(group.used_percent)}</td>
+										<td class="py-1 text-end text-ink-3" data-stack-hide>—</td>
 									</tr>
 								{/each}
 							</tbody>

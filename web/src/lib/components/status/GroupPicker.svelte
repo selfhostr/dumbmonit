@@ -82,14 +82,14 @@
 								onchange={(event) => ontogglegroup(name, event.currentTarget.checked)}
 							/>
 							<span class="truncate">{name}</span>
-							<span class="ml-auto shrink-0 text-[0.75rem] text-ink-3 tnum">{m.status_groups_count({ count: list.length })}</span>
+							<span class="ms-auto shrink-0 text-[0.75rem] text-ink-3 tnum">{m.status_groups_count({ count: list.length })}</span>
 						</label>
 					</div>
 					{#if open}
 						<ul id="{id}-g{i}" class="border-t border-line bg-canvas-deep py-1">
 							{#each list as target (target.id)}
 								<li>
-									<label class="flex min-h-10 cursor-pointer items-center gap-2 pl-12 pr-3 text-sm text-ink">
+									<label class="flex min-h-10 cursor-pointer items-center gap-2 ps-12 pe-3 text-sm text-ink">
 										<input
 											type="checkbox"
 											class="size-4 shrink-0 accent-[var(--color-signal)]"
@@ -101,7 +101,7 @@
 									</label>
 								</li>
 							{:else}
-								<li class="py-2 pl-12 text-[0.8125rem] text-ink-2">{m.status_groups_empty()}</li>
+								<li class="py-2 ps-12 text-[0.8125rem] text-ink-2">{m.status_groups_empty()}</li>
 							{/each}
 						</ul>
 					{/if}

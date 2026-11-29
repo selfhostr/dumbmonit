@@ -426,7 +426,7 @@
 									aria-selected={selected}
 									data-index={index}
 									tabindex="-1"
-									class={`flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors ${selected ? 'bg-surface-2 text-ink' : 'text-ink-2 hover:bg-surface-2 hover:text-ink'}`}
+									class={`flex w-full items-center gap-3 rounded-lg px-2 py-2 text-start transition-colors ${selected ? 'bg-surface-2 text-ink' : 'text-ink-2 hover:bg-surface-2 hover:text-ink'}`}
 									onmousemove={() => (active = index)}
 									onclick={() => run(entry)}
 								>
@@ -453,7 +453,7 @@
 										{@const keys = shortcutKeys(ENTRY_SHORTCUT[entry.id.replace(/^recent:/, '')])}
 										<span class="flex shrink-0 items-center gap-1" role="img" aria-label={m.misc_palette_shortcut({ keys: keys.join(' ') })}>
 											{#each keys as key, i (i)}
-												<kbd class="palette-key !mr-0" aria-hidden="true">{key}</kbd>
+												<kbd class="palette-key !me-0" aria-hidden="true">{key}</kbd>
 											{/each}
 										</span>
 									{/if}
@@ -491,7 +491,7 @@
 
 	.palette-key {
 		display: inline-block;
-		margin-right: 0.25rem;
+		margin-inline-end: 0.25rem;
 		min-width: 1.25rem;
 		border: 1px solid var(--c-line);
 		border-radius: 0.375rem;
