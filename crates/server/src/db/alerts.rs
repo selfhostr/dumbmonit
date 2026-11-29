@@ -1042,8 +1042,10 @@ pub async fn list_channels(pool: &Db, cipher: &Cipher) -> Result<Vec<ChannelConf
 /// L'API ne renvoie de toute façon jamais ces en-têtes.
 pub async fn lift_legacy_webhook_headers(pool: &Db, cipher: &Cipher) -> Result<usize> {
     let rows = db::query(
+        // Tri grossier en SQL, la vraie vérification (JSON valide, clé `headers`)
+        // se fait en Rust : pareil sur les deux moteurs.
         "SELECT id, name, settings, secret_enc FROM notification_channels
-         WHERE json_valid(settings) AND json_type(settings, '$.headers') IS NOT NULL",
+         WHERE settings LIKE '%\"headers\"%'",
     )
     .fetch_all(pool)
     .await
@@ -1055,7 +1057,10 @@ pub async fn lift_legacy_webhook_headers(pool: &Db, cipher: &Cipher) -> Result<u
         let name: String = row.try_get("name")?;
         let raw_settings: String = row.try_get("settings")?;
         let encrypted: Option<Vec<u8>> = row.try_get("secret_enc")?;
-        let mut settings: Value = serde_json::from_str(&raw_settings)?;
+        let Ok(mut settings) = serde_json::from_str::<Value>(&raw_settings) else { continue };
+        if settings.get("headers").is_none() {
+            continue;
+        }
         let mut secrets = match &encrypted {
             None => Value::Null,
             Some(bytes) => match cipher.decrypt(bytes) {
