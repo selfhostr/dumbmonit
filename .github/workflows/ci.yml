@@ -212,9 +212,9 @@ jobs:
             -c fsync=off -c full_page_writes=off -c synchronous_commit=off -c max_connections=300
           until docker exec pg pg_isready -U postgres -h 127.0.0.1; do sleep 1; done
       - if: env.RUN == 'true' && github.event_name == 'pull_request' && github.base_ref == 'dev'
-        run: cargo nextest run -p dumbmonit-server --all-features --no-fail-fast --profile ci --no-capture pg_
+        run: cargo nextest run -p dumbmonit-server -p dumbmonit-api --all-features --no-fail-fast --profile ci --no-capture pg_
       - if: env.RUN == 'true' && !(github.event_name == 'pull_request' && github.base_ref == 'dev')
-        run: cargo nextest run -p dumbmonit-server --all-features --no-fail-fast --profile ci
+        run: cargo nextest run -p dumbmonit-server -p dumbmonit-api --all-features --no-fail-fast --profile ci
 
   # Test coverage of the Rust workspace, on pushes to dev only (main receives
   # the same code through a PR, and its cache stays for the release): the
