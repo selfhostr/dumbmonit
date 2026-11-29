@@ -49,7 +49,7 @@ pub(super) async fn restore_topology_corrections(
         };
         let same: Option<i64> = db::query_scalar(
             "SELECT id FROM topology_corrections
-             WHERE kind = ? AND from_node IS ? AND to_node = ? AND source IS ? AND value IS ?",
+             WHERE kind = ? AND from_node IS NOT DISTINCT FROM ? AND to_node = ? AND source IS NOT DISTINCT FROM ? AND value IS NOT DISTINCT FROM ?",
         )
         .bind(kind.as_str())
         .bind(&from)

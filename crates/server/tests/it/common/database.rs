@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use dumbmonit_server::db::{self, Db, Executor, Target};
 use sqlx::postgres::PgConnectOptions;
@@ -92,11 +93,14 @@ impl Drop for TestDb {
             open.remove(&key).map(|(name, _)| name)
         };
         if let Some(name) = name {
-            blocking(async move {
-                let mut admin = admin().await;
-                let sql = format!("DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)");
-                let _ = sqlx::query(AssertSqlSafe(sql)).execute(&mut admin).await;
-            });
+            // Pas tout de suite : un `Db` cloné (état de l'application, tâche de
+            // fond) peut survivre à sa poignée le temps de la fin du test. La base
+            // part au plus tôt une minute après, depuis une ouverture suivante ;
+            // celles du dernier test partent au lancement d'après ([`remove_stale`]).
+            RELEASED
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .push((name, Instant::now()));
         }
     }
 }
@@ -104,6 +108,10 @@ impl Drop for TestDb {
 /// Bases PostgreSQL ouvertes, par chemin : nom et nombre de poignées.
 static OPEN: LazyLock<Mutex<HashMap<PathBuf, (String, usize)>>> = LazyLock::new(Mutex::default);
 static COUNTER: AtomicU64 = AtomicU64::new(0);
+/// Bases dont la dernière poignée a disparu, et depuis quand.
+static RELEASED: LazyLock<Mutex<Vec<(String, Instant)>>> = LazyLock::new(Mutex::default);
+/// Délai avant de supprimer une base relâchée.
+const DROP_AFTER: Duration = Duration::from_secs(60);
 static TEMPLATE: OnceLock<String> = OnceLock::new();
 
 /// Ouvre (et migre) la base du test désignée par `path`.
@@ -112,6 +120,7 @@ pub async fn open(path: &Path) -> TestDb {
         return db::open(path).await.expect("ouverture de la base").into();
     }
     let template = template();
+    drop_released();
     let key = path.to_path_buf();
     let existing = {
         let mut open = OPEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -131,6 +140,9 @@ pub async fn open(path: &Path) -> TestDb {
                 .execute(&mut admin)
                 .await
                 .expect("création de la base du test");
+            // Base jetable : pas d'attente de l'écriture du journal à chaque validation.
+            let sql = format!("ALTER DATABASE \"{name}\" SET synchronous_commit = off");
+            let _ = sqlx::query(AssertSqlSafe(sql)).execute(&mut admin).await;
             let _ = admin.close().await;
             OPEN.lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -142,6 +154,31 @@ pub async fn open(path: &Path) -> TestDb {
         .await
         .expect("ouverture de la base PostgreSQL du test");
     TestDb { db: pool, key: Some(key) }
+}
+
+/// Supprime, sur un fil à part, les bases relâchées depuis plus de [`DROP_AFTER`].
+fn drop_released() {
+    let due: Vec<String> = {
+        let mut released = RELEASED.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let (due, kept) = released.drain(..).partition(|(_, since)| since.elapsed() >= DROP_AFTER);
+        *released = kept;
+        due.into_iter().map(|(name, _)| name).collect()
+    };
+    if due.is_empty() {
+        return;
+    }
+    std::thread::spawn(move || {
+        let runtime =
+            tokio::runtime::Builder::new_current_thread().enable_all().build().expect("runtime");
+        runtime.block_on(async move {
+            let Ok(mut admin) = PgConnection::connect_with(&options()).await else { return };
+            for name in due {
+                let sql = format!("DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)");
+                let _ = sqlx::query(AssertSqlSafe(sql)).execute(&mut admin).await;
+            }
+            let _ = admin.close().await;
+        });
+    });
 }
 
 /// URL de la base PostgreSQL ouverte par `pool`, pour `DUMBMONIT_DATABASE_URL`

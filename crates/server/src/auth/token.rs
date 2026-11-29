@@ -366,8 +366,8 @@ pub async fn update(pool: &Db, id: i64, changes: &TokenChanges) -> Result<Option
     let result = db::query(
         "UPDATE api_tokens SET
              name = COALESCE(?, name),
-             allowed_networks = CASE WHEN ? THEN ? ELSE allowed_networks END,
-             expires_at = CASE WHEN ? THEN ? ELSE expires_at END
+             allowed_networks = CASE WHEN ? = 1 THEN ? ELSE allowed_networks END,
+             expires_at = CASE WHEN ? = 1 THEN ? ELSE expires_at END
          WHERE id = ? AND revoked_at IS NULL",
     )
     .bind(changes.name.as_deref())
@@ -481,7 +481,9 @@ pub async fn authenticate(pool: &Db, clear: &str, ip: Option<IpAddr>) -> Result<
         let user_id: Option<i64> = row.try_get("user_id")?;
         let owner: Option<String> = row.try_get("owner_name")?;
         let owner_role: Option<String> = row.try_get("owner_role")?;
-        let owner_disabled: Option<bool> = row.try_get("owner_disabled")?;
+        // Entier 0/1 en base : lu en entier, pareil sur les deux moteurs.
+        let owner_disabled: Option<bool> =
+            row.try_get::<Option<i64>, _>("owner_disabled")?.map(|disabled| disabled != 0);
         if user_id.is_some() && owner.is_none() {
             return Ok(Outcome::Unknown);
         }

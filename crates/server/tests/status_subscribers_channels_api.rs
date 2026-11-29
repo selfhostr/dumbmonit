@@ -363,10 +363,11 @@ async fn sms_webhook_and_slack_subscribers() {
     // un message `text` avec le lien de désabonnement.
     db::query(
         "INSERT INTO status_subscribers (page_id, email, token, kind, confirmed_at)
-         VALUES (?, ?, 'slacktoken', 'slack', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))",
+         VALUES (?, ?, 'slacktoken', 'slack', ?)",
     )
     .bind(page)
     .bind(format!("http://127.0.0.1:{port}/slack"))
+    .bind(db::now_iso_z())
     .execute(&pool)
     .await
     .unwrap();

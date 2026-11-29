@@ -522,7 +522,7 @@ pub async fn save_contact(pool: &Db, cipher: &Cipher, draft: &ContactDraft) -> R
             let keep = draft.secrets.is_none();
             db::query(
                 "UPDATE oncall_contacts SET label = ?, kind = ?, via_channel_id = ?, address = ?,
-                     settings = ?, secret_enc = CASE WHEN ? THEN secret_enc ELSE ? END,
+                     settings = ?, secret_enc = CASE WHEN ? = 1 THEN secret_enc ELSE ? END,
                      enabled = ?, min_severity = ?, last_error = NULL
                  WHERE id = ? AND user_id = ?",
             )
@@ -929,7 +929,7 @@ pub async fn list_escalations(
 ) -> Result<Vec<EscalationRow>> {
     let rows = db::query(sqlx::AssertSqlSafe(format!(
         "SELECT {ESCALATION_COLUMNS} FROM oncall_escalations
-         WHERE (? IS NULL OR (status = 'active') = ?) AND (? IS NULL OR fingerprint = ?)
+         WHERE (? IS NULL OR (CASE WHEN status = 'active' THEN 1 ELSE 0 END) = ?) AND (? IS NULL OR fingerprint = ?)
          ORDER BY id DESC LIMIT ?"
     )))
     .bind(active)

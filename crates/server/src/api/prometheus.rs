@@ -324,9 +324,9 @@ impl Default for AlertCounts {
 async fn alert_counts(state: &AppState) -> anyhow::Result<AlertCounts> {
     let rows = db::query(
         "SELECT phase, COUNT(*) AS total,
-                CAST(COALESCE(SUM(suppressed), 0) AS INTEGER) AS suppressed,
-                CAST(COALESCE(SUM(silenced), 0) AS INTEGER) AS silenced,
-                CAST(COALESCE(SUM(learning), 0) AS INTEGER) AS learning
+                CAST(COALESCE(SUM(suppressed), 0) AS BIGINT) AS suppressed,
+                CAST(COALESCE(SUM(silenced), 0) AS BIGINT) AS silenced,
+                CAST(COALESCE(SUM(learning), 0) AS BIGINT) AS learning
          FROM alert_state GROUP BY phase",
     )
     .fetch_all(&state.pool)
@@ -358,7 +358,7 @@ async fn agent_counts(state: &AppState) -> anyhow::Result<(u64, u64)> {
     let row = db::query(
         "SELECT COUNT(*) AS total,
                 CAST(COALESCE(SUM(CASE WHEN last_seen_ms IS NULL OR last_seen_ms < ?
-                                       THEN 1 ELSE 0 END), 0) AS INTEGER) AS stale
+                                       THEN 1 ELSE 0 END), 0) AS BIGINT) AS stale
          FROM agent_hosts",
     )
     .bind(cutoff)

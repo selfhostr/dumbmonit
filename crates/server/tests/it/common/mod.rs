@@ -110,6 +110,14 @@ pub async fn build_with_registry(
 ) -> TestApp {
     let test_db = pool.into();
     let pool = test_db.db();
+    // `DUMBMONIT_TEST_LOG=warn` (filtre `tracing`) : le journal du serveur dans
+    // la sortie du test, de quoi voir la cause d'une erreur 500.
+    if let Ok(filter) = std::env::var("DUMBMONIT_TEST_LOG") {
+        let _ = tracing_subscriber::fmt()
+            .with_test_writer()
+            .with_env_filter(tracing_subscriber::EnvFilter::new(filter))
+            .try_init();
+    }
     // Sur PostgreSQL, la configuration le dit aussi : sauvegardes locales,
     // taille de la base et réplique suivent le moteur.
     if config.database_url.is_none() {

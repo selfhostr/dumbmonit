@@ -141,14 +141,12 @@ impl Setup {
 
     /// Recule la dernière comparaison des métadonnées de `minutes`.
     async fn age_check(&self, target: &Target, minutes: i64) {
-        db::query(
-            "UPDATE website_state SET changes_checked_at = datetime('now', ?) WHERE target_id = ?",
-        )
-        .bind(format!("-{minutes} minutes"))
-        .bind(target.id)
-        .execute(&self.pool)
-        .await
-        .expect("comparaison reculée");
+        db::query("UPDATE website_state SET changes_checked_at = ? WHERE target_id = ?")
+            .bind(db::timestamp(db::shifted(chrono::TimeDelta::minutes(-minutes))))
+            .bind(target.id)
+            .execute(&self.pool)
+            .await
+            .expect("comparaison reculée");
     }
 
     async fn get(&self, uri: &str) -> Value {

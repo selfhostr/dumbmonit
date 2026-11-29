@@ -109,13 +109,13 @@ pub fn rule_prefix(id: &str) -> String {
 pub async fn remove(pool: &Db, id: &str) -> Result<bool> {
     let mut tx = pool.begin().await?;
     let prefix = rule_prefix(id);
-    db::query("DELETE FROM alert_rules WHERE substr(uid, 1, ?) = ?")
+    db::query("DELETE FROM alert_rules WHERE substr(uid, 1, CAST(? AS INTEGER)) = ?")
         .bind(prefix.len() as i64)
         .bind(&prefix)
         .execute(&mut *tx)
         .await
         .context("suppression des règles du paquet")?;
-    db::query("DELETE FROM rule_overrides WHERE substr(rule_uid, 1, ?) = ?")
+    db::query("DELETE FROM rule_overrides WHERE substr(rule_uid, 1, CAST(? AS INTEGER)) = ?")
         .bind(prefix.len() as i64)
         .bind(&prefix)
         .execute(&mut *tx)
@@ -288,9 +288,12 @@ const MOVED_RULES: &[&str] = &[
     "unifiprotect_recording_disabled",
 ];
 
-/// Aucun index unique de `targets` ne porte sur le type : la mise à jour ne
-/// peut pas entrer en conflit (l'ancien `OR IGNORE`, propre à SQLite, est parti).
-const MOVE_KIND: &str = "UPDATE targets SET kind = ?, last_error = ? WHERE kind = ?";
+/// Une cible du paquet existe déjà à cette adresse (unicité type + adresse) :
+/// l'ancienne reste telle quelle, et son erreur dit quoi faire (comme le faisait
+/// `UPDATE OR IGNORE`, propre à SQLite).
+const MOVE_KIND: &str = "UPDATE targets SET kind = ?1, last_error = ?2 WHERE kind = ?3
+     AND NOT EXISTS (SELECT 1 FROM targets AS other
+                     WHERE other.kind = ?1 AND other.address = targets.address)";
 
 /// Fait passer les cibles des types devenus paquets communautaires au type du
 /// paquet (`meraki` → `pack.meraki`) et retire les règles livrées de ces types.

@@ -136,6 +136,20 @@ impl Tx {
         Ok(())
     }
 
+    /// Point de reprise avant un élément qui peut échouer seul (une ligne d'une
+    /// restauration, par exemple) : [`Tx::rollback_to_savepoint`] annule ce que
+    /// l'élément avait écrit et garde la transaction utilisable. Indispensable
+    /// sur PostgreSQL, où une erreur invalide toute la transaction ; sur SQLite,
+    /// l'élément à moitié écrit est défait de même.
+    pub async fn savepoint(&mut self) -> sqlx::Result<()> {
+        super::query("SAVEPOINT dm_item").execute(&mut **self).await.map(|_| ())
+    }
+
+    /// Revient au dernier [`Tx::savepoint`].
+    pub async fn rollback_to_savepoint(&mut self) -> sqlx::Result<()> {
+        super::query("ROLLBACK TO SAVEPOINT dm_item").execute(&mut **self).await.map(|_| ())
+    }
+
     /// Annule la transaction.
     pub async fn rollback(self) -> sqlx::Result<()> {
         match self.0 {

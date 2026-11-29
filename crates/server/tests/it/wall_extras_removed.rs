@@ -17,9 +17,9 @@ async fn leave_old_wall_settings(pool: &Db) {
         ("wall.widgets", r#"{"coins":{"enabled":true,"ids":["bitcoin"]}}"#),
         ("wall.news", r#"{"enabled":true,"feeds":["https://example.org/rss"]}"#),
     ] {
-        db::query("INSERT INTO settings (key, value) VALUES (?, CAST(? AS BLOB))")
+        db::query("INSERT INTO settings (key, value) VALUES (?, ?)")
             .bind(key)
-            .bind(value)
+            .bind(value.as_bytes())
             .execute(pool)
             .await
             .expect("ancien réglage");
