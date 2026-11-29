@@ -12,7 +12,7 @@ SQLite.
 | Server | `crates/server` | The single Rust binary: HTTP API (axum), authentication, scheduler, alerting engine, notification channels, reports. |
 | Web UI | `web/` | SvelteKit single-page app (Svelte 5, Tailwind 4, uPlot). Built to static files and embedded in the server binary with `rust_embed`. |
 | Time series | `crates/server/src/tsdb/` | Batched writer and query proxy for VictoriaMetrics. `embedded.rs` starts and supervises the bundled VictoriaMetrics child process (data in `/data/vm`); `DUMBMONIT_VM_URL` points to an external instance instead. |
-| Config and state | `crates/server/src/db/` | SQLite with numbered migrations: monitors, credentials, users, rules, alert state, silences, channels. |
+| Config and state | `crates/server/src/db/` | SQLite with numbered migrations: monitors, credentials, users, rules, alert state, silences, channels. A PostgreSQL backend is in progress: `db/migrations_pg/` holds its schema, and every new migration is written twice, same number and same name, once per tree (see `postgresql-plan.md`). |
 | Collectors | `crates/collectors`, `crates/server/src/collectors/` | One implementation of the `Collector` trait per kind of monitor or service, registered in a `Registry`. The scheduler only knows the trait. |
 | Shared types | `crates/proto` | `Sample`, `Target`, `Credential`, the `Collector` trait and `ProbeError`, and the agent protocol. |
 | Agent | `crates/agent` | Linux, macOS, FreeBSD and Windows agent that pushes host metrics; it can also act as a relay that runs collectors for a remote site. |

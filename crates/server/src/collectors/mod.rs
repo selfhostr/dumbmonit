@@ -11,6 +11,7 @@
 //! dans le [`Registry`] : le planificateur et l'API n'ont pas connaissance des
 //! types concrets.
 
+use crate::db::Db;
 pub mod activedirectory_history;
 pub mod agent;
 pub mod discovery;
@@ -22,6 +23,7 @@ pub mod pmg_history;
 pub mod push;
 pub mod relay;
 pub mod synology_history;
+pub mod telegraf;
 pub mod truenas_history;
 
 /// Antériorité maximale d'un échantillon accepté.
@@ -90,13 +92,13 @@ pub use push::PushCollector;
 /// serveur sans autre retouche. Ne sont remplacés ici que les collecteurs qui
 /// gardent un historique en base (même type, `register` écrase), et ne sont
 /// ajoutés que ceux qui lisent la base du serveur : agents, moniteurs en
-/// poussée, changements de site, démonstration.
+/// poussée, changements de site, scénarios de navigateur, démonstration.
 ///
 /// Les profils SNMP des paquets activés sont fusionnés au catalogue ; les types
 /// que ces paquets définissent, eux, sont activés par l'appelant, dans l'étage
 /// d'exécution du registre.
 pub fn builtin(
-    pool: &sqlx::SqlitePool,
+    pool: &Db,
     config: &crate::config::Config,
     packs: &[std::sync::Arc<dumbmonit_pack::Pack>],
 ) -> Registry {
@@ -150,6 +152,12 @@ pub fn builtin(
     registry.register(Arc::new(crate::webchange::WebchangeCollector::new(
         crate::webchange::Context { pool: pool.clone() },
     )));
+    // Scénarios de navigateur : joués par le conteneur `dumbmonit-browser`,
+    // dernier passage et capture du dernier échec gardés en base.
+    registry.register(Arc::new(crate::browser::BrowserCollector::new(crate::browser::Context {
+        pool: pool.clone(),
+        settings: config.browser.clone(),
+    })));
     // Sauvegarde des configurations réseau : le collecteur relit l'état en
     // base, les relevés tournent en tâche de fond (`netconfig::spawn`).
     registry.register(Arc::new(crate::netconfig::NetconfigCollector::new(pool.clone())));
@@ -162,6 +170,7 @@ pub fn builtin(
     // Collecteur de démonstration : des graphes sans matériel, le temps de
     // configurer un premier équipement réel.
     registry.register(Arc::new(otlp::OtlpCollector));
+    registry.register(Arc::new(telegraf::TelegrafCollector));
     registry.register(Arc::new(DummyCollector));
     declare_options(&mut registry);
     registry

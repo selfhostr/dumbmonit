@@ -9,7 +9,9 @@
  * Switching language reloads the page (Paraglide's `setLocale`), which loads
  * the new one.
  */
-import { getLocale } from '#lib/paraglide/runtime.js';
+import { defineCustomClientStrategy, getLocale, locales } from '#lib/paraglide/runtime.js';
+import { localeFromLanguages } from './navigator';
+import { applyDocumentLocale } from '#lib/i18n/direction.js';
 import { createMessages, type LocaleTable } from './lookup';
 
 /**
@@ -26,11 +28,13 @@ const LOADERS: Record<string, () => Promise<unknown>> = {
 	'pt-BR': () => import('#lib/paraglide/messages/pt-BR.js'),
 	ru: () => import('#lib/paraglide/messages/ru.js'),
 	'zh-Hans': () => import('#lib/paraglide/messages/zh-Hans.js'),
+	'zh-Hant': () => import('#lib/paraglide/messages/zh-Hant.js'),
 	ja: () => import('#lib/paraglide/messages/ja.js'),
 	ko: () => import('#lib/paraglide/messages/ko.js'),
 	nl: () => import('#lib/paraglide/messages/nl.js'),
 	pl: () => import('#lib/paraglide/messages/pl.js'),
-	tr: () => import('#lib/paraglide/messages/tr.js')
+	tr: () => import('#lib/paraglide/messages/tr.js'),
+	ar: () => import('#lib/paraglide/messages/ar.js')
 };
 
 const tables = new Map<string, LocaleTable>();
@@ -47,7 +51,15 @@ export function hasMessages(locale: string): boolean {
 	return tables.has(locale);
 }
 
+// The browser language, with Chinese told apart by script (see `navigator.ts`).
+defineCustomClientStrategy('custom-browser', {
+	getLocale: () => (typeof navigator === 'undefined' ? undefined : localeFromLanguages(navigator.languages ?? [], locales)),
+	setLocale: () => {}
+});
+
 const active = getLocale();
+// `lang` and `dir` on <html>, before anything renders (app.html guessed `dir` already).
+applyDocumentLocale(active);
 await loadMessages(active);
 
 export const m = createMessages(active, tables);

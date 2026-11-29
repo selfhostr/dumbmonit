@@ -2,17 +2,16 @@
 
 use super::*;
 
+use crate::db;
+
 /// Clients (mode MSP) : créés ou mis à jour par nom. Les membres du lot sont
 /// ajoutés (un compte absent est signalé), sans retirer ceux de l'instance.
-pub(super) async fn restore_clients(
-    tx: &mut Transaction<'_, Sqlite>,
-    bundle: &Bundle,
-) -> Result<SectionReport> {
+pub(super) async fn restore_clients(tx: &mut db::Tx, bundle: &Bundle) -> Result<SectionReport> {
     let mut report = SectionReport::new("clients");
     if let Some(settings) = &bundle.msp_settings
         && serde_json::from_value::<crate::auth::clients::MspSettings>(settings.clone()).is_ok()
     {
-        sqlx::query(
+        db::query(
             "INSERT INTO settings (key, value) VALUES (?, ?)
              ON CONFLICT(key) DO UPDATE SET value = excluded.value",
         )
@@ -46,7 +45,7 @@ pub(super) async fn restore_clients(
             _ => None,
         };
         let existing: Option<i64> =
-            sqlx::query_scalar("SELECT id FROM clients WHERE name = ? COLLATE NOCASE")
+            db::query_scalar("SELECT id FROM clients WHERE name = ? COLLATE NOCASE")
                 .bind(&name)
                 .fetch_optional(&mut **tx)
                 .await
@@ -55,21 +54,21 @@ pub(super) async fn restore_clients(
             Some(id) => id,
             None => {
                 report.count(RestoreOutcome::Created);
-                sqlx::query_scalar("INSERT INTO clients (name) VALUES (?) RETURNING id")
+                db::query_scalar("INSERT INTO clients (name) VALUES (?) RETURNING id")
                     .bind(&name)
                     .fetch_one(&mut **tx)
                     .await
                     .context("création du client")?
             }
         };
-        let changed = sqlx::query(
+        let changed = db::query(
             "UPDATE clients SET description = ?1, contacts = ?2, monitor_quota = ?3, idp_groups = ?4,
                     sla_report = ?5, sla_objective = ?6, report_timezone = ?7,
                     logo_type = ?8, logo = ?9
              WHERE id = ?10
-               AND (description IS NOT ?1 OR contacts IS NOT ?2 OR monitor_quota IS NOT ?3
-                    OR idp_groups IS NOT ?4 OR sla_report IS NOT ?5 OR sla_objective IS NOT ?6
-                    OR report_timezone IS NOT ?7 OR logo_type IS NOT ?8 OR logo IS NOT ?9)",
+               AND (description IS DISTINCT FROM ?1 OR contacts IS DISTINCT FROM ?2 OR monitor_quota IS DISTINCT FROM ?3
+                    OR idp_groups IS DISTINCT FROM ?4 OR sla_report IS DISTINCT FROM ?5 OR sla_objective IS DISTINCT FROM ?6
+                    OR report_timezone IS DISTINCT FROM ?7 OR logo_type IS DISTINCT FROM ?8 OR logo IS DISTINCT FROM ?9)",
         )
         .bind(&client.description)
         .bind(serde_json::to_string(&contacts)?)
@@ -100,7 +99,7 @@ pub(super) async fn restore_clients(
                 _ => "manual",
             };
             let user: Option<i64> =
-                sqlx::query_scalar("SELECT id FROM users WHERE username = ? COLLATE NOCASE")
+                db::query_scalar("SELECT id FROM users WHERE username = ? COLLATE NOCASE")
                     .bind(&member.username)
                     .fetch_optional(&mut **tx)
                     .await
@@ -112,7 +111,7 @@ pub(super) async fn restore_clients(
                 ));
                 continue;
             };
-            sqlx::query(
+            db::query(
                 "INSERT INTO client_members (client_id, user_id, source) VALUES (?, ?, ?)
                  ON CONFLICT(client_id, user_id) DO NOTHING",
             )
@@ -131,7 +130,7 @@ pub(super) async fn restore_clients(
 /// qui franchiraient une frontière entre clients (parent, relais, composant de
 /// page…) sont ensuite coupés, comme après un déplacement.
 pub(super) async fn restore_client_assignments(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     bundle: &Bundle,
     report: &mut SectionReport,
 ) -> Result<()> {
@@ -139,7 +138,7 @@ pub(super) async fn restore_client_assignments(
     if bundle.client_assignments.is_empty() {
         return Ok(());
     }
-    let names: Vec<(i64, String)> = sqlx::query_as("SELECT id, name FROM clients")
+    let names: Vec<(i64, String)> = db::query_as("SELECT id, name FROM clients")
         .fetch_all(&mut **tx)
         .await
         .context("relecture des clients")?;
@@ -156,7 +155,7 @@ pub(super) async fn restore_client_assignments(
         };
         let done = match assignment.kind {
             Kind::Target => match refs.get(&assignment.key) {
-                Some(id) => sqlx::query("UPDATE targets SET client_id = ? WHERE id = ?")
+                Some(id) => db::query("UPDATE targets SET client_id = ? WHERE id = ?")
                     .bind(client)
                     .bind(*id)
                     .execute(&mut **tx)
@@ -164,14 +163,14 @@ pub(super) async fn restore_client_assignments(
                     .rows_affected(),
                 None => 0,
             },
-            Kind::StatusPage => sqlx::query("UPDATE status_pages SET client_id = ? WHERE slug = ?")
+            Kind::StatusPage => db::query("UPDATE status_pages SET client_id = ? WHERE slug = ?")
                 .bind(client)
                 .bind(&assignment.key)
                 .execute(&mut **tx)
                 .await?
                 .rows_affected(),
             Kind::AgentToken => {
-                sqlx::query("UPDATE agent_tokens SET client_id = ? WHERE token_hash = ?")
+                db::query("UPDATE agent_tokens SET client_id = ? WHERE token_hash = ?")
                     .bind(client)
                     .bind(&assignment.key)
                     .execute(&mut **tx)
@@ -179,20 +178,20 @@ pub(super) async fn restore_client_assignments(
                     .rows_affected()
             }
             Kind::Channel => {
-                sqlx::query("UPDATE notification_channels SET client_id = ? WHERE name = ?")
+                db::query("UPDATE notification_channels SET client_id = ? WHERE name = ?")
                     .bind(client)
                     .bind(&assignment.key)
                     .execute(&mut **tx)
                     .await?
                     .rows_affected()
             }
-            Kind::Rule => sqlx::query("UPDATE alert_rules SET client_id = ? WHERE uid = ?")
+            Kind::Rule => db::query("UPDATE alert_rules SET client_id = ? WHERE uid = ?")
                 .bind(client)
                 .bind(&assignment.key)
                 .execute(&mut **tx)
                 .await?
                 .rows_affected(),
-            Kind::Report => sqlx::query("UPDATE report_schedules SET client_id = ? WHERE name = ?")
+            Kind::Report => db::query("UPDATE report_schedules SET client_id = ? WHERE name = ?")
                 .bind(client)
                 .bind(&assignment.key)
                 .execute(&mut **tx)
@@ -202,7 +201,7 @@ pub(super) async fn restore_client_assignments(
                 let (name, target) =
                     assignment.key.split_once('\n').unwrap_or((assignment.key.as_str(), ""));
                 let target = if target.is_empty() { None } else { refs.get(target).copied() };
-                sqlx::query("UPDATE silences SET client_id = ? WHERE name = ? AND target_id IS ?")
+                db::query("UPDATE silences SET client_id = ? WHERE name = ? AND target_id IS NOT DISTINCT FROM ?")
                     .bind(client)
                     .bind(name)
                     .bind(target)
@@ -210,30 +209,28 @@ pub(super) async fn restore_client_assignments(
                     .await?
                     .rows_affected()
             }
-            Kind::Schedule => {
-                sqlx::query("UPDATE oncall_schedules SET client_id = ? WHERE name = ?")
-                    .bind(client)
-                    .bind(&assignment.key)
-                    .execute(&mut **tx)
-                    .await?
-                    .rows_affected()
-            }
+            Kind::Schedule => db::query("UPDATE oncall_schedules SET client_id = ? WHERE name = ?")
+                .bind(client)
+                .bind(&assignment.key)
+                .execute(&mut **tx)
+                .await?
+                .rows_affected(),
             Kind::EscalationPolicy => {
-                sqlx::query("UPDATE oncall_policies SET client_id = ? WHERE name = ?")
+                db::query("UPDATE oncall_policies SET client_id = ? WHERE name = ?")
                     .bind(client)
                     .bind(&assignment.key)
                     .execute(&mut **tx)
                     .await?
                     .rows_affected()
             }
-            Kind::Runbook => sqlx::query("UPDATE runbooks SET client_id = ? WHERE title = ?")
+            Kind::Runbook => db::query("UPDATE runbooks SET client_id = ? WHERE title = ?")
                 .bind(client)
                 .bind(&assignment.key)
                 .execute(&mut **tx)
                 .await?
                 .rows_affected(),
             Kind::RemediationAction => {
-                sqlx::query("UPDATE remediation_actions SET client_id = ? WHERE name = ?")
+                db::query("UPDATE remediation_actions SET client_id = ? WHERE name = ?")
                     .bind(client)
                     .bind(&assignment.key)
                     .execute(&mut **tx)

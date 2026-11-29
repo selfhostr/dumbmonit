@@ -13,11 +13,10 @@
 use anyhow::{Context, Result};
 use chrono::{DateTime, TimeDelta, Utc};
 use serde::Serialize;
-use sqlx::sqlite::SqliteRow;
-use sqlx::{Row, SqlitePool};
 
 use crate::auth::link_token::LinkToken;
 use crate::auth::users::Role;
+use crate::db::{self, Db};
 
 /// Une invitation, sans son jeton.
 #[derive(Debug, Clone, Serialize)]
@@ -54,7 +53,7 @@ fn stamp(at: DateTime<Utc>) -> String {
     crate::db::timestamp(at)
 }
 
-fn read(row: &SqliteRow) -> Result<Invitation> {
+fn read(row: &db::Row) -> Result<Invitation> {
     let role: String = row.try_get("role")?;
     let teams: String = row.try_get("teams")?;
     Ok(Invitation {
@@ -84,14 +83,14 @@ pub struct NewInvitation<'a> {
 /// Crée l'invitation, et retire celle qui attendait encore pour la même
 /// adresse. Le jeton n'existe en clair que dans le retour.
 pub async fn create(
-    pool: &SqlitePool,
+    pool: &Db,
     new: &NewInvitation<'_>,
     now: DateTime<Utc>,
 ) -> Result<(Invitation, LinkToken)> {
     let token = LinkToken::generate();
     let expires_at = now + TimeDelta::hours(i64::from(new.hours));
     let mut tx = pool.begin().await.context("ouverture de la transaction")?;
-    sqlx::query(
+    db::query(
         "DELETE FROM user_invitations
          WHERE (accepted_at IS NOT NULL OR revoked_at IS NOT NULL OR expires_at < ?)
            AND created_at < ?",
@@ -101,7 +100,7 @@ pub async fn create(
     .execute(&mut *tx)
     .await
     .context("purge des invitations closes")?;
-    sqlx::query(
+    db::query(
         "UPDATE user_invitations SET revoked_at = ?
          WHERE email = ? COLLATE NOCASE AND accepted_at IS NULL AND revoked_at IS NULL",
     )
@@ -110,7 +109,7 @@ pub async fn create(
     .execute(&mut *tx)
     .await
     .context("retrait de l'invitation précédente")?;
-    let id: i64 = sqlx::query_scalar(
+    let id: i64 = db::query_scalar(
         "INSERT INTO user_invitations
              (token_id, token_hash, email, role, teams, invited_by, created_at, expires_at,
               last_sent_at)
@@ -136,14 +135,14 @@ pub async fn create(
 /// Tire un nouveau lien pour une invitation encore ouverte, avec une nouvelle
 /// échéance. `None` si elle n'existe pas ou n'est plus ouverte.
 pub async fn renew(
-    pool: &SqlitePool,
+    pool: &Db,
     id: i64,
     hours: u32,
     now: DateTime<Utc>,
 ) -> Result<Option<(Invitation, LinkToken)>> {
     let token = LinkToken::generate();
     let expires_at = now + TimeDelta::hours(i64::from(hours));
-    let done = sqlx::query(
+    let done = db::query(
         "UPDATE user_invitations
          SET token_id = ?, token_hash = ?, expires_at = ?, last_sent_at = ?
          WHERE id = ? AND accepted_at IS NULL AND revoked_at IS NULL",
@@ -163,8 +162,8 @@ pub async fn renew(
 }
 
 /// Retire une invitation ouverte. Faux si elle n'existe pas ou est déjà close.
-pub async fn revoke(pool: &SqlitePool, id: i64, now: DateTime<Utc>) -> Result<bool> {
-    let done = sqlx::query(
+pub async fn revoke(pool: &Db, id: i64, now: DateTime<Utc>) -> Result<bool> {
+    let done = db::query(
         "UPDATE user_invitations SET revoked_at = ?
          WHERE id = ? AND accepted_at IS NULL AND revoked_at IS NULL",
     )
@@ -176,8 +175,8 @@ pub async fn revoke(pool: &SqlitePool, id: i64, now: DateTime<Utc>) -> Result<bo
     Ok(done.rows_affected() == 1)
 }
 
-pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<Invitation>> {
-    let row = sqlx::query(
+pub async fn get(pool: &Db, id: i64) -> Result<Option<Invitation>> {
+    let row = db::query(
         "SELECT id, email, role, teams, invited_by, created_at, expires_at, last_sent_at,
                 accepted_at, revoked_at
          FROM user_invitations WHERE id = ?",
@@ -191,8 +190,8 @@ pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<Invitation>> {
 
 /// Les invitations ouvertes (expirées comprises : on peut les renvoyer), les
 /// plus récentes d'abord.
-pub async fn list_open(pool: &SqlitePool) -> Result<Vec<Invitation>> {
-    let rows = sqlx::query(
+pub async fn list_open(pool: &Db) -> Result<Vec<Invitation>> {
+    let rows = db::query(
         "SELECT id, email, role, teams, invited_by, created_at, expires_at, last_sent_at,
                 accepted_at, revoked_at
          FROM user_invitations
@@ -213,8 +212,8 @@ pub struct Live {
 }
 
 /// Toutes les invitations encore ouvertes et non expirées, pour la sauvegarde.
-pub async fn list_live(pool: &SqlitePool, now: DateTime<Utc>) -> Result<Vec<Live>> {
-    let rows = sqlx::query(
+pub async fn list_live(pool: &Db, now: DateTime<Utc>) -> Result<Vec<Live>> {
+    let rows = db::query(
         "SELECT id, email, role, teams, invited_by, created_at, expires_at, last_sent_at,
                 accepted_at, revoked_at, token_id, token_hash
          FROM user_invitations
@@ -237,11 +236,11 @@ pub async fn list_live(pool: &SqlitePool, now: DateTime<Utc>) -> Result<Vec<Live
 
 /// L'invitation que désigne un lien, si elle est ouverte et non expirée.
 pub async fn find_open(
-    pool: &SqlitePool,
+    pool: &Db,
     token: &LinkToken,
     now: DateTime<Utc>,
 ) -> Result<Option<Invitation>> {
-    let row = sqlx::query(
+    let row = db::query(
         "SELECT id, email, role, teams, invited_by, created_at, expires_at, last_sent_at,
                 accepted_at, revoked_at, token_hash
          FROM user_invitations WHERE token_id = ?",
@@ -277,13 +276,13 @@ pub enum Refusal {
 /// Accepte l'invitation : le compte est créé avec le rôle, l'adresse et les
 /// équipes de l'invitation, et l'invitation est close — tout ou rien.
 pub async fn accept(
-    pool: &SqlitePool,
+    pool: &Db,
     token: &LinkToken,
     acceptance: &Acceptance<'_>,
     now: DateTime<Utc>,
 ) -> Result<Result<(i64, Invitation), Refusal>> {
     let mut tx = pool.begin().await.context("ouverture de la transaction")?;
-    let row = sqlx::query(
+    let row = db::query(
         "SELECT id, email, role, teams, invited_by, created_at, expires_at, last_sent_at,
                 accepted_at, revoked_at, token_hash
          FROM user_invitations WHERE token_id = ?",
@@ -298,26 +297,26 @@ pub async fn accept(
     if !token.matches(&stored) || !invitation.is_open() || invitation.is_expired(now) {
         return Ok(Err(Refusal::Invalid));
     }
-    let inserted = sqlx::query(
+    let inserted: Option<i64> = db::query_scalar(
         "INSERT INTO users (username, display_name, role, password_hash, email)
          VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT(username) DO NOTHING",
+         ON CONFLICT(username) DO NOTHING
+         RETURNING id",
     )
     .bind(acceptance.username)
     .bind(acceptance.display_name)
     .bind(invitation.role.as_str())
     .bind(acceptance.password_hash)
     .bind(&invitation.email)
-    .execute(&mut *tx)
+    .fetch_optional(&mut *tx)
     .await
     .context("création du compte invité")?;
-    if inserted.rows_affected() != 1 {
+    let Some(user_id) = inserted else {
         return Ok(Err(Refusal::UsernameTaken));
-    }
-    let user_id = inserted.last_insert_rowid();
+    };
     for team in &invitation.teams {
         // Une équipe supprimée depuis l'invitation est simplement ignorée.
-        sqlx::query(
+        db::query(
             "INSERT INTO team_members (team_id, user_id, source)
              SELECT ?, ?, 'manual' WHERE EXISTS (SELECT 1 FROM teams WHERE id = ?)
              ON CONFLICT(team_id, user_id) DO NOTHING",
@@ -329,7 +328,7 @@ pub async fn accept(
         .await
         .context("inscription dans une équipe")?;
     }
-    let closed = sqlx::query(
+    let closed = db::query(
         "UPDATE user_invitations SET accepted_at = ?, accepted_user_id = ?
          WHERE id = ? AND accepted_at IS NULL AND revoked_at IS NULL",
     )

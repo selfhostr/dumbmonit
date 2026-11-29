@@ -33,7 +33,8 @@ use std::collections::BTreeMap;
 use anyhow::Result;
 use dumbmonit_proto::TargetId;
 use serde::{Deserialize, Serialize};
-use sqlx::SqlitePool;
+
+use crate::db::Db;
 
 /// Clé de `settings` : la politique, la pause et les échecs pardonnés.
 pub const SETTINGS_KEY: &str = "agent.update_rollout";
@@ -152,7 +153,7 @@ impl Rollout {
 
 /// Politique rangée, ou celle par défaut (aussi quand le réglage est illisible :
 /// mieux vaut le comportement historique qu'une mise à jour qui s'arrête).
-pub async fn load(pool: &SqlitePool) -> Result<Rollout> {
+pub async fn load(pool: &Db) -> Result<Rollout> {
     match crate::auth::settings::get::<Rollout>(pool, SETTINGS_KEY).await {
         Ok(stored) => Ok(stored.unwrap_or_default()),
         Err(error) => {
@@ -162,7 +163,7 @@ pub async fn load(pool: &SqlitePool) -> Result<Rollout> {
     }
 }
 
-pub async fn save(pool: &SqlitePool, rollout: &Rollout) -> Result<()> {
+pub async fn save(pool: &Db, rollout: &Rollout) -> Result<()> {
     crate::auth::settings::set(pool, SETTINGS_KEY, rollout).await
 }
 

@@ -2,12 +2,11 @@
 
 use super::*;
 
+use crate::db;
+
 /// Logo des rapports : remplacé par celui du lot s'il se lit et s'incorpore au
 /// PDF (mêmes contrôles que l'API). Un lot sans logo ne touche à rien.
-pub(super) async fn restore_report_logo(
-    tx: &mut Transaction<'_, Sqlite>,
-    bundle: &Bundle,
-) -> Result<SectionReport> {
+pub(super) async fn restore_report_logo(tx: &mut db::Tx, bundle: &Bundle) -> Result<SectionReport> {
     use crate::api::status_pages::branding::{MAX_LOGO_BYTES, sniff};
     let mut report = SectionReport::new("report_logo");
     let Some(item) = &bundle.report_logo else { return Ok(report) };
@@ -23,7 +22,7 @@ pub(super) async fn restore_report_logo(
         return Ok(report);
     };
     let existing: Option<(String, Vec<u8>)> =
-        sqlx::query_as("SELECT logo_type, logo FROM report_logo WHERE id = 1")
+        db::query_as("SELECT logo_type, logo FROM report_logo WHERE id = 1")
             .fetch_optional(&mut **tx)
             .await
             .context("lecture du logo des rapports")?;
@@ -35,13 +34,14 @@ pub(super) async fn restore_report_logo(
         Some(_) => report.count(RestoreOutcome::Updated),
         None => report.count(RestoreOutcome::Created),
     }
-    sqlx::query(
+    db::query(
         "INSERT INTO report_logo (id, logo_type, logo) VALUES (1, ?, ?)
          ON CONFLICT(id) DO UPDATE SET logo_type = excluded.logo_type, logo = excluded.logo,
-             updated_at = strftime('%Y-%m-%d %H:%M:%S', 'now')",
+             updated_at = ?",
     )
     .bind(kind)
     .bind(bytes.as_slice())
+    .bind(crate::db::now())
     .execute(&mut **tx)
     .await
     .context("écriture du logo des rapports")?;
@@ -49,7 +49,7 @@ pub(super) async fn restore_report_logo(
 }
 
 pub(super) async fn restore_report_schedules(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     bundle: &Bundle,
     channels: &HashMap<String, i64>,
     refs: &HashMap<String, i64>,
@@ -98,7 +98,7 @@ pub(super) async fn restore_report_schedules(
             None => None,
             Some(slug) => {
                 let found: Option<i64> =
-                    sqlx::query_scalar("SELECT id FROM status_pages WHERE slug = ?")
+                    db::query_scalar("SELECT id FROM status_pages WHERE slug = ?")
                         .bind(slug)
                         .fetch_optional(&mut **tx)
                         .await
@@ -132,7 +132,7 @@ pub(super) async fn restore_report_schedules(
         let scope_json = serde_json::to_string(&scope)?;
         let enabled = item.enabled && !recipients.is_empty();
 
-        let existing = sqlx::query(
+        let existing = db::query(
             "SELECT id, enabled, frequency, weekday, day_of_month, hour, timezone, recipients,
                  channel_id, kind, attach_pdf, attach_csv, page_id, objective, layout, scope
              FROM report_schedules WHERE name = ?",
@@ -164,12 +164,12 @@ pub(super) async fn restore_report_schedules(
                     continue;
                 }
                 // Réarmé : un créneau antérieur à la restauration ne part pas après coup.
-                sqlx::query(
+                db::query(
                     "UPDATE report_schedules
                      SET enabled = ?, frequency = ?, weekday = ?, day_of_month = ?, hour = ?,
                          timezone = ?, recipients = ?, channel_id = ?, kind = ?, attach_pdf = ?,
                          attach_csv = ?, page_id = ?, objective = ?, layout = ?, scope = ?,
-                         armed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+                         armed_at = ?
                      WHERE id = ?",
                 )
                 .bind(i64::from(enabled))
@@ -187,6 +187,7 @@ pub(super) async fn restore_report_schedules(
                 .bind(item.objective)
                 .bind(&layout_json)
                 .bind(&scope_json)
+                .bind(crate::db::now_iso_millis_z())
                 .bind(row.try_get::<i64, _>("id")?)
                 .execute(&mut **tx)
                 .await
@@ -194,13 +195,12 @@ pub(super) async fn restore_report_schedules(
                 report.updated += 1;
             }
             None => {
-                sqlx::query(
+                db::query(
                     "INSERT INTO report_schedules
                          (name, enabled, frequency, weekday, day_of_month, hour, timezone,
                           recipients, channel_id, kind, attach_pdf, attach_csv, page_id,
                           objective, layout, scope, armed_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                             strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 )
                 .bind(name)
                 .bind(i64::from(enabled))
@@ -218,6 +218,7 @@ pub(super) async fn restore_report_schedules(
                 .bind(item.objective)
                 .bind(&layout_json)
                 .bind(&scope_json)
+                .bind(crate::db::now_iso_millis_z())
                 .execute(&mut **tx)
                 .await
                 .context("création du rapport planifié")?;

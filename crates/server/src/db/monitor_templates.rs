@@ -5,7 +5,8 @@ use std::collections::{BTreeMap, HashMap};
 
 use anyhow::{Context, Result};
 use serde::Serialize;
-use sqlx::{Row, SqlitePool, sqlite::SqliteRow};
+
+use crate::db::{self, Db};
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct MonitorTemplate {
@@ -32,7 +33,7 @@ pub struct TemplateInput {
     pub channels: Vec<i64>,
 }
 
-fn from_row(row: &SqliteRow, channels: Vec<i64>) -> Result<MonitorTemplate> {
+fn from_row(row: &db::Row, channels: Vec<i64>) -> Result<MonitorTemplate> {
     let id: i64 = row.try_get("id")?;
     let tags: String = row.try_get("tags")?;
     Ok(MonitorTemplate {
@@ -48,8 +49,8 @@ fn from_row(row: &SqliteRow, channels: Vec<i64>) -> Result<MonitorTemplate> {
     })
 }
 
-async fn channels_by_template(pool: &SqlitePool) -> Result<HashMap<i64, Vec<i64>>> {
-    let rows: Vec<(i64, i64)> = sqlx::query_as(
+async fn channels_by_template(pool: &Db) -> Result<HashMap<i64, Vec<i64>>> {
+    let rows: Vec<(i64, i64)> = db::query_as(
         "SELECT template_id, channel_id FROM monitor_template_channels
          ORDER BY template_id, channel_id",
     )
@@ -64,8 +65,8 @@ async fn channels_by_template(pool: &SqlitePool) -> Result<HashMap<i64, Vec<i64>
 }
 
 /// Tous les modèles, par nom.
-pub async fn list(pool: &SqlitePool) -> Result<Vec<MonitorTemplate>> {
-    let rows = sqlx::query(
+pub async fn list(pool: &Db) -> Result<Vec<MonitorTemplate>> {
+    let rows = db::query(
         "SELECT id, name, kind, interval_secs, tags, created_at, updated_at
          FROM monitor_templates ORDER BY name COLLATE NOCASE, id",
     )
@@ -81,8 +82,8 @@ pub async fn list(pool: &SqlitePool) -> Result<Vec<MonitorTemplate>> {
         .collect()
 }
 
-pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<MonitorTemplate>> {
-    let row = sqlx::query(
+pub async fn get(pool: &Db, id: i64) -> Result<Option<MonitorTemplate>> {
+    let row = db::query(
         "SELECT id, name, kind, interval_secs, tags, created_at, updated_at
          FROM monitor_templates WHERE id = ?",
     )
@@ -91,7 +92,7 @@ pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<MonitorTemplate>> 
     .await
     .context("lecture d'un modèle de moniteur")?;
     let Some(row) = row else { return Ok(None) };
-    let channels: Vec<i64> = sqlx::query_scalar(
+    let channels: Vec<i64> = db::query_scalar(
         "SELECT channel_id FROM monitor_template_channels WHERE template_id = ?
          ORDER BY channel_id",
     )
@@ -103,9 +104,9 @@ pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<MonitorTemplate>> 
 }
 
 /// Crée un modèle ; un nom déjà pris remonte l'erreur `UNIQUE` de la base.
-pub async fn create(pool: &SqlitePool, input: &TemplateInput) -> Result<i64> {
+pub async fn create(pool: &Db, input: &TemplateInput) -> Result<i64> {
     let mut tx = pool.begin().await.context("ouverture de la transaction du modèle")?;
-    let id: i64 = sqlx::query_scalar(
+    let id: i64 = db::query_scalar(
         "INSERT INTO monitor_templates (name, kind, interval_secs, tags) VALUES (?, ?, ?, ?)
          RETURNING id",
     )
@@ -117,9 +118,10 @@ pub async fn create(pool: &SqlitePool, input: &TemplateInput) -> Result<i64> {
     .await
     .context("création d'un modèle de moniteur")?;
     for channel in &input.channels {
-        sqlx::query(
-            "INSERT OR IGNORE INTO monitor_template_channels (template_id, channel_id)
-             VALUES (?, ?)",
+        db::query(
+            "INSERT INTO monitor_template_channels (template_id, channel_id)
+             VALUES (?, ?)
+             ON CONFLICT DO NOTHING",
         )
         .bind(id)
         .bind(channel)
@@ -132,13 +134,14 @@ pub async fn create(pool: &SqlitePool, input: &TemplateInput) -> Result<i64> {
 }
 
 /// Renomme un modèle. Faux s'il n'existe pas.
-pub async fn rename(pool: &SqlitePool, id: i64, name: &str) -> Result<bool> {
-    let done = sqlx::query(
+pub async fn rename(pool: &Db, id: i64, name: &str) -> Result<bool> {
+    let done = db::query(
         "UPDATE monitor_templates SET name = ?,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%S', 'now')
+             updated_at = ?
          WHERE id = ?",
     )
     .bind(name)
+    .bind(crate::db::now_iso())
     .bind(id)
     .execute(pool)
     .await
@@ -147,8 +150,8 @@ pub async fn rename(pool: &SqlitePool, id: i64, name: &str) -> Result<bool> {
 }
 
 /// Supprime un modèle (ses canaux partent avec lui). Faux s'il n'existait pas.
-pub async fn delete(pool: &SqlitePool, id: i64) -> Result<bool> {
-    let done = sqlx::query("DELETE FROM monitor_templates WHERE id = ?")
+pub async fn delete(pool: &Db, id: i64) -> Result<bool> {
+    let done = db::query("DELETE FROM monitor_templates WHERE id = ?")
         .bind(id)
         .execute(pool)
         .await

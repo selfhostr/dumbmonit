@@ -96,7 +96,7 @@ async fn fake_victoria(target: i64) -> String {
 async fn setup(victoria: Option<String>) -> (TestApp, i64) {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let mut config = common::base_config(dir.path());
-    let pool = db::open(&config.database_path()).await.expect("ouverture de la base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let cipher = db::init_cipher(&pool, SECRET).await.expect("chiffrement");
     db::alerts::seed_builtin_rules(&pool).await.expect("règles livrées");
     let id = db::targets::create(

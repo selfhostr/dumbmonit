@@ -15,6 +15,7 @@ use anyhow::Result;
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::db;
 use crate::state::AppState;
 
 /// Un constat.
@@ -203,7 +204,7 @@ pub async fn collect(state: &AppState) -> Result<Vec<Finding>> {
 
     // Agents.
     if state.config.agent_listen.is_some() && !crate::agent_tls::mtls_required(state).await? {
-        let legacy: i64 = sqlx::query_scalar(
+        let legacy: i64 = db::query_scalar(
             "SELECT COUNT(*) FROM agent_hosts WHERE legacy_seen_ms IS NOT NULL \
              AND (tls_seen_ms IS NULL OR legacy_seen_ms > tls_seen_ms)",
         )

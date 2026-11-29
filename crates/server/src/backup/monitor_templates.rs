@@ -10,9 +10,9 @@ use std::collections::{BTreeMap, HashMap};
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
-use sqlx::{Sqlite, SqlitePool, Transaction};
 
 use crate::backup::import::{RestoreOutcome, SectionReport};
+use crate::db::{self, Db};
 
 /// Un modèle ; ses canaux par leur nom.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -42,7 +42,7 @@ fn names_of(ids: &[i64], channel_names: &HashMap<i64, String>) -> Vec<String> {
 
 /// Les modèles, par nom.
 pub async fn collect_templates(
-    pool: &SqlitePool,
+    pool: &Db,
     channel_names: &HashMap<i64, String>,
 ) -> Result<Vec<BundleMonitorTemplate>> {
     Ok(crate::db::monitor_templates::list(pool)
@@ -60,7 +60,7 @@ pub async fn collect_templates(
 
 /// Les canaux de chaque moniteur qui en a, par référence.
 pub async fn collect_target_channels(
-    pool: &SqlitePool,
+    pool: &Db,
     refs: &HashMap<i64, String>,
     channel_names: &HashMap<i64, String>,
 ) -> Result<Vec<BundleTargetChannels>> {
@@ -96,8 +96,8 @@ fn channel_ids(
     crate::db::target_channels::normalise(&ids)
 }
 
-async fn template_channels(tx: &mut Transaction<'_, Sqlite>, id: i64) -> Result<Vec<i64>> {
-    sqlx::query_scalar::<_, i64>(
+async fn template_channels(tx: &mut db::Tx, id: i64) -> Result<Vec<i64>> {
+    db::query_scalar::<i64>(
         "SELECT channel_id FROM monitor_template_channels WHERE template_id = ?
          ORDER BY channel_id",
     )
@@ -110,7 +110,7 @@ async fn template_channels(tx: &mut Transaction<'_, Sqlite>, id: i64) -> Result<
 /// Restaure les modèles : créés s'ils manquent, mis à jour d'après le lot
 /// s'ils diffèrent, laissés tels quels sinon.
 pub async fn restore_templates(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     templates: &[BundleMonitorTemplate],
     channels: &HashMap<String, i64>,
 ) -> Result<SectionReport> {
@@ -125,7 +125,7 @@ pub async fn restore_templates(
         let wanted = channel_ids(&template.channels, channels, &owner, &mut report);
         let tags = serde_json::to_string(&template.tags)?;
         let interval = template.interval_secs.max(10) as i64;
-        let existing: Option<(i64, String, i64, String)> = sqlx::query_as(
+        let existing: Option<(i64, String, i64, String)> = db::query_as(
             "SELECT id, kind, interval_secs, tags FROM monitor_templates WHERE name = ?",
         )
         .bind(&template.name)
@@ -143,14 +143,15 @@ pub async fn restore_templates(
                     report.count(RestoreOutcome::Skipped);
                     continue;
                 }
-                sqlx::query(
+                db::query(
                     "UPDATE monitor_templates SET kind = ?, interval_secs = ?, tags = ?,
-                         updated_at = strftime('%Y-%m-%dT%H:%M:%S', 'now')
+                         updated_at = ?
                      WHERE id = ?",
                 )
                 .bind(&template.kind)
                 .bind(interval)
                 .bind(&tags)
+                .bind(crate::db::now_iso())
                 .bind(id)
                 .execute(&mut **tx)
                 .await
@@ -158,7 +159,7 @@ pub async fn restore_templates(
                 (id, RestoreOutcome::Updated)
             }
             None => {
-                let id: i64 = sqlx::query_scalar(
+                let id: i64 = db::query_scalar(
                     "INSERT INTO monitor_templates (name, kind, interval_secs, tags)
                      VALUES (?, ?, ?, ?) RETURNING id",
                 )
@@ -172,13 +173,13 @@ pub async fn restore_templates(
                 (id, RestoreOutcome::Created)
             }
         };
-        sqlx::query("DELETE FROM monitor_template_channels WHERE template_id = ?")
+        db::query("DELETE FROM monitor_template_channels WHERE template_id = ?")
             .bind(id)
             .execute(&mut **tx)
             .await
             .context("effacement des canaux d'un modèle")?;
         for channel in &wanted {
-            sqlx::query(
+            db::query(
                 "INSERT INTO monitor_template_channels (template_id, channel_id) VALUES (?, ?)",
             )
             .bind(id)
@@ -195,7 +196,7 @@ pub async fn restore_templates(
 /// Restaure les canaux propres aux moniteurs du lot. Un moniteur absent du
 /// lot garde les siens.
 pub async fn restore_target_channels(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     entries: &[BundleTargetChannels],
     refs: &HashMap<String, i64>,
     channels: &HashMap<String, i64>,
@@ -211,7 +212,7 @@ pub async fn restore_target_channels(
         };
         let owner = format!("monitor {}", entry.target);
         let wanted = channel_ids(&entry.channels, channels, &owner, &mut report);
-        let saved: Vec<i64> = sqlx::query_scalar(
+        let saved: Vec<i64> = db::query_scalar(
             "SELECT channel_id FROM target_channels WHERE target_id = ? ORDER BY channel_id",
         )
         .bind(target)

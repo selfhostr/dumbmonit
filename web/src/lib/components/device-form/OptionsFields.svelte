@@ -8,7 +8,7 @@
 	 * its own default. Two list-shaped inputs are drawn generically from the
 	 * description: `checklist` (tick boxes from `items`) and `rows` (lines
 	 * with the `columns` the server names, stored as JSON). The steps of an HTTP
-	 * scenario (`steps`) have their own editor.
+	 * scenario (`steps`) and of a browser scenario (`browser_steps`) have their own editors.
 	 *
 	 * Switches are the bulk of a long list (a hypervisor has twenty): they are
 	 * pulled together into one compact panel, two columns on a wide screen,
@@ -19,6 +19,8 @@
 	import { Button, Field, Toggle } from '#lib/ui/index.js';
 	import { checkedValues, emptyRow, encodeChecked, parseRows, rowErrors, serializeRows, type Row } from './option-values';
 	import StepsEditor from './StepsEditor.svelte';
+	import BrowserStepsEditor from './BrowserStepsEditor.svelte';
+	import type { BrowserContext } from './browser-steps';
 
 	interface Props {
 		options: CollectorOption[];
@@ -26,9 +28,11 @@
 		values: Record<string, string>;
 		errors?: Record<string, string>;
 		onchange: (values: Record<string, string>) => void;
+		/** The steps of a browser scenario (`browser_steps`) can be played from the form: what they need from it. */
+		browser?: BrowserContext;
 	}
 
-	let { options, values, errors = {}, onchange }: Props = $props();
+	let { options, values, errors = {}, onchange, browser }: Props = $props();
 
 	function set(key: string, value: string) {
 		const next = { ...values };
@@ -43,7 +47,7 @@
 
 	/** Text inputs get the full row: they often hold lists or long values. */
 	function span(option: CollectorOption): string {
-		return ['text', 'checklist', 'rows', 'steps'].includes(option.input) ? 'sm:col-span-2' : '';
+		return ['text', 'checklist', 'rows', 'steps', 'browser_steps'].includes(option.input) ? 'sm:col-span-2' : '';
 	}
 
 	const switches = $derived(options.filter((option) => option.input === 'boolean'));
@@ -220,6 +224,8 @@
 				</fieldset>
 			{:else if option.input === 'steps'}
 				<StepsEditor {option} value={values[option.key]} error={errors[option.key]} onchange={(value) => set(option.key, value)} />
+			{:else if option.input === 'browser_steps'}
+				<BrowserStepsEditor {option} value={values[option.key]} error={errors[option.key]} {browser} onchange={(value) => set(option.key, value)} />
 			{:else if option.input === 'select'}
 				<Field label={option.label} for={id} help={option.help} required={option.required} error={errors[option.key]}>
 					<select

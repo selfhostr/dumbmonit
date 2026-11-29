@@ -42,7 +42,6 @@ use async_trait::async_trait;
 use dumbmonit_collectors::netconfig::{self as fetcher, Capture, Failure, FetchOptions, text};
 use dumbmonit_proto::{Collector, MetricKind, ProbeError, Sample, Target, TargetId};
 use regex::Regex;
-use sqlx::SqlitePool;
 use tokio::sync::Semaphore;
 use tokio::time::{Instant, MissedTickBehavior, interval};
 use tracing::{debug, info, warn};
@@ -50,6 +49,7 @@ use tracing::{debug, info, warn};
 use crate::collectors::relay::{self, JobResult};
 use crate::crypto::Cipher;
 use crate::db;
+use crate::db::Db;
 use crate::state::AppState;
 use crate::webchange::diff;
 
@@ -110,11 +110,11 @@ impl Schedule {
 
 /// Le collecteur : relit l'état en base, ne contacte jamais l'équipement.
 pub struct NetconfigCollector {
-    pool: SqlitePool,
+    pool: Db,
 }
 
 impl NetconfigCollector {
-    pub fn new(pool: SqlitePool) -> Self {
+    pub fn new(pool: Db) -> Self {
         Self { pool }
     }
 }

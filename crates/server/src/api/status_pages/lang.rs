@@ -33,8 +33,13 @@ pub fn canonical(tag: &str) -> Option<&'static str> {
     }
     let primary = tag.split('-').next().unwrap_or("");
     match primary {
-        // Chinois : l'interface n'a que le simplifié.
-        "zh" => Some("zh-Hans"),
+        // Chinois : traditionnel pour Taïwan, Hong Kong, Macao et l'écriture
+        // `Hant`, simplifié pour le reste.
+        "zh" => {
+            let traditionnel =
+                tag.split('-').skip(1).any(|p| matches!(p, "tw" | "hk" | "mo" | "hant"));
+            Some(if traditionnel { "zh-Hant" } else { "zh-Hans" })
+        }
         // Portugais : le brésilien à part, le reste en portugais européen.
         "pt" => Some(if tag == "pt-br" { "pt-BR" } else { "pt" }),
         other => SUPPORTED.iter().find(|s| s.to_ascii_lowercase() == other).copied(),
@@ -114,7 +119,7 @@ pub(super) async fn localise(
 ) -> ApiResult<Value> {
     let mut body = body.clone();
     let row: Option<(i64, String)> =
-        sqlx::query_as("SELECT id, default_lang FROM status_pages WHERE slug = ?")
+        db::query_as("SELECT id, default_lang FROM status_pages WHERE slug = ?")
             .bind(slug)
             .fetch_optional(&state.pool)
             .await
@@ -250,7 +255,13 @@ mod tests {
         assert_eq!(canonical("pt-PT"), Some("pt"));
         assert_eq!(canonical("zh-CN"), Some("zh-Hans"));
         assert_eq!(canonical("zh-Hans"), Some("zh-Hans"));
+        assert_eq!(canonical("ar-EG"), Some("ar"));
         assert_eq!(canonical("ja-JP"), Some("ja"));
+        assert_eq!(canonical("zh-TW"), Some("zh-Hant"));
+        assert_eq!(canonical("zh-HK"), Some("zh-Hant"));
+        assert_eq!(canonical("zh-Hant-TW"), Some("zh-Hant"));
+        assert_eq!(canonical("zh-SG"), Some("zh-Hans"));
+        assert_eq!(canonical("zh"), Some("zh-Hans"));
         assert_eq!(canonical("xx"), None);
         assert_eq!(canonical("*"), None);
     }

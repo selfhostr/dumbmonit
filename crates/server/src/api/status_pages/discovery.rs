@@ -87,7 +87,7 @@ fn entry(page: &StatusPage, stored_default: &str, translated: &[String]) -> Entr
 async fn build(state: &AppState) -> ApiResult<Value> {
     let pages = db::status_pages::list_pages(&state.pool).await?;
     let defaults: HashMap<i64, String> =
-        sqlx::query_as::<_, (i64, String)>("SELECT id, default_lang FROM status_pages")
+        db::query_as::<(i64, String)>("SELECT id, default_lang FROM status_pages")
             .fetch_all(&state.pool)
             .await
             .map_err(anyhow::Error::from)?
@@ -95,7 +95,7 @@ async fn build(state: &AppState) -> ApiResult<Value> {
             .collect();
     let mut translated: HashMap<i64, Vec<String>> = HashMap::new();
     let rows: Vec<(i64, String)> =
-        sqlx::query_as("SELECT page_id, lang FROM status_page_translations ORDER BY page_id, lang")
+        db::query_as("SELECT page_id, lang FROM status_page_translations ORDER BY page_id, lang")
             .fetch_all(&state.pool)
             .await
             .map_err(anyhow::Error::from)?;

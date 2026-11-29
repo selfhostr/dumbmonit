@@ -126,13 +126,13 @@
 			id={panelId}
 			role="dialog"
 			aria-label={m.topology_legend_title()}
-			class="motion-pop absolute top-full left-0 z-30 mt-2 max-h-[min(70vh,36rem)] w-[min(24rem,calc(100vw-2rem))] overflow-y-auto rounded-[var(--radius-card)] border border-line bg-surface p-4 text-sm text-ink-2 shadow-float sm:right-0 sm:left-auto"
+			class="motion-pop absolute top-full inset-s-0 z-30 mt-2 max-h-[min(70vh,36rem)] w-[min(24rem,calc(100vw-2rem))] overflow-y-auto rounded-[var(--radius-card)] border border-line bg-surface p-4 text-sm text-ink-2 shadow-float sm:inset-e-0 sm:inset-s-auto"
 		>
 			<div class="mb-3 flex items-center justify-between gap-3">
 				<h2 class="text-sm font-bold text-ink">{m.topology_legend_title()}</h2>
 				<button
 					type="button"
-					class="-my-2 -mr-2 inline-flex size-10 items-center justify-center rounded-lg text-ink-2 hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
+					class="-my-2 -me-2 inline-flex size-10 items-center justify-center rounded-lg text-ink-2 hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
 					aria-label={m.topology_legend_close()}
 					onclick={() => (open = false)}
 				>

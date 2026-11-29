@@ -112,7 +112,7 @@
 			<div class="flex flex-col gap-2 px-5 py-4">
 				<p class="text-[0.75rem] tracking-wide text-ink-3 uppercase">{m.devicesb_truenas_health_system()}</p>
 				<p class="tnum flex flex-wrap gap-x-4 gap-y-0.5 text-[0.8125rem] text-ink-2">
-					{#if hostname}<span class="font-semibold text-ink">{hostname}</span>{/if}
+					{#if hostname}<span class="ltr font-semibold text-ink">{hostname}</span>{/if}
 					{#if version}<span>{m.devicesb_truenas_health_version({ version })}</span>{/if}
 					{#if uptime !== null}<span>{m.devicesb_truenas_health_up({ span: formatSpan(uptime) })}</span>{/if}
 					{#if system && system.load.length > 0}

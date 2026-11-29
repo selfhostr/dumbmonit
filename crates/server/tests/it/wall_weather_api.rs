@@ -68,7 +68,7 @@ async fn search(
 
 struct Harness {
     app: TestApp,
-    pool: sqlx::SqlitePool,
+    pool: dumbmonit_server::db::Db,
     fake: Arc<Fake>,
     admin: String,
 }
@@ -85,7 +85,7 @@ async fn harness() -> Harness {
 
     let dir = tempfile::tempdir().unwrap();
     let config = common::base_config(dir.path());
-    let pool = db::open(&config.database_path()).await.unwrap();
+    let pool = crate::common::open_db(&config.database_path()).await;
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.unwrap();
     let mut registry = collectors::Registry::new();
     registry.register(Arc::new(collectors::DummyCollector));
@@ -113,10 +113,11 @@ async fn harness() -> Harness {
         collectors: registry,
     });
     let hub = WeatherHub::new(Endpoints { forecast: base.clone(), geocoding: base });
-    let app = TestApp { router: api::router_with(state, hub), _dir: dir };
+    let db = pool.db();
+    let app = TestApp { router: api::router_with(state, hub), db: pool, _dir: dir };
     app.create_admin().await;
     let admin = app.admin_cookie().await;
-    Harness { app, pool, fake, admin }
+    Harness { app, pool: db, fake, admin }
 }
 
 fn lyon() -> Value {
@@ -233,7 +234,7 @@ async fn le_reglage_voyage_avec_la_sauvegarde() {
     assert!(lot.wall_weather.is_some());
 
     let dir = tempfile::tempdir().unwrap();
-    let target = db::open(&dir.path().join("dumbmonit.db")).await.unwrap();
+    let target = crate::common::open_db(&dir.path().join("dumbmonit.db")).await;
     let target_cipher = db::init_cipher(&target, "secret-de-test-suffisamment-long").await.unwrap();
     restore(&target, &target_cipher, &lot, true).await.unwrap();
     let restored = dumbmonit_server::weather::load_settings(&target).await.unwrap();

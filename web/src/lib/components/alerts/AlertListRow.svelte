@@ -227,9 +227,9 @@
 </script>
 
 <li data-list-row class={`group/row relative ${selected ? 'row-selected bg-signal-soft/60' : ''}`}>
-	<div class={`flex min-h-14 items-center gap-1 pr-1.5 pl-3 sm:gap-2 sm:pr-2 sm:pl-4 ${selecting ? '' : 'max-sm:flex-wrap'}`}>
+	<div class={`flex min-h-14 items-center gap-1 pe-1.5 ps-3 sm:gap-2 sm:pe-2 sm:ps-4 ${selecting ? '' : 'max-sm:flex-wrap'}`}>
 		{#if selecting}
-			<label class="-ml-1 inline-flex size-10 shrink-0 cursor-pointer items-center justify-center">
+			<label class="-ms-1 inline-flex size-10 shrink-0 cursor-pointer items-center justify-center">
 				<input
 					type="checkbox"
 					class="size-4 accent-[var(--c-signal)] disabled:opacity-30"
@@ -243,7 +243,7 @@
 
 		<button
 			type="button"
-			class={`flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-md py-2.5 text-left focus-visible:outline-offset-2 ${selecting ? '' : 'max-sm:basis-full'}`}
+			class={`flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-md py-2.5 text-start focus-visible:outline-offset-2 ${selecting ? '' : 'max-sm:basis-full'}`}
 			aria-expanded={selecting ? undefined : expanded}
 			aria-controls={selecting ? undefined : detailsId}
 			aria-pressed={selecting && alert ? selected : undefined}
@@ -253,21 +253,21 @@
 			<span class="sr-only">{row.plate}:</span>
 			<span class="min-w-0 flex-1">
 				<span class="flex min-w-0 items-center gap-2">
-					<span class={`min-w-0 font-semibold max-sm:line-clamp-2 sm:truncate ${quiet ? 'text-ink-2' : 'text-ink'}`}>{title}</span>
+					<span class={`min-w-0 font-semibold max-sm:line-clamp-2 sm:truncate ${quiet ? 'text-ink-2' : 'text-ink'}`} dir="auto">{title}</span>
 					{#if showPlate && row.kind === 'alert'}
 						<Plate tone={row.tone} label={row.plate} bare class="shrink-0 max-sm:hidden" />
 					{/if}
 					{#if row.since}
-						<time class="tnum ml-auto shrink-0 text-[0.75rem] text-ink-2 sm:hidden" datetime={row.since}>
+						<time class="tnum ms-auto shrink-0 text-[0.75rem] text-ink-2 sm:hidden" datetime={row.since}>
 							{formatRelative(row.since)}
 						</time>
 					{/if}
 				</span>
 				<span class="mt-0.5 flex min-w-0 items-baseline gap-1.5 text-[0.8125rem] text-ink-2">
-					<span class={`min-w-0 truncate font-medium ${why ? 'max-w-[55%] shrink-0' : ''}`}>{where}</span>
+					<span class={`min-w-0 truncate font-medium ${why ? 'max-w-[55%] shrink-0' : ''}`} dir="auto">{where}</span>
 					{#if why}
 						<span class="text-ink-3" aria-hidden="true">·</span>
-						<span class={`min-w-0 truncate ${row.kind === 'device' && row.state !== 'misconfigured' ? 'text-warning-ink' : ''}`}>{why}</span>
+						<span class={`min-w-0 truncate ${row.kind === 'device' && row.state !== 'misconfigured' ? 'text-warning-ink' : ''}`} dir="auto">{why}</span>
 					{/if}
 				</span>
 			</span>
@@ -333,7 +333,7 @@
 	</div>
 
 	{#if expanded && !selecting}
-		<div id={detailsId} class="border-t border-line bg-canvas-deep/40 px-4 pt-3 pb-4 text-[0.8125rem] sm:pl-[3.25rem]">
+		<div id={detailsId} class="border-t border-line bg-canvas-deep/40 px-4 pt-3 pb-4 text-[0.8125rem] sm:ps-[3.25rem]">
 			<dl class="grid gap-x-6 gap-y-1.5 sm:grid-cols-[auto_minmax(0,1fr)]">
 				<dt class="text-ink-3">{m.alerts_list_detail_state()}</dt>
 				<dd class="text-ink">{row.plate}</dd>
@@ -359,7 +359,7 @@
 								class="font-medium underline decoration-line-strong underline-offset-2 hover:decoration-ink"
 								>{target.name}</a
 							>
-							<span class="text-ink-2"> · {target.address}</span>
+							<span class="text-ink-2"> · <bdi>{target.address}</bdi></span>
 						</dd>
 					{/if}
 					{#if alert.labels.slo_id && /^\d+$/.test(alert.labels.slo_id)}
@@ -432,7 +432,7 @@
 					{#if recent.length === 0}
 						<p class="mt-0.5 text-ink-2">{m.alerts_detail_recent_none()}</p>
 					{:else}
-						<ol class="mt-1 space-y-1 border-l border-line pl-3">
+						<ol class="mt-1 space-y-1 border-s border-line ps-3">
 							{#each recent as entry (entry.id)}
 								<li class="flex flex-wrap items-baseline gap-x-2 text-ink">
 									<span class="font-medium">
@@ -495,7 +495,7 @@
 						{:else}
 							<span class="font-medium text-ink">{ticket.label}</span>
 						{/if}
-						<span class="mr-2">
+						<span class="me-2">
 							({ticket.channel_name}{ticket.state === 'closed' ? `, ${m.alerts_row_ticket_closed()}` : ''})</span
 						>
 					{/each}

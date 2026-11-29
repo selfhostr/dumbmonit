@@ -10,12 +10,11 @@ use anyhow::{Context, Result};
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde::Serialize;
 use serde_json::{Value, json};
-use sqlx::sqlite::SqliteRow;
-use sqlx::{Row, SqlitePool};
 
 use crate::alerting::model::Severity;
 use crate::alerting::silence::Schedule;
 use crate::crypto::Cipher;
+use crate::db::{self, Db};
 use crate::oncall::escalation::PolicyDef;
 use crate::oncall::schedule::{Definition, Override};
 
@@ -27,7 +26,7 @@ pub fn from_sql(raw: &str) -> Option<DateTime<Utc>> {
     DateTime::parse_from_rfc3339(raw.trim()).ok().map(|at| at.with_timezone(&Utc))
 }
 
-fn opt_time(row: &SqliteRow, column: &str) -> Result<Option<DateTime<Utc>>> {
+fn opt_time(row: &db::Row, column: &str) -> Result<Option<DateTime<Utc>>> {
     let raw: Option<String> = row.try_get(column)?;
     Ok(raw.as_deref().and_then(from_sql))
 }
@@ -46,7 +45,7 @@ pub struct ScheduleRow {
     pub updated_at: String,
 }
 
-fn schedule_from_row(row: &SqliteRow) -> Result<ScheduleRow> {
+fn schedule_from_row(row: &db::Row) -> Result<ScheduleRow> {
     let raw: String = row.try_get("definition")?;
     Ok(ScheduleRow {
         id: row.try_get("id")?,
@@ -60,8 +59,8 @@ fn schedule_from_row(row: &SqliteRow) -> Result<ScheduleRow> {
 
 const SCHEDULE_COLUMNS: &str = "id, name, description, definition, created_at, updated_at";
 
-pub async fn list_schedules(pool: &SqlitePool) -> Result<Vec<ScheduleRow>> {
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+pub async fn list_schedules(pool: &Db) -> Result<Vec<ScheduleRow>> {
+    let rows = db::query(sqlx::AssertSqlSafe(format!(
         "SELECT {SCHEDULE_COLUMNS} FROM oncall_schedules ORDER BY name COLLATE NOCASE"
     )))
     .fetch_all(pool)
@@ -70,8 +69,8 @@ pub async fn list_schedules(pool: &SqlitePool) -> Result<Vec<ScheduleRow>> {
     rows.iter().map(schedule_from_row).collect()
 }
 
-pub async fn get_schedule(pool: &SqlitePool, id: i64) -> Result<Option<ScheduleRow>> {
-    let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+pub async fn get_schedule(pool: &Db, id: i64) -> Result<Option<ScheduleRow>> {
+    let row = db::query(sqlx::AssertSqlSafe(format!(
         "SELECT {SCHEDULE_COLUMNS} FROM oncall_schedules WHERE id = ?"
     )))
     .bind(id)
@@ -83,7 +82,7 @@ pub async fn get_schedule(pool: &SqlitePool, id: i64) -> Result<Option<ScheduleR
 
 /// Crée (`id` à `None`) ou remplace un planning ; rend son identifiant.
 pub async fn save_schedule(
-    pool: &SqlitePool,
+    pool: &Db,
     id: Option<i64>,
     name: &str,
     description: &str,
@@ -92,26 +91,27 @@ pub async fn save_schedule(
     let raw = serde_json::to_string(definition)?;
     match id {
         None => {
-            let result = sqlx::query(
-                "INSERT INTO oncall_schedules (name, description, definition) VALUES (?, ?, ?)",
+            let id: i64 = db::query_scalar(
+                "INSERT INTO oncall_schedules (name, description, definition) VALUES (?, ?, ?) RETURNING id",
             )
             .bind(name)
             .bind(description)
             .bind(&raw)
-            .execute(pool)
+            .fetch_one(pool)
             .await
             .context("création d'un planning d'astreinte")?;
-            Ok(result.last_insert_rowid())
+            Ok(id)
         }
         Some(id) => {
-            sqlx::query(
+            db::query(
                 "UPDATE oncall_schedules SET name = ?, description = ?, definition = ?,
-                     updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+                     updated_at = ?
                  WHERE id = ?",
             )
             .bind(name)
             .bind(description)
             .bind(&raw)
+            .bind(crate::db::now_iso_z())
             .bind(id)
             .execute(pool)
             .await
@@ -121,8 +121,8 @@ pub async fn save_schedule(
     }
 }
 
-pub async fn delete_schedule(pool: &SqlitePool, id: i64) -> Result<bool> {
-    let result = sqlx::query("DELETE FROM oncall_schedules WHERE id = ?")
+pub async fn delete_schedule(pool: &Db, id: i64) -> Result<bool> {
+    let result = db::query("DELETE FROM oncall_schedules WHERE id = ?")
         .bind(id)
         .execute(pool)
         .await
@@ -159,7 +159,7 @@ impl OverrideRow {
     }
 }
 
-fn override_from_row(row: &SqliteRow) -> Result<OverrideRow> {
+fn override_from_row(row: &db::Row) -> Result<OverrideRow> {
     let starts: String = row.try_get("starts_at")?;
     let ends: String = row.try_get("ends_at")?;
     Ok(OverrideRow {
@@ -177,12 +177,12 @@ fn override_from_row(row: &SqliteRow) -> Result<OverrideRow> {
 
 /// Remplacements d'un planning (ou de tous), qui finissent après `since`.
 pub async fn list_overrides(
-    pool: &SqlitePool,
+    pool: &Db,
     schedule_id: Option<i64>,
     since: Option<DateTime<Utc>>,
 ) -> Result<Vec<OverrideRow>> {
     let since = since.map(to_sql);
-    let rows = sqlx::query(
+    let rows = db::query(
         "SELECT id, schedule_id, user_id, replaces_user_id, starts_at, ends_at, note, created_by,
                 created_at
          FROM oncall_overrides
@@ -210,11 +210,11 @@ pub struct NewOverride<'a> {
     pub created_by: &'a str,
 }
 
-pub async fn insert_override(pool: &SqlitePool, new: &NewOverride<'_>) -> Result<i64> {
-    let result = sqlx::query(
+pub async fn insert_override(pool: &Db, new: &NewOverride<'_>) -> Result<i64> {
+    let id: i64 = db::query_scalar(
         "INSERT INTO oncall_overrides
              (schedule_id, user_id, replaces_user_id, starts_at, ends_at, note, created_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?)",
+         VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
     )
     .bind(new.schedule_id)
     .bind(new.user_id)
@@ -223,14 +223,14 @@ pub async fn insert_override(pool: &SqlitePool, new: &NewOverride<'_>) -> Result
     .bind(to_sql(new.ends_at))
     .bind(new.note)
     .bind(new.created_by)
-    .execute(pool)
+    .fetch_one(pool)
     .await
     .context("création d'un remplacement d'astreinte")?;
-    Ok(result.last_insert_rowid())
+    Ok(id)
 }
 
-pub async fn delete_override(pool: &SqlitePool, schedule_id: i64, id: i64) -> Result<bool> {
-    let result = sqlx::query("DELETE FROM oncall_overrides WHERE id = ? AND schedule_id = ?")
+pub async fn delete_override(pool: &Db, schedule_id: i64, id: i64) -> Result<bool> {
+    let result = db::query("DELETE FROM oncall_overrides WHERE id = ? AND schedule_id = ?")
         .bind(id)
         .bind(schedule_id)
         .execute(pool)
@@ -244,8 +244,8 @@ pub async fn delete_override(pool: &SqlitePool, schedule_id: i64, id: i64) -> Re
 // --------------------------------------------------------------------------
 
 /// `None` : jamais vu ; `Some(None)` : personne d'astreinte à la dernière lecture.
-pub async fn shift_state(pool: &SqlitePool, schedule_id: i64) -> Result<Option<Option<i64>>> {
-    let row = sqlx::query("SELECT user_id FROM oncall_shift_state WHERE schedule_id = ?")
+pub async fn shift_state(pool: &Db, schedule_id: i64) -> Result<Option<Option<i64>>> {
+    let row = db::query("SELECT user_id FROM oncall_shift_state WHERE schedule_id = ?")
         .bind(schedule_id)
         .fetch_optional(pool)
         .await
@@ -254,12 +254,12 @@ pub async fn shift_state(pool: &SqlitePool, schedule_id: i64) -> Result<Option<O
 }
 
 pub async fn set_shift_state(
-    pool: &SqlitePool,
+    pool: &Db,
     schedule_id: i64,
     user_id: Option<i64>,
     now: DateTime<Utc>,
 ) -> Result<()> {
-    sqlx::query(
+    db::query(
         "INSERT INTO oncall_shift_state (schedule_id, user_id, since) VALUES (?, ?, ?)
          ON CONFLICT(schedule_id) DO UPDATE SET user_id = excluded.user_id, since = excluded.since",
     )
@@ -286,7 +286,7 @@ pub struct PolicyRow {
     pub updated_at: String,
 }
 
-fn policy_from_row(row: &SqliteRow) -> Result<PolicyRow> {
+fn policy_from_row(row: &db::Row) -> Result<PolicyRow> {
     let raw: String = row.try_get("definition")?;
     Ok(PolicyRow {
         id: row.try_get("id")?,
@@ -298,8 +298,8 @@ fn policy_from_row(row: &SqliteRow) -> Result<PolicyRow> {
     })
 }
 
-pub async fn list_policies(pool: &SqlitePool) -> Result<Vec<PolicyRow>> {
-    let rows = sqlx::query(
+pub async fn list_policies(pool: &Db) -> Result<Vec<PolicyRow>> {
+    let rows = db::query(
         "SELECT id, name, description, definition, created_at, updated_at
          FROM oncall_policies ORDER BY name COLLATE NOCASE",
     )
@@ -309,8 +309,8 @@ pub async fn list_policies(pool: &SqlitePool) -> Result<Vec<PolicyRow>> {
     rows.iter().map(policy_from_row).collect()
 }
 
-pub async fn get_policy(pool: &SqlitePool, id: i64) -> Result<Option<PolicyRow>> {
-    let row = sqlx::query(
+pub async fn get_policy(pool: &Db, id: i64) -> Result<Option<PolicyRow>> {
+    let row = db::query(
         "SELECT id, name, description, definition, created_at, updated_at
          FROM oncall_policies WHERE id = ?",
     )
@@ -322,7 +322,7 @@ pub async fn get_policy(pool: &SqlitePool, id: i64) -> Result<Option<PolicyRow>>
 }
 
 pub async fn save_policy(
-    pool: &SqlitePool,
+    pool: &Db,
     id: Option<i64>,
     name: &str,
     description: &str,
@@ -331,26 +331,27 @@ pub async fn save_policy(
     let raw = serde_json::to_string(definition)?;
     match id {
         None => {
-            let result = sqlx::query(
-                "INSERT INTO oncall_policies (name, description, definition) VALUES (?, ?, ?)",
+            let id: i64 = db::query_scalar(
+                "INSERT INTO oncall_policies (name, description, definition) VALUES (?, ?, ?) RETURNING id",
             )
             .bind(name)
             .bind(description)
             .bind(&raw)
-            .execute(pool)
+            .fetch_one(pool)
             .await
             .context("création d'une politique d'escalade")?;
-            Ok(result.last_insert_rowid())
+            Ok(id)
         }
         Some(id) => {
-            sqlx::query(
+            db::query(
                 "UPDATE oncall_policies SET name = ?, description = ?, definition = ?,
-                     updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+                     updated_at = ?
                  WHERE id = ?",
             )
             .bind(name)
             .bind(description)
             .bind(&raw)
+            .bind(crate::db::now_iso_z())
             .bind(id)
             .execute(pool)
             .await
@@ -360,8 +361,8 @@ pub async fn save_policy(
     }
 }
 
-pub async fn delete_policy(pool: &SqlitePool, id: i64) -> Result<bool> {
-    let result = sqlx::query("DELETE FROM oncall_policies WHERE id = ?")
+pub async fn delete_policy(pool: &Db, id: i64) -> Result<bool> {
+    let result = db::query("DELETE FROM oncall_policies WHERE id = ?")
         .bind(id)
         .execute(pool)
         .await
@@ -381,8 +382,8 @@ pub fn policy_id_of(settings: &Value) -> Option<i64> {
 }
 
 /// Canaux d'astreinte et la politique que chacun déclenche.
-pub async fn oncall_channels(pool: &SqlitePool) -> Result<Vec<(i64, String, Option<i64>)>> {
-    let rows = sqlx::query("SELECT id, name, settings FROM notification_channels WHERE kind = ?")
+pub async fn oncall_channels(pool: &Db) -> Result<Vec<(i64, String, Option<i64>)>> {
+    let rows = db::query("SELECT id, name, settings FROM notification_channels WHERE kind = ?")
         .bind(crate::oncall::CHANNEL_KIND)
         .fetch_all(pool)
         .await
@@ -420,11 +421,11 @@ pub struct ContactRow {
 }
 
 pub async fn list_contacts(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     user_id: Option<i64>,
 ) -> Result<Vec<ContactRow>> {
-    let rows = sqlx::query(
+    let rows = db::query(
         "SELECT id, user_id, label, kind, via_channel_id, address, settings, secret_enc, enabled,
                 min_severity, position, last_error, last_used_at
          FROM oncall_contacts
@@ -485,7 +486,7 @@ pub struct ContactDraft {
     pub min_severity: Severity,
 }
 
-pub async fn save_contact(pool: &SqlitePool, cipher: &Cipher, draft: &ContactDraft) -> Result<i64> {
+pub async fn save_contact(pool: &Db, cipher: &Cipher, draft: &ContactDraft) -> Result<i64> {
     let settings = serde_json::to_string(&draft.settings)?;
     let encrypted = match &draft.secrets {
         Some(value) if value.as_object().is_some_and(|map| !map.is_empty()) => {
@@ -495,12 +496,12 @@ pub async fn save_contact(pool: &SqlitePool, cipher: &Cipher, draft: &ContactDra
     };
     match draft.id {
         None => {
-            let result = sqlx::query(
+            let id: i64 = db::query_scalar(
                 "INSERT INTO oncall_contacts
                      (user_id, label, kind, via_channel_id, address, settings, secret_enc, enabled,
                       min_severity, position)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?,
-                         (SELECT COALESCE(MAX(position), 0) + 1 FROM oncall_contacts WHERE user_id = ?))",
+                         (SELECT COALESCE(MAX(position), 0) + 1 FROM oncall_contacts WHERE user_id = ?)) RETURNING id",
             )
             .bind(draft.user_id)
             .bind(&draft.label)
@@ -512,16 +513,16 @@ pub async fn save_contact(pool: &SqlitePool, cipher: &Cipher, draft: &ContactDra
             .bind(i64::from(draft.enabled))
             .bind(draft.min_severity.as_str())
             .bind(draft.user_id)
-            .execute(pool)
+            .fetch_one(pool)
             .await
             .context("création d'un contact d'astreinte")?;
-            Ok(result.last_insert_rowid())
+            Ok(id)
         }
         Some(id) => {
             let keep = draft.secrets.is_none();
-            sqlx::query(
+            db::query(
                 "UPDATE oncall_contacts SET label = ?, kind = ?, via_channel_id = ?, address = ?,
-                     settings = ?, secret_enc = CASE WHEN ? THEN secret_enc ELSE ? END,
+                     settings = ?, secret_enc = CASE WHEN ? = 1 THEN secret_enc ELSE ? END,
                      enabled = ?, min_severity = ?, last_error = NULL
                  WHERE id = ? AND user_id = ?",
             )
@@ -544,8 +545,8 @@ pub async fn save_contact(pool: &SqlitePool, cipher: &Cipher, draft: &ContactDra
     }
 }
 
-pub async fn delete_contact(pool: &SqlitePool, user_id: i64, id: i64) -> Result<bool> {
-    let result = sqlx::query("DELETE FROM oncall_contacts WHERE id = ? AND user_id = ?")
+pub async fn delete_contact(pool: &Db, user_id: i64, id: i64) -> Result<bool> {
+    let result = db::query("DELETE FROM oncall_contacts WHERE id = ? AND user_id = ?")
         .bind(id)
         .bind(user_id)
         .execute(pool)
@@ -555,12 +556,12 @@ pub async fn delete_contact(pool: &SqlitePool, user_id: i64, id: i64) -> Result<
 }
 
 pub async fn note_contact_use(
-    pool: &SqlitePool,
+    pool: &Db,
     id: i64,
     error: Option<&str>,
     now: DateTime<Utc>,
 ) -> Result<()> {
-    sqlx::query("UPDATE oncall_contacts SET last_error = ?, last_used_at = ? WHERE id = ?")
+    db::query("UPDATE oncall_contacts SET last_error = ?, last_used_at = ? WHERE id = ?")
         .bind(error)
         .bind(to_sql(now))
         .bind(id)
@@ -581,8 +582,8 @@ pub struct Prefs {
     pub calendar: bool,
 }
 
-pub async fn get_prefs(pool: &SqlitePool, user_id: i64) -> Result<Prefs> {
-    let row = sqlx::query(
+pub async fn get_prefs(pool: &Db, user_id: i64) -> Result<Prefs> {
+    let row = db::query(
         "SELECT timezone, quiet_hours, ical_token_hash FROM oncall_user_prefs WHERE user_id = ?",
     )
     .bind(user_id)
@@ -600,13 +601,12 @@ pub async fn get_prefs(pool: &SqlitePool, user_id: i64) -> Result<Prefs> {
 }
 
 /// Préférences de tous les comptes, pour un passage du moteur.
-pub async fn all_prefs(pool: &SqlitePool) -> Result<std::collections::HashMap<i64, Prefs>> {
-    let rows = sqlx::query(
-        "SELECT user_id, timezone, quiet_hours, ical_token_hash FROM oncall_user_prefs",
-    )
-    .fetch_all(pool)
-    .await
-    .context("lecture des préférences d'astreinte")?;
+pub async fn all_prefs(pool: &Db) -> Result<std::collections::HashMap<i64, Prefs>> {
+    let rows =
+        db::query("SELECT user_id, timezone, quiet_hours, ical_token_hash FROM oncall_user_prefs")
+            .fetch_all(pool)
+            .await
+            .context("lecture des préférences d'astreinte")?;
     rows.iter()
         .map(|row| {
             let quiet: Option<String> = row.try_get("quiet_hours")?;
@@ -624,43 +624,45 @@ pub async fn all_prefs(pool: &SqlitePool) -> Result<std::collections::HashMap<i6
 }
 
 pub async fn save_prefs(
-    pool: &SqlitePool,
+    pool: &Db,
     user_id: i64,
     timezone: &str,
     quiet_hours: Option<&Schedule>,
 ) -> Result<()> {
     let quiet = quiet_hours.map(serde_json::to_string).transpose()?;
-    sqlx::query(
+    db::query(
         "INSERT INTO oncall_user_prefs (user_id, timezone, quiet_hours) VALUES (?, ?, ?)
          ON CONFLICT(user_id) DO UPDATE SET timezone = excluded.timezone,
              quiet_hours = excluded.quiet_hours,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
+             updated_at = ?",
     )
     .bind(user_id)
     .bind(timezone)
     .bind(quiet)
+    .bind(crate::db::now_iso_z())
     .execute(pool)
     .await
     .context("enregistrement des préférences d'astreinte")?;
     Ok(())
 }
 
-pub async fn set_calendar_hash(pool: &SqlitePool, user_id: i64, hash: Option<&str>) -> Result<()> {
-    sqlx::query(
+pub async fn set_calendar_hash(pool: &Db, user_id: i64, hash: Option<&str>) -> Result<()> {
+    db::query(
         "INSERT INTO oncall_user_prefs (user_id, ical_token_hash) VALUES (?, ?)
          ON CONFLICT(user_id) DO UPDATE SET ical_token_hash = excluded.ical_token_hash,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
+             updated_at = ?",
     )
     .bind(user_id)
     .bind(hash)
+    .bind(crate::db::now_iso_z())
     .execute(pool)
     .await
     .context("enregistrement du lien de calendrier")?;
     Ok(())
 }
 
-pub async fn user_by_calendar_hash(pool: &SqlitePool, hash: &str) -> Result<Option<i64>> {
-    let row = sqlx::query("SELECT user_id FROM oncall_user_prefs WHERE ical_token_hash = ?")
+pub async fn user_by_calendar_hash(pool: &Db, hash: &str) -> Result<Option<i64>> {
+    let row = db::query("SELECT user_id FROM oncall_user_prefs WHERE ical_token_hash = ?")
         .bind(hash)
         .fetch_optional(pool)
         .await
@@ -697,7 +699,7 @@ const ESCALATION_COLUMNS: &str = "id, policy_id, channel_id, fingerprint, episod
      target_name, rule_name, severity, item, status, next_step, round, next_at, acked_by, \
      started_at, ended_at";
 
-fn escalation_from_row(row: &SqliteRow) -> Result<EscalationRow> {
+fn escalation_from_row(row: &db::Row) -> Result<EscalationRow> {
     let severity: String = row.try_get("severity")?;
     Ok(EscalationRow {
         id: row.try_get("id")?,
@@ -722,12 +724,12 @@ fn escalation_from_row(row: &SqliteRow) -> Result<EscalationRow> {
 
 /// Vrai si cette alerte (empreinte + épisode) a déjà une escalade sur ce canal.
 pub async fn escalation_exists(
-    pool: &SqlitePool,
+    pool: &Db,
     channel_id: i64,
     fingerprint: &str,
     episode: &str,
 ) -> Result<bool> {
-    let row = sqlx::query(
+    let row = db::query(
         "SELECT 1 FROM oncall_escalations WHERE channel_id = ? AND fingerprint = ? AND episode = ?
          LIMIT 1",
     )
@@ -753,13 +755,13 @@ pub struct NewEscalation<'a> {
     pub now: DateTime<Utc>,
 }
 
-pub async fn insert_escalation(pool: &SqlitePool, new: &NewEscalation<'_>) -> Result<i64> {
+pub async fn insert_escalation(pool: &Db, new: &NewEscalation<'_>) -> Result<i64> {
     let at = to_sql(new.now);
-    let result = sqlx::query(
+    let id: i64 = db::query_scalar(
         "INSERT INTO oncall_escalations
              (policy_id, channel_id, fingerprint, episode, target_id, target_name, rule_name,
               severity, item, status, next_step, round, next_at, started_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', 0, 0, ?, ?)",
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', 0, 0, ?, ?) RETURNING id",
     )
     .bind(new.policy_id)
     .bind(new.channel_id)
@@ -772,14 +774,14 @@ pub async fn insert_escalation(pool: &SqlitePool, new: &NewEscalation<'_>) -> Re
     .bind(new.item)
     .bind(&at)
     .bind(&at)
-    .execute(pool)
+    .fetch_one(pool)
     .await
     .context("création d'une escalade")?;
-    Ok(result.last_insert_rowid())
+    Ok(id)
 }
 
-pub async fn active_escalations(pool: &SqlitePool) -> Result<Vec<EscalationRow>> {
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+pub async fn active_escalations(pool: &Db) -> Result<Vec<EscalationRow>> {
+    let rows = db::query(sqlx::AssertSqlSafe(format!(
         "SELECT {ESCALATION_COLUMNS} FROM oncall_escalations WHERE status = 'active' ORDER BY id"
     )))
     .fetch_all(pool)
@@ -790,11 +792,11 @@ pub async fn active_escalations(pool: &SqlitePool) -> Result<Vec<EscalationRow>>
 
 /// Escalades en cours d'une alerte sur un canal.
 pub async fn active_for(
-    pool: &SqlitePool,
+    pool: &Db,
     channel_id: i64,
     fingerprint: &str,
 ) -> Result<Vec<EscalationRow>> {
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let rows = db::query(sqlx::AssertSqlSafe(format!(
         "SELECT {ESCALATION_COLUMNS} FROM oncall_escalations
          WHERE status = 'active' AND channel_id = ? AND fingerprint = ?"
     )))
@@ -807,13 +809,13 @@ pub async fn active_for(
 }
 
 pub async fn set_progress(
-    pool: &SqlitePool,
+    pool: &Db,
     id: i64,
     next_step: usize,
     round: u32,
     next_at: DateTime<Utc>,
 ) -> Result<()> {
-    sqlx::query("UPDATE oncall_escalations SET next_step = ?, round = ?, next_at = ? WHERE id = ?")
+    db::query("UPDATE oncall_escalations SET next_step = ?, round = ?, next_at = ? WHERE id = ?")
         .bind(next_step as i64)
         .bind(i64::from(round))
         .bind(to_sql(next_at))
@@ -825,13 +827,13 @@ pub async fn set_progress(
 }
 
 pub async fn finish_escalation(
-    pool: &SqlitePool,
+    pool: &Db,
     id: i64,
     status: &str,
     acked_by: Option<&str>,
     now: DateTime<Utc>,
 ) -> Result<()> {
-    sqlx::query(
+    db::query(
         "UPDATE oncall_escalations SET status = ?, acked_by = COALESCE(?, acked_by), ended_at = ?,
              next_at = NULL
          WHERE id = ? AND status = 'active'",
@@ -864,8 +866,8 @@ pub struct Event {
     pub channel_id: Option<i64>,
 }
 
-pub async fn add_event(pool: &SqlitePool, escalation_id: i64, event: &Event) -> Result<()> {
-    sqlx::query(
+pub async fn add_event(pool: &Db, escalation_id: i64, event: &Event) -> Result<()> {
+    db::query(
         "INSERT INTO oncall_escalation_events
              (escalation_id, at, step, round, event, user_id, user_name, via, kind, detail,
               contact_id, channel_id)
@@ -889,8 +891,8 @@ pub async fn add_event(pool: &SqlitePool, escalation_id: i64, event: &Event) -> 
     Ok(())
 }
 
-pub async fn events_of(pool: &SqlitePool, escalation_id: i64) -> Result<Vec<Event>> {
-    let rows = sqlx::query(
+pub async fn events_of(pool: &Db, escalation_id: i64) -> Result<Vec<Event>> {
+    let rows = db::query(
         "SELECT at, step, round, event, user_id, user_name, via, kind, detail, contact_id,
                 channel_id
          FROM oncall_escalation_events WHERE escalation_id = ? ORDER BY at, id",
@@ -920,14 +922,14 @@ pub async fn events_of(pool: &SqlitePool, escalation_id: i64) -> Result<Vec<Even
 
 /// Escalades récentes, les plus récentes d'abord.
 pub async fn list_escalations(
-    pool: &SqlitePool,
+    pool: &Db,
     active: Option<bool>,
     fingerprint: Option<&str>,
     limit: i64,
 ) -> Result<Vec<EscalationRow>> {
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let rows = db::query(sqlx::AssertSqlSafe(format!(
         "SELECT {ESCALATION_COLUMNS} FROM oncall_escalations
-         WHERE (? IS NULL OR (status = 'active') = ?) AND (? IS NULL OR fingerprint = ?)
+         WHERE (? IS NULL OR (CASE WHEN status = 'active' THEN 1 ELSE 0 END) = ?) AND (? IS NULL OR fingerprint = ?)
          ORDER BY id DESC LIMIT ?"
     )))
     .bind(active)
@@ -942,9 +944,9 @@ pub async fn list_escalations(
 }
 
 /// Purge des escalades terminées depuis plus de `days` jours.
-pub async fn purge_escalations(pool: &SqlitePool, before: DateTime<Utc>) -> Result<u64> {
+pub async fn purge_escalations(pool: &Db, before: DateTime<Utc>) -> Result<u64> {
     let result =
-        sqlx::query("DELETE FROM oncall_escalations WHERE status <> 'active' AND ended_at < ?")
+        db::query("DELETE FROM oncall_escalations WHERE status <> 'active' AND ended_at < ?")
             .bind(to_sql(before))
             .execute(pool)
             .await

@@ -474,7 +474,7 @@ async fn a_stored_auto_create_choice_is_kept_and_a_missing_one_means_off() {
     {
         let dir = tempfile::tempdir().unwrap();
         let config = base_config(dir.path());
-        let pool = dumbmonit_server::db::open(&config.database_path()).await.unwrap();
+        let pool = crate::common::open_db(&config.database_path()).await;
         let mut value = json!({
             "issuer": "https://id.example.org", "client_id": "c", "provider_name": "SSO",
             "scopes": "openid", "admin_groups": [], "groups_claim": "groups", "public_url": ""

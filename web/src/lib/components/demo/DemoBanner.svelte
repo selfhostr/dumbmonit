@@ -24,7 +24,7 @@
 			</span>
 			<span class="truncate">{m.demo_banner_readonly()}</span>
 		</p>
-		<nav aria-label={m.demo_banner_nav()} class="ml-auto flex items-center gap-1">
+		<nav aria-label={m.demo_banner_nav()} class="ms-auto flex items-center gap-1">
 			<button type="button" class={link} onclick={() => demo.openTour()} data-tour-trigger>
 				<Compass class="size-3.5" aria-hidden="true" />
 				{m.demo_banner_tour()}

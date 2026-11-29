@@ -4,10 +4,11 @@
 
 use dumbmonit_server::backup::{ExportOptions, RestoreReport, collect, restore};
 use dumbmonit_server::db;
-use sqlx::SqlitePool;
 
-async fn instance(dir: &tempfile::TempDir) -> (SqlitePool, dumbmonit_server::crypto::Cipher) {
-    let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
+async fn instance(
+    dir: &tempfile::TempDir,
+) -> (crate::common::TestDb, dumbmonit_server::crypto::Cipher) {
+    let pool = crate::common::open_db(&dir.path().join("dumbmonit.db")).await;
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("clé");
     (pool, cipher)
 }
@@ -22,7 +23,7 @@ async fn les_corrections_et_les_regles_de_la_carte_sont_restaurees() {
     let source_dir = tempfile::tempdir().unwrap();
     let (source, cipher) = instance(&source_dir).await;
     // Des identifiants qui ne seront pas ceux de l'instance restaurée.
-    sqlx::query(
+    db::query(
         "INSERT INTO targets (id, name, address, kind, interval_secs, enabled, tags)
          VALUES (40, 'sw', '10.0.5.2', 'dummy', 60, 1, '{}'),
                 (41, 'nas', '10.0.5.10', 'dummy', 60, 1, '{}'),
@@ -31,7 +32,7 @@ async fn les_corrections_et_les_regles_de_la_carte_sont_restaurees() {
     .execute(&source)
     .await
     .unwrap();
-    sqlx::query(
+    db::query(
         "INSERT INTO topology_corrections (kind, from_node, to_node, from_target, to_target,
              source, value, use_for_alerts, author)
          VALUES ('parent', 't40', 't41', 40, 41, NULL, NULL, 0, 'admin'),
@@ -40,7 +41,7 @@ async fn les_corrections_et_les_regles_de_la_carte_sont_restaurees() {
     .execute(&source)
     .await
     .unwrap();
-    sqlx::query(
+    db::query(
         "INSERT INTO topology_rules (key, kind, status, subnet, parent_node, parent_target,
              evidence, author)
          VALUES ('parent|10.0.5.0/24||||t40', 'parent', 'active', '10.0.5.0/24', 't40', 40, 2,
@@ -64,7 +65,7 @@ async fn les_corrections_et_les_regles_de_la_carte_sont_restaurees() {
     let id = |address: &'static str| {
         let pool = pool.clone();
         async move {
-            sqlx::query_scalar::<_, i64>("SELECT id FROM targets WHERE address = ?")
+            db::query_scalar::<i64>("SELECT id FROM targets WHERE address = ?")
                 .bind(address)
                 .fetch_one(&pool)
                 .await
@@ -73,7 +74,7 @@ async fn les_corrections_et_les_regles_de_la_carte_sont_restaurees() {
     };
     let (sw, nas, pve) = (id("10.0.5.2").await, id("10.0.5.10").await, id("10.0.5.20").await);
     let rows: Vec<(String, Option<String>, String)> =
-        sqlx::query_as("SELECT kind, from_node, to_node FROM topology_corrections ORDER BY id")
+        db::query_as("SELECT kind, from_node, to_node FROM topology_corrections ORDER BY id")
             .fetch_all(&pool)
             .await
             .unwrap();
@@ -85,10 +86,7 @@ async fn les_corrections_et_les_regles_de_la_carte_sont_restaurees() {
         ]
     );
     let (key, parent): (String, String) =
-        sqlx::query_as("SELECT key, parent_node FROM topology_rules")
-            .fetch_one(&pool)
-            .await
-            .unwrap();
+        db::query_as("SELECT key, parent_node FROM topology_rules").fetch_one(&pool).await.unwrap();
     assert_eq!(parent, format!("t{sw}"));
     assert_eq!(key, format!("parent|10.0.5.0/24||||t{sw}"), "la clé suit le nouvel identifiant");
 
@@ -97,8 +95,8 @@ async fn les_corrections_et_les_regles_de_la_carte_sont_restaurees() {
     assert_eq!(counts(&again, "topology_rules"), (0, 0, 1), "{again:#?}");
 
     // Supprimer l'équipement emporte ses corrections.
-    sqlx::query("DELETE FROM targets WHERE id = ?").bind(nas).execute(&pool).await.unwrap();
-    let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM topology_corrections")
+    db::query("DELETE FROM targets WHERE id = ?").bind(nas).execute(&pool).await.unwrap();
+    let left: i64 = db::query_scalar("SELECT COUNT(*) FROM topology_corrections")
         .fetch_one(&pool)
         .await
         .unwrap();

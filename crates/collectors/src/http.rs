@@ -182,7 +182,19 @@ pub fn tls_policy(
     builder: reqwest::ClientBuilder,
     accept_self_signed: bool,
 ) -> reqwest::ClientBuilder {
-    if accept_self_signed { builder.danger_accept_invalid_certs(true) } else { builder }
+    if !accept_self_signed {
+        // Cas par défaut : chaîne de certificats et nom d'hôte vérifiés.
+        return builder;
+    }
+    // Désactivation voulue, jamais implicite : on n'arrive ici que si
+    // l'administrateur a coché `insecure_tls` sur cette cible ou ce canal (tag
+    // ou réglage lu avec `false` pour valeur par défaut). Le risque
+    // d'interception est alors accepté en connaissance de cause pour joindre un
+    // équipement à certificat auto-signé. Les redirections restent bornées au
+    // même hôte (`same_host_redirects`) et la politique ne fuit pas vers les
+    // autres cibles : chaque politique a son propre client (`VERIFIED` /
+    // `UNVERIFIED`).
+    builder.danger_accept_invalid_certs(true)
 }
 
 fn build(accept_invalid_certs: bool) -> Result<reqwest::Client, ProbeError> {

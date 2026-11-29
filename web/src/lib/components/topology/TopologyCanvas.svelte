@@ -367,7 +367,7 @@
 			{/if}
 		</g>
 	</svg>
-	<div class={`absolute bottom-3 flex flex-col gap-1.5 ${selected || selectedEdge || selectedLink ? 'right-3 max-sm:hidden sm:right-[21.5rem]' : 'right-3'}`}>
+	<div class={`absolute bottom-3 flex flex-col gap-1.5 ${selected || selectedEdge || selectedLink ? 'inset-e-3 max-sm:hidden sm:inset-e-[21.5rem]' : 'inset-e-3'}`}>
 		<button type="button" class={controlClass} title={m.topology_zoom_in()} aria-label={m.topology_zoom_in()} onclick={() => zoomAt(1.25)}>
 			<Plus class="size-4" aria-hidden="true" />
 		</button>
@@ -381,7 +381,7 @@
 	{#if editing && selectedEdge && edgePanel}
 		<section
 			data-topo-panel
-			class="absolute inset-x-2 bottom-2 z-10 flex max-h-[58%] flex-col overflow-hidden rounded-[var(--radius-card)] border border-line-strong bg-surface shadow-lift sm:inset-x-auto sm:top-3 sm:right-3 sm:bottom-3 sm:max-h-none sm:w-80"
+			class="absolute inset-x-2 bottom-2 z-10 flex max-h-[58%] flex-col overflow-hidden rounded-[var(--radius-card)] border border-line-strong bg-surface shadow-lift sm:inset-x-auto sm:top-3 sm:inset-e-3 sm:bottom-3 sm:max-h-none sm:w-80"
 			aria-label={m.topology_edit_edge_panel()}
 		>
 			{@render edgePanel(selectedEdge)}
@@ -389,7 +389,7 @@
 	{:else if linkEdge && linkEdge.traffic}
 		<section
 			data-topo-panel
-			class="absolute inset-x-2 bottom-2 z-10 flex max-h-[58%] flex-col overflow-hidden rounded-[var(--radius-card)] border border-line-strong bg-surface shadow-lift sm:inset-x-auto sm:top-3 sm:right-3 sm:bottom-3 sm:max-h-none sm:w-80"
+			class="absolute inset-x-2 bottom-2 z-10 flex max-h-[58%] flex-col overflow-hidden rounded-[var(--radius-card)] border border-line-strong bg-surface shadow-lift sm:inset-x-auto sm:top-3 sm:inset-e-3 sm:bottom-3 sm:max-h-none sm:w-80"
 			aria-label={m.topology_traffic_panel_label()}
 		>
 			<header class="flex items-center justify-between gap-2 border-b border-line px-4 py-2">

@@ -38,7 +38,7 @@
 		<div class="relative">
 			<input
 				id="target-address"
-				class={`input font-mono text-[0.8125rem] ${collector.default_port > 0 ? 'pr-16' : ''}`}
+				class={`input font-mono text-[0.8125rem] ${collector.default_port > 0 ? 'pe-16' : ''}`}
 				type="text"
 				autocomplete="off"
 				spellcheck="false"
@@ -53,7 +53,7 @@
 			/>
 			{#if collector.default_port > 0 && !/:\d+$/.test(address.trim())}
 				<span
-					class="tnum pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-[0.8125rem] text-ink-3"
+					class="tnum pointer-events-none absolute top-1/2 inset-e-3 -translate-y-1/2 font-mono text-[0.8125rem] text-ink-3"
 					aria-hidden="true"
 				>
 					:{collector.default_port}

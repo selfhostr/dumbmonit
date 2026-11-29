@@ -76,14 +76,14 @@
 </script>
 
 <div class={`relative min-w-0 ${className}`}>
-	<Clock class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
+	<Clock class="pointer-events-none absolute top-1/2 inset-s-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
 	<input
 		{id}
 		type="text"
 		inputmode="numeric"
 		autocomplete="off"
 		spellcheck="false"
-		class="input tnum !pl-9"
+		class="input tnum !ps-9"
 		placeholder={m.app_ui_time_placeholder()}
 		aria-label={label}
 		aria-invalid={invalid || unreadable ? 'true' : undefined}

@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex};
 
 use axum::http::StatusCode;
 use dumbmonit_server::db;
+use dumbmonit_server::db::Db;
 use serde_json::{Value, json};
 
 use common::TestApp;
@@ -66,10 +67,10 @@ async fn create_target(app: &TestApp, admin: &str, name: &str, address: &str, fo
 }
 
 /// Une alerte déclenchée il y a une heure sur `target`.
-async fn fire(pool: &sqlx::SqlitePool, fingerprint: &str, target: i64, acked: bool) {
+async fn fire(pool: &Db, fingerprint: &str, target: i64, acked: bool) {
     let fired = chrono::Utc::now() - chrono::TimeDelta::hours(1);
     let acked_at = acked.then(|| (fired + chrono::TimeDelta::minutes(5)).to_rfc3339());
-    sqlx::query(
+    db::query(
         "INSERT INTO alert_history (fingerprint, rule_uid, target_id, from_phase, to_phase,
                                     severity, at, acked_at)
          VALUES (?, 'host_down', ?, 'pending', 'firing', 'critical', ?, ?)",
@@ -101,7 +102,7 @@ async fn a_team_reader_only_sees_its_own_monitors_alerts_and_series() {
     let dir = tempfile::tempdir().unwrap();
     let mut config = common::base_config(dir.path());
     config.victoria_url = Some(victoria);
-    let pool = db::open(&config.database_path()).await.unwrap();
+    let pool = crate::common::open_db(&config.database_path()).await;
     let app = common::build(dir, config, pool.clone()).await;
     app.create_admin().await;
     let admin = app.admin_cookie().await;

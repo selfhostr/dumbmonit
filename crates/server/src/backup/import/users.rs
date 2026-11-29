@@ -2,8 +2,10 @@
 
 use super::*;
 
+use crate::db;
+
 pub(super) async fn restore_users(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     cipher: &Cipher,
     bundle: &Bundle,
 ) -> Result<SectionReport> {
@@ -17,7 +19,7 @@ pub(super) async fn restore_users(
             continue;
         }
 
-        let existing = sqlx::query("SELECT id FROM users WHERE username = ? COLLATE NOCASE")
+        let existing = db::query("SELECT id FROM users WHERE username = ? COLLATE NOCASE")
             .bind(&user.username)
             .fetch_optional(&mut **tx)
             .await
@@ -37,7 +39,7 @@ pub(super) async fn restore_users(
         // sans son rattachement SSO plutôt que refusé en entier.
         let mut subject = user.oidc_subject.clone();
         if let Some(value) = &subject {
-            let taken = sqlx::query("SELECT 1 FROM users WHERE oidc_subject = ?")
+            let taken = db::query("SELECT 1 FROM users WHERE oidc_subject = ?")
                 .bind(value)
                 .fetch_optional(&mut **tx)
                 .await
@@ -55,13 +57,12 @@ pub(super) async fn restore_users(
         // Même règle pour l'identité SAML, unique par IdP.
         let mut saml = user.saml_subject.clone().zip(user.saml_issuer.clone());
         if let Some((subject, issuer)) = &saml {
-            let taken =
-                sqlx::query("SELECT 1 FROM users WHERE saml_subject = ? AND saml_issuer = ?")
-                    .bind(subject)
-                    .bind(issuer)
-                    .fetch_optional(&mut **tx)
-                    .await
-                    .context("recherche du rattachement SAML")?;
+            let taken = db::query("SELECT 1 FROM users WHERE saml_subject = ? AND saml_issuer = ?")
+                .bind(subject)
+                .bind(issuer)
+                .fetch_optional(&mut **tx)
+                .await
+                .context("recherche du rattachement SAML")?;
             if taken.is_some() {
                 report.notes.push(format!(
                     "Account \"{}\": its SAML identity already belongs to another account here; \
@@ -77,7 +78,7 @@ pub(super) async fn restore_users(
         // rattachement SCIM, que le fournisseur refera.
         let mut scim_id = user.scim_id.clone();
         if let Some(value) = &scim_id {
-            let taken = sqlx::query("SELECT 1 FROM users WHERE scim_id = ?")
+            let taken = db::query("SELECT 1 FROM users WHERE scim_id = ?")
                 .bind(value)
                 .fetch_optional(&mut **tx)
                 .await
@@ -121,7 +122,7 @@ pub(super) async fn restore_users(
         )
         .await?;
 
-        let row = sqlx::query(
+        let row = db::query(
             "INSERT INTO users (username, display_name, role, password_hash, oidc_subject,
                                 oidc_issuer, saml_subject, saml_issuer, disabled, totp_secret,
                                 totp_enabled, scim_id, scim_external_id, scim_email,
@@ -152,7 +153,7 @@ pub(super) async fn restore_users(
 
         for code in &user.recovery_codes {
             let Ok(hash) = BASE64.decode(code) else { continue };
-            sqlx::query("INSERT INTO totp_recovery_codes (user_id, code_hash) VALUES (?, ?)")
+            db::query("INSERT INTO totp_recovery_codes (user_id, code_hash) VALUES (?, ?)")
                 .bind(id)
                 .bind(hash)
                 .execute(&mut **tx)
@@ -165,12 +166,12 @@ pub(super) async fn restore_users(
 }
 
 pub(super) async fn restore_agent_tokens(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     bundle: &Bundle,
 ) -> Result<SectionReport> {
     let mut report = SectionReport::new("agent_tokens");
     for token in &bundle.agent_tokens {
-        let existing = sqlx::query("SELECT 1 FROM agent_tokens WHERE token_hash = ?")
+        let existing = db::query("SELECT 1 FROM agent_tokens WHERE token_hash = ?")
             .bind(&token.token_hash)
             .fetch_optional(&mut **tx)
             .await
@@ -186,7 +187,7 @@ pub(super) async fn restore_agent_tokens(
         } else {
             loop {
                 let candidate = agent::generate_token_name();
-                let taken = sqlx::query("SELECT 1 FROM agent_tokens WHERE name = ?")
+                let taken = db::query("SELECT 1 FROM agent_tokens WHERE name = ?")
                     .bind(&candidate)
                     .fetch_optional(&mut **tx)
                     .await
@@ -196,14 +197,15 @@ pub(super) async fn restore_agent_tokens(
                 }
             }
         };
-        sqlx::query(
+        db::query(
             "INSERT INTO agent_tokens (name, token_hash, prefix, created_at, revoked_at)
-             VALUES (?, ?, ?, COALESCE(?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')), ?)",
+             VALUES (?, ?, ?, COALESCE(?, ?), ?)",
         )
         .bind(&name)
         .bind(&token.token_hash)
         .bind(&token.prefix)
         .bind(&token.created_at)
+        .bind(crate::db::now_iso_z())
         .bind(&token.revoked_at)
         .execute(&mut **tx)
         .await
@@ -213,10 +215,7 @@ pub(super) async fn restore_agent_tokens(
     Ok(report)
 }
 
-pub(super) async fn restore_api_tokens(
-    tx: &mut Transaction<'_, Sqlite>,
-    bundle: &Bundle,
-) -> Result<SectionReport> {
+pub(super) async fn restore_api_tokens(tx: &mut db::Tx, bundle: &Bundle) -> Result<SectionReport> {
     let mut report = SectionReport::new("api_tokens");
     for token in &bundle.api_tokens {
         let Ok(hash) = BASE64.decode(&token.token_hash) else {
@@ -226,7 +225,7 @@ pub(super) async fn restore_api_tokens(
             );
             continue;
         };
-        let existing = sqlx::query("SELECT 1 FROM api_tokens WHERE token_hash = ?")
+        let existing = db::query("SELECT 1 FROM api_tokens WHERE token_hash = ?")
             .bind(&hash)
             .fetch_optional(&mut **tx)
             .await
@@ -237,7 +236,7 @@ pub(super) async fn restore_api_tokens(
         }
         let owner: Option<i64> = match &token.user {
             None => None,
-            Some(username) => sqlx::query("SELECT id FROM users WHERE username = ? COLLATE NOCASE")
+            Some(username) => db::query("SELECT id FROM users WHERE username = ? COLLATE NOCASE")
                 .bind(username)
                 .fetch_optional(&mut **tx)
                 .await
@@ -245,23 +244,27 @@ pub(super) async fn restore_api_tokens(
                 .map(|row| row.try_get("id"))
                 .transpose()?,
         };
-        match sqlx::query(
+        tx.savepoint().await?;
+        let result = db::query(
             "INSERT INTO api_tokens (name, prefix, token_hash, scope, created_at, revoked_at,
                                      user_id)
-             VALUES (?, ?, ?, ?, COALESCE(?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')), ?, ?)",
+             VALUES (?, ?, ?, ?, COALESCE(?, ?), ?, ?)",
         )
         .bind(&token.name)
         .bind(&token.prefix)
         .bind(&hash)
         .bind(&token.scope)
         .bind(&token.created_at)
+        .bind(crate::db::now_iso_z())
         .bind(&token.revoked_at)
         .bind(owner)
         .execute(&mut **tx)
-        .await
-        {
+        .await;
+        match tx.settle(result).await? {
             Ok(_) => report.created += 1,
-            Err(error) => report.refused(&format!("API token \"{}\"", token.name), &error.into()),
+            Err(error) => {
+                report.refused(&format!("API token \"{}\"", token.name), &error.into());
+            }
         }
     }
     Ok(report)
@@ -270,15 +273,12 @@ pub(super) async fn restore_api_tokens(
 /// Équipes : créées ou mises à jour par nom. Les droits sont remplacés par ceux
 /// du lot ; les membres du lot sont ajoutés (un compte absent est signalé), sans
 /// retirer ceux que l'instance a déjà.
-pub(super) async fn restore_teams(
-    tx: &mut Transaction<'_, Sqlite>,
-    bundle: &Bundle,
-) -> Result<SectionReport> {
+pub(super) async fn restore_teams(tx: &mut db::Tx, bundle: &Bundle) -> Result<SectionReport> {
     let mut report = SectionReport::new("teams");
     if let Some(settings) = &bundle.teams_settings
         && serde_json::from_value::<crate::auth::teams::TeamSettings>(settings.clone()).is_ok()
     {
-        sqlx::query(
+        db::query(
             "INSERT INTO settings (key, value) VALUES (?, ?)
              ON CONFLICT(key) DO UPDATE SET value = excluded.value",
         )
@@ -295,14 +295,14 @@ pub(super) async fn restore_teams(
             continue;
         };
         let existing: Option<i64> =
-            sqlx::query_scalar("SELECT id FROM teams WHERE name = ? COLLATE NOCASE")
+            db::query_scalar("SELECT id FROM teams WHERE name = ? COLLATE NOCASE")
                 .bind(&name)
                 .fetch_optional(&mut **tx)
                 .await
                 .context("recherche de l'équipe")?;
         let id: i64 = match existing {
             Some(id) => {
-                sqlx::query("UPDATE teams SET description = ?, idp_groups = ? WHERE id = ?")
+                db::query("UPDATE teams SET description = ?, idp_groups = ? WHERE id = ?")
                     .bind(&team.description)
                     .bind(serde_json::to_string(&team.idp_groups)?)
                     .bind(id)
@@ -313,7 +313,7 @@ pub(super) async fn restore_teams(
                 id
             }
             None => {
-                let id = sqlx::query_scalar(
+                let id = db::query_scalar(
                     "INSERT INTO teams (name, description, idp_groups) VALUES (?, ?, ?)
                      RETURNING id",
                 )
@@ -330,7 +330,7 @@ pub(super) async fn restore_teams(
         // Rattachement SCIM : repris seulement sur une équipe qui n'en a pas, et
         // si aucune autre ne porte déjà cet identifiant.
         if let Some(scim_id) = &team.scim_id {
-            sqlx::query(
+            db::query(
                 "UPDATE teams SET scim_id = ?, scim_external_id = ?, scim_created = ?
                  WHERE id = ? AND scim_id IS NULL
                    AND NOT EXISTS (SELECT 1 FROM teams WHERE scim_id = ?)",
@@ -344,13 +344,13 @@ pub(super) async fn restore_teams(
             .await
             .context("rattachement SCIM de l'équipe")?;
         }
-        sqlx::query("DELETE FROM team_folder_grants WHERE team_id = ?")
+        db::query("DELETE FROM team_folder_grants WHERE team_id = ?")
             .bind(id)
             .execute(&mut **tx)
             .await
             .context("droits de l'équipe")?;
         for grant in &team.grants {
-            sqlx::query(
+            db::query(
                 "INSERT INTO team_folder_grants (team_id, folder, level) VALUES (?, ?, ?)
                  ON CONFLICT(team_id, folder) DO UPDATE SET level = excluded.level",
             )
@@ -367,7 +367,7 @@ pub(super) async fn restore_teams(
                 _ => "manual",
             };
             let user: Option<i64> =
-                sqlx::query_scalar("SELECT id FROM users WHERE username = ? COLLATE NOCASE")
+                db::query_scalar("SELECT id FROM users WHERE username = ? COLLATE NOCASE")
                     .bind(&member.username)
                     .fetch_optional(&mut **tx)
                     .await
@@ -379,7 +379,7 @@ pub(super) async fn restore_teams(
                 ));
                 continue;
             };
-            sqlx::query(
+            db::query(
                 "INSERT INTO team_members (team_id, user_id, source) VALUES (?, ?, ?)
                  ON CONFLICT(team_id, user_id) DO NOTHING",
             )

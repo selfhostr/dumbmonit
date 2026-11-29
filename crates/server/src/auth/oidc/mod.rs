@@ -22,10 +22,10 @@ pub mod token;
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
-use sqlx::SqlitePool;
 
 use crate::auth::settings;
 use crate::crypto::Cipher;
+use crate::db::Db;
 
 /// Clé du réglage enregistré (JSON en clair) et de son secret (chiffré).
 const SETTINGS_KEY: &str = "oidc";
@@ -185,7 +185,7 @@ struct AutoCreateProbe {
 }
 
 /// Configuration effective : le réglage enregistré, sinon l'environnement.
-pub async fn resolve(pool: &SqlitePool, cipher: &Cipher, env: &OidcEnv) -> Result<Resolved> {
+pub async fn resolve(pool: &Db, cipher: &Cipher, env: &OidcEnv) -> Result<Resolved> {
     if let Some(mut saved) = settings::get::<OidcConfig>(pool, SETTINGS_KEY).await? {
         saved.client_secret =
             settings::get_secret(pool, cipher, SECRET_KEY).await?.unwrap_or_default();
@@ -212,7 +212,7 @@ pub async fn resolve(pool: &SqlitePool, cipher: &Cipher, env: &OidcEnv) -> Resul
 }
 
 /// Enregistre la configuration. Un secret vide conserve celui déjà stocké.
-pub async fn save(pool: &SqlitePool, cipher: &Cipher, config: OidcConfig) -> Result<()> {
+pub async fn save(pool: &Db, cipher: &Cipher, config: OidcConfig) -> Result<()> {
     let config = config.normalized();
     if !config.client_secret.is_empty() {
         settings::set_secret(pool, cipher, SECRET_KEY, &config.client_secret).await?;
@@ -221,7 +221,7 @@ pub async fn save(pool: &SqlitePool, cipher: &Cipher, config: OidcConfig) -> Res
 }
 
 /// Oublie le réglage enregistré : l'environnement reprend la main.
-pub async fn clear(pool: &SqlitePool) -> Result<()> {
+pub async fn clear(pool: &Db) -> Result<()> {
     settings::delete(pool, SETTINGS_KEY).await?;
     settings::delete(pool, SECRET_KEY).await
 }

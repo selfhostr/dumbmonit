@@ -3,16 +3,89 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## 0.23.0 — 2026-11-29
 
 ### Added
 
+- **PostgreSQL as an optional database (`DUMBMONIT_DATABASE_URL`).** Point the server at a
+  PostgreSQL 15 or later database (`postgres://…`, `sslmode` honoured, password also from
+  `DUMBMONIT_DATABASE_PASSWORD_FILE`) instead of the SQLite file; unset, nothing changes. The
+  server checks the version, the encoding and the schema at start-up and says what to fix.
+  Move an existing installation with `dumbmonit db copy`. With PostgreSQL, back up with
+  `pg_dump`: the scheduled local backups are turned off, and high availability keeps the lease
+  but no longer copies the database. The active server also holds a PostgreSQL advisory lock;
+  if its host goes down, PostgreSQL frees it within about 30 seconds. Helm: `database.url` or `database.existingSecret`; Compose:
+  `docker-compose.postgres.yml`. See the PostgreSQL installation guide.
+- Traditional Chinese (zh-Hant) interface translation.
+- Arabic (ar) interface translation with right-to-left layout.
+- LibreNMS import: convert LibreNMS OS and discovery definitions into SNMP profiles, with a report
+  of what is taken over, approximated or ignored.
 - Add monitor: the Import category now offers **Zabbix or snmp_exporter template** and
   **Community packs**, so packs no longer have to be looked for in Settings. After an
   install, the new device types appear in the catalogue at once.
 - Community registry: while no address is set, **Use the official registry** (in Add monitor
   and in Settings) fills in `https://dumbmonit.selfhostr.io/hub/registry/index.json`. The pack
   list can be searched.
+- **Browser scenarios.** A new **Browser scenario** monitor drives a real Chromium through a short
+  journey (open a page, fill a form, click, wait for a text, check the final URL) and catches what
+  an HTTP check cannot, such as a broken login form or a JavaScript application that renders an
+  empty page. The browser runs in an optional sidecar container (`dumbmonit-browser`, Compose
+  profile `browser`, set `DUMBMONIT_BROWSER_URL` and `DUMBMONIT_BROWSER_TOKEN`). Steps are built
+  in a dedicated editor and can be tried before saving. A new **Web login** credential (username,
+  password and an optional TOTP seed) fills `{{secret.username}}`, `{{secret.password}}` and
+  `{{secret.totp}}`; the TOTP code is computed by the server and secret values are masked in
+  results and screenshots. Every page and request of the browser goes through the same network
+  guard as other checks. The monitor page shows the last run step by step, with a screenshot of
+  the latest failure. The sidecar filters every connection of the browser (redirects included),
+  not only the first request, and a request whose host does not resolve is reported as
+  `unresolved`. The sidecar sandbox is chosen automatically (auto mode). See the browser
+  scenarios guide.
+- **Telegraf**: Telegraf can write to DumbMonit. `outputs.http`, `outputs.influxdb` and
+  `outputs.influxdb_v2` send the InfluxDB line protocol to `/api/telegraf` under a dedicated
+  ingestion token (Settings, Monitoring, Telegraf: created there, shown once, revoked there).
+  Each line goes to the device chosen in the host mappings (any device type) or, failing that,
+  to the **Telegraf host** device whose address or name equals its `host` tag (every other
+  device type, agents included, needs an explicit mapping); numeric fields become `telegraf_<measurement>_<field>` series. Limits: 1 MiB per
+  request (gzip accepted, 8 MiB decompressed), 10,000 lines, 600 requests per minute per token.
+  New **Telegraf host** device type, which reports when its host goes quiet.
+- Add monitor, Import: **Telegraf** reads a `telegraf.conf` and turns `ping`, `http_response`,
+  `net_response`, `dns_query`, `x509_cert` and `snmp` inputs into native monitors, and `cpu`,
+  `mem`, `disk` and the other local inputs into one Telegraf host device. Other inputs are listed
+  as received through ingestion. Credentials are never imported.
+
+### Fixed
+
+- Zabbix XML template import now refuses documents nested deeper than 64 levels instead of
+  exhausting memory.
+- Dutch interface translation completed and reviewed.
+- Polish interface translation completed and reviewed.
+- Japanese interface translation completed and reviewed.
+- Korean interface translation completed and reviewed.
+- Turkish interface translation completed and reviewed.
+- Korean: wall mode is now called 벽면 모드 throughout the interface.
+- Browser scenarios: the sidecar answer is read in pieces and dropped as soon as it passes 4 MiB,
+  instead of being read in full first.
+
+### Security
+
+- Turning on **Allow private targets** on a monitor with a stored secret (a browser scenario's
+  password or TOTP seed, for example) now asks for the secret again, like other destination
+  changes.
+- Zabbix XML import refuses entity declarations (`<!ENTITY`, DOCTYPE internal subset), which could
+  hide nested elements from the depth check.
+
+### Internal
+
+- Runtime SQL no longer relies on SQLite-only syntax for timestamps, conditional inserts and
+  inserted ids: times are computed in the server, `INSERT OR IGNORE/REPLACE` became
+  `ON CONFLICT`, `last_insert_rowid()` became `RETURNING id`. First step towards PostgreSQL
+  support; stored values are unchanged.
+- PostgreSQL schema baseline (`src/db/migrations_pg`): every new migration is written for both
+  engines with the same number and name, and tests check that the two schemas match.
+- `dumbmonit db copy --to postgres://...` copies a stopped server's SQLite database into a new,
+  empty PostgreSQL database and checks the result, to move an existing install to PostgreSQL (see
+  docs/install/postgresql.md).
+- End-to-end tests turn on status pages and the wall through the setup wizard's Modules step.
 
 ## 0.22.1 — 2026-11-28
 

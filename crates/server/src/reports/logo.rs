@@ -14,36 +14,38 @@
 use std::io::{Read, Write};
 
 use anyhow::{Context, Result};
-use sqlx::SqlitePool;
 
 use super::pdf::Image;
 
+use crate::db::{self, Db};
+
 /// Logo téléversé pour les rapports : (type MIME, octets), s'il y en a un.
-pub async fn stored(pool: &SqlitePool) -> Result<Option<(String, Vec<u8>)>> {
-    sqlx::query_as::<_, (String, Vec<u8>)>("SELECT logo_type, logo FROM report_logo WHERE id = 1")
+pub async fn stored(pool: &Db) -> Result<Option<(String, Vec<u8>)>> {
+    db::query_as::<(String, Vec<u8>)>("SELECT logo_type, logo FROM report_logo WHERE id = 1")
         .fetch_optional(pool)
         .await
         .context("logo des rapports")
 }
 
 /// Remplace (ou efface, avec `None`) le logo téléversé pour les rapports.
-pub async fn set_stored(pool: &SqlitePool, logo: Option<(&str, &[u8])>) -> Result<()> {
+pub async fn set_stored(pool: &Db, logo: Option<(&str, &[u8])>) -> Result<()> {
     match logo {
         Some((kind, bytes)) => {
-            sqlx::query(
+            db::query(
                 "INSERT INTO report_logo (id, logo_type, logo) VALUES (1, ?, ?)
                  ON CONFLICT(id) DO UPDATE SET logo_type = excluded.logo_type,
                      logo = excluded.logo,
-                     updated_at = strftime('%Y-%m-%d %H:%M:%S', 'now')",
+                     updated_at = ?",
             )
             .bind(kind)
             .bind(bytes)
+            .bind(crate::db::now())
             .execute(pool)
             .await
             .context("logo des rapports")?;
         }
         None => {
-            sqlx::query("DELETE FROM report_logo WHERE id = 1")
+            db::query("DELETE FROM report_logo WHERE id = 1")
                 .execute(pool)
                 .await
                 .context("logo des rapports")?;

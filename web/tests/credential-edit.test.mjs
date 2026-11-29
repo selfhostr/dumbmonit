@@ -89,3 +89,12 @@ test('SNMP v3 keeps the privacy passphrase left blank, and "none" turns privacy 
 	const noPriv = { ...saved, public: { username: 'monitor', auth_protocol: 'sha256' } };
 	assert.equal(prefillDraft(SNMP_V3, noPriv).privacy_protocol, 'none');
 });
+
+test('a web login keeps the TOTP seed only when one is stored', () => {
+	const WEB = { kind: 'web_login', label: 'Web login', help: '', fields: [text('username'), secret('password'), secret('totp_secret', false)] };
+	const draft = { username: 'alice', password: '', totp_secret: '' };
+	const withSeed = { kind: 'web_login', has_secret: true, public: { username: 'alice', has_totp: 'true' } };
+	assert.deepEqual(secretPolicy(WEB, draft, withSeed, false).kept, ['password', 'totp_secret']);
+	const withoutSeed = { kind: 'web_login', has_secret: true, public: { username: 'alice', has_totp: 'false' } };
+	assert.deepEqual(secretPolicy(WEB, draft, withoutSeed, false).kept, ['password']);
+});

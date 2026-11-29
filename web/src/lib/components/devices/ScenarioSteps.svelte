@@ -35,7 +35,7 @@
 	{#each runs as run (run.index)}
 		{@const mark = MARK[run.result]}
 		<li class="grid grid-cols-[1.5rem_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-0.5 py-2.5">
-			<span class="tnum pt-px text-right text-[0.8125rem] font-semibold text-ink-3" aria-hidden="true">{run.index}</span>
+			<span class="tnum pt-px text-end text-[0.8125rem] font-semibold text-ink-3" aria-hidden="true">{run.index}</span>
 			<div class="min-w-0">
 				<p class={`truncate text-sm font-semibold ${run.result === 'skipped' ? 'text-ink-3' : 'text-ink'}`} title={run.title || undefined}>
 					{run.title || m.monitor_steps_untitled({ number: String(run.index) })}
@@ -46,7 +46,7 @@
 					{#if run.result === 'failed' && reason}<span class="text-warning-ink">{formatFailureReason(reason)}</span>{/if}
 				</p>
 			</div>
-			<p class="tnum text-right text-[0.8125rem] text-ink-2">
+			<p class="tnum text-end text-[0.8125rem] text-ink-2">
 				{#if run.status !== null}<span class="font-semibold text-ink">{run.status}</span>{/if}
 				{#if run.seconds !== null}<span class="block">{formatLatency(run.seconds)}</span>{/if}
 			</p>

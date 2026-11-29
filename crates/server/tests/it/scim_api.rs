@@ -10,7 +10,6 @@ use common::{PASSWORD, TestApp};
 use dumbmonit_server::db;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
-use sqlx::SqlitePool;
 use tower::ServiceExt;
 
 const USER_SCHEMA: &str = "urn:ietf:params:scim:schemas:core:2.0:User";
@@ -66,7 +65,7 @@ struct Lab {
     app: TestApp,
     admin: String,
     token: String,
-    pool: SqlitePool,
+    pool: crate::common::TestDb,
 }
 
 impl Lab {
@@ -79,7 +78,7 @@ impl Lab {
         assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
         let token = reply.body["token"].as_str().expect("jeton").to_string();
         let config = common::base_config(app._dir.path());
-        let pool = db::open(&config.database_path()).await.expect("base");
+        let pool = crate::common::open_db(&config.database_path()).await;
         Self { app, admin, token, pool }
     }
 
@@ -129,7 +128,7 @@ impl Lab {
     }
 
     async fn scalar(&self, sql: &'static str) -> i64 {
-        sqlx::query_scalar(sql).fetch_one(&self.pool).await.expect(sql)
+        db::query_scalar(sql).fetch_one(&self.pool).await.expect(sql)
     }
 
     async fn audit_actions(&self) -> Vec<String> {
@@ -218,9 +217,9 @@ async fn the_admin_settings_follow_the_contract() {
     assert!(reply.body.get("token").is_none(), "{}", reply.body);
     assert_eq!(reply.body["token_set"], true);
     let config = common::base_config(app._dir.path());
-    let pool = db::open(&config.database_path()).await.expect("base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let stored: Vec<Vec<u8>> =
-        sqlx::query_scalar("SELECT value FROM settings").fetch_all(&pool).await.unwrap();
+        db::query_scalar("SELECT value FROM settings").fetch_all(&pool).await.unwrap();
     assert!(
         stored.iter().all(|value| !String::from_utf8_lossy(value).contains(token)),
         "le jeton en clair ne doit être nulle part en base"
@@ -902,18 +901,18 @@ async fn groups_and_their_members() {
 async fn a_linked_team_keeps_its_name_rights_and_manual_members() {
     let lab = Lab::new().await;
     let local = lab.local_user("frank", "viewer").await;
-    sqlx::query("INSERT INTO teams (name) VALUES ('Ops')").execute(&lab.pool).await.unwrap();
-    let team: i64 = sqlx::query_scalar("SELECT id FROM teams WHERE name = 'Ops'")
+    db::query("INSERT INTO teams (name) VALUES ('Ops')").execute(&lab.pool).await.unwrap();
+    let team: i64 = db::query_scalar("SELECT id FROM teams WHERE name = 'Ops'")
         .fetch_one(&lab.pool)
         .await
         .unwrap();
-    sqlx::query("INSERT INTO team_members (team_id, user_id, source) VALUES (?, ?, 'manual')")
+    db::query("INSERT INTO team_members (team_id, user_id, source) VALUES (?, ?, 'manual')")
         .bind(team)
         .bind(local)
         .execute(&lab.pool)
         .await
         .unwrap();
-    sqlx::query(
+    db::query(
         "INSERT INTO team_folder_grants (team_id, folder, level) VALUES (?, 'Paris', 'read')",
     )
     .bind(team)

@@ -21,10 +21,10 @@ use common::TestApp;
 const SECRET: &str = "secret-de-test-suffisamment-long";
 
 /// Instance configurée avec le collecteur `push` enregistré, comme en production.
-async fn setup() -> (TestApp, sqlx::SqlitePool, String) {
+async fn setup() -> (TestApp, dumbmonit_server::db::Db, String) {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let config = common::base_config(dir.path());
-    let pool = db::open(&config.database_path()).await.expect("ouverture de la base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let cipher = db::init_cipher(&pool, SECRET).await.expect("chiffrement");
     let victoria = dumbmonit_server::tsdb::Victoria::new(common::UNREACHABLE_VICTORIA).unwrap();
     let sink =
@@ -40,10 +40,11 @@ async fn setup() -> (TestApp, sqlx::SqlitePool, String) {
         sink,
         collectors: registry,
     });
-    let app = TestApp { router: dumbmonit_server::api::router(state), _dir: dir };
+    let db = pool.db();
+    let app = TestApp { router: dumbmonit_server::api::router(state), db: pool, _dir: dir };
     app.create_admin().await;
     let cookie = app.admin_cookie().await;
-    (app, pool, cookie)
+    (app, db, cookie)
 }
 
 async fn create_heartbeat(app: &TestApp, cookie: &str, expected: &str) -> i64 {
@@ -235,7 +236,7 @@ async fn regenerer_change_lurl_et_coupe_lancienne() {
 async fn un_lecteur_ne_voit_pas_le_jeton_et_ne_cree_rien() {
     let (app, pool, cookie) = setup().await;
     let id = create_heartbeat(&app, &cookie, "1h").await;
-    sqlx::query("DELETE FROM push_monitors WHERE target_id = ?")
+    db::query("DELETE FROM push_monitors WHERE target_id = ?")
         .bind(id)
         .execute(&pool)
         .await
@@ -246,7 +247,7 @@ async fn un_lecteur_ne_voit_pas_le_jeton_et_ne_cree_rien() {
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
     assert!(reply.body["token"].is_null(), "{}", reply.body);
     assert!(reply.body["path"].is_null(), "{}", reply.body);
-    let count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM push_monitors WHERE target_id = ?")
+    let count: (i64,) = db::query_as("SELECT COUNT(*) FROM push_monitors WHERE target_id = ?")
         .bind(id)
         .fetch_one(&pool)
         .await
@@ -302,7 +303,7 @@ async fn le_jeton_est_stocke_chiffre_et_hache_jamais_en_clair() {
         .unwrap()
         .to_string();
     let row: (String, Vec<u8>) =
-        sqlx::query_as("SELECT token_hash, token_enc FROM push_monitors WHERE target_id = ?")
+        db::query_as("SELECT token_hash, token_enc FROM push_monitors WHERE target_id = ?")
             .bind(id)
             .fetch_one(&pool)
             .await

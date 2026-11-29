@@ -59,6 +59,7 @@
 	import LogsSection from '#lib/components/settings/LogsSection.svelte';
 	import FlowsSection from '#lib/components/settings/FlowsSection.svelte';
 	import PacksSection from '#lib/components/settings/PacksSection.svelte';
+	import TelegrafSection from '#lib/components/settings/TelegrafSection.svelte';
 	import AboutSection from '#lib/components/settings/AboutSection.svelte';
 	import WallModeSection from '#lib/components/settings/WallModeSection.svelte';
 	import WallWeatherSection from '#lib/components/settings/WallWeatherSection.svelte';
@@ -99,7 +100,7 @@
 	const SECTIONS = $derived<Record<SettingsTab, Component[]>>({
 		account: [AppearanceSection, SecuritySection, PushSection, ...(auth.configured ? [MyNotificationsSection] : [])],
 		team: [UsersSection, ...(auth.isAdmin ? [RolesSection, InvitationsSection] : []), TeamsSection, ...(auth.isAdmin ? [ClientsSection] : []), SsoSection, SamlSection, ScimSection, LdapSection, ...(auth.isAdmin ? [AuditLogSection] : [])],
-		monitoring: [AgentsSection, PacksSection, SecurityScoreSection, ...(auth.isAdmin ? [LocationsSection] : [])],
+		monitoring: [AgentsSection, PacksSection, ...(auth.isAdmin ? [TelegrafSection] : []), SecurityScoreSection, ...(auth.isAdmin ? [LocationsSection] : [])],
 		notifications: [ChannelsSection, ...(auth.isAdmin ? [MailServerSection] : []), NotificationPolicySection],
 		wall: [WallModeSection, WallWeatherSection],
 		system: [...(auth.isAdmin ? [GeneralSection, ModulesSection] : []), BackupSection, ...(auth.isAdmin ? [ConfigFilesSection] : []), SelfMonitoringSection, ...(auth.isAdmin ? [HttpsSection, PortsSection, StorageSection, LogsSection, FlowsSection] : []), AssistantSection, AboutSection]
@@ -179,12 +180,12 @@
 {#snippet searchBox(id: string)}
 	<div class="relative">
 		<label for={id} class="sr-only">{m.settings_search_label()}</label>
-		<Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
+		<Search class="pointer-events-none absolute top-1/2 inset-s-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
 		<input
 			{id}
 			type="search"
 			data-page-search
-			class="input h-10 w-full !pl-9"
+			class="input h-10 w-full !ps-9"
 			placeholder={m.settings_search_placeholder()}
 			autocomplete="off"
 			bind:value={query}

@@ -11,9 +11,9 @@ use axum::extract::{Request, State};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
-use sqlx::SqlitePool;
 
 use crate::auth::settings;
+use crate::db::Db;
 use crate::state::AppState;
 
 /// Clé du réglage dans la table `settings`.
@@ -72,7 +72,7 @@ impl Features {
 }
 
 /// Lit les modules. Réglage absent ou illisible : tout est coupé.
-pub async fn load(pool: &SqlitePool) -> Features {
+pub async fn load(pool: &Db) -> Features {
     match settings::get::<Features>(pool, KEY).await {
         Ok(Some(stored)) => stored,
         Ok(None) => Features::default(),
@@ -84,11 +84,11 @@ pub async fn load(pool: &SqlitePool) -> Features {
 }
 
 /// Le réglage tel qu'il est en base (`None` : jamais écrit), pour la sauvegarde.
-pub async fn stored(pool: &SqlitePool) -> Result<Option<Features>> {
+pub async fn stored(pool: &Db) -> Result<Option<Features>> {
     settings::get::<Features>(pool, KEY).await
 }
 
-pub async fn save(pool: &SqlitePool, value: &Features) -> Result<()> {
+pub async fn save(pool: &Db, value: &Features) -> Result<()> {
     settings::set(pool, KEY, value).await
 }
 

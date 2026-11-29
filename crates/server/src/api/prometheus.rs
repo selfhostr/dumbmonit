@@ -27,11 +27,11 @@ use axum::http::{StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use sqlx::Row;
 
 use crate::api::{ApiError, ApiResult};
 use crate::auth::token::{self, Scope};
 use crate::auth::{AuthError, middleware as auth_middleware};
+use crate::db;
 use crate::state::AppState;
 use crate::stats::{Snapshot, stats};
 use crate::tsdb::ScrapeError;
@@ -171,7 +171,7 @@ async fn instance_metrics(State(state): State<AppState>) -> Response {
             (AlertCounts::default(), (0, 0), Extra::empty(), false)
         }
     };
-    let database_bytes = crate::selfmon::database_bytes(&state.config.database_path()).await;
+    let database_bytes = crate::selfmon::database_bytes(&state).await;
     let victoria = state.victoria.health().await.is_ok();
 
     let body = render(
@@ -239,7 +239,7 @@ impl Extra {
 /// Équipements par état : `disabled` (désactivé), `pending` (jamais interrogé),
 /// `error` (dernière interrogation en échec) et `ok`.
 async fn target_states(state: &AppState) -> anyhow::Result<[(&'static str, u64); 4]> {
-    let rows = sqlx::query(
+    let rows = db::query(
         "SELECT CASE
                     WHEN enabled = 0 THEN 'disabled'
                     WHEN last_probe_at IS NULL THEN 'pending'
@@ -266,15 +266,14 @@ async fn extra_counts(state: &AppState) -> anyhow::Result<Extra> {
     let now = chrono::Utc::now();
     let stamp =
         |at: chrono::DateTime<chrono::Utc>| at.to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
-    let sessions: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM auth_sessions WHERE expires_at > ?")
-            .bind(stamp(now))
-            .fetch_one(&state.pool)
-            .await?;
+    let sessions: i64 = db::query_scalar("SELECT COUNT(*) FROM auth_sessions WHERE expires_at > ?")
+        .bind(stamp(now))
+        .fetch_one(&state.pool)
+        .await?;
     // Les dates de jeton sont écrites en `…Z` à la seconde : même ordre lexical.
     let horizon = (now + chrono::Duration::days(TOKEN_EXPIRY_DAYS))
         .to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
-    let tokens: i64 = sqlx::query_scalar(
+    let tokens: i64 = db::query_scalar(
         "SELECT COUNT(*) FROM api_tokens
          WHERE revoked_at IS NULL AND expires_at IS NOT NULL
            AND expires_at > ? AND expires_at <= ?",
@@ -323,11 +322,11 @@ impl Default for AlertCounts {
 }
 
 async fn alert_counts(state: &AppState) -> anyhow::Result<AlertCounts> {
-    let rows = sqlx::query(
+    let rows = db::query(
         "SELECT phase, COUNT(*) AS total,
-                COALESCE(SUM(suppressed), 0) AS suppressed,
-                COALESCE(SUM(silenced), 0) AS silenced,
-                COALESCE(SUM(learning), 0) AS learning
+                CAST(COALESCE(SUM(suppressed), 0) AS BIGINT) AS suppressed,
+                CAST(COALESCE(SUM(silenced), 0) AS BIGINT) AS silenced,
+                CAST(COALESCE(SUM(learning), 0) AS BIGINT) AS learning
          FROM alert_state GROUP BY phase",
     )
     .fetch_all(&state.pool)
@@ -348,7 +347,7 @@ async fn alert_counts(state: &AppState) -> anyhow::Result<AlertCounts> {
     Ok(counts)
 }
 
-fn read_u64(row: &sqlx::sqlite::SqliteRow, column: &str) -> anyhow::Result<u64> {
+fn read_u64(row: &db::Row, column: &str) -> anyhow::Result<u64> {
     let value: i64 = row.try_get(column)?;
     Ok(value.max(0) as u64)
 }
@@ -356,10 +355,10 @@ fn read_u64(row: &sqlx::sqlite::SqliteRow, column: &str) -> anyhow::Result<u64> 
 /// Machines à agent enregistrées, et celles dont plus rien n'arrive.
 async fn agent_counts(state: &AppState) -> anyhow::Result<(u64, u64)> {
     let cutoff = chrono::Utc::now().timestamp_millis() - AGENT_STALE_AFTER.as_millis() as i64;
-    let row = sqlx::query(
+    let row = db::query(
         "SELECT COUNT(*) AS total,
-                COALESCE(SUM(CASE WHEN last_seen_ms IS NULL OR last_seen_ms < ?
-                                  THEN 1 ELSE 0 END), 0) AS stale
+                CAST(COALESCE(SUM(CASE WHEN last_seen_ms IS NULL OR last_seen_ms < ?
+                                       THEN 1 ELSE 0 END), 0) AS BIGINT) AS stale
          FROM agent_hosts",
     )
     .bind(cutoff)
@@ -559,7 +558,11 @@ fn render(snapshot: &Snapshot, alerts: &AlertCounts, agents: (u64, u64), health:
     );
     out.value(f64::from(u8::from(health.database)));
 
-    out.metric("dumbmonit_database_bytes", "gauge", "Size of the SQLite database and its WAL.");
+    out.metric(
+        "dumbmonit_database_bytes",
+        "gauge",
+        "Size of the database (SQLite file and WAL, or PostgreSQL database).",
+    );
     out.value(health.database_bytes as f64);
 
     out.metric(

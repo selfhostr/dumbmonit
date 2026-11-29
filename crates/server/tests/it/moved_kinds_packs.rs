@@ -2,26 +2,26 @@
 //! communautaires : leurs cibles prennent le type du paquet sans perdre leur
 //! identifiant chiffré ni leurs réglages, et disent quel paquet installer.
 
+use dumbmonit_server::db::Db;
 use dumbmonit_server::{db, packs};
-use sqlx::Row;
 
-async fn target(pool: &sqlx::SqlitePool, kind: &str, address: &str, tags: &str) -> i64 {
-    sqlx::query(
-        "INSERT INTO targets (name, address, kind, tags, credential_enc) VALUES (?, ?, ?, ?, ?)",
+async fn target(pool: &Db, kind: &str, address: &str, tags: &str) -> i64 {
+    db::query_scalar(
+        "INSERT INTO targets (name, address, kind, tags, credential_enc) VALUES (?, ?, ?, ?, ?) \
+         RETURNING id",
     )
     .bind(format!("{kind} {address}"))
     .bind(address)
     .bind(kind)
     .bind(tags)
     .bind(vec![1u8, 2, 3, 4])
-    .execute(pool)
+    .fetch_one(pool)
     .await
     .expect("cible")
-    .last_insert_rowid()
 }
 
-async fn builtin_rule(pool: &sqlx::SqlitePool, uid: &str, builtin: bool) {
-    sqlx::query(
+async fn builtin_rule(pool: &Db, uid: &str, builtin: bool) {
+    db::query(
         "INSERT INTO alert_rules (uid, name, kind, query, operator, severity, builtin)
          VALUES (?, ?, 'threshold', 'dumbmonit_x', '>', 'warning', ?)",
     )
@@ -36,7 +36,7 @@ async fn builtin_rule(pool: &sqlx::SqlitePool, uid: &str, builtin: bool) {
 #[tokio::test]
 async fn les_cibles_des_types_devenus_paquets_prennent_le_type_du_paquet() {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
-    let pool = db::open(&dir.path().join(db::DATABASE_FILE)).await.expect("base");
+    let pool = crate::common::open_db(&dir.path().join(db::DATABASE_FILE)).await;
 
     let meraki = target(
         &pool,
@@ -54,7 +54,7 @@ async fn les_cibles_des_types_devenus_paquets_prennent_le_type_du_paquet() {
     builtin_rule(&pool, "meraki_device_offline", true).await;
     builtin_rule(&pool, "paloalto_cpu_high", true).await;
     builtin_rule(&pool, "pack:meraki:device_offline", false).await;
-    sqlx::query("INSERT INTO rule_overrides (rule_uid, target_id, threshold) VALUES (?, ?, 5)")
+    db::query("INSERT INTO rule_overrides (rule_uid, target_id, threshold) VALUES (?, ?, 5)")
         .bind("meraki_device_offline")
         .bind(meraki)
         .execute(&pool)
@@ -66,7 +66,7 @@ async fn les_cibles_des_types_devenus_paquets_prennent_le_type_du_paquet() {
     let row = |id: i64| {
         let pool = pool.clone();
         async move {
-            sqlx::query("SELECT kind, tags, credential_enc, last_error FROM targets WHERE id = ?")
+            db::query("SELECT kind, tags, credential_enc, last_error FROM targets WHERE id = ?")
                 .bind(id)
                 .fetch_one(&pool)
                 .await
@@ -90,7 +90,7 @@ async fn les_cibles_des_types_devenus_paquets_prennent_le_type_du_paquet() {
     assert_eq!(row(other).await.get::<String, _>("kind"), "omada");
     assert_eq!(row(clash).await.get::<String, _>("kind"), "sonicwall");
 
-    let uids: Vec<String> = sqlx::query("SELECT uid FROM alert_rules ORDER BY uid")
+    let uids: Vec<String> = db::query("SELECT uid FROM alert_rules ORDER BY uid")
         .fetch_all(&pool)
         .await
         .unwrap()
@@ -102,7 +102,7 @@ async fn les_cibles_des_types_devenus_paquets_prennent_le_type_du_paquet() {
         ["pack:meraki:device_offline"],
         "les règles livrées des anciens types partent"
     );
-    let overrides: i64 = sqlx::query("SELECT COUNT(*) AS n FROM rule_overrides")
+    let overrides: i64 = db::query("SELECT COUNT(*) AS n FROM rule_overrides")
         .fetch_one(&pool)
         .await
         .unwrap()

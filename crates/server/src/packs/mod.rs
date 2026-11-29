@@ -14,11 +14,11 @@ use dumbmonit_collectors::snmp::Catalog;
 use dumbmonit_pack::{KIND_PREFIX, Pack, PackCollector, PackRule};
 use dumbmonit_proto::Target;
 use serde::Serialize;
-use sqlx::{Row, SqlitePool};
 use tracing::{info, warn};
 
 use crate::alerting::model::{AnomalyParams, TargetSelector};
 use crate::collectors::Registry;
+use crate::db::{self, Db};
 
 pub mod registry;
 
@@ -38,7 +38,7 @@ pub struct Installed {
     pub yaml: String,
 }
 
-fn installed(row: &sqlx::sqlite::SqliteRow) -> Result<Installed> {
+fn installed(row: &db::Row) -> Result<Installed> {
     Ok(Installed {
         id: row.try_get("id")?,
         version: row.try_get("version")?,
@@ -49,18 +49,17 @@ fn installed(row: &sqlx::sqlite::SqliteRow) -> Result<Installed> {
     })
 }
 
-pub async fn list(pool: &SqlitePool) -> Result<Vec<Installed>> {
-    let rows = sqlx::query(
-        "SELECT id, version, yaml, sha256, enabled, installed_at FROM packs ORDER BY id",
-    )
-    .fetch_all(pool)
-    .await
-    .context("lecture des paquets")?;
+pub async fn list(pool: &Db) -> Result<Vec<Installed>> {
+    let rows =
+        db::query("SELECT id, version, yaml, sha256, enabled, installed_at FROM packs ORDER BY id")
+            .fetch_all(pool)
+            .await
+            .context("lecture des paquets")?;
     rows.iter().map(installed).collect()
 }
 
-pub async fn get(pool: &SqlitePool, id: &str) -> Result<Option<Installed>> {
-    let row = sqlx::query(
+pub async fn get(pool: &Db, id: &str) -> Result<Option<Installed>> {
+    let row = db::query(
         "SELECT id, version, yaml, sha256, enabled, installed_at FROM packs WHERE id = ?",
     )
     .bind(id)
@@ -80,20 +79,21 @@ pub enum Saved {
 }
 
 /// Enregistre un paquet vérifié. Une mise à jour garde l'état activé ou non.
-pub async fn save(pool: &SqlitePool, pack: &Pack) -> Result<Saved> {
+pub async fn save(pool: &Db, pack: &Pack) -> Result<Saved> {
     let existing = get(pool, pack.id()).await?;
     if existing.as_ref().is_some_and(|existing| existing.sha256 == pack.sha256()) {
         return Ok(Saved::Unchanged);
     }
-    sqlx::query(
+    db::query(
         "INSERT INTO packs (id, version, yaml, sha256, enabled) VALUES (?, ?, ?, ?, 1)
          ON CONFLICT(id) DO UPDATE SET version = excluded.version, yaml = excluded.yaml,
-             sha256 = excluded.sha256, installed_at = datetime('now')",
+             sha256 = excluded.sha256, installed_at = ?",
     )
     .bind(pack.id())
     .bind(pack.version())
     .bind(pack.yaml())
     .bind(pack.sha256())
+    .bind(crate::db::now())
     .execute(pool)
     .await
     .context("enregistrement du paquet")?;
@@ -106,22 +106,22 @@ pub fn rule_prefix(id: &str) -> String {
 }
 
 /// Supprime un paquet et ses règles ; faux s'il n'existait pas.
-pub async fn remove(pool: &SqlitePool, id: &str) -> Result<bool> {
+pub async fn remove(pool: &Db, id: &str) -> Result<bool> {
     let mut tx = pool.begin().await?;
     let prefix = rule_prefix(id);
-    sqlx::query("DELETE FROM alert_rules WHERE substr(uid, 1, ?) = ?")
+    db::query("DELETE FROM alert_rules WHERE substr(uid, 1, CAST(? AS INTEGER)) = ?")
         .bind(prefix.len() as i64)
         .bind(&prefix)
         .execute(&mut *tx)
         .await
         .context("suppression des règles du paquet")?;
-    sqlx::query("DELETE FROM rule_overrides WHERE substr(rule_uid, 1, ?) = ?")
+    db::query("DELETE FROM rule_overrides WHERE substr(rule_uid, 1, CAST(? AS INTEGER)) = ?")
         .bind(prefix.len() as i64)
         .bind(&prefix)
         .execute(&mut *tx)
         .await
         .context("suppression des seuils du paquet")?;
-    let removed = sqlx::query("DELETE FROM packs WHERE id = ?")
+    let removed = db::query("DELETE FROM packs WHERE id = ?")
         .bind(id)
         .execute(&mut *tx)
         .await
@@ -132,8 +132,8 @@ pub async fn remove(pool: &SqlitePool, id: &str) -> Result<bool> {
     Ok(removed)
 }
 
-pub async fn set_enabled(pool: &SqlitePool, id: &str, enabled: bool) -> Result<bool> {
-    Ok(sqlx::query("UPDATE packs SET enabled = ? WHERE id = ?")
+pub async fn set_enabled(pool: &Db, id: &str, enabled: bool) -> Result<bool> {
+    Ok(db::query("UPDATE packs SET enabled = ? WHERE id = ?")
         .bind(i64::from(enabled))
         .bind(id)
         .execute(pool)
@@ -144,8 +144,8 @@ pub async fn set_enabled(pool: &SqlitePool, id: &str, enabled: bool) -> Result<b
 }
 
 /// Nombre d'équipements qui utilisent le type d'un paquet.
-pub async fn targets_using(pool: &SqlitePool, id: &str) -> Result<i64> {
-    Ok(sqlx::query("SELECT COUNT(*) AS n FROM targets WHERE kind = ?")
+pub async fn targets_using(pool: &Db, id: &str) -> Result<i64> {
+    Ok(db::query("SELECT COUNT(*) AS n FROM targets WHERE kind = ?")
         .bind(format!("{KIND_PREFIX}{id}"))
         .fetch_one(pool)
         .await
@@ -155,9 +155,9 @@ pub async fn targets_using(pool: &SqlitePool, id: &str) -> Result<i64> {
 
 /// Installe les règles d'un paquet qui n'existent pas encore.
 ///
-/// `INSERT OR IGNORE` sur `uid`, comme les règles livrées : une règle que
+/// `ON CONFLICT DO NOTHING` sur `uid`, comme les règles livrées : une règle que
 /// l'utilisateur a modifiée n'est jamais réécrite par une mise à jour du paquet.
-pub async fn install_rules(pool: &SqlitePool, pack: &Pack) -> Result<usize> {
+pub async fn install_rules(pool: &Db, pack: &Pack) -> Result<usize> {
     let selector = serde_json::to_string(&TargetSelector::All)?;
     let params = serde_json::to_string(&AnomalyParams::default())?;
     let mut inserted = 0;
@@ -167,18 +167,14 @@ pub async fn install_rules(pool: &SqlitePool, pack: &Pack) -> Result<usize> {
     Ok(inserted)
 }
 
-async fn insert_rule(
-    pool: &SqlitePool,
-    rule: &PackRule,
-    selector: &str,
-    params: &str,
-) -> Result<usize> {
-    let result = sqlx::query(
-        "INSERT OR IGNORE INTO alert_rules
+async fn insert_rule(pool: &Db, rule: &PackRule, selector: &str, params: &str) -> Result<usize> {
+    let result = db::query(
+        "INSERT INTO alert_rules
              (uid, name, description, kind, query, operator, threshold, clear_threshold,
               for_secs, severity, selector, channels, params, unit, repeat_secs,
               escalate_after_secs, enabled, builtin)
-         VALUES (?, ?, ?, 'threshold', ?, ?, ?, NULL, ?, ?, ?, '[]', ?, ?, ?, NULL, 1, 0)",
+         VALUES (?, ?, ?, 'threshold', ?, ?, ?, NULL, ?, ?, ?, '[]', ?, ?, ?, NULL, 1, 0)
+         ON CONFLICT DO NOTHING",
     )
     .bind(&rule.uid)
     .bind(&rule.title)
@@ -201,7 +197,7 @@ async fn insert_rule(
 /// Les paquets activés, relus et vérifiés. Un paquet devenu illisible (format
 /// resserré par une nouvelle version, par exemple) est signalé et ignoré :
 /// les autres restent en service.
-pub async fn load_enabled(pool: &SqlitePool) -> Result<Vec<Arc<Pack>>> {
+pub async fn load_enabled(pool: &Db) -> Result<Vec<Arc<Pack>>> {
     let mut packs = Vec::new();
     for row in list(pool).await? {
         if !row.enabled {
@@ -232,7 +228,7 @@ pub fn deactivate(registry: &Registry, id: &str) {
 /// Aligne le registre sur la table : chaque paquet activé est enregistré, tout
 /// type `pack.*` qui n'y correspond plus est retiré. Sert au démarrage et après
 /// une restauration.
-pub async fn sync_registry(pool: &SqlitePool, registry: &Registry) -> Result<()> {
+pub async fn sync_registry(pool: &Db, registry: &Registry) -> Result<()> {
     let packs = load_enabled(pool).await?;
     let wanted: HashSet<String> = packs.iter().map(|pack| pack.kind().to_string()).collect();
     for kind in registry.runtime_kinds() {
@@ -292,9 +288,12 @@ const MOVED_RULES: &[&str] = &[
     "unifiprotect_recording_disabled",
 ];
 
-/// `OR IGNORE` : une cible du paquet existe déjà à cette adresse (unicité type +
-/// adresse) ; l'ancienne reste telle quelle, et son erreur dit quoi faire.
-const MOVE_KIND: &str = "UPDATE OR IGNORE targets SET kind = ?, last_error = ? WHERE kind = ?";
+/// Une cible du paquet existe déjà à cette adresse (unicité type + adresse) :
+/// l'ancienne reste telle quelle, et son erreur dit quoi faire (comme le faisait
+/// `UPDATE OR IGNORE`, propre à SQLite).
+const MOVE_KIND: &str = "UPDATE targets SET kind = ?1, last_error = ?2 WHERE kind = ?3
+     AND NOT EXISTS (SELECT 1 FROM targets AS other
+                     WHERE other.kind = ?1 AND other.address = targets.address)";
 
 /// Fait passer les cibles des types devenus paquets communautaires au type du
 /// paquet (`meraki` → `pack.meraki`) et retire les règles livrées de ces types.
@@ -305,12 +304,12 @@ const MOVE_KIND: &str = "UPDATE OR IGNORE targets SET kind = ?, last_error = ? W
 /// ([`dumbmonit_collectors::pack_to_install`]). Idempotente : sert au démarrage
 /// et après la restauration d'une sauvegarde plus ancienne. Rend le nombre de
 /// cibles converties.
-pub async fn convert_moved_kinds(pool: &SqlitePool) -> Result<u64> {
+pub async fn convert_moved_kinds(pool: &Db) -> Result<u64> {
     let mut tx = pool.begin().await?;
     let mut converted = 0;
     for kind in dumbmonit_collectors::MOVED_TO_PACKS.iter().copied() {
         let pack_kind = format!("{KIND_PREFIX}{kind}");
-        let result = sqlx::query(MOVE_KIND)
+        let result = db::query(MOVE_KIND)
             .bind(&pack_kind)
             .bind(dumbmonit_collectors::pack_to_install(&pack_kind))
             .bind(kind)
@@ -320,22 +319,32 @@ pub async fn convert_moved_kinds(pool: &SqlitePool) -> Result<u64> {
         converted += result.rows_affected();
     }
     // Le paquet Meraki n'a plus de filtre de réseaux : l'étiquette deviendrait
-    // une étiquette de série sans effet.
-    sqlx::query(
-        "UPDATE targets SET tags = json_remove(tags, '$.networks')
-         WHERE kind = 'pack.meraki' AND json_valid(tags)
-           AND json_extract(tags, '$.networks') IS NOT NULL",
-    )
-    .execute(&mut *tx)
-    .await
-    .context("réglages des cibles Meraki")?;
+    // une étiquette de série sans effet. Retirée en Rust, pareil sur les deux moteurs.
+    let meraki: Vec<(i64, String)> =
+        db::query_as("SELECT id, tags FROM targets WHERE kind = 'pack.meraki'")
+            .fetch_all(&mut *tx)
+            .await
+            .context("réglages des cibles Meraki")?;
+    for (id, tags) in meraki {
+        let Ok(serde_json::Value::Object(mut map)) = serde_json::from_str(&tags) else {
+            continue;
+        };
+        if map.remove("networks").is_some_and(|value| !value.is_null()) {
+            db::query("UPDATE targets SET tags = ? WHERE id = ?")
+                .bind(serde_json::Value::Object(map).to_string())
+                .bind(id)
+                .execute(&mut *tx)
+                .await
+                .context("réglages des cibles Meraki")?;
+        }
+    }
     for uid in MOVED_RULES.iter().copied() {
         for sql in [
             "DELETE FROM alert_rules WHERE uid = ? AND builtin = 1",
             "DELETE FROM rule_overrides WHERE rule_uid = ?",
             "DELETE FROM alert_state WHERE rule_uid = ?",
         ] {
-            sqlx::query(sql)
+            db::query(sql)
                 .bind(uid)
                 .execute(&mut *tx)
                 .await
@@ -353,7 +362,7 @@ pub async fn convert_moved_kinds(pool: &SqlitePool) -> Result<u64> {
 /// d'une option (`threshold: "{{option.x}}"`) prend, pour chaque équipement, la
 /// valeur de cette option. Écrit comme une surcharge de seuil ; l'option de
 /// l'équipement a le dernier mot, une option vidée rend le seuil de la règle.
-pub async fn apply_thresholds(pool: &SqlitePool, target: &Target) {
+pub async fn apply_thresholds(pool: &Db, target: &Target) {
     let Some(id) = dumbmonit_pack::id_from_kind(&target.kind) else { return };
     let Ok(Some(row)) = get(pool, id).await else { return };
     let Ok(pack) = Pack::parse(&row.yaml) else { return };
@@ -367,34 +376,36 @@ pub async fn apply_thresholds(pool: &SqlitePool, target: &Target) {
 }
 
 async fn write_threshold(
-    pool: &SqlitePool,
+    pool: &Db,
     rule_uid: &str,
     target_id: i64,
     threshold: Option<f64>,
 ) -> Result<()> {
     match threshold {
         Some(value) => {
-            sqlx::query(
+            db::query(
                 "INSERT INTO rule_overrides (rule_uid, target_id, threshold) VALUES (?, ?, ?)
                  ON CONFLICT(rule_uid, target_id) DO UPDATE SET threshold = excluded.threshold,
-                     updated_at = datetime('now')",
+                     updated_at = ?",
             )
             .bind(rule_uid)
             .bind(target_id)
             .bind(value)
+            .bind(crate::db::now())
             .execute(pool)
             .await?;
         }
         None => {
-            sqlx::query(
-                "UPDATE rule_overrides SET threshold = NULL, updated_at = datetime('now')
+            db::query(
+                "UPDATE rule_overrides SET threshold = NULL, updated_at = ?
                  WHERE rule_uid = ? AND target_id = ?",
             )
+            .bind(crate::db::now())
             .bind(rule_uid)
             .bind(target_id)
             .execute(pool)
             .await?;
-            sqlx::query(
+            db::query(
                 "DELETE FROM rule_overrides WHERE rule_uid = ? AND target_id = ?
                      AND threshold IS NULL AND clear_threshold IS NULL AND enabled IS NULL",
             )

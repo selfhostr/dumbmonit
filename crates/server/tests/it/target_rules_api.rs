@@ -13,6 +13,7 @@ use axum::extract::Query;
 use axum::http::StatusCode;
 use axum::routing::get;
 use dumbmonit_server::db;
+use dumbmonit_server::db::Db;
 use serde_json::{Value, json};
 
 use common::TestApp;
@@ -46,7 +47,7 @@ async fn fake_victoria() -> String {
     format!("http://{address}")
 }
 
-async fn create(pool: &sqlx::SqlitePool, name: &str) -> i64 {
+async fn create(pool: &Db, name: &str) -> i64 {
     let cipher = db::init_cipher(pool, SECRET).await.expect("chiffrement");
     db::targets::create(
         pool,
@@ -74,7 +75,7 @@ async fn setup() -> (TestApp, i64, i64) {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let mut config = common::base_config(dir.path());
     config.victoria_url = Some(victoria);
-    let pool = db::open(&config.database_path()).await.expect("ouverture de la base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     db::alerts::seed_builtin_rules(&pool).await.expect("règles intégrées");
     let app = common::build(dir, config, pool.clone()).await;
     app.create_admin().await;

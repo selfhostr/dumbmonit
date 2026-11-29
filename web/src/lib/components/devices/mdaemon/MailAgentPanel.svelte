@@ -170,7 +170,7 @@
 							<Plate tone={s.running ? 'signal' : s.start === 'auto' ? 'warning' : 'muted'} label={s.running ? m.devices_mailagent_running() : m.devices_mailagent_not_running()} />
 							<span class="min-w-0 break-words text-sm font-medium text-ink">{s.display}</span>
 							{#if startWord(s.start)}
-								<span class="text-sm text-ink-2 sm:ml-auto">{startWord(s.start)}</span>
+								<span class="text-sm text-ink-2 sm:ms-auto">{startWord(s.start)}</span>
 							{/if}
 						</li>
 					{/each}

@@ -353,7 +353,7 @@
 <svelte:window onkeydown={onKeydown} />
 
 <div
-	class="wall fixed inset-0 z-[60] box-border bg-canvas pt-[var(--safe-top)] pr-[var(--safe-right)] pb-[var(--safe-bottom)] pl-[var(--safe-left)] text-ink"
+	class="wall fixed inset-0 z-[60] box-border bg-canvas pt-[var(--safe-top)] pe-[var(--safe-right)] pb-[var(--safe-bottom)] ps-[var(--safe-left)] text-ink"
 	class:has-world={sceneCity !== null}
 	class:tokens-night={sceneCity !== null}
 	class:sp-preview-light={wallTheme === 'light'}
@@ -427,7 +427,7 @@
 
 		<!-- Backdrop and Exit: out of sight on a display nobody touches, there on hover, focus or touch. -->
 		<div
-			class="wall-tools fixed top-3 right-3 z-10 flex items-start gap-1 rounded-xl bg-surface/85 p-1 shadow-lift lg:top-4 lg:right-4"
+			class="wall-tools fixed top-3 inset-e-3 z-10 flex items-start gap-1 rounded-xl bg-surface/85 p-1 shadow-lift lg:top-4 lg:inset-e-4"
 			class:tools-hint={toolsHint}
 			data-wall-info
 		>
@@ -476,7 +476,7 @@
 				<Button variant="ghost" size="sm" onclick={exit} aria-label={m.wall_exit_aria()} class="min-h-10">
 					<X class="size-4" aria-hidden="true" />
 					{m.wall_exit()}
-					<kbd class="ml-1 rounded-md border border-line-strong bg-surface-2 px-1.5 text-[0.6875rem] text-ink-3 max-sm:hidden">esc</kbd>
+					<kbd class="ms-1 rounded-md border border-line-strong bg-surface-2 px-1.5 text-[0.6875rem] text-ink-3 max-sm:hidden">esc</kbd>
 				</Button>
 			{/if}
 		</div>
@@ -644,8 +644,12 @@
 			inset-block: 0;
 			pointer-events: none;
 		}
+		/* Right-to-left: the columns swap sides, each veil's fade follows. */
+		:global([dir='rtl']) .veil {
+			transform: scaleX(-1);
+		}
 		.veil-left {
-			left: 0;
+			inset-inline-start: 0;
 			width: min(54rem, 52vw);
 			background: linear-gradient(
 				90deg,
@@ -655,7 +659,7 @@
 			);
 		}
 		.veil-right {
-			right: 0;
+			inset-inline-end: 0;
 			width: min(34rem, 32vw);
 			background: linear-gradient(
 				270deg,
@@ -685,7 +689,7 @@
 			grid-column: 3;
 			grid-row: 1;
 			align-items: flex-end;
-			text-align: right;
+			text-align: end;
 			padding-top: 1.75rem;
 			min-height: 0;
 		}

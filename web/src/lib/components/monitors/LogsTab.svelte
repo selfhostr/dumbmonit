@@ -345,7 +345,7 @@
 						<li>
 							<button
 								type="button"
-								class="flex min-h-10 w-full items-start gap-2 px-3 py-2 text-left hover:bg-line/40"
+								class="flex min-h-10 w-full items-start gap-2 px-3 py-2 text-start hover:bg-line/40"
 								aria-expanded={open[i] ? 'true' : 'false'}
 								onclick={() => (open[i] = !open[i])}
 							>

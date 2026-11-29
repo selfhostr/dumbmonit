@@ -7,20 +7,20 @@
 use dumbmonit_server::backup::{Bundle, RestoreReport, restore};
 use dumbmonit_server::crypto::Cipher;
 use dumbmonit_server::db;
+use dumbmonit_server::db::Db;
 use serde_json::{Value, json};
-use sqlx::SqlitePool;
 
 const SHELLY: &str = include_str!("../../../../packs/shelly-plug/pack.yaml");
 
 struct Instance {
-    pool: SqlitePool,
+    pool: crate::common::TestDb,
     cipher: Cipher,
     _dir: tempfile::TempDir,
 }
 
 async fn instance() -> Instance {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
-    let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
+    let pool = crate::common::open_db(&dir.path().join("dumbmonit.db")).await;
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("clé");
     Instance { pool, cipher, _dir: dir }
 }
@@ -176,8 +176,8 @@ fn counts(report: &RestoreReport, name: &str) -> (usize, usize, usize) {
     (s.created, s.updated, s.skipped)
 }
 
-async fn scalar(pool: &SqlitePool, query: &'static str) -> i64 {
-    sqlx::query_scalar::<_, i64>(query).fetch_one(pool).await.expect("requête")
+async fn scalar(pool: &Db, query: &'static str) -> i64 {
+    db::query_scalar::<i64>(query).fetch_one(pool).await.expect("requête")
 }
 
 fn notes(report: &RestoreReport, name: &str) -> String {
@@ -197,13 +197,13 @@ async fn un_lot_complet_se_restaure_section_par_section() {
     assert!(notes(&report, "targets").contains("agent|fantome"), "{}", notes(&report, "targets"));
     assert!(notes(&report, "targets").contains("Cassé"), "{}", notes(&report, "targets"));
     let child_parent: Option<i64> =
-        sqlx::query_scalar("SELECT parent_id FROM targets WHERE address = '10.0.0.2'")
+        db::query_scalar("SELECT parent_id FROM targets WHERE address = '10.0.0.2'")
             .fetch_one(&it.pool)
             .await
             .unwrap();
     assert!(child_parent.is_some(), "le parent venu après l'enfant est retrouvé");
     let loop_parent: Option<i64> =
-        sqlx::query_scalar("SELECT parent_id FROM targets WHERE address = '10.0.0.5'")
+        db::query_scalar("SELECT parent_id FROM targets WHERE address = '10.0.0.5'")
             .fetch_one(&it.pool)
             .await
             .unwrap();
@@ -229,7 +229,7 @@ async fn un_lot_complet_se_restaure_section_par_section() {
     assert!(rules.contains("dummy|10.9.9.9") && rules.contains("Fantôme"), "{rules}");
     assert!(rules.contains("restored as applying to every device"), "{rules}");
     let selector: String =
-        sqlx::query_scalar("SELECT selector FROM alert_rules WHERE uid = 'r-chaleur'")
+        db::query_scalar("SELECT selector FROM alert_rules WHERE uid = 'r-chaleur'")
             .fetch_one(&it.pool)
             .await
             .unwrap();
@@ -247,14 +247,13 @@ async fn un_lot_complet_se_restaure_section_par_section() {
     assert!(pages.contains("already used by \"maison\""), "{pages}");
     assert!(pages.contains("pas un/domaine"), "{pages}");
     assert!(pages.contains("dummy|absent"), "{pages}");
-    let scenes: String =
-        sqlx::query_scalar("SELECT scenes FROM status_pages WHERE slug = 'maison'")
-            .fetch_one(&it.pool)
-            .await
-            .unwrap();
+    let scenes: String = db::query_scalar("SELECT scenes FROM status_pages WHERE slug = 'maison'")
+        .fetch_one(&it.pool)
+        .await
+        .unwrap();
     assert_eq!(scenes, "paris,tokyo");
     let domain: Option<String> =
-        sqlx::query_scalar("SELECT domain FROM status_pages WHERE slug = 'maison'")
+        db::query_scalar("SELECT domain FROM status_pages WHERE slug = 'maison'")
             .fetch_one(&it.pool)
             .await
             .unwrap();
@@ -268,7 +267,7 @@ async fn un_lot_complet_se_restaure_section_par_section() {
     let schedules = notes(&report, "report_schedules");
     assert!(schedules.contains("Fantôme") && schedules.contains("Invalide"), "{schedules}");
     let recipients: String =
-        sqlx::query_scalar("SELECT recipients FROM report_schedules WHERE name = 'Hebdo'")
+        db::query_scalar("SELECT recipients FROM report_schedules WHERE name = 'Hebdo'")
             .fetch_one(&it.pool)
             .await
             .unwrap();
@@ -287,7 +286,7 @@ async fn un_lot_complet_se_restaure_section_par_section() {
     assert_eq!(counts(&report, "agent_tokens"), (2, 0, 0));
     // Les anciens noms lisibles sont normalisés en identifiants opaques.
     let token_names: Vec<String> =
-        sqlx::query_scalar("SELECT name FROM agent_tokens").fetch_all(&it.pool).await.unwrap();
+        db::query_scalar("SELECT name FROM agent_tokens").fetch_all(&it.pool).await.unwrap();
     assert_eq!(token_names.len(), 2);
     assert!(
         token_names.iter().all(|n| dumbmonit_server::collectors::agent::is_token_name(n)),

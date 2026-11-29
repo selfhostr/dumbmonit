@@ -141,7 +141,7 @@
 			{#each queue as device (device.id)}
 				{@const kind = proposed(device)}
 				<li>
-					<label class="flex min-h-10 cursor-pointer items-start gap-3 border-l-4 border-l-advisory bg-advisory-soft px-4 py-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-signal">
+					<label class="flex min-h-10 cursor-pointer items-start gap-3 border-s-4 border-s-advisory bg-advisory-soft px-4 py-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-signal">
 						<input
 							type="checkbox"
 							class="mt-0.5 size-5 shrink-0 accent-[var(--c-signal)]"

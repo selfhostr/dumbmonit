@@ -167,7 +167,7 @@ async fn validate(state: &AppState, payload: SchedulePayload) -> ApiResult<Sched
 }
 
 fn conflict(error: sqlx::Error) -> ApiError {
-    if error.to_string().contains("UNIQUE constraint failed") {
+    if error.as_database_error().is_some_and(|d| d.is_unique_violation()) {
         ApiError::Conflict("This network is already scheduled for this scanner.".to_string())
     } else {
         ApiError::Internal(error.into())

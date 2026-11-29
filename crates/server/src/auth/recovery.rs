@@ -22,11 +22,11 @@ use std::ops::RangeInclusive;
 use anyhow::{Context, Result};
 use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx::{Row, SqlitePool};
 
 use crate::auth::link_token::LinkToken;
 use crate::auth::settings;
 use crate::auth::users::User;
+use crate::db::{self, Db};
 
 /// Réglages des liens de compte, dans `settings` (JSON en clair).
 pub const SETTINGS_KEY: &str = "auth.recovery";
@@ -79,7 +79,7 @@ impl RecoverySettings {
 }
 
 /// Le réglage en vigueur ; illisible, les valeurs par défaut (signalé).
-pub async fn load(pool: &SqlitePool) -> Result<RecoverySettings> {
+pub async fn load(pool: &Db) -> Result<RecoverySettings> {
     match settings::get::<RecoverySettings>(pool, SETTINGS_KEY).await {
         Ok(stored) => Ok(stored.unwrap_or_default()),
         Err(error) => {
@@ -89,7 +89,7 @@ pub async fn load(pool: &SqlitePool) -> Result<RecoverySettings> {
     }
 }
 
-pub async fn save(pool: &SqlitePool, value: &RecoverySettings) -> Result<()> {
+pub async fn save(pool: &Db, value: &RecoverySettings) -> Result<()> {
     settings::set(pool, SETTINGS_KEY, value).await
 }
 
@@ -111,7 +111,7 @@ pub fn can_reset_by_email(user: &User) -> bool {
 
 /// Base des liens envoyés : l'URL publique (réglage ou `DUMBMONIT_PUBLIC_URL`,
 /// en HTTPS), sinon la dernière origine d'un administrateur connecté.
-pub async fn link_base(pool: &SqlitePool) -> Option<String> {
+pub async fn link_base(pool: &Db) -> Option<String> {
     let global = crate::notify::policy_store::load_global(pool).await.ok();
     let env_url = crate::config::env_var("DUMBMONIT_PUBLIC_URL");
     if let Some(url) = global.and_then(|global| global.public_url(env_url.as_deref())) {
@@ -123,7 +123,7 @@ pub async fn link_base(pool: &SqlitePool) -> Option<String> {
 
 /// Retient l'origine d'un administrateur connecté (`https://hôte[:port]`).
 /// Une valeur d'une autre forme est ignorée.
-pub async fn remember_origin(pool: &SqlitePool, origin: &str) {
+pub async fn remember_origin(pool: &Db, origin: &str) {
     let Some(origin) = clean_origin(origin) else { return };
     let known = settings::get::<String>(pool, LINK_ORIGIN_KEY).await.ok().flatten();
     if known.as_deref() == Some(origin.as_str()) {
@@ -167,7 +167,7 @@ fn stamp(at: DateTime<Utc>) -> String {
 /// Crée un lien pour le compte. Les liens encore valides du même compte sont
 /// retirés : seul le dernier envoyé fonctionne.
 pub async fn issue(
-    pool: &SqlitePool,
+    pool: &Db,
     user_id: i64,
     requested_by: &str,
     minutes: u32,
@@ -178,17 +178,17 @@ pub async fn issue(
     let mut tx = pool.begin().await.context("ouverture de la transaction")?;
     // Ménage : les liens utilisés ou expirés depuis une semaine ne servent plus
     // à rien, pas même au diagnostic.
-    sqlx::query("DELETE FROM password_resets WHERE expires_at < ?")
+    db::query("DELETE FROM password_resets WHERE expires_at < ?")
         .bind(stamp(now - TimeDelta::days(7)))
         .execute(&mut *tx)
         .await
         .context("purge des liens de réinitialisation")?;
-    sqlx::query("DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL")
+    db::query("DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL")
         .bind(user_id)
         .execute(&mut *tx)
         .await
         .context("retrait des liens précédents")?;
-    sqlx::query(
+    db::query(
         "INSERT INTO password_resets
              (id, token_hash, user_id, requested_by, created_at, expires_at)
          VALUES (?, ?, ?, ?, ?, ?)",
@@ -215,12 +215,8 @@ pub struct Pending {
 
 /// Retrouve un lien valide — connu, secret juste, ni utilisé ni expiré.
 /// Toutes les autres issues donnent `None`, sans distinction.
-pub async fn find(
-    pool: &SqlitePool,
-    token: &LinkToken,
-    now: DateTime<Utc>,
-) -> Result<Option<Pending>> {
-    let row = sqlx::query(
+pub async fn find(pool: &Db, token: &LinkToken, now: DateTime<Utc>) -> Result<Option<Pending>> {
+    let row = db::query(
         "SELECT token_hash, user_id, expires_at, used_at FROM password_resets WHERE id = ?",
     )
     .bind(token.id())
@@ -242,13 +238,13 @@ pub async fn find(
 /// plus valide (déjà utilisé, y compris par une requête concurrente) ou que le
 /// compte n'y a plus droit ; rien n'est alors écrit.
 pub async fn complete(
-    pool: &SqlitePool,
+    pool: &Db,
     token: &LinkToken,
     password_hash: &str,
     now: DateTime<Utc>,
 ) -> Result<Option<i64>> {
     let mut tx = pool.begin().await.context("ouverture de la transaction")?;
-    let row = sqlx::query(
+    let row = db::query(
         "SELECT token_hash, user_id, expires_at, used_at FROM password_resets WHERE id = ?",
     )
     .bind(token.id())
@@ -263,7 +259,7 @@ pub async fn complete(
     let user_id: i64 = row.try_get("user_id")?;
     // La condition est dans la requête : deux envois simultanés du même lien
     // ne peuvent pas passer tous les deux.
-    let used = sqlx::query(
+    let used = db::query(
         "UPDATE password_resets SET used_at = ?
          WHERE id = ? AND used_at IS NULL AND expires_at > ?",
     )
@@ -276,7 +272,7 @@ pub async fn complete(
     if used.rows_affected() != 1 {
         return Ok(None);
     }
-    let changed = sqlx::query(
+    let changed = db::query(
         "UPDATE users SET password_hash = ?
          WHERE id = ? AND password_hash IS NOT NULL AND disabled = 0 AND role <> 'wall'",
     )
@@ -288,12 +284,12 @@ pub async fn complete(
     if changed.rows_affected() != 1 {
         return Ok(None);
     }
-    sqlx::query("DELETE FROM auth_sessions WHERE user_id = ?")
+    db::query("DELETE FROM auth_sessions WHERE user_id = ?")
         .bind(user_id)
         .execute(&mut *tx)
         .await
         .context("fermeture des sessions")?;
-    sqlx::query("DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL")
+    db::query("DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL")
         .bind(user_id)
         .execute(&mut *tx)
         .await

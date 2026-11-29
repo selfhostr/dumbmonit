@@ -2,8 +2,10 @@
 
 use super::*;
 
+use crate::db;
+
 pub(super) async fn restore_silences(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     bundle: &Bundle,
     refs: &HashMap<String, i64>,
 ) -> Result<SectionReport> {
@@ -27,9 +29,9 @@ pub(super) async fn restore_silences(
         let matchers = serde_json::to_string(&silence.matchers)?;
         let schedule = serde_json::to_string(&silence.schedule)?;
 
-        let existing = sqlx::query(
+        let existing = db::query(
             "SELECT id, comment, matchers, schedule, enabled FROM silences
-             WHERE name = ? AND target_id IS ?",
+             WHERE name = ? AND target_id IS NOT DISTINCT FROM ?",
         )
         .bind(&silence.name)
         .bind(target_id)
@@ -47,7 +49,7 @@ pub(super) async fn restore_silences(
                     report.skipped += 1;
                     continue;
                 }
-                sqlx::query(
+                db::query(
                     "UPDATE silences SET comment = ?, matchers = ?, schedule = ?, enabled = ?
                      WHERE id = ?",
                 )
@@ -62,7 +64,7 @@ pub(super) async fn restore_silences(
                 report.updated += 1;
             }
             None => {
-                sqlx::query(
+                db::query(
                     "INSERT INTO silences (name, comment, target_id, matchers, schedule, enabled)
                      VALUES (?, ?, ?, ?, ?, ?)",
                 )

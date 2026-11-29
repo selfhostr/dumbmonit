@@ -46,7 +46,7 @@
 	<div class="overflow-x-auto">
 		<table class="table-stack w-full text-sm [--stack-inset:1.25rem] sm:min-w-[40rem]">
 			<thead>
-				<tr class="border-b border-line text-left text-[0.75rem] font-semibold tracking-wide text-ink-3 uppercase">
+				<tr class="border-b border-line text-start text-[0.75rem] font-semibold tracking-wide text-ink-3 uppercase">
 					<th class="px-5 py-2 font-semibold">{m.devicesb_pbs_jobs_col_job()}</th>
 					<th class="px-3 py-2 font-semibold">{m.devicesb_pbs_jobs_col_datastore()}</th>
 					<th class="px-3 py-2 font-semibold">{m.devicesb_pbs_jobs_col_schedule()}</th>

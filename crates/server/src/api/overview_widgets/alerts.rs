@@ -11,10 +11,10 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use anyhow::{Context as _, Result};
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
-use sqlx::{Row, SqlitePool};
 
 use crate::alerting::model::TargetId;
 use crate::alerting::noise::{self, Episode};
+use crate::db::Db;
 use crate::db::{self, alert_insights};
 use crate::state::AppState;
 
@@ -87,7 +87,7 @@ pub async fn load(state: &AppState, ctx: &Context) -> Result<AlertPart> {
 
 /// Déclenchements par jour (`AAAA-MM-JJ`, UTC) et par gravité depuis `since`.
 async fn daily_counts(
-    pool: &SqlitePool,
+    pool: &Db,
     since: DateTime<Utc>,
     visible: Option<&HashSet<TargetId>>,
 ) -> Result<HashMap<String, AlertDay>> {
@@ -98,7 +98,7 @@ async fn daily_counts(
          GROUP BY day, severity",
         scope_clause(visible)
     );
-    let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
+    let rows = db::query(sqlx::AssertSqlSafe(sql))
         .bind(to_sql(since))
         .fetch_all(pool)
         .await
@@ -120,14 +120,14 @@ async fn daily_counts(
 }
 
 async fn last_resolved(
-    pool: &SqlitePool,
+    pool: &Db,
     visible: Option<&HashSet<TargetId>>,
 ) -> Result<Option<DateTime<Utc>>> {
     let sql = format!(
         "SELECT MAX(at) FROM alert_history WHERE to_phase = 'resolved'{}",
         scope_clause(visible)
     );
-    let at: Option<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+    let at: Option<String> = db::query_scalar(sqlx::AssertSqlSafe(sql))
         .fetch_one(pool)
         .await
         .context("dernière résolution d'alerte")?;
@@ -217,7 +217,7 @@ fn opened(
 /// Les dernières transitions des alertes visibles : déclenchées, résolues,
 /// acquittées.
 async fn history_events(
-    pool: &SqlitePool,
+    pool: &Db,
     ctx: &Context,
     rule_name: &(dyn Fn(&str) -> String + Sync),
 ) -> Result<Vec<WidgetEvent>> {
@@ -230,7 +230,7 @@ async fn history_events(
          LIMIT ?",
         scope_clause(ctx.visible.as_ref())
     );
-    let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
+    let rows = db::query(sqlx::AssertSqlSafe(sql))
         .bind(to_sql(since))
         .bind(HISTORY_EVENTS)
         .fetch_all(pool)

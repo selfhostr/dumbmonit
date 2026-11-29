@@ -11,10 +11,10 @@ use dumbmonit_proto::{
     MAX_INVENTORY_PACKAGES, MetricKind, PUSH_PROTOCOL_VERSION, PushAck, PushBatch, Sample,
     SoftwareInventory, Target,
 };
-use sqlx::SqlitePool;
 
 use crate::crypto::Cipher;
 use crate::db;
+use crate::db::Db;
 use crate::tsdb::SampleSink;
 
 use super::enrolment::{EnrolOrigin, Refusal};
@@ -105,7 +105,7 @@ impl<E: Into<anyhow::Error>> From<E> for IngestError {
 /// liaison, garde de l'enrôlement), sans mesure. Rend la machine, créée au
 /// besoin, et le secret de liaison si celui-ci vient d'être attribué.
 pub async fn enrol(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     bearer: Option<&str>,
     agent_secret: Option<&str>,
@@ -129,10 +129,7 @@ pub async fn enrol(
 /// Client (MSP) du jeton d'enrôlement présenté, `None` si le jeton est absent,
 /// inconnu ou révoqué. Sert à refuser qu'un relais enrôle une machine pour un
 /// autre client que le sien.
-pub async fn token_client_of(
-    pool: &SqlitePool,
-    bearer: Option<&str>,
-) -> anyhow::Result<Option<i64>> {
+pub async fn token_client_of(pool: &Db, bearer: Option<&str>) -> anyhow::Result<Option<i64>> {
     let Some(presented) = token::extract_bearer(bearer) else { return Ok(None) };
     let Some(token_id) = store::find_active_token(pool, &token::fingerprint(presented)).await?
     else {
@@ -146,7 +143,7 @@ pub async fn token_client_of(
 /// Une machine inconnue passe d'abord par la garde de l'enrôlement : tant
 /// qu'elle attend sa validation, son lot est refusé et rien n'est rangé.
 pub async fn ingest(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     sink: &SampleSink,
     bearer: Option<&str>,

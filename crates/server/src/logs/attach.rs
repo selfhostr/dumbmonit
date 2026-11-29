@@ -10,7 +10,7 @@ use std::net::IpAddr;
 use std::sync::{OnceLock, RwLock};
 use std::time::Duration;
 
-use sqlx::SqlitePool;
+use crate::db::{self, Db};
 
 /// Cible retrouvée : identifiant et nom.
 pub type Found = (i64, String);
@@ -80,9 +80,9 @@ fn priority(kind: &str) -> u8 {
 }
 
 /// Reconstruit la table depuis les cibles.
-pub async fn refresh(pool: &SqlitePool) -> anyhow::Result<()> {
+pub async fn refresh(pool: &Db) -> anyhow::Result<()> {
     let rows: Vec<(i64, String, String, String)> =
-        sqlx::query_as("SELECT id, name, address, kind FROM targets ORDER BY id")
+        db::query_as("SELECT id, name, address, kind FROM targets ORDER BY id")
             .fetch_all(pool)
             .await?;
     let mut by_ip: HashMap<IpAddr, (u8, Found)> = HashMap::new();
@@ -126,7 +126,7 @@ pub async fn refresh(pool: &SqlitePool) -> anyhow::Result<()> {
 }
 
 /// Tient la table à jour tant que le serveur tourne.
-pub fn spawn(pool: SqlitePool) {
+pub fn spawn(pool: Db) {
     tokio::spawn(async move {
         loop {
             if let Err(error) = refresh(&pool).await {

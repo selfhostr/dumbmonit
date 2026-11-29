@@ -9,13 +9,13 @@ use std::collections::{HashMap, HashSet};
 
 use anyhow::{Context, Result};
 use dumbmonit_proto::TargetId;
-use sqlx::{Sqlite, SqlitePool, Transaction};
 
 use crate::alerting::group::AlertGroup;
+use crate::db::{self, Db};
 
 /// Les canaux de chaque moniteur qui en a, triés.
-pub async fn all(pool: &SqlitePool) -> Result<HashMap<TargetId, Vec<i64>>> {
-    let rows: Vec<(i64, i64)> = sqlx::query_as(
+pub async fn all(pool: &Db) -> Result<HashMap<TargetId, Vec<i64>>> {
+    let rows: Vec<(i64, i64)> = db::query_as(
         "SELECT target_id, channel_id FROM target_channels ORDER BY target_id, channel_id",
     )
     .fetch_all(pool)
@@ -29,8 +29,8 @@ pub async fn all(pool: &SqlitePool) -> Result<HashMap<TargetId, Vec<i64>>> {
 }
 
 /// Les canaux d'un moniteur, triés ; vide : ceux de ses règles.
-pub async fn of(pool: &SqlitePool, id: TargetId) -> Result<Vec<i64>> {
-    sqlx::query_scalar::<_, i64>(
+pub async fn of(pool: &Db, id: TargetId) -> Result<Vec<i64>> {
+    db::query_scalar::<i64>(
         "SELECT channel_id FROM target_channels WHERE target_id = ? ORDER BY channel_id",
     )
     .bind(id)
@@ -40,7 +40,7 @@ pub async fn of(pool: &SqlitePool, id: TargetId) -> Result<Vec<i64>> {
 }
 
 /// Remplace les canaux d'un moniteur (vide : il n'en a plus de propres).
-pub async fn set(pool: &SqlitePool, id: TargetId, channels: &[i64]) -> Result<()> {
+pub async fn set(pool: &Db, id: TargetId, channels: &[i64]) -> Result<()> {
     let mut tx = pool.begin().await.context("ouverture de la transaction des canaux")?;
     set_in(&mut tx, id, channels).await?;
     tx.commit().await.context("validation des canaux d'un moniteur")?;
@@ -48,30 +48,29 @@ pub async fn set(pool: &SqlitePool, id: TargetId, channels: &[i64]) -> Result<()
 }
 
 /// [`set`] dans la transaction de l'appelant.
-pub async fn set_in(
-    tx: &mut Transaction<'_, Sqlite>,
-    id: TargetId,
-    channels: &[i64],
-) -> Result<()> {
-    sqlx::query("DELETE FROM target_channels WHERE target_id = ?")
+pub async fn set_in(tx: &mut db::Tx, id: TargetId, channels: &[i64]) -> Result<()> {
+    db::query("DELETE FROM target_channels WHERE target_id = ?")
         .bind(id)
         .execute(&mut **tx)
         .await
         .context("effacement des canaux d'un moniteur")?;
     for channel in channels {
-        sqlx::query("INSERT OR IGNORE INTO target_channels (target_id, channel_id) VALUES (?, ?)")
-            .bind(id)
-            .bind(channel)
-            .execute(&mut **tx)
-            .await
-            .context("rattachement d'un canal à un moniteur")?;
+        db::query(
+            "INSERT INTO target_channels (target_id, channel_id) VALUES (?, ?)
+             ON CONFLICT DO NOTHING",
+        )
+        .bind(id)
+        .bind(channel)
+        .execute(&mut **tx)
+        .await
+        .context("rattachement d'un canal à un moniteur")?;
     }
     Ok(())
 }
 
 /// Identifiants des canaux qui existent.
-pub async fn known_channels(pool: &SqlitePool) -> Result<HashSet<i64>> {
-    let ids: Vec<i64> = sqlx::query_scalar("SELECT id FROM notification_channels")
+pub async fn known_channels(pool: &Db) -> Result<HashSet<i64>> {
+    let ids: Vec<i64> = db::query_scalar("SELECT id FROM notification_channels")
         .fetch_all(pool)
         .await
         .context("lecture des canaux")?;
@@ -103,7 +102,7 @@ pub fn narrow(groups: &mut [AlertGroup], assigned: &HashMap<TargetId, Vec<i64>>)
 }
 
 /// [`narrow`], la table n'étant lue que si un groupe peut être concerné.
-pub async fn narrow_groups(pool: &SqlitePool, groups: &mut [AlertGroup]) -> Result<()> {
+pub async fn narrow_groups(pool: &Db, groups: &mut [AlertGroup]) -> Result<()> {
     if !groups.iter().any(|g| g.channels.is_empty() && g.target_id.is_some()) {
         return Ok(());
     }

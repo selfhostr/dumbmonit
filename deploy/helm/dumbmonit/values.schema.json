@@ -19,6 +19,14 @@
         "value": {"type": "string"}
       }
     },
+    "database": {
+      "type": "object",
+      "properties": {
+        "url": {"type": "string", "pattern": "^(postgres(ql)?://.+)?$"},
+        "existingSecret": {"type": "string"},
+        "existingSecretKey": {"type": "string", "minLength": 1}
+      }
+    },
     "publicUrl": {"type": "string"},
     "agentPublicUrl": {"type": "string"},
     "victoriametrics": {

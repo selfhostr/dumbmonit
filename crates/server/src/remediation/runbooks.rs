@@ -6,9 +6,9 @@
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
-use sqlx::{Row, SqlitePool};
 
 use crate::alerting::notify_policy::Digest;
+use crate::db::{self, Db};
 use crate::notify::Message;
 
 /// Longueur maximale d'un titre.
@@ -83,8 +83,8 @@ impl RunbookDraft {
     }
 }
 
-async fn links_of(pool: &SqlitePool, id: i64) -> Result<Vec<RunbookLink>> {
-    let rows = sqlx::query(
+async fn links_of(pool: &Db, id: i64) -> Result<Vec<RunbookLink>> {
+    let rows = db::query(
         "SELECT scope, value FROM runbook_links WHERE runbook_id = ? ORDER BY scope, value",
     )
     .bind(id)
@@ -96,7 +96,7 @@ async fn links_of(pool: &SqlitePool, id: i64) -> Result<Vec<RunbookLink>> {
         .collect()
 }
 
-fn row_to_runbook(row: &sqlx::sqlite::SqliteRow) -> Result<Runbook> {
+fn row_to_runbook(row: &db::Row) -> Result<Runbook> {
     Ok(Runbook {
         id: row.try_get("id")?,
         title: row.try_get("title")?,
@@ -110,8 +110,8 @@ fn row_to_runbook(row: &sqlx::sqlite::SqliteRow) -> Result<Runbook> {
 
 const SELECT: &str = "SELECT id, title, body, created_at, updated_at, updated_by FROM runbooks";
 
-pub async fn list(pool: &SqlitePool) -> Result<Vec<Runbook>> {
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!("{SELECT} ORDER BY title COLLATE NOCASE")))
+pub async fn list(pool: &Db) -> Result<Vec<Runbook>> {
+    let rows = db::query(sqlx::AssertSqlSafe(format!("{SELECT} ORDER BY title COLLATE NOCASE")))
         .fetch_all(pool)
         .await
         .context("listing runbooks")?;
@@ -122,8 +122,8 @@ pub async fn list(pool: &SqlitePool) -> Result<Vec<Runbook>> {
     Ok(runbooks)
 }
 
-pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<Runbook>> {
-    let row = sqlx::query(sqlx::AssertSqlSafe(format!("{SELECT} WHERE id = ?")))
+pub async fn get(pool: &Db, id: i64) -> Result<Option<Runbook>> {
+    let row = db::query(sqlx::AssertSqlSafe(format!("{SELECT} WHERE id = ?")))
         .bind(id)
         .fetch_optional(pool)
         .await
@@ -134,18 +134,14 @@ pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<Runbook>> {
     Ok(Some(runbook))
 }
 
-async fn write_links(
-    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
-    id: i64,
-    links: &[RunbookLink],
-) -> Result<()> {
-    sqlx::query("DELETE FROM runbook_links WHERE runbook_id = ?")
+async fn write_links(tx: &mut db::Tx, id: i64, links: &[RunbookLink]) -> Result<()> {
+    db::query("DELETE FROM runbook_links WHERE runbook_id = ?")
         .bind(id)
         .execute(&mut **tx)
         .await
         .context("clearing runbook links")?;
     for link in links {
-        sqlx::query("INSERT INTO runbook_links (runbook_id, scope, value) VALUES (?, ?, ?)")
+        db::query("INSERT INTO runbook_links (runbook_id, scope, value) VALUES (?, ?, ?)")
             .bind(id)
             .bind(&link.scope)
             .bind(&link.value)
@@ -156,9 +152,9 @@ async fn write_links(
     Ok(())
 }
 
-pub async fn create(pool: &SqlitePool, draft: &RunbookDraft, by: &str) -> Result<i64> {
+pub async fn create(pool: &Db, draft: &RunbookDraft, by: &str) -> Result<i64> {
     let mut tx = pool.begin().await?;
-    let id: i64 = sqlx::query_scalar(
+    let id: i64 = db::query_scalar(
         "INSERT INTO runbooks (title, body, updated_by) VALUES (?, ?, ?) RETURNING id",
     )
     .bind(&draft.title)
@@ -172,16 +168,17 @@ pub async fn create(pool: &SqlitePool, draft: &RunbookDraft, by: &str) -> Result
     Ok(id)
 }
 
-pub async fn update(pool: &SqlitePool, id: i64, draft: &RunbookDraft, by: &str) -> Result<bool> {
+pub async fn update(pool: &Db, id: i64, draft: &RunbookDraft, by: &str) -> Result<bool> {
     let mut tx = pool.begin().await?;
-    let result = sqlx::query(
+    let result = db::query(
         "UPDATE runbooks SET title = ?, body = ?, updated_by = ?,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%S', 'now')
+             updated_at = ?
          WHERE id = ?",
     )
     .bind(&draft.title)
     .bind(&draft.body)
     .bind(by)
+    .bind(crate::db::now_iso())
     .bind(id)
     .execute(&mut *tx)
     .await
@@ -194,8 +191,8 @@ pub async fn update(pool: &SqlitePool, id: i64, draft: &RunbookDraft, by: &str) 
     Ok(true)
 }
 
-pub async fn delete(pool: &SqlitePool, id: i64) -> Result<bool> {
-    let result = sqlx::query("DELETE FROM runbooks WHERE id = ?")
+pub async fn delete(pool: &Db, id: i64) -> Result<bool> {
+    let result = db::query("DELETE FROM runbooks WHERE id = ?")
         .bind(id)
         .execute(pool)
         .await
@@ -213,9 +210,9 @@ pub struct MatchContext {
 
 impl MatchContext {
     /// Dossier et type d'un équipement, lus en base.
-    pub async fn for_target(pool: &SqlitePool, target_id: Option<i64>) -> Result<Self> {
+    pub async fn for_target(pool: &Db, target_id: Option<i64>) -> Result<Self> {
         let Some(id) = target_id else { return Ok(Self::default()) };
-        let row = sqlx::query("SELECT group_name, kind FROM targets WHERE id = ?")
+        let row = db::query("SELECT group_name, kind FROM targets WHERE id = ?")
             .bind(id)
             .fetch_optional(pool)
             .await
@@ -232,13 +229,14 @@ impl MatchContext {
 }
 
 /// Procédures qui s'appliquent à ce contexte, sans doublon, par titre.
-pub async fn matching(pool: &SqlitePool, context: &MatchContext) -> Result<Vec<Runbook>> {
-    let ids: Vec<i64> = sqlx::query_scalar(
-        "SELECT DISTINCT r.id FROM runbooks r JOIN runbook_links l ON l.runbook_id = r.id
+pub async fn matching(pool: &Db, context: &MatchContext) -> Result<Vec<Runbook>> {
+    let ids: Vec<i64> = db::query_scalar(
+        "SELECT r.id FROM runbooks r JOIN runbook_links l ON l.runbook_id = r.id
          WHERE (l.scope = 'rule' AND l.value = ?)
             OR (l.scope = 'group' AND l.value = ?)
             OR (l.scope = 'kind' AND l.value = ?)
-         ORDER BY r.title COLLATE NOCASE",
+         GROUP BY r.id, r.title
+         ORDER BY r.title COLLATE NOCASE, r.id",
     )
     .bind(&context.rule_uid)
     .bind(&context.group)
@@ -259,7 +257,7 @@ pub async fn matching(pool: &SqlitePool, context: &MatchContext) -> Result<Vec<R
 /// sonnent (jamais pour une résolution). Le titre est débarrassé de ce qui
 /// casserait un lien Markdown ; le corps n'est jamais recopié.
 pub async fn attach_to_message(
-    pool: &SqlitePool,
+    pool: &Db,
     message: &mut Message,
     digest: &Digest,
     base_url: &str,
