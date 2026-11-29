@@ -72,8 +72,8 @@ All notable changes to this project are documented here. The format follows
 - PostgreSQL schema baseline (`src/db/migrations_pg`): every new migration is written for both
   engines with the same number and name, and tests check that the two schemas match.
 - `dumbmonit db copy --to postgres://...` copies a stopped server's SQLite database into a new,
-  empty PostgreSQL database and checks the result (preparation for PostgreSQL support; the server
-  itself still runs on SQLite only, see docs/install/postgresql.md).
+  empty PostgreSQL database and checks the result, to move an existing install to PostgreSQL (see
+  docs/install/postgresql.md).
 - End-to-end tests turn on status pages and the wall through the setup wizard's Modules step.
 
 ## 0.22.1 — 2026-11-28
