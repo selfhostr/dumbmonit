@@ -73,9 +73,9 @@ the line to:
 
 1. the device chosen for that host in **Settings, Monitoring, Telegraf, Host mappings** (any
    device type);
-2. otherwise the **Telegraf host** device, then the **agent**, whose **address or name** equals
-   the host tag (case does not matter). Other device types (a website, a router...) are never
-   attached automatically: map the host to them explicitly, so that an ingestion token cannot
+2. otherwise the **Telegraf host** device whose **address or name** equals the host tag (case
+   does not matter). Other device types (an agent, a website, a router...) are never attached
+   automatically: map the host to them explicitly, so that an ingestion token cannot
    write under their identity on its own.
 
 The simplest is to add a **Telegraf host** device (Add monitor, search "Telegraf") whose address

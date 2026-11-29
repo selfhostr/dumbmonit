@@ -12,6 +12,7 @@
 	function reason(code: string): string {
 		if (code === 'deny_cidr') return m.browser_blocked_deny_cidr();
 		if (code === 'scheme' || code === 'navigation_scheme') return m.browser_blocked_scheme();
+		if (code === 'unresolved') return m.browser_blocked_unresolved();
 		return code;
 	}
 </script>
