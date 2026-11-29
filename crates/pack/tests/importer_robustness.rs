@@ -192,15 +192,49 @@ fn imbrication_profonde_xml() {
     }
 }
 
-/// Constat : `roxmltree` n'impose aucune profondeur maximale d'éléments, et
-/// un XML Zabbix très imbriqué (moins de 2 Mio) fait déborder la pile (abandon
-/// du processus, pas une erreur). Ignoré tant que `zabbix::xml_to_value` ne
-/// borne pas la profondeur ; à lancer avec `--ignored` pour le constater.
+/// Un XML trop imbriqué est refusé proprement avant l'analyse (sans quoi la
+/// pile déborderait), quelle que soit la façon d'écrire les balises.
 #[test]
-#[ignore = "fait déborder la pile : XML Zabbix sans limite de profondeur"]
 fn imbrication_xml_extreme() {
-    for depth in [500, 10_000, 100_000, MAX_INPUT_BYTES / 6] {
-        run_text(&format!("{}{}", "<a>".repeat(depth), "</a>".repeat(depth)));
+    let refuse = |text: String| {
+        let error = convert(&text, &ImportOptions::default()).expect_err("doit être refusé");
+        assert!(error.to_string().contains("nested"), "{error}");
+    };
+    for depth in [500, 10_000, 100_000, MAX_INPUT_BYTES / 8] {
+        refuse(format!("{}{}", "<a>".repeat(depth), "</a>".repeat(depth)));
+        refuse(format!("<zabbix_export>{}", "<a>".repeat(depth)));
+    }
+    // Commentaires, CDATA, instructions et DOCTYPE ne masquent pas les balises.
+    let deep = "<a>".repeat(1_000);
+    refuse(format!("<!-- <a> --><?x <a> ?><![CDATA[ <a> ]]>{deep}"));
+    refuse(format!("<!DOCTYPE z [ <!-- ' --> <!ENTITY e \"'\"> ]>{deep}"));
+    refuse(format!("{}{}", "<a b='>' c=\"/>\">".repeat(1_000), "</a>".repeat(1_000)));
+    // Les balises autonomes et les commentaires ne comptent pas comme niveaux.
+    let flat = format!("<zabbix_export>{}</zabbix_export>", "<a/><!-- <b> -->".repeat(100_000));
+    run_text(&flat);
+    let ok = format!("<zabbix_export>{}{}</zabbix_export>", "<a>".repeat(30), "</a>".repeat(30));
+    run_text(&ok);
+}
+
+/// Des milliers de noms identiques ne coûtent pas un temps quadratique.
+#[test]
+fn noms_identiques_par_zabbix() {
+    let head = "zabbix_export:\n  version: '6.0'\n  templates:\n    - template: t\n      items:\n";
+    let mut snmp = String::from(head);
+    let mut http = String::from(head);
+    for i in 0..12_000 {
+        snmp.push_str(&format!(
+            "        - {{name: Same, type: SNMP_AGENT, snmp_oid: '1.3.6.1.4.1.9.{}.0', key: same}}\n",
+            i % 100
+        ));
+        http.push_str(&format!(
+            "        - {{name: Same, type: HTTP_AGENT, key: same{}, url: 'http://192.0.2.1/{{$M{i}}}'}}\n",
+            i % 10
+        ));
+    }
+    for text in [&snmp, &http] {
+        assert!(text.len() <= MAX_INPUT_BYTES);
+        assert!(run_text(text).is_some());
     }
 }
 
