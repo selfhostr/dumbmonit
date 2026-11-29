@@ -169,6 +169,7 @@ pub const TOKEN_DENIED: &[&str] = &[
     "/clients",
     "/roles",
     "/tokens",
+    "/telegraf/tokens",
     "/agent/tokens",
     "/agent/ad-kit",
     "/agent/tls",

@@ -47,6 +47,7 @@ pub mod stats;
 pub mod status_host;
 pub mod status_seo;
 pub mod storage;
+pub mod telegraf;
 pub mod tsdb;
 pub mod untrusted;
 pub mod update;

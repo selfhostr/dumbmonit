@@ -104,6 +104,8 @@ mod targets_bulk;
 mod targets_import;
 mod targets_redaction;
 mod teams;
+mod telegraf;
+mod telegraf_import;
 mod template_import;
 mod threats;
 mod tokens;
@@ -256,6 +258,11 @@ pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> 
                 .layer(DefaultBodyLimit::max(monitor_imports::MAX_BODY_BYTES)),
         )
         .route("/targets/import/healthchecks", post(monitor_imports::healthchecks))
+        .route(
+            "/targets/import/telegraf",
+            post(telegraf_import::import)
+                .layer(DefaultBodyLimit::max(telegraf_import::MAX_BODY_BYTES)),
+        )
         .route("/targets/{id}", get(targets::get_one).put(targets::update).delete(targets::delete))
         .route("/targets/{id}/release", post(label_monitors::release))
         .route("/targets/{id}/probe", post(targets::probe_now))
@@ -397,6 +404,8 @@ pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> 
         .merge(packs_registry::routes())
         // Import de modèles (Zabbix, snmp_exporter) en paquets (`template_import.rs`).
         .merge(template_import::routes())
+        // Jetons de réception Telegraf et correspondance des hôtes (`telegraf.rs`).
+        .merge(telegraf::routes())
         // Changements d'un site web : pages, diff et captures (`webchange.rs`).
         .merge(webchange::routes())
         // Scénarios de navigateur : passage, essai, dernier résultat, capture (`browser.rs`).
@@ -514,7 +523,10 @@ pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> 
         .merge(push::public_routes())
         // Provisionnement SCIM 2.0 (Entra ID, Okta) : hors session, sous le jeton
         // dédié du fournisseur, vérifié par sa propre garde (`scim.rs`).
-        .merge(scim::routes(&state));
+        .merge(scim::routes(&state))
+        // Réception Telegraf (protocole de ligne InfluxDB) : hors session, sous
+        // jeton de réception `dmi_…`, vérifié avant la lecture du corps (`telegraf.rs`).
+        .merge(telegraf::ingest_routes(&state));
 
     // Serveur MCP : authentifié par jeton d'API, pas par session — un assistant
     // n'a pas de navigateur. Le garde ne couvre que `POST` ; `GET` et `DELETE`

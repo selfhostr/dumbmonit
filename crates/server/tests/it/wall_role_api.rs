@@ -168,6 +168,11 @@ async fn every_other_route_is_refused_to_a_wall_display() {
             let session_guarded = path.starts_with("/api/")
                 && !path.starts_with("/api/scim")
                 && !path.starts_with("/api/otlp")
+                // Réception Telegraf : jeton de réception seulement ; sa
+                // gestion (`tokens`, `hosts`) reste sous la session.
+                && !(path.starts_with("/api/telegraf/")
+                    && !path.starts_with("/api/telegraf/tokens")
+                    && path != "/api/telegraf/hosts")
                 && path != "/api/mcp";
             let refused = if session_guarded {
                 reply.status == StatusCode::FORBIDDEN

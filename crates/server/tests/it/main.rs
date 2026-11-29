@@ -134,6 +134,8 @@ mod targets_bulk_api;
 mod targets_import_api;
 mod targets_test_api;
 mod teams_api;
+mod telegraf_api;
+mod telegraf_backup;
 mod template_import_api;
 mod topology_api;
 mod topology_backup;

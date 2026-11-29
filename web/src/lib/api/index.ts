@@ -17,6 +17,7 @@ export * from './features';
 export * from './slos';
 export * from './annotations';
 export * from './alert_insights';
+export * from './telegraf';
 export {
 	ApiError,
 	toApiError,

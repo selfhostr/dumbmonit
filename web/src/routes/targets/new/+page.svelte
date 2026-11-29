@@ -54,6 +54,7 @@
 	let uptimerobotImport = $state<ImportServices | null>(null);
 	let gatusImport = $state<ImportServices | null>(null);
 	let healthchecksImport = $state<ImportServices | null>(null);
+	let telegrafImport = $state<ImportServices | null>(null);
 	let templateImport = $state<PackImportDialog | null>(null);
 	let registryImport = $state<PackImportDialog | null>(null);
 	/** Ways to bring monitors over, listed last in the picker. For those who manage monitors. */
@@ -64,6 +65,7 @@
 					{ id: 'uptimerobot', label: m.devices_svc_uptimerobot_open(), summary: m.deviceform_picker_import_uptimerobot_summary(), icon: Upload, onrun: () => uptimerobotImport?.show() },
 					{ id: 'gatus', label: m.devices_svc_gatus_open(), summary: m.deviceform_picker_import_gatus_summary(), icon: Upload, onrun: () => gatusImport?.show() },
 					{ id: 'healthchecks', label: m.devices_svc_healthchecks_open(), summary: m.deviceform_picker_import_healthchecks_summary(), icon: Upload, onrun: () => healthchecksImport?.show() },
+					{ id: 'telegraf', label: m.devices_svc_telegraf_open(), summary: m.deviceform_picker_import_telegraf_summary(), icon: Upload, onrun: () => telegrafImport?.show() },
 					{ id: 'websites', label: m.devices_import_open(), summary: m.deviceform_picker_import_websites_summary(), icon: FileSpreadsheet, onrun: () => websitesImport?.show() }
 				]
 			: []
@@ -439,6 +441,7 @@
 	<ImportServices bind:this={uptimerobotImport} provider="uptimerobot" />
 	<ImportServices bind:this={gatusImport} provider="gatus" />
 	<ImportServices bind:this={healthchecksImport} provider="healthchecks" />
+	<ImportServices bind:this={telegrafImport} provider="telegraf" />
 	<ImportWebsites bind:this={websitesImport} trigger={false} />
 {/if}
 {#if auth.isAdmin}
