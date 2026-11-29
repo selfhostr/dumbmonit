@@ -1,11 +1,14 @@
 // Exécution d'un scénario : contexte neuf, filtre réseau, interpréteur d'étapes, capture d'écran.
-import { buildDenyList, checkHost, hostOf } from './guard.mjs';
+import { buildDenyList, checkHost, hostOf, makeLimiter, withDeadline } from './guard.mjs';
 import { originKey, startProxy } from './proxy.mjs';
 import { urlPattern } from './schema.mjs';
 
 const SHOT_MAX_BYTES = 512 * 1024;
 const BLOCKED_MAX = 50;
 const CLOSE_TIMEOUT_MS = 10_000;
+// Résolutions DNS simultanées par passage, et délai d'un verdict (file comprise).
+const MAX_RESOLUTIONS = 8;
+const VERDICT_TIMEOUT_MS = 8000;
 const SHOT_RESERVE_MS = 1000;
 
 const BASE_ARGS = [
@@ -221,10 +224,19 @@ export async function executeRun(req, deps) {
   const guard = { denyList: buildDenyList(net.deny_cidrs), allowPrivate: net.allow_private, allowHosts: new Set(net.allow_hosts) };
   // Un verdict par hôte et par passage : le mandataire se connecte aux adresses
   // de ce verdict, la route et le mandataire voient donc la même chose.
+  // Les résolutions simultanées sont plafonnées par passage, et chaque verdict
+  // a un délai (file d'attente comprise) : sans verdict à temps, l'hôte est
+  // refusé (fermé par défaut), jamais autorisé.
   const verdicts = new Map();
+  const limit = makeLimiter(deps.maxResolutions ?? MAX_RESOLUTIONS);
+  const verdictMs = deps.verdictTimeoutMs ?? VERDICT_TIMEOUT_MS;
+  const refused = { ok: false, addrs: [], reason: 'unresolved' };
   const verdict = (host) => {
     const h = String(host).toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
-    if (!verdicts.has(h)) verdicts.set(h, checkHost(h, guard, deps.lookup));
+    if (!verdicts.has(h)) {
+      const pending = withDeadline(limit(() => checkHost(h, guard, deps.lookup)), verdictMs);
+      verdicts.set(h, pending.catch(() => refused));
+    }
     return verdicts.get(h);
   };
 

@@ -1,12 +1,12 @@
 // Sidecar HTTP (node:http) : GET /v1/health, POST /v1/run.
 import http from 'node:http';
 import crypto from 'node:crypto';
-import dns from 'node:dns/promises';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { InvalidRequest, validateRun } from './schema.mjs';
 import { executeRun, launchOptions } from './run.mjs';
 import { startProxy } from './proxy.mjs';
+import { createLookup } from './guard.mjs';
 
 const MAX_BODY = 256 * 1024;
 const require = createRequire(import.meta.url);
@@ -53,19 +53,21 @@ function readBody(req) {
   });
 }
 
-// Une place pour ce passage ? Les passages manuels (bouton « lancer », essai
-// du formulaire) ne prennent jamais la dernière place : un planifié la trouve
-// toujours, sauf avec une capacité de 1 où un manuel ne passe qu'à vide.
+// Une place pour ce passage ? Un passage manuel (bouton « lancer », essai du
+// formulaire) n'est admis que s'il reste une place libre après lui (busy <
+// capacity - 1), quels que soient les passages en cours, planifiés compris :
+// un planifié trouve donc toujours une place. Avec une capacité de 1 aucune
+// réserve n'est possible : un manuel ne passe qu'à vide. Même règle côté serveur.
 export function hasRoom(state, capacity, priority) {
   if (state.busy >= capacity) return false;
   if (priority !== 'manual') return true;
-  return capacity === 1 ? state.busy === 0 : state.manual < capacity - 1;
+  return capacity === 1 ? state.busy === 0 : state.busy < capacity - 1;
 }
 
 // Construit le serveur. `run(req)` exécute un scénario validé ; `isReady()` indique que Chromium répond.
 export function createApp({ token, capacity = 2, run, isReady = () => true, playwright = playwrightVersion(), sandbox = false }) {
   if (typeof token !== 'string' || token.length < 32) throw new Error('BROWSER_TOKEN must be at least 32 characters');
-  const state = { busy: 0, manual: 0, shuttingDown: false, idle: [] };
+  const state = { busy: 0, shuttingDown: false, idle: [] };
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -94,7 +96,6 @@ export function createApp({ token, capacity = 2, run, isReady = () => true, play
         return send(res, 429, { error: 'busy', message: 'sidecar at capacity' }, { 'retry-after': '5' });
       }
       state.busy++;
-      if (parsed.priority === 'manual') state.manual++;
       try {
         // Le résultat part dès qu'il est prêt ; la place reste prise jusqu'à la
         // fermeture du contexte (mémoire de Chromium).
@@ -102,7 +103,6 @@ export function createApp({ token, capacity = 2, run, isReady = () => true, play
         send(res, 200, outcome?.body ?? outcome);
         await outcome?.closed;
       } finally {
-        if (parsed.priority === 'manual') state.manual--;
         state.busy--;
         if (state.busy === 0) for (const f of state.idle.splice(0)) f();
       }
@@ -160,12 +160,13 @@ async function main() {
       process.exit(1);
     }
   });
+  const lookup = createLookup();
   const app = createApp({
     token,
     capacity,
     isReady: () => shared.isConnected(),
     sandbox,
-    run: (req) => executeRun(req, { shared, lookup: dns.lookup }),
+    run: (req) => executeRun(req, { shared, lookup }),
   });
   const port = Number.parseInt(process.env.BROWSER_PORT ?? '3000', 10);
   app.server.listen(port, '0.0.0.0', () =>

@@ -47,8 +47,71 @@ export function hostOf(url) {
   return new URL(url).hostname.toLowerCase().replace(/^\[|\]$/g, '');
 }
 
+// Rejette après `ms` si `promise` n'est pas réglée (la minuterie ne retient pas le processus).
+export function withDeadline(promise, ms) {
+  let timer;
+  const limit = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(Object.assign(new Error('timeout'), { code: 'ETIMEOUT' })), ms);
+    timer.unref?.();
+  });
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
+}
+
+// Limite le nombre de tâches simultanées ; les autres attendent leur tour.
+export function makeLimiter(max) {
+  let active = 0;
+  const queue = [];
+  const next = () => {
+    if (active >= max || queue.length === 0) return;
+    active++;
+    const { task, resolve, reject } = queue.shift();
+    task().then(resolve, reject).finally(() => {
+      active--;
+      next();
+    });
+  };
+  return (task) =>
+    new Promise((resolve, reject) => {
+      queue.push({ task, resolve, reject });
+      next();
+    });
+}
+
+// Résolveur de noms à délai borné. Interroge d'abord le DNS (resolve4 + resolve6,
+// `timeout` et `tries` par requête), puis, si le DNS ne connaît pas le nom, le
+// système (`lookup`, qui lit /etc/hosts : localhost, noms du conteneur), sous un
+// délai de `timeoutMs`. Même signature que dns.lookup(h, { all: true }). Un échec
+// ou un dépassement lève : l'appelant refuse alors l'hôte (fermé par défaut).
+export function createLookup({
+  timeoutMs = 3000,
+  tries = 2,
+  resolver = new dns.Resolver({ timeout: timeoutMs, tries }),
+  hostsLookup = dns.lookup,
+} = {}) {
+  return async (host) => {
+    const [v4, v6] = await Promise.allSettled([
+      withDeadline(resolver.resolve4(host), timeoutMs * tries),
+      withDeadline(resolver.resolve6(host), timeoutMs * tries),
+    ]);
+    const found = [
+      ...(v4.status === 'fulfilled' ? v4.value : []),
+      ...(v6.status === 'fulfilled' ? v6.value : []),
+    ].map((address) => ({ address }));
+    if (found.length > 0) return found;
+    // Un DNS qui ne répond pas ne mérite pas une seconde attente.
+    const slow = [v4, v6].some((r) => r.status === 'rejected' && r.reason?.code === 'ETIMEOUT');
+    if (slow) throw Object.assign(new Error('dns timeout'), { code: 'ETIMEOUT' });
+    return withDeadline(hostsLookup(host, { all: true, verbatim: true }), timeoutMs);
+  };
+}
+
+let shared = null;
+function defaultLookup() {
+  return (shared ??= createLookup());
+}
+
 // Résout un hôte (littéral IP ou nom). Renvoie la liste des adresses, [] si échec.
-export async function resolveHost(host, lookup = dns.lookup) {
+export async function resolveHost(host, lookup = defaultLookup()) {
   const h = host.replace(/^\[|\]$/g, '');
   if (isIP(normalizeIp(h))) return [normalizeIp(h)];
   try {
