@@ -60,7 +60,7 @@
 	{:else if !run}
 		<EmptyState title={m.browser_last_empty_title()} description={m.browser_last_empty_desc()} />
 	{:else}
-		<div class="grid gap-4">
+		<div class="grid min-w-0 gap-4">
 			<p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-2">
 				<StepStatus ok={run.ok} />
 				<span class="tnum">{formatLatency(run.duration_ms / 1000)}</span>
@@ -68,13 +68,13 @@
 			</p>
 			{#if run.final_url}
 				<p class="min-w-0 text-[0.8125rem] text-ink-2">
-					{m.browser_last_final_url()} <span class="break-all font-mono">{run.final_url}</span>
+					{m.browser_last_final_url()} <span class="ltr inline-block max-w-full break-all align-bottom font-mono">{run.final_url}</span>
 				</p>
 			{/if}
 			{#if run.error}
-				<p class="text-sm font-medium text-warning-ink" role="status">
+				<p class="min-w-0 text-sm font-medium text-warning-ink" role="status">
 					{#if run.error_kind}<span class="font-semibold">{errorKindLabel(run.error_kind)}</span>{/if}
-					<span class="block break-words">{run.error}</span>
+					<span class="block [overflow-wrap:anywhere]" dir="auto">{run.error}</span>
 				</p>
 			{/if}
 
@@ -83,10 +83,10 @@
 					<li class="grid grid-cols-[1.5rem_minmax(0,1fr)] items-start gap-x-3 gap-y-0.5 py-2.5">
 						<span class="tnum pt-px text-end text-[0.8125rem] font-semibold text-ink-3" aria-hidden="true">{step.index}</span>
 						<div class="min-w-0">
-							<p class={`break-words text-sm font-semibold ${step.ok === null ? 'text-ink-3' : 'text-ink'}`}>{title(step)}</p>
+							<p dir="auto" class={`[overflow-wrap:anywhere] text-sm font-semibold ${step.ok === null ? 'text-ink-3' : 'text-ink'}`}>{title(step)}</p>
 							<StepStatus ok={step.ok} durationMs={step.duration_ms} status={step.status} />
 							{#if step.ok === false && step.error}
-								<p class="mt-0.5 break-words text-[0.8125rem] font-medium text-warning-ink">{step.error}</p>
+								<p class="mt-0.5 [overflow-wrap:anywhere] text-[0.8125rem] font-medium text-warning-ink" dir="auto">{step.error}</p>
 							{/if}
 						</div>
 					</li>
