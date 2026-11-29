@@ -40,7 +40,9 @@ test('app.html guesses the direction from the same list before the first paint',
 // must stay physical (geometry measured in pixels, centring) are listed here.
 const ALLOWED = new Map([
 	['lib/ui/Tabs.svelte', ['left-0']], // the ink bar follows offsetLeft
-	['lib/components/reports/SlaSheet.svelte', ['border-l']] // a chart axis, kept left to right
+	['lib/components/reports/SlaSheet.svelte', ['border-l']], // a chart axis, kept left to right
+	// Device safe-area insets (notch, rounded corners) are physical sides of the screen, whatever the text direction
+	['routes/+layout.svelte', ['pl-[var(--safe-left', 'pr-[var(--safe-right']]
 ]);
 /** Centring (`left-1/2` with `-translate-x-1/2`) is the same in both directions. */
 const NEUTRAL = new Set(['left-1/2', 'right-aligned', 'right-to-left']);
