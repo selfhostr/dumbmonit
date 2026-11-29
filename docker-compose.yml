@@ -57,7 +57,11 @@ services:
     environment:
       BROWSER_TOKEN: "${BROWSER_TOKEN:-}"   # at least 32 random characters, the sidecar refuses to start without
       BROWSER_CONCURRENCY: "2"
+      # Chromium sandbox: "auto" uses it when the container allows user
+      # namespaces, "1" requires it, "0" disables it (docs/monitors/browser.md).
+      BROWSER_SANDBOX: "auto"
     # No published port: only the dumbmonit service reaches it, over the compose network.
+    # Also restrict its egress to the internet (see "Isolate the sidecar network" in the docs).
     restart: unless-stopped
     stop_grace_period: 40s
     read_only: true
