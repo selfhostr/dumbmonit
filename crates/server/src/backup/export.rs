@@ -127,6 +127,7 @@ pub async fn collect(pool: &SqlitePool, cipher: &Cipher, options: ExportOptions)
             .map(|(logo_type, bytes)| BundleReportLogo { logo_type, data: BASE64.encode(bytes) }),
         slos: slos(pool, &refs).await?,
         annotations: crate::backup::annotations::collect(pool, &refs).await?,
+        telegraf: crate::backup::telegraf::collect(pool, &refs).await?,
         auth_policy: crate::auth::settings::get::<Value>(pool, crate::auth::policy::SETTINGS_KEY)
             .await?,
         monitor_templates: monitor_templates::collect_templates(pool, &channel_names).await?,
@@ -1195,6 +1196,7 @@ pub fn sections() -> BTreeMap<&'static str, &'static str> {
         ("incidents", "Incidents and maintenance announcements, with their post-mortems."),
         ("slos", "Service level objectives: target, window and the monitors they cover."),
         ("annotations", "Change markers drawn on the charts, with the monitors they apply to."),
+        ("telegraf", "Telegraf ingestion tokens, as hashes, and the host to device mappings."),
         ("users", "Accounts, their role, email address and SSO link."),
         ("auth_policy", "Authentication policy: two-factor required for admins and operators."),
         (

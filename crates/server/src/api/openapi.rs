@@ -171,6 +171,10 @@ mod tests {
         const BY_HANDLER: &[&str] = &[
             "/backup",
             "/scim",
+            // Réception Telegraf : seul le jeton de réception `dmi_…` y vaut.
+            "/telegraf/write",
+            "/telegraf/api",
+            "/telegraf/query",
             "/logs",
             "/system/storage",
             "/webpush",

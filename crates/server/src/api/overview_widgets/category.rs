@@ -8,6 +8,7 @@ use super::model::Category;
 const CATEGORIES: &[(&str, Category)] = &[
     // Serveurs, hyperviseurs, nuages.
     ("agent", Category::Servers),
+    ("telegraf", Category::Servers),
     ("winrm", Category::Servers),
     ("proxmox", Category::Servers),
     ("pdm", Category::Servers),
