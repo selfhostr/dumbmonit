@@ -81,7 +81,7 @@
 			<ol class="divide-y divide-line">
 				{#each run.steps as step (step.index)}
 					<li class="grid grid-cols-[1.5rem_minmax(0,1fr)] items-start gap-x-3 gap-y-0.5 py-2.5">
-						<span class="tnum pt-px text-right text-[0.8125rem] font-semibold text-ink-3" aria-hidden="true">{step.index}</span>
+						<span class="tnum pt-px text-end text-[0.8125rem] font-semibold text-ink-3" aria-hidden="true">{step.index}</span>
 						<div class="min-w-0">
 							<p class={`break-words text-sm font-semibold ${step.ok === null ? 'text-ink-3' : 'text-ink'}`}>{title(step)}</p>
 							<StepStatus ok={step.ok} durationMs={step.duration_ms} status={step.status} />

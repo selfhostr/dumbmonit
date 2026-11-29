@@ -207,7 +207,7 @@
 <fieldset class="grid gap-2" aria-describedby={option.help ? `${id}-help` : undefined}>
 	<legend class="mb-1 flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1">
 		<span class="text-sm font-semibold text-ink">
-			{option.label}{#if option.required}<span class="ml-0.5 text-warning" aria-hidden="true">*</span>{/if}
+			{option.label}{#if option.required}<span class="ms-0.5 text-warning" aria-hidden="true">*</span>{/if}
 		</span>
 		<Button variant="secondary" size="sm" onclick={add} disabled={items.length >= MAX_STEPS}>
 			<Plus class="size-4" aria-hidden="true" />{m.browser_steps_add()}
