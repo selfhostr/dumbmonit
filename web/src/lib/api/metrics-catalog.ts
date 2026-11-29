@@ -1,4 +1,4 @@
-/** The metrics catalogue behind the explorer. Mirrors `crates/server/src/api/metrics.rs`. */
+/** The metrics catalogue behind the explorer. Mirrors `crates/api/src/api/metrics.rs`. */
 import { request } from './client';
 import type { MetricsCatalog } from './types';
 

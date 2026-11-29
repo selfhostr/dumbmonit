@@ -1,7 +1,7 @@
 /**
  * Sentinel mode of an agent machine (administrators): the agent watches that the
  * server answers and notifies by itself when it does not. Mirrors
- * `crates/server/src/api/agent_sentinel.rs`.
+ * `crates/api/src/api/agent_sentinel.rs`.
  */
 import { request } from './client';
 import type { AgentSentinel, AgentSentinelInput, TargetId } from './types';

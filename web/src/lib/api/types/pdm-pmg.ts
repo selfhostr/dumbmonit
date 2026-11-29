@@ -1,6 +1,6 @@
 import type { TargetId } from './targets.js';
 
-// --- Heartbeat (push) monitors (`crates/server/src/api/push.rs`) -------------
+// --- Heartbeat (push) monitors (`crates/api/src/api/push.rs`) -------------
 
 /**
  * `GET /api/targets/{id}/push`: the secret URL a heartbeat device is called
@@ -60,7 +60,7 @@ export interface PushRunsPage {
 	next_before: number | null;
 }
 
-// --- Proxmox Datacenter Manager (crates/server/src/api/pdm.rs) --------------
+// --- Proxmox Datacenter Manager (crates/api/src/api/pdm.rs) --------------
 //
 // Times are Unix seconds, as PDM reports them (not server date strings).
 // Every measurement is nullable: an instance the console cannot reach says
@@ -196,7 +196,7 @@ export interface PdmHealth {
 }
 
 // ---------------------------------------------------------------------------
-// Skipped optional features (`crates/server/src/api/skipped_features.rs`)
+// Skipped optional features (`crates/api/src/api/skipped_features.rs`)
 // ---------------------------------------------------------------------------
 
 export interface SkippedFeature {
@@ -211,7 +211,7 @@ export interface SkippedFeatures {
 }
 
 // ---------------------------------------------------------------------------
-// Proxmox Mail Gateway (`crates/server/src/api/pmg.rs`)
+// Proxmox Mail Gateway (`crates/api/src/api/pmg.rs`)
 // ---------------------------------------------------------------------------
 
 export interface PmgQueueDomain {

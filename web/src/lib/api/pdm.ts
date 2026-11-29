@@ -1,6 +1,6 @@
 /**
  * Proxmox Datacenter Manager: the device page's federated instances, failures
- * and console health. Mirrors `crates/server/src/api/pdm.rs`. Everything is
+ * and console health. Mirrors `crates/api/src/api/pdm.rs`. Everything is
  * read from what the probe stored — opening the page never queries the console,
  * and never reaches the clusters it federates.
  */

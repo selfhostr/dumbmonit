@@ -2,7 +2,7 @@ import type { Role } from './auth.js';
 import type { QuietHours } from './notify.js';
 
 // --- On-call (schedules, escalation, personal contacts) ------------------------
-// Mirrors `crates/server/src/api/oncall*.rs`. Times on the wire are RFC 3339
+// Mirrors `crates/api/src/api/oncall*.rs`. Times on the wire are RFC 3339
 // UTC with a `Z`; a rotation start is a naive local `YYYY-MM-DDTHH:MM` in the
 // schedule's own timezone.
 

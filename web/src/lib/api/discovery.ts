@@ -1,6 +1,6 @@
 /**
  * Multi-product network discovery (admin): a scan is a job the server runs
- * in the background; the UI polls it. Mirrors `crates/server/src/api/discovery.rs`.
+ * in the background; the UI polls it. Mirrors `crates/api/src/api/discovery.rs`.
  * Subnet suggestions stay in `index.ts` (`localSubnets`).
  */
 import { request } from './client';

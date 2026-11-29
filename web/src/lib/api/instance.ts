@@ -1,5 +1,5 @@
 /**
- * Instance name, language and time zone, and the setup wizard's end. Mirrors `crates/server/src/api/instance.rs`.
+ * Instance name, language and time zone, and the setup wizard's end. Mirrors `crates/api/src/api/instance.rs`.
  */
 import { request } from './client';
 import type { EffectiveSetting, InstancePatch, InstanceSettings, PublicInstance } from './types';

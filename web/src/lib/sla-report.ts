@@ -3,7 +3,7 @@
  * title, notes, logo), the scope, the query string of `GET /api/reports/sla`
  * and what the printable page draws. Pure: no network, no messages, so tests
  * load it directly. Mirrors `crates/server/src/reports/layout.rs` and
- * `SlaReportView` in `crates/server/src/api/reports.rs`.
+ * `SlaReportView` in `crates/api/src/api/reports.rs`.
  */
 
 /** `detailed`: every monitor and incident; `summary`: one or two pages. Mirrors `reports::layout::Template`. */

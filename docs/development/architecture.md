@@ -9,7 +9,7 @@ SQLite.
 
 | Component | Where | Role |
 |---|---|---|
-| Server | `crates/server` | The single Rust binary: HTTP API (axum), authentication, scheduler, alerting engine, notification channels, reports. |
+| Server | `crates/dumbmonit`, `crates/api`, `crates/server` | The single Rust binary (`crates/dumbmonit`), built from the HTTP API (axum, `crates/api`) and the server library (`crates/server`): authentication, scheduler, alerting engine, notification channels, reports. The API is compiled apart, so editing a handler does not rebuild the rest. |
 | Web UI | `web/` | SvelteKit single-page app (Svelte 5, Tailwind 4, uPlot). Built to static files and embedded in the server binary with `rust_embed`. |
 | Time series | `crates/server/src/tsdb/` | Batched writer and query proxy for VictoriaMetrics. `embedded.rs` starts and supervises the bundled VictoriaMetrics child process (data in `/data/vm`); `DUMBMONIT_VM_URL` points to an external instance instead. |
 | Config and state | `crates/server/src/db/` | SQLite with numbered migrations: monitors, credentials, users, rules, alert state, silences, channels. Migrations live in `crates/migrations/` (`sqlite/`). A PostgreSQL backend is in progress: `crates/migrations/postgres/` holds its schema, and every new migration is written twice, same number and same name, once per tree (see `postgresql-plan.md`). |

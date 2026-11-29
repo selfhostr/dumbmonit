@@ -1,6 +1,6 @@
 /**
  * Proxmox VE: guests, nodes and Ceph, mirrored from
- * `crates/server/src/api/proxmox.rs`. Kept apart from `index.ts` so that the
+ * `crates/api/src/api/proxmox.rs`. Kept apart from `index.ts` so that the
  * device panel that uses them is the only importer.
  */
 import { ApiError, request } from './client';

@@ -1,7 +1,7 @@
 /**
  * Telegraf ingestion: tokens and host mappings. Mirrors
  * `crates/server/src/telegraf/` (`IngestToken`, `HostMapping`, `Unmatched`)
- * and `crates/server/src/api/telegraf.rs` (`CreatedToken`, `HostsView`).
+ * and `crates/api/src/api/telegraf.rs` (`CreatedToken`, `HostsView`).
  */
 
 /** An ingestion token as listed: never its secret nor its hash. */

@@ -2,7 +2,7 @@
  * `GET /api/overview/widgets?range=24h`: the extra figures of the overview
  * dashboards (A, B, C). Everything else on those pages comes from the existing
  * stores and routes (alerts, silences, SLOs, deadlines, status pages).
- * Mirrors `crates/server/src/api/overview_widgets/` (Rust). Timestamps are UTC
+ * Mirrors `crates/api/src/api/overview_widgets/` (Rust). Timestamps are UTC
  * without suffix, like everywhere else.
  */
 import type { TargetId } from './targets.js';

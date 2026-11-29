@@ -1,5 +1,5 @@
 /**
- * Optional modules (wall, SLA reports, status pages, SLO, threat map). Mirrors `crates/server/src/api/features.rs`.
+ * Optional modules (wall, SLA reports, status pages, SLO, threat map). Mirrors `crates/api/src/api/features.rs`.
  */
 import { request } from './client';
 import type { Features, FeaturesPatch } from './types';

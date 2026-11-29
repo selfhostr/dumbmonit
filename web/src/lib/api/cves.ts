@@ -1,7 +1,7 @@
 /**
  * CVE & vulnerabilities (opt-in): the software inventory of the devices matched
  * against NVD, OSV.dev, the Debian security tracker and CISA KEV. Mirrors
- * `crates/server/src/api/cves.rs`. Writes are for administrators.
+ * `crates/api/src/api/cves.rs`. Writes are for administrators.
  */
 import { request } from './client';
 import type {

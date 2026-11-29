@@ -1,6 +1,6 @@
 /**
  * Active Directory: the device page's domain, controllers, privileged groups
- * and findings. Mirrors `crates/server/src/api/activedirectory.rs`. Everything
+ * and findings. Mirrors `crates/api/src/api/activedirectory.rs`. Everything
  * is read from what the probe stored — opening the page never queries the
  * domain controller.
  */

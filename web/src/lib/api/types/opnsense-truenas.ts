@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// OPNsense firewall (`crates/server/src/api/opnsense.rs`)
+// OPNsense firewall (`crates/api/src/api/opnsense.rs`)
 // ---------------------------------------------------------------------------
 
 /**
@@ -213,7 +213,7 @@ export interface OpnsenseHealth {
 }
 
 // ---------------------------------------------------------------------------
-// TrueNAS SCALE / Community Edition (`crates/server/src/api/truenas.rs`,
+// TrueNAS SCALE / Community Edition (`crates/api/src/api/truenas.rs`,
 // `crates/collectors/src/truenas/view.rs`). Dates are Unix seconds.
 // ---------------------------------------------------------------------------
 

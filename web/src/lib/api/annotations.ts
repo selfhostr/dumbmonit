@@ -1,6 +1,6 @@
 /**
  * Change markers (deployments, updates, maintenance) drawn on the charts.
- * Mirrors `crates/server/src/api/annotations.rs`. Everyone reads; administrators,
+ * Mirrors `crates/api/src/api/annotations.rs`. Everyone reads; administrators,
  * operators and `write` tokens add and remove.
  */
 import { request } from './client';
