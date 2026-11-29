@@ -1368,6 +1368,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "dumbmonit-migrations"
+version = "0.23.0"
+dependencies = [
+ "sqlx",
+]
+
+[[package]]
 name = "dumbmonit-pack"
 version = "0.23.0"
 dependencies = [
@@ -1413,6 +1420,7 @@ dependencies = [
  "chrono",
  "chrono-tz",
  "dumbmonit-collectors",
+ "dumbmonit-migrations",
  "dumbmonit-pack",
  "dumbmonit-proto",
  "dumbmonit-web-assets",

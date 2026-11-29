@@ -23,8 +23,8 @@ fn migrations(dir: &str) -> BTreeSet<(i64, String)> {
 
 #[test]
 fn pg_schema_versions_match_sqlite() {
-    let sqlite = migrations("src/db/migrations");
-    let pg = migrations("src/db/migrations_pg");
+    let sqlite = migrations("../migrations/sqlite");
+    let pg = migrations("../migrations/postgres");
     let &(baseline, ref name) = pg.first().expect("au moins le schéma de référence");
     assert_eq!(name, "baseline", "la première migration PostgreSQL est le schéma de référence");
     assert!(

@@ -48,6 +48,7 @@ COPY crates/proto/Cargo.toml crates/proto/
 COPY crates/collectors/Cargo.toml crates/collectors/
 COPY crates/pack/Cargo.toml crates/pack/
 COPY crates/server/Cargo.toml crates/server/
+COPY crates/migrations/Cargo.toml crates/migrations/
 COPY crates/web-assets/Cargo.toml crates/web-assets/
 COPY crates/agent/Cargo.toml crates/agent/
 COPY crates/cli/Cargo.toml crates/cli/
@@ -55,18 +56,19 @@ COPY crates/cli/Cargo.toml crates/cli/
 # incluses, sans quoi cargo échoue avant même de compiler les dépendances.
 # L'agent n'est pas compilé ici (il l'est dans l'étape `agent`, pour trois
 # plateformes), mais son manifeste doit exister pour que le workspace se charge.
-RUN mkdir -p crates/proto/src crates/collectors/src crates/pack/src crates/server/src crates/web-assets/src crates/agent/src crates/cli/src \
+RUN mkdir -p crates/proto/src crates/collectors/src crates/pack/src crates/server/src crates/migrations/src crates/web-assets/src crates/agent/src crates/cli/src \
  && echo '' > crates/proto/src/lib.rs \
  && echo '' > crates/collectors/src/lib.rs \
  && echo '' > crates/pack/src/lib.rs \
  && echo '' > crates/server/src/lib.rs \
+ && echo '' > crates/migrations/src/lib.rs \
  && echo '' > crates/web-assets/src/lib.rs \
  && echo 'fn main() {}' > crates/server/src/main.rs \
  && echo 'fn main() {}' > crates/agent/src/main.rs \
  && echo 'fn main() {}' > crates/cli/src/main.rs \
  && cargo build --release --locked -p dumbmonit-server \
  && rm -rf crates/proto/src crates/collectors/src crates/pack/src crates/server/src \
-      crates/web-assets/src
+      crates/migrations/src crates/web-assets/src
 
 # La coquille de l'agent reste en place : ses vraies sources ne servent à rien
 # ici, et les copier ferait recompiler le serveur à chaque retouche de l'agent.
@@ -76,6 +78,7 @@ COPY crates/proto crates/proto
 COPY crates/collectors crates/collectors
 COPY crates/pack crates/pack
 COPY crates/server crates/server
+COPY crates/migrations crates/migrations
 COPY crates/web-assets crates/web-assets
 COPY crates/agent/install crates/agent/install
 COPY profiles profiles
@@ -92,6 +95,7 @@ ARG DUMBMONIT_BUILD=""
 # Sans cela, cargo réutiliserait les artefacts des sources factices.
 RUN touch crates/proto/src/lib.rs crates/collectors/src/lib.rs crates/pack/src/lib.rs \
       crates/server/src/lib.rs \
+      crates/migrations/src/lib.rs \
       crates/web-assets/src/lib.rs \
       crates/server/src/main.rs \
  && cargo build --release --locked -p dumbmonit-server \
@@ -179,14 +183,16 @@ COPY crates/proto/Cargo.toml crates/proto/
 COPY crates/collectors/Cargo.toml crates/collectors/
 COPY crates/pack/Cargo.toml crates/pack/
 COPY crates/server/Cargo.toml crates/server/
+COPY crates/migrations/Cargo.toml crates/migrations/
 COPY crates/web-assets/Cargo.toml crates/web-assets/
 COPY crates/agent/Cargo.toml crates/agent/
 COPY crates/cli/Cargo.toml crates/cli/
-RUN mkdir -p crates/proto/src crates/collectors/src crates/pack/src crates/server/src crates/web-assets/src crates/agent/src crates/cli/src \
+RUN mkdir -p crates/proto/src crates/collectors/src crates/pack/src crates/server/src crates/migrations/src crates/web-assets/src crates/agent/src crates/cli/src \
  && echo '' > crates/proto/src/lib.rs \
  && echo '' > crates/collectors/src/lib.rs \
  && echo '' > crates/pack/src/lib.rs \
  && echo '' > crates/server/src/lib.rs \
+ && echo '' > crates/migrations/src/lib.rs \
  && echo '' > crates/web-assets/src/lib.rs \
  && echo 'fn main() {}' > crates/server/src/main.rs \
  && echo 'fn main() {}' > crates/agent/src/main.rs \
