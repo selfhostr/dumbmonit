@@ -39,6 +39,38 @@ const SECRET_KEYS: &[&str] = &[
     "tls_key",
 ];
 
+/// Note posée quand une adresse portait des identifiants.
+const USERINFO_NOTE: &str =
+    "Credentials in the address are not imported (user:password@ removed): set them on the device.";
+
+/// L'adresse sans `utilisateur:mot de passe@` ; `None` si elle n'en portait
+/// pas. L'autorité s'arrête au premier `/`, `?` ou `#` (RFC 3986) : un `@`
+/// plus loin appartient au chemin.
+fn without_userinfo(raw: &str) -> Option<String> {
+    let (scheme, rest) = match raw.split_once("://") {
+        Some((scheme, rest)) => (Some(scheme), rest),
+        None => (None, raw),
+    };
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let at = rest[..end].rfind('@')?;
+    let tail = &rest[at + 1..];
+    Some(match scheme {
+        Some(scheme) => format!("{scheme}://{tail}"),
+        None => tail.to_string(),
+    })
+}
+
+/// L'adresse sans identifiants, la note posée s'il y en avait.
+fn scrubbed(raw: &str, notes: &mut Vec<String>) -> String {
+    match without_userinfo(raw) {
+        Some(clean) => {
+            notes.push(USERINFO_NOTE.into());
+            clean
+        }
+        None => raw.to_string(),
+    }
+}
+
 fn text<'a>(section: &'a Table, key: &str) -> Option<&'a str> {
     section.get(key).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty())
 }
@@ -84,7 +116,9 @@ fn interval(section: &Table, defaults: &Defaults) -> u64 {
 /// crochets garde ses crochets.
 fn host_port(raw: &str) -> (String, Option<u16>) {
     let raw = raw.split_once("://").map_or(raw, |(_, rest)| rest);
-    let raw = raw.split('/').next().unwrap_or(raw);
+    let raw = raw.split(['/', '?', '#']).next().unwrap_or(raw);
+    // Jamais d'identifiants dans l'hôte, même si l'appelant ne les a pas ôtés.
+    let raw = raw.rsplit_once('@').map_or(raw, |(_, host)| host);
     if let Some(rest) = raw.strip_prefix('[')
         && let Some((host, tail)) = rest.split_once(']')
     {
@@ -259,6 +293,7 @@ fn ping(section: &Table, b: &mut Builder<'_>) -> Result<(), String> {
         &mut b.common,
     );
     for url in texts(section, "urls") {
+        let url = scrubbed(&url, &mut b.common);
         b.push("ping", url.clone(), url, options.clone());
     }
     Ok(())
@@ -301,6 +336,7 @@ fn http_response(section: &Table, b: &mut Builder<'_>) -> Result<(), String> {
         urls = texts(section, "address");
     }
     for url in urls {
+        let url = scrubbed(&url, &mut b.common);
         if !(url.starts_with("http://") || url.starts_with("https://")) {
             continue;
         }
@@ -320,7 +356,8 @@ fn net_response(section: &Table, b: &mut Builder<'_>) -> Result<(), String> {
     let Some(address) = text(section, "address") else {
         return Err("The section has no address.".into());
     };
-    let (host, port) = host_port(address);
+    let address = scrubbed(address, &mut b.common);
+    let (host, port) = host_port(&address);
     let Some(port) = port else {
         return Err(format!("\"{address}\" has no port."));
     };
@@ -412,6 +449,7 @@ fn x509_cert(section: &Table, b: &mut Builder<'_>) -> Result<(), String> {
     dropped(section, &["exclude_root_certs", "proxy_url"], &mut b.common);
     let mut files = 0;
     for source in texts(section, "sources") {
+        let source = scrubbed(&source, &mut b.common);
         let lower = source.to_lowercase();
         let network = ["https://", "tcp://", "tcp4://", "tcp6://"]
             .iter()
@@ -457,6 +495,7 @@ fn snmp(section: &Table, b: &mut Builder<'_>) -> Result<(), String> {
         agents.push("udp://127.0.0.1:161".into());
     }
     for agent in agents {
+        let agent = scrubbed(&agent, &mut b.common);
         if agent.to_lowercase().starts_with("tcp://") {
             b.common.push("SNMP over TCP is not supported: UDP is used.".into());
         }
@@ -478,7 +517,7 @@ fn snmp(section: &Table, b: &mut Builder<'_>) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::host_port;
+    use super::{host_port, without_userinfo};
 
     #[test]
     fn hote_et_port() {
@@ -486,5 +525,21 @@ mod tests {
         assert_eq!(host_port("https://example.org/x"), ("example.org".into(), None));
         assert_eq!(host_port("tcp://[2001:db8::1]:443"), ("[2001:db8::1]".into(), Some(443)));
         assert_eq!(host_port(":80"), (String::new(), Some(80)));
+        assert_eq!(host_port("https://u:p@example.org:8443/x"), ("example.org".into(), Some(8443)));
+    }
+
+    #[test]
+    fn identifiants_retires_des_adresses() {
+        assert_eq!(
+            without_userinfo("https://admin:s3cr3t@example.org/status").as_deref(),
+            Some("https://example.org/status")
+        );
+        assert_eq!(without_userinfo("u:p@w@10.0.0.1:161").as_deref(), Some("10.0.0.1:161"));
+        assert_eq!(
+            without_userinfo("https://example.org/users/@me"),
+            None,
+            "chemin, pas identifiant"
+        );
+        assert_eq!(without_userinfo("example.org"), None);
     }
 }

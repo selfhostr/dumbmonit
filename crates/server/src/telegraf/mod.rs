@@ -3,6 +3,8 @@
 //!
 //! - [`line`] lit le protocole ;
 //! - [`tokens`] gère les jetons de réception (`dmi_…`) ;
+//! - [`directory`] rattache un hôte à un équipement, en mémoire ;
+//! - [`budget`] plafonne les nouvelles séries de chaque jeton ;
 //! - ce module rattache chaque ligne à un équipement et la convertit en
 //!   échantillons.
 //!
@@ -11,12 +13,14 @@
 //! L'étiquette `host` (que Telegraf pose d'office) désigne l'équipement :
 //!
 //! 1. d'abord la table de correspondance (réglage `telegraf`, sauvegardé) ;
-//! 2. sinon l'équipement dont l'adresse ou le nom vaut `host`, sans tenir
-//!    compte de la casse, en préférant un équipement « hôte Telegraf », puis
-//!    un agent.
+//! 2. sinon l'équipement « hôte Telegraf », à défaut l'agent, dont l'adresse
+//!    ou le nom vaut `host`, sans tenir compte de la casse. Les autres types
+//!    ne se rattachent que par la table : un jeton ne choisit pas seul
+//!    d'écrire sous l'identité d'un site web ou d'un routeur.
 //!
-//! Une ligne sans équipement est refusée et l'hôte noté (en mémoire) pour que
-//! l'interface propose de le rattacher.
+//! Une ligne sans équipement est refusée, avec un message qui ne dit pas si
+//! un équipement d'un autre type porte ce nom, et l'hôte noté (en mémoire)
+//! pour que l'interface propose de le rattacher.
 //!
 //! # Noms
 //!
@@ -24,18 +28,20 @@
 //! seul : `telegraf_<mesure>`), puis le préfixe `dumbmonit_` de toute série :
 //! le préfixe imposé `telegraf_` interdit de heurter une série interne.
 
+pub mod budget;
+pub mod directory;
 pub mod line;
 pub mod tokens;
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{LazyLock, Mutex};
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use dumbmonit_proto::{MetricKind, Sample, TargetId};
 use serde::{Deserialize, Serialize};
 
 use crate::collectors::{MAX_BACKFILL_MS, MAX_SKEW_AHEAD_MS};
-use crate::db::{self, Db};
+use crate::db::Db;
 use line::{FieldValue, Line, Precision};
 
 /// Clé du réglage dans la table `settings`.
@@ -48,6 +54,9 @@ pub const MAX_MAPPINGS: usize = 1_000;
 pub const MAX_HOST_LEN: usize = 253;
 /// Lignes par requête, au plus (Telegraf en envoie 1 000 par défaut).
 pub const MAX_LINES: usize = 10_000;
+/// Hôtes distincts par requête, au plus : un agent Telegraf n'envoie que le
+/// sien, un relais (agrégateur) quelques dizaines.
+pub const MAX_HOSTS_PER_REQUEST: usize = 100;
 /// Échantillons par requête, au plus : une ligne porte plusieurs champs.
 pub const MAX_SAMPLES: usize = 50_000;
 /// Longueur maximale d'un nom de série, préfixe compris.
@@ -106,29 +115,10 @@ pub async fn save(pool: &Db, settings: &Settings) -> Result<()> {
     crate::auth::settings::set(pool, SETTINGS_KEY, settings).await
 }
 
-/// L'équipement qui reçoit les séries de `host`, s'il y en a un.
+/// L'équipement qui reçoit les séries de `host`, s'il y en a un (lecture
+/// directe, sans l'annuaire en mémoire de la réception).
 pub async fn resolve(pool: &Db, settings: &Settings, host: &str) -> Result<Option<TargetId>> {
-    let host = host.trim().to_lowercase();
-    if let Some(mapping) = settings.hosts.iter().find(|m| m.host == host) {
-        let exists: Option<TargetId> = db::query_scalar("SELECT id FROM targets WHERE id = ?")
-            .bind(mapping.target_id)
-            .fetch_optional(pool)
-            .await
-            .context("looking up a mapped device")?;
-        if exists.is_some() {
-            return Ok(exists);
-        }
-    }
-    db::query_scalar(
-        "SELECT id FROM targets WHERE LOWER(address) = ? OR LOWER(name) = ?
-         ORDER BY CASE kind WHEN 'telegraf' THEN 0 WHEN 'agent' THEN 1 ELSE 2 END, id
-         LIMIT 1",
-    )
-    .bind(&host)
-    .bind(&host)
-    .fetch_optional(pool)
-    .await
-    .context("looking up the device of a Telegraf host")
+    Ok(directory::Directory::read_with(pool, settings).await?.resolve(host))
 }
 
 /// Un hôte inconnu, tel que l'interface le montre.
