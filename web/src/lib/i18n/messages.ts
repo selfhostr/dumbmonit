@@ -11,7 +11,6 @@
  */
 import { defineCustomClientStrategy, getLocale, locales } from '#lib/paraglide/runtime.js';
 import { localeFromLanguages } from './navigator';
-import { getLocale } from '#lib/paraglide/runtime.js';
 import { applyDocumentLocale } from '#lib/i18n/direction.js';
 import { createMessages, type LocaleTable } from './lookup';
 
