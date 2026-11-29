@@ -7,9 +7,6 @@ use sqlx::{Row, SqlitePool};
 
 use super::diff::{self, KnownDevice};
 
-/// Horodatage SQL : UTC, sans suffixe, comme le reste de l'API.
-const NOW: &str = "strftime('%Y-%m-%dT%H:%M:%S', 'now')";
-
 /// Un scan planifié.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Schedule {
@@ -157,10 +154,11 @@ pub async fn delete_schedule(pool: &SqlitePool, id: i64) -> Result<bool> {
 
 /// Marque le début d'un balayage.
 pub async fn record_run_start(pool: &SqlitePool, id: i64) -> Result<()> {
-    sqlx::query(sqlx::AssertSqlSafe(format!(
-        "UPDATE netscan_schedules SET last_run_at = {NOW}, last_status = 'running',
-             last_error = NULL WHERE id = ?"
-    )))
+    sqlx::query(
+        "UPDATE netscan_schedules SET last_run_at = ?, last_status = 'running',
+             last_error = NULL WHERE id = ?",
+    )
+    .bind(crate::db::now_iso())
     .bind(id)
     .execute(pool)
     .await?;
@@ -273,21 +271,23 @@ pub async fn apply_scan(pool: &SqlitePool, id: i64, hosts: &[DiscoveredHost]) ->
         }
     }
 
+    let now = crate::db::now_iso();
     let mut applied = Applied::default();
     for planned in diff::plan(&known, hosts) {
         let device_id = match planned.existing_id {
             Some(device_id) => {
-                sqlx::query(sqlx::AssertSqlSafe(format!(
+                sqlx::query(
                     "UPDATE netscan_devices SET ident = ?, mac = COALESCE(?, mac), ip = ?,
                          hostname = COALESCE(?, hostname), vendor = COALESCE(?, vendor),
-                         last_seen = {NOW}
-                     WHERE id = ?"
-                )))
+                         last_seen = ?
+                     WHERE id = ?",
+                )
                 .bind(&planned.ident)
                 .bind(&planned.mac)
                 .bind(&planned.ip)
                 .bind(&planned.hostname)
                 .bind(&planned.vendor)
+                .bind(&now)
                 .bind(device_id)
                 .execute(&mut *tx)
                 .await?;
@@ -298,12 +298,12 @@ pub async fn apply_scan(pool: &SqlitePool, id: i64, hosts: &[DiscoveredHost]) ->
                 // Au premier balayage tout est connu : aucun changement à signaler.
                 let mac_change_from = planned.replaced_mac.as_deref().filter(|_| !first_scan);
                 applied.mac_changes += usize::from(mac_change_from.is_some());
-                sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+                sqlx::query_scalar(
                     "INSERT INTO netscan_devices
                          (schedule_id, ident, mac, ip, hostname, vendor, known, mac_change_from,
                           first_seen, last_seen)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, {NOW}, {NOW}) RETURNING id"
-                )))
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+                )
                 .bind(id)
                 .bind(&planned.ident)
                 .bind(&planned.mac)
@@ -312,6 +312,8 @@ pub async fn apply_scan(pool: &SqlitePool, id: i64, hosts: &[DiscoveredHost]) ->
                 .bind(&planned.vendor)
                 .bind(known_flag)
                 .bind(mac_change_from)
+                .bind(&now)
+                .bind(&now)
                 .fetch_one(&mut *tx)
                 .await?
             }
@@ -321,13 +323,13 @@ pub async fn apply_scan(pool: &SqlitePool, id: i64, hosts: &[DiscoveredHost]) ->
                 // Les ports d'un appareil nouveau ne sont pas comptés à part :
                 // l'alerte de l'appareil les couvre.
                 applied.new_ports += usize::from(!first_scan && !planned.is_new);
-                sqlx::query(sqlx::AssertSqlSafe(format!(
+                sqlx::query(
                     "INSERT INTO netscan_ports
                          (device_id, port, protocol, product, kind, prefill, known, first_seen,
                           last_seen)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, {NOW}, {NOW})
-                     ON CONFLICT (device_id, port, protocol) DO UPDATE SET last_seen = {NOW}"
-                )))
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     ON CONFLICT (device_id, port, protocol) DO UPDATE SET last_seen = ?",
+                )
                 .bind(device_id)
                 .bind(i64::from(port.port))
                 .bind(&port.protocol)
@@ -335,14 +337,18 @@ pub async fn apply_scan(pool: &SqlitePool, id: i64, hosts: &[DiscoveredHost]) ->
                 .bind(&port.kind)
                 .bind(&port.prefill)
                 .bind(known_flag)
+                .bind(&now)
+                .bind(&now)
+                .bind(&now)
                 .execute(&mut *tx)
                 .await?;
             } else {
-                sqlx::query(sqlx::AssertSqlSafe(format!(
-                    "UPDATE netscan_ports SET last_seen = {NOW}, product = ?,
+                sqlx::query(
+                    "UPDATE netscan_ports SET last_seen = ?, product = ?,
                          kind = COALESCE(?, kind), prefill = COALESCE(?, prefill)
-                     WHERE device_id = ? AND port = ? AND protocol = ?"
-                )))
+                     WHERE device_id = ? AND port = ? AND protocol = ?",
+                )
+                .bind(&now)
                 .bind(&port.product)
                 .bind(&port.kind)
                 .bind(&port.prefill)
@@ -478,9 +484,13 @@ pub struct Counts {
 pub async fn counts(pool: &SqlitePool) -> Result<std::collections::HashMap<i64, Counts>> {
     let mut out: std::collections::HashMap<i64, Counts> = std::collections::HashMap::new();
     let devices = sqlx::query(
-        "SELECT schedule_id, COUNT(*) AS total, COALESCE(SUM(known = 0), 0) AS unknown,
-                COALESCE(SUM(ignored = 1), 0) AS ignored,
-                COALESCE(SUM(mac_change_from IS NOT NULL AND known = 0), 0) AS mac_changes
+        "SELECT schedule_id, COUNT(*) AS total,
+                CAST(COALESCE(SUM(CASE WHEN known = 0 THEN 1 ELSE 0 END), 0) AS INTEGER)
+                    AS unknown,
+                CAST(COALESCE(SUM(CASE WHEN ignored = 1 THEN 1 ELSE 0 END), 0) AS INTEGER)
+                    AS ignored,
+                CAST(COALESCE(SUM(CASE WHEN mac_change_from IS NOT NULL AND known = 0
+                                       THEN 1 ELSE 0 END), 0) AS INTEGER) AS mac_changes
          FROM netscan_devices GROUP BY schedule_id",
     )
     .fetch_all(pool)

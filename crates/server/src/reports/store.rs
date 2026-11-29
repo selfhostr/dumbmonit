@@ -129,12 +129,13 @@ pub async fn count(pool: &SqlitePool) -> Result<i64> {
 }
 
 pub async fn insert(pool: &SqlitePool, input: &ScheduleInput, now: DateTime<Utc>) -> Result<i64> {
-    let result = sqlx::query(
+    let id = sqlx::query_scalar(
         "INSERT INTO report_schedules
              (name, enabled, frequency, weekday, day_of_month, hour, timezone, recipients,
               channel_id, armed_at, kind, attach_pdf, attach_csv, page_id, objective,
               layout, scope)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         RETURNING id",
     )
     .bind(&input.name)
     .bind(i64::from(input.enabled))
@@ -153,10 +154,10 @@ pub async fn insert(pool: &SqlitePool, input: &ScheduleInput, now: DateTime<Utc>
     .bind(input.objective)
     .bind(serde_json::to_string(&input.layout)?)
     .bind(serde_json::to_string(&input.scope)?)
-    .execute(pool)
+    .fetch_one(pool)
     .await
     .context("création du rapport planifié")?;
-    Ok(result.last_insert_rowid())
+    Ok(id)
 }
 
 /// Met à jour un calendrier. Un changement d'horaire ou une réactivation

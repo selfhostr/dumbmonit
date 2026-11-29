@@ -302,9 +302,10 @@ pub async fn set_token_ad_domain(pool: &SqlitePool, id: i64, domain: &str) -> Re
 pub async fn close_enrolment(pool: &SqlitePool, id: i64) -> Result<bool> {
     let result = sqlx::query(
         "UPDATE agent_tokens
-         SET expires_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-1 second')
+         SET expires_at = ?
          WHERE id = ? AND revoked_at IS NULL",
     )
+    .bind(db::timestamp_iso_z(db::shifted(chrono::TimeDelta::seconds(-1))))
     .bind(id)
     .execute(pool)
     .await
@@ -483,9 +484,10 @@ pub async fn set_relay_gateway(
 pub async fn revoke_token(pool: &SqlitePool, id: i64) -> Result<bool> {
     let result = sqlx::query(
         "UPDATE agent_tokens
-         SET revoked_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+         SET revoked_at = ?
          WHERE id = ? AND revoked_at IS NULL",
     )
+    .bind(db::now_iso_z())
     .bind(id)
     .execute(pool)
     .await
@@ -522,9 +524,10 @@ pub async fn enrolment_allowed(
     let row = sqlx::query(
         "SELECT max_uses, uses,
                 (expires_at IS NOT NULL
-                 AND expires_at <= strftime('%Y-%m-%dT%H:%M:%SZ', 'now')) AS expired
+                 AND expires_at <= ?) AS expired
          FROM agent_tokens WHERE id = ?",
     )
+    .bind(db::now_iso_z())
     .bind(token_id)
     .fetch_optional(pool)
     .await
@@ -554,13 +557,12 @@ pub(super) async fn consume_enrolment(pool: &SqlitePool, token_id: i64) -> Resul
 }
 
 pub async fn touch_token(pool: &SqlitePool, id: i64) -> Result<()> {
-    sqlx::query(
-        "UPDATE agent_tokens SET last_used_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?",
-    )
-    .bind(id)
-    .execute(pool)
-    .await
-    .context("updating the token timestamp")?;
+    sqlx::query("UPDATE agent_tokens SET last_used_at = ? WHERE id = ?")
+        .bind(db::now_iso_z())
+        .bind(id)
+        .execute(pool)
+        .await
+        .context("updating the token timestamp")?;
     Ok(())
 }
 

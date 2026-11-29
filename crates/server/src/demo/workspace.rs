@@ -253,11 +253,13 @@ async fn seed_people(pool: &SqlitePool, office: i64) -> Result<People> {
     }
     let people = People { noe: ids[0], sam: ids[1], viewer: ids[2] };
     // Le lecteur ne voit que l entrepôt.
-    sqlx::query("INSERT OR IGNORE INTO client_members (client_id, user_id) VALUES (?, ?)")
-        .bind(office)
-        .bind(people.viewer)
-        .execute(pool)
-        .await?;
+    sqlx::query(
+        "INSERT INTO client_members (client_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
+    )
+    .bind(office)
+    .bind(people.viewer)
+    .execute(pool)
+    .await?;
     // Une équipe réseau, qui opère les dossiers réseau des deux clients.
     let team: i64 = sqlx::query_scalar(
         "INSERT INTO teams (name, description) VALUES ('Network', ?) RETURNING id",
@@ -652,8 +654,9 @@ async fn seed_vulnerabilities(
     for (host, component, version, origin, finding) in findings {
         let Some(target) = find(host) else { continue };
         sqlx::query(
-            "INSERT OR IGNORE INTO cve_components (target_id, component, version, origin)
-             VALUES (?, ?, ?, ?)",
+            "INSERT INTO cve_components (target_id, component, version, origin)
+             VALUES (?, ?, ?, ?)
+             ON CONFLICT DO NOTHING",
         )
         .bind(target)
         .bind(*component)

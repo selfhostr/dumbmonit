@@ -92,7 +92,7 @@ impl VapidKeys {
 
 /// Lit la paire de clés de l'instance, et la crée si elle n'existe pas encore.
 ///
-/// Appelée au démarrage, puis à chaque besoin : `INSERT OR IGNORE` suivi d'une
+/// Appelée au démarrage, puis à chaque besoin : `ON CONFLICT DO NOTHING` suivi d'une
 /// relecture fait que deux appels simultanés finissent sur la même paire.
 pub async fn load_or_create(pool: &SqlitePool, cipher: &Cipher) -> Result<VapidKeys> {
     if let Some(keys) = load(pool, cipher).await? {
@@ -101,7 +101,8 @@ pub async fn load_or_create(pool: &SqlitePool, cipher: &Cipher) -> Result<VapidK
     let keys = VapidKeys::generate();
     let encrypted = cipher.encrypt(&keys.secret_bytes())?;
     sqlx::query(
-        "INSERT OR IGNORE INTO webpush_vapid (id, public_key, private_key_enc) VALUES (1, ?, ?)",
+        "INSERT INTO webpush_vapid (id, public_key, private_key_enc) VALUES (1, ?, ?)
+         ON CONFLICT DO NOTHING",
     )
     .bind(keys.public_key())
     .bind(&encrypted)

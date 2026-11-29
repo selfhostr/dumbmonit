@@ -145,12 +145,13 @@ pub async fn restore_templates(
                 }
                 sqlx::query(
                     "UPDATE monitor_templates SET kind = ?, interval_secs = ?, tags = ?,
-                         updated_at = strftime('%Y-%m-%dT%H:%M:%S', 'now')
+                         updated_at = ?
                      WHERE id = ?",
                 )
                 .bind(&template.kind)
                 .bind(interval)
                 .bind(&tags)
+                .bind(crate::db::now_iso())
                 .bind(id)
                 .execute(&mut **tx)
                 .await

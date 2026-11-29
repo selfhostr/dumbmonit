@@ -187,12 +187,18 @@ async fn load(pool: &SqlitePool) -> ApiResult<Stored> {
 }
 
 async fn read_facts(pool: &SqlitePool) -> ApiResult<Facts> {
-    let has_target: i64 =
-        sqlx::query("SELECT EXISTS(SELECT 1 FROM targets)").fetch_one(pool).await?.try_get(0)?;
+    // `EXISTS` rend un entier sous SQLite et un booléen sous PostgreSQL : le
+    // `CAST` donne un entier sur les deux moteurs.
+    let has_target: i64 = sqlx::query("SELECT CAST(EXISTS(SELECT 1 FROM targets) AS INTEGER)")
+        .fetch_one(pool)
+        .await?
+        .try_get(0)?;
 
     let row = sqlx::query(
-        "SELECT EXISTS(SELECT 1 FROM notification_channels WHERE enabled = 1) AS has_channel,
-                EXISTS(SELECT 1 FROM notification_channels WHERE last_sent_at IS NOT NULL) AS sent",
+        "SELECT CAST(EXISTS(SELECT 1 FROM notification_channels WHERE enabled = 1) AS INTEGER)
+                    AS has_channel,
+                CAST(EXISTS(SELECT 1 FROM notification_channels WHERE last_sent_at IS NOT NULL)
+                    AS INTEGER) AS sent",
     )
     .fetch_one(pool)
     .await?;

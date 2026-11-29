@@ -1201,7 +1201,7 @@ async fn save_rule(
              parent_node, parent_target, evidence, author)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(key) DO UPDATE SET status = excluded.status, evidence = excluded.evidence,
-             author = excluded.author, created_at = datetime('now')
+             author = excluded.author, created_at = ?
          RETURNING id",
     )
     .bind(&key)
@@ -1215,6 +1215,7 @@ async fn save_rule(
     .bind(parent_target)
     .bind(input.evidence.max(0))
     .bind(principal.label())
+    .bind(crate::db::now())
     .fetch_one(&mut *tx)
     .await?;
     let row = sqlx::query(RULE_ONE).bind(id).fetch_one(&mut *tx).await?;

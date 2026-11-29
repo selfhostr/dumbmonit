@@ -247,11 +247,12 @@ pub async fn restore_roles(
                 } else {
                     sqlx::query(
                         "UPDATE custom_roles SET description = ?, permissions = ?,
-                                updated_at = strftime('%Y-%m-%d %H:%M:%S', 'now')
+                                updated_at = ?
                          WHERE id = ?",
                     )
                     .bind(&checked.description)
                     .bind(&stored_permissions)
+                    .bind(crate::db::now())
                     .bind(row.try_get::<i64, _>("id")?)
                     .execute(&mut **tx)
                     .await
@@ -331,10 +332,11 @@ async fn restore_recovery(
     sqlx::query(
         "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
+             updated_at = ?",
     )
     .bind(recovery::SETTINGS_KEY)
     .bind(&value)
+    .bind(crate::db::now_iso_z())
     .execute(&mut **tx)
     .await
     .context("écriture des réglages des liens de compte")?;
@@ -472,10 +474,11 @@ async fn restore_prefs(
         sqlx::query(
             "INSERT INTO user_notification_prefs (user_id, prefs) VALUES (?, ?)
              ON CONFLICT(user_id) DO UPDATE SET prefs = excluded.prefs,
-                 updated_at = strftime('%Y-%m-%d %H:%M:%S', 'now')",
+                 updated_at = ?",
         )
         .bind(user)
         .bind(serde_json::to_string(&prefs)?)
+        .bind(crate::db::now())
         .execute(&mut **tx)
         .await
         .context("restauration des notifications personnelles")?;

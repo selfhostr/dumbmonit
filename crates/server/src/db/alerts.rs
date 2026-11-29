@@ -50,18 +50,19 @@ fn json_or_default<T: serde::de::DeserializeOwned + Default>(raw: &str) -> T {
 
 /// Insère les règles livrées absentes de la base.
 ///
-/// `INSERT OR IGNORE` sur `uid` : une règle que l'utilisateur a modifiée, désactivée
+/// `ON CONFLICT DO NOTHING` sur `uid` : une règle que l'utilisateur a modifiée, désactivée
 /// ou réglée à un autre seuil n'est jamais réécrite. Seule une règle qu'il a
 /// supprimée réapparaît — compromis assumé, il peut la désactiver pour de bon.
 pub async fn seed_builtin_rules(pool: &SqlitePool) -> Result<usize> {
     let mut inserted = 0;
     for rule in rules::builtin_rules() {
         let result = sqlx::query(
-            "INSERT OR IGNORE INTO alert_rules
+            "INSERT INTO alert_rules
                  (uid, name, description, kind, query, operator, threshold, clear_threshold,
                   for_secs, severity, selector, channels, params, unit, repeat_secs,
                   escalate_after_secs, enabled, builtin)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+             ON CONFLICT DO NOTHING",
         )
         .bind(&rule.uid)
         .bind(&rule.name)
@@ -192,12 +193,13 @@ pub async fn last_fired_by_rule(
 
 /// Crée ou remplace une règle, désignée par son `uid`.
 pub async fn upsert_rule(pool: &SqlitePool, rule: &Rule) -> Result<i64> {
+    let now = crate::db::now();
     let row = sqlx::query(
         "INSERT INTO alert_rules
              (uid, name, description, kind, query, operator, threshold, clear_threshold,
               for_secs, severity, selector, channels, params, unit, repeat_secs,
               escalate_after_secs, enabled, builtin, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(uid) DO UPDATE SET
              name = excluded.name, description = excluded.description, kind = excluded.kind,
              query = excluded.query, operator = excluded.operator,
@@ -207,7 +209,7 @@ pub async fn upsert_rule(pool: &SqlitePool, rule: &Rule) -> Result<i64> {
              channels = excluded.channels, params = excluded.params, unit = excluded.unit,
              repeat_secs = excluded.repeat_secs,
              escalate_after_secs = excluded.escalate_after_secs,
-             enabled = excluded.enabled, updated_at = datetime('now')
+             enabled = excluded.enabled, updated_at = ?
          RETURNING id",
     )
     .bind(&rule.uid)
@@ -228,6 +230,8 @@ pub async fn upsert_rule(pool: &SqlitePool, rule: &Rule) -> Result<i64> {
     .bind(rule.escalate_after.map(|d| d.as_secs() as i64))
     .bind(i64::from(rule.enabled))
     .bind(i64::from(rule.builtin))
+    .bind(&now)
+    .bind(&now)
     .fetch_one(pool)
     .await
     .context("enregistrement de la règle")?;
@@ -272,10 +276,11 @@ pub async fn delete_rule(pool: &SqlitePool, id: i64) -> Result<bool> {
 pub async fn set_rule_enabled(pool: &SqlitePool, id: i64, enabled: bool) -> Result<bool> {
     let mut tx = pool.begin().await.context("ouverture de la transaction d'activation")?;
     let uid: Option<String> = sqlx::query(
-        "UPDATE alert_rules SET enabled = ?, updated_at = datetime('now') WHERE id = ?
+        "UPDATE alert_rules SET enabled = ?, updated_at = ? WHERE id = ?
          RETURNING uid",
     )
     .bind(i64::from(enabled))
+    .bind(crate::db::now())
     .bind(id)
     .fetch_optional(&mut *tx)
     .await
@@ -1131,7 +1136,7 @@ pub async fn upsert_channel(
         sqlx::query(
             "UPDATE notification_channels
              SET name = ?, kind = ?, enabled = ?, settings = ?,
-                 secret_enc = COALESCE(?, secret_enc), updated_at = datetime('now')
+                 secret_enc = COALESCE(?, secret_enc), updated_at = ?
              WHERE id = ?",
         )
         .bind(name)
@@ -1139,6 +1144,7 @@ pub async fn upsert_channel(
         .bind(i64::from(*enabled))
         .bind(serde_json::to_string(settings)?)
         .bind(encrypted)
+        .bind(crate::db::now())
         .bind(id)
         .execute(pool)
         .await

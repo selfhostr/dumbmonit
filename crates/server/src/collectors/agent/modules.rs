@@ -264,10 +264,11 @@ async fn carry_over(
         }
         let uid: String = row.try_get("uid")?;
         sqlx::query(
-            "INSERT OR IGNORE INTO rule_overrides
+            "INSERT INTO rule_overrides
                  (rule_uid, target_id, threshold, clear_threshold, enabled)
              SELECT rule_uid, ?, threshold, clear_threshold, enabled
-             FROM rule_overrides WHERE rule_uid = ? AND target_id = ?",
+             FROM rule_overrides WHERE rule_uid = ? AND target_id = ?
+             ON CONFLICT DO NOTHING",
         )
         .bind(child)
         .bind(&uid)
