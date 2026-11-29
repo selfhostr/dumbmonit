@@ -124,7 +124,8 @@ jobs:
         run: cargo test --all-features
 
   # PostgreSQL backend (in progress, docs/development/postgresql-plan.md): for
-  # now the PostgreSQL schema is migrated and compared with the SQLite one.
+  # now the PostgreSQL schema is migrated and compared with the SQLite one, and
+  # a seeded SQLite database is copied into it (`dumbmonit db copy`).
   # Later phases run the whole suite here.
   rust-postgres:
     name: Rust (PostgreSQL)
@@ -178,7 +179,7 @@ jobs:
         with:
           save-if: ${{ github.event_name == 'push' }}
       - if: env.RUN == 'true'
-        run: cargo test -p dumbmonit-server --all-features --test it pg_schema -- --nocapture
+        run: cargo test -p dumbmonit-server --all-features --test it -- pg_schema pg_copy --nocapture
 
   # Test coverage of the Rust workspace, on pushes to dev only (main receives
   # the same code through a PR, and its cache stays for the release): the
