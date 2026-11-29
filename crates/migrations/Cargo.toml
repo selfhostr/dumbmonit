@@ -1,0 +1,13 @@
+[package]
+name = "dumbmonit-migrations"
+description = "Migrations SQLite et PostgreSQL du serveur DumbMonit, incorporées au binaire."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# Distribué par image Docker, jamais sur crates.io.
+publish = false
+
+[dependencies]
+sqlx.workspace = true

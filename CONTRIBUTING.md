@@ -130,8 +130,8 @@ every pull request.
   `prefers-reduced-motion` is respected.
 - **Secrets:** never return a secret from the API; never log one.
 - **Database migrations:** every new migration is written twice, same number
-  and same name: SQLite in `crates/server/src/db/migrations/`, PostgreSQL in
-  `crates/server/src/db/migrations_pg/`. A test checks that both trees have the
+  and same name: SQLite in `crates/migrations/sqlite/`, PostgreSQL in
+  `crates/migrations/postgres/`. A test checks that both trees have the
   same versions, and the "Rust (PostgreSQL)" CI job compares the migrated
   schemas (set `DUMBMONIT_TEST_DATABASE_URL=postgres://...` to run it locally).
 

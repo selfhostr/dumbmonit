@@ -22,6 +22,12 @@ dumbmonit-proto = { path = "../proto" }
 dumbmonit-collectors = { path = "../collectors" }
 # Paquets d'intégration : format, vérification, collecteur et commandes `pack`.
 dumbmonit-pack = { path = "../pack" }
+# Modules feuilles (chiffrement, chiffres d'instance, JSON borné, horodatages).
+dumbmonit-core = { path = "../core" }
+# Build de l'interface incorporé (`rust-embed`), recompilé seulement quand il change.
+dumbmonit-web-assets = { path = "../web-assets" }
+# Migrations SQLite et PostgreSQL incorporées (`sqlx::migrate!`).
+dumbmonit-migrations = { path = "../migrations" }
 
 anyhow.workspace = true
 async-trait.workspace = true
@@ -40,12 +46,8 @@ axum = { version = "0.8", features = ["http2"] }
 tower-http = { version = "0.7", features = ["trace", "compression-gzip", "compression-br"] }
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
-# `postgres` : moteur facultatif (`DUMBMONIT_DATABASE_URL`). TLS par rustls avec le
-# moteur aws-lc-rs de reqwest et les racines du magasin système, comme reqwest.
-sqlx = { version = "0.9.1", default-features = false, features = [
-    "runtime-tokio", "sqlite", "postgres", "migrate", "chrono", "macros",
-    "tls-rustls-aws-lc-rs-native-roots",
-] }
+# Fonctions communes (moteurs, TLS) déclarées dans le manifeste du workspace.
+sqlx.workspace = true
 
 # Les racines TLS sont lues dans le magasin système. L'image finale embarque le
 # bundle Mozilla ; le monter en volume suffit alors à faire accepter une autorité
@@ -66,10 +68,6 @@ serde-saphyr = { version = "2", default-features = false, features = ["serialize
 prost = "0.14"
 futures = "0.3"
 
-# `deterministic-timestamps` : sans lui, rust_embed inscrit dans le binaire la date
-# de modification de chaque fichier de `web/build`, et deux constructions du même
-# commit diffèrent (voir docs/development/reproducible-builds.md).
-rust-embed = { version = "8", features = ["mime-guess", "deterministic-timestamps"] }
 mime_guess = "2"
 
 # Mêmes choix que reqwest : rustls + ring, et racines TLS embarquées.
