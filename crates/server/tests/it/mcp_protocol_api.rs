@@ -3,14 +3,11 @@
 //! elle. Chaque `structuredContent` reçu est validé contre l'`outputSchema`
 //! que `tools/list` annonce : le serveur s'y engage, un client peut le vérifier.
 
-#[path = "it/common/mod.rs"]
-mod common;
-
 use std::collections::HashMap;
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
-use common::TestApp;
+use crate::common::{self, TestApp};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use tower::ServiceExt;

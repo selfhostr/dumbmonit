@@ -1,11 +1,8 @@
 //! Abonnés SMS, webhook et Slack d'une page de statut : confirmation, envoi
 //! signé, choix des services, désabonnement, vue d'administration masquée.
 //!
-//! Un seul test dans ce binaire : les limiteurs du point d'inscription sont
-//! propres au processus.
-
-#[path = "it/common/mod.rs"]
-mod common;
+//! Les limiteurs du point d'inscription sont propres au processus : nextest
+//! isole chaque test.
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -20,7 +17,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 use tower::ServiceExt;
 
-use common::TestApp;
+use crate::common::{self, TestApp};
 
 use dumbmonit_server::db;
 

@@ -1,9 +1,6 @@
 //! Serveur de courriel de l'instance : le réglage, son mot de passe qui ne
 //! revient jamais, et le courriel d'essai, reçu par un faux serveur SMTP local.
 
-#[path = "it/common/mod.rs"]
-mod common;
-
 use std::time::Duration;
 
 use axum::http::StatusCode;
@@ -12,7 +9,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
 
-use common::TestApp;
+use crate::common::{self, TestApp};
 
 const PASSWORD: &str = "mot-de-passe-smtp-tres-long";
 

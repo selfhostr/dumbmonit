@@ -1,7 +1,7 @@
 //! Les canaux de notification ne joignent jamais le serveur lui-même.
 //!
-//! Binaire de test à part : la liste des adresses internes est globale au
-//! processus, et ne doit pas déborder sur les autres tests d'envoi.
+//! La liste des adresses internes est globale au processus : nextest isole
+//! chaque test, elle ne déborde pas sur les autres tests d'envoi.
 
 use std::net::SocketAddr;
 use std::sync::Arc;

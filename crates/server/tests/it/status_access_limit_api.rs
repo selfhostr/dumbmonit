@@ -1,14 +1,10 @@
-//! Limitation des essais de mot de passe d'une page privée. Dans son propre
-//! binaire de test : les compteurs sont en mémoire et partagés par le
-//! processus, un autre test échouant exprès sur la même page les fausserait.
-
-#[path = "it/common/mod.rs"]
-mod common;
+//! Limitation des essais de mot de passe d'une page privée. Les compteurs
+//! sont en mémoire, propres au processus : nextest isole chaque test.
 
 use axum::http::StatusCode;
 use serde_json::json;
 
-use common::TestApp;
+use crate::common::{self, TestApp};
 
 #[tokio::test]
 async fn password_attempts_are_rate_limited() {
