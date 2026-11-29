@@ -222,7 +222,7 @@ For an SNMP device that only needs a new profile, add a YAML file under
 The web UI is translated by pull request, no special tooling needed. English
 (`web/messages/en.json`) is the source; each other language is one file,
 `web/messages/<locale>.json` (`fr`, `de`, `es`, `it`, `pt`, `pt-BR`, `ru`,
-`zh-Hans`). Strings are compiled by [Paraglide JS](https://paraglidejs.com)
+`zh-Hans`, `zh-Hant`). Strings are compiled by [Paraglide JS](https://paraglidejs.com)
 (compile-time, tree-shaken, MIT).
 
 To improve or add a translation:

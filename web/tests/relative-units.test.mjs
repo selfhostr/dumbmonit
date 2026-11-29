@@ -22,7 +22,7 @@ test('locales that space the unit use a non-breaking space, so "3 j" never wraps
 });
 
 test('no locale keeps the counters removed from the Overview', () => {
-	for (const locale of ['en', 'fr', 'de', 'es', 'it', 'pt', 'pt-BR', 'ru', 'zh-Hans']) {
+	for (const locale of ['en', 'fr', 'de', 'es', 'it', 'pt', 'pt-BR', 'ru', 'zh-Hans', 'zh-Hant']) {
 		const messages = load(locale);
 		for (const key of ['overview_sky_n_suppressed', 'overview_sky_n_reporting', 'overview_sky_n_waiting']) {
 			assert.equal(key in messages, false, `${locale}.${key}`);
