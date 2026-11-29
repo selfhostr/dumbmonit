@@ -19,10 +19,11 @@
 	import { goto } from '#lib/navigation.js';
 	import { page } from '$app/state';
 	import { getInstanceSettings, updateInstanceSettings } from '#lib/api/instance.js';
-	import { getFeatures, updateFeatures, updateOnboarding, type Features } from '#lib/api/index.js';
+	import { getFeatures, updateOnboarding, type Features } from '#lib/api/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale, setLocale, type Locale } from '#lib/paraglide/runtime.js';
 	import { auth } from '#lib/stores/auth.svelte.js';
+	import { featuresStore } from '#lib/stores/features.svelte.js';
 	import { instanceStore } from '#lib/stores/instance.svelte.js';
 	import { Button, ErrorNotice } from '#lib/ui/index.js';
 	import Logo from '#lib/components/Logo.svelte';
@@ -80,12 +81,17 @@
 	let heading = $state<HTMLHeadingElement | null>(null);
 	// Optional modules: all off until the server says otherwise.
 	let features = $state<Features>({ wall: false, sla_reports: false, status_pages: false, slo: false, threat_map: false });
+	/** The switches wait for the saved modules: a late answer would undo a switch already flipped. */
+	let featuresRead = $state(false);
 
 	$effect(() => {
 		const controller = new AbortController();
 		getFeatures(controller.signal)
 			.then((saved) => (features = { ...features, ...saved }))
-			.catch(() => {});
+			.catch(() => {})
+			.finally(() => {
+				if (!controller.signal.aborted) featuresRead = true;
+			});
 		return () => controller.abort();
 	});
 
@@ -129,7 +135,9 @@
 		error = null;
 		try {
 			if (step.id === 'modules') {
-				features = { ...features, ...(await updateFeatures({ ...features })) };
+				// Through the store: the rail and the module pages read it, and it was
+				// read with every module off when the wizard opened.
+				features = { ...features, ...(await featuresStore.update({ ...features })) };
 			}
 			if (step.id === 'instance') {
 				const settings = await updateInstanceSettings({ name: name.trim(), language, timezone });
@@ -221,7 +229,7 @@
 					{:else if step.id === 'agent'}
 						<AgentEnroll cancelHref={`/welcome?step=${steps[index + 1]?.id ?? 'agent'}`} />
 					{:else if step.id === 'modules'}
-						<WizardModules bind:value={features} disabled={busy} />
+						<WizardModules bind:value={features} disabled={busy || !featuresRead} />
 					{:else if step.id === 'sso'}
 						<div class="grid min-w-0 gap-6">
 							<SsoSection />
