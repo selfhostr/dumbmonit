@@ -3,6 +3,7 @@
 //! `telegraf.conf`.
 
 use std::io::Write;
+use std::sync::Arc;
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
@@ -11,7 +12,38 @@ use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
-use crate::common::TestApp;
+use dumbmonit_server::db::{self, Db};
+use dumbmonit_server::{collectors, telegraf};
+
+use crate::common::{self, TestApp};
+
+/// Instance au registre réduit, avec le type « hôte Telegraf », et sa base
+/// pour y poser des équipements directement.
+async fn lab() -> (TestApp, Db, String) {
+    let dir = tempfile::tempdir().expect("répertoire temporaire");
+    let config = common::base_config(dir.path());
+    let pool = db::open(&config.database_path()).await.expect("base");
+    let mut registry = collectors::Registry::new();
+    registry.register(Arc::new(collectors::DummyCollector));
+    registry.register(Arc::new(collectors::telegraf::TelegrafCollector));
+    let app = common::build_with_registry(dir, config, pool.clone(), registry).await;
+    app.create_admin().await;
+    let admin = app.admin_cookie().await;
+    (app, pool, admin)
+}
+
+/// Un équipement du type donné, posé en base.
+async fn device(pool: &Db, kind: &str, name: &str, address: &str) -> i64 {
+    db::query_scalar(
+        "INSERT INTO targets (name, address, kind, group_name) VALUES (?, ?, ?, '') RETURNING id",
+    )
+    .bind(name)
+    .bind(address)
+    .bind(kind)
+    .fetch_one(pool)
+    .await
+    .expect("équipement")
+}
 
 /// Requête brute, telle que Telegraf l'envoie.
 async fn send(
@@ -41,20 +73,6 @@ fn gzip(data: &[u8]) -> Vec<u8> {
     encoder.finish().unwrap()
 }
 
-async fn device(app: &TestApp, cookie: &str, name: &str, address: &str) -> i64 {
-    let reply = app
-        .post(
-            "/api/targets",
-            // Le registre du harnais est réduit : un équipement de démonstration
-            // suffit, le rattachement se fait par adresse quel que soit le type.
-            json!({ "name": name, "address": address, "kind": "dummy" }),
-            Some(cookie),
-        )
-        .await;
-    assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
-    reply.body["id"].as_i64().expect("identifiant")
-}
-
 async fn token(app: &TestApp, cookie: &str) -> (i64, String) {
     let reply = app.post("/api/telegraf/tokens", json!({ "name": "lab" }), Some(cookie)).await;
     assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
@@ -65,9 +83,8 @@ async fn token(app: &TestApp, cookie: &str) -> (i64, String) {
 
 #[tokio::test]
 async fn ingestion_authentifiee_et_rattachee() {
-    let app = TestApp::configured().await;
-    let admin = app.admin_cookie().await;
-    device(&app, &admin, "Web 01", "tg-web01").await;
+    let (app, pool, admin) = lab().await;
+    device(&pool, "telegraf", "Web 01", "tg-web01").await;
     let (id, secret) = token(&app, &admin).await;
     let bearer = format!("Bearer {secret}");
     let line = b"cpu,host=TG-Web01,cpu=cpu-total usage_idle=97.5,usage_user=2i\n".to_vec();
@@ -95,9 +112,9 @@ async fn ingestion_authentifiee_et_rattachee() {
         gzip(b"mem,host=tg-web01 used_percent=40 1700000000\n"),
     )
     .await;
-    // Horodatage de 2023 : hors de la fenêtre, refusé ligne par ligne.
+    // Horodatage de 2023 : hors de la fenêtre ; rien d'écrit, donc 400.
     assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
-    assert!(body["error"].as_str().unwrap().contains("partial write"), "{body}");
+    assert!(body["error"].as_str().unwrap().contains("no line written"), "{body}");
     let (status, body) =
         send(&app, "/api/telegraf/api/v2/write", Some(&v2), true, gzip(&line)).await;
     assert_eq!(status, StatusCode::NO_CONTENT, "{body}");
@@ -126,25 +143,30 @@ async fn ingestion_authentifiee_et_rattachee() {
 
 #[tokio::test]
 async fn hote_inconnu_puis_rattache() {
-    let app = TestApp::configured().await;
-    let admin = app.admin_cookie().await;
-    let target = device(&app, &admin, "NAS", "tg-nas").await;
+    let (app, pool, admin) = lab().await;
+    let target = device(&pool, "telegraf", "NAS", "tg-nas").await;
     let (_, secret) = token(&app, &admin).await;
     let bearer = format!("Bearer {secret}");
+    let ghost = b"disk,host=tg-ghost-7781,path=/ used=1\n".to_vec();
     let body = b"disk,host=tg-ghost-7781,path=/ used=1\ndisk,host=tg-nas,path=/ used=2\n# c\n";
 
+    // Écriture partielle : 204, pour que Telegraf ne renvoie pas le lot.
     let (status, reply) =
         send(&app, "/api/telegraf/write", Some(&bearer), false, body.to_vec()).await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{reply}");
+    // Rien d'écrit : 400, la raison lisible dans le journal de Telegraf.
+    let (status, reply) = send(&app, "/api/telegraf/write", Some(&bearer), false, ghost).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     let message = reply["error"].as_str().unwrap();
     assert!(
-        message.contains("1 of 2 lines rejected") && message.contains("tg-ghost-7781"),
+        message.contains("1 of 1 lines rejected") && message.contains("\"tg-ghost-7781\" is not"),
         "{message}"
     );
 
     let hosts = app.get("/api/telegraf/hosts", Some(&admin)).await;
     let unmatched = hosts.body["unmatched"].as_array().unwrap();
-    assert!(unmatched.iter().any(|u| u["host"] == "tg-ghost-7781"), "{}", hosts.body);
+    let noted = unmatched.iter().find(|u| u["host"] == "tg-ghost-7781").expect("hôte noté");
+    assert!(noted["lines"].as_u64().unwrap() >= 2, "{}", hosts.body);
 
     let missing = app
         .put(
@@ -167,15 +189,88 @@ async fn hote_inconnu_puis_rattache() {
         !saved.body["unmatched"].as_array().unwrap().iter().any(|u| u["host"] == "tg-ghost-7781")
     );
 
+    // La table vient de changer : l'annuaire en mémoire est relu aussitôt.
     let (status, reply) =
         send(&app, "/api/telegraf/write", Some(&bearer), false, body.to_vec()).await;
     assert_eq!(status, StatusCode::NO_CONTENT, "{reply}");
 }
 
 #[tokio::test]
+async fn rattachement_automatique_limite_aux_hotes_telegraf() {
+    let (app, pool, admin) = lab().await;
+    let (_, secret) = token(&app, &admin).await;
+    let bearer = format!("Bearer {secret}");
+    // Un équipement d'un autre type porte ce nom : pas de rattachement seul.
+    let router = device(&pool, "dummy", "tg-router", "tg-router").await;
+    let line = |host: &str| format!("cpu,host={host} usage_idle=1\n").into_bytes();
+
+    let (status, existing) =
+        send(&app, "/api/telegraf/write", Some(&bearer), false, line("tg-router")).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (status, absent) =
+        send(&app, "/api/telegraf/write", Some(&bearer), false, line("tg-nowhere")).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    // Même réponse, au nom près : rien ne dit qu'un équipement existe.
+    assert_eq!(
+        existing["error"].as_str().unwrap().replace("tg-router", "X"),
+        absent["error"].as_str().unwrap().replace("tg-nowhere", "X")
+    );
+
+    // Un équipement ajouté depuis est vu sans attendre la fin du cache.
+    device(&pool, "telegraf", "Late", "tg-late").await;
+    let (status, reply) =
+        send(&app, "/api/telegraf/write", Some(&bearer), false, line("tg-late")).await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{reply}");
+
+    // La table de correspondance reste un choix explicite, vers tout type.
+    let saved = app
+        .put(
+            "/api/telegraf/hosts",
+            json!({ "hosts": [{ "host": "tg-router", "target_id": router }] }),
+            Some(&admin),
+        )
+        .await;
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.body);
+    let (status, reply) =
+        send(&app, "/api/telegraf/write", Some(&bearer), false, line("tg-router")).await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{reply}");
+    let settings = telegraf::load(&pool).await.unwrap();
+    assert_eq!(telegraf::resolve(&pool, &settings, "TG-Router").await.unwrap(), Some(router));
+}
+
+#[tokio::test]
+async fn plafond_de_nouvelles_series_par_jeton() {
+    let (app, pool, admin) = lab().await;
+    device(&pool, "telegraf", "Busy", "tg-busy").await;
+    let (_, secret) = token(&app, &admin).await;
+    let bearer = format!("Bearer {secret}");
+    let (_, other) = token(&app, &admin).await;
+    let other = format!("Bearer {other}");
+
+    // Une étiquette qui change à chaque ligne : autant de séries que de lignes.
+    let cap = telegraf::budget::MAX_NEW_PER_WINDOW;
+    let flood: String = (0..cap).map(|i| format!("m,host=tg-busy,id={i} v=1\n")).collect();
+    let (status, reply) =
+        send(&app, "/api/telegraf/write", Some(&bearer), true, gzip(flood.as_bytes())).await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{reply}");
+
+    // Les séries déjà vues passent ; une nouvelle, seule, attend la fenêtre.
+    let seen = b"m,host=tg-busy,id=0 v=2\n".to_vec();
+    let (status, _) = send(&app, "/api/telegraf/write", Some(&bearer), false, seen).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let fresh = b"m,host=tg-busy,id=fresh v=1\n".to_vec();
+    let (status, reply) =
+        send(&app, "/api/telegraf/write", Some(&bearer), false, fresh.clone()).await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{reply}");
+    assert!(reply["error"].as_str().unwrap().contains("new series limit"), "{reply}");
+    // Un autre jeton a son propre plafond.
+    let (status, reply) = send(&app, "/api/telegraf/write", Some(&other), false, fresh).await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{reply}");
+}
+
+#[tokio::test]
 async fn limites_de_taille() {
-    let app = TestApp::configured().await;
-    let admin = app.admin_cookie().await;
+    let (app, _pool, admin) = lab().await;
     let (_, secret) = token(&app, &admin).await;
     let bearer = format!("Bearer {secret}");
 

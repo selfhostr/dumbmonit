@@ -241,3 +241,31 @@ fn hote_sans_nom_a_renseigner() {
     assert_eq!(import.monitors[0].address, "telegraf-host");
     assert!(import.monitors[0].notes.iter().any(|n| n.contains("host tag")));
 }
+
+#[test]
+fn identifiants_d_url_jamais_repris() {
+    let import = convert(
+        r#"
+[[inputs.http_response]]
+  urls = ["https://admin:pa55word@status.example.org/health"]
+[[inputs.x509_cert]]
+  sources = ["https://bob:t0ps3cret@cert.example.org:8443"]
+[[inputs.net_response]]
+  protocol = "tcp"
+  address = "tcp://carol:hidd3n@db.example.org:5432"
+"#,
+    )
+    .expect("lecture");
+    let dump = format!("{import:?}");
+    for secret in ["pa55word", "t0ps3cret", "hidd3n", "admin:", "bob:", "carol:"] {
+        assert!(!dump.contains(secret), "{secret} a fuité : {dump}");
+    }
+    let http = monitors(&import, "http");
+    assert_eq!(http[0].name, "status.example.org/health");
+    assert_eq!(http[0].address, "https://status.example.org/health");
+    assert_eq!(monitors(&import, "tls")[0].address, "cert.example.org:8443");
+    assert_eq!(monitors(&import, "tcp")[0].address, "db.example.org:5432");
+    let (state, reason) = outcome(&import, "inputs.http_response");
+    assert_eq!(state, Outcome::Partial);
+    assert!(reason.contains("user:password@ removed"), "{reason}");
+}
