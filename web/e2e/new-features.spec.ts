@@ -190,9 +190,9 @@ test('3. template import: preview a LibreNMS OS and discovery pair, then install
 
 	// Ignored is the filter shown first: the fan has no numeric OID.
 	await expect(result.getByText('numeric OID').first()).toBeVisible();
-	await result.getByText(/^Partly converted \(/).click();
+	await result.locator('label').filter({ hasText: /Partly converted \(/ }).click();
 	await expect(result.getByText('label template').first()).toBeVisible();
-	await result.getByText(/^Converted \(/).click();
+	await result.locator('label').filter({ hasText: /^\s*Converted \(/ }).click();
 	await expect(result.getByText('mempool: Memory')).toBeVisible();
 	await expectNoHorizontalOverflow(page);
 
