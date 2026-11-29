@@ -13,7 +13,8 @@ All notable changes to this project are documented here. The format follows
   server checks the version, the encoding and the schema at start-up and says what to fix.
   Move an existing installation with `dumbmonit db copy`. With PostgreSQL, back up with
   `pg_dump`: the scheduled local backups are turned off, and high availability keeps the lease
-  but no longer copies the database. Helm: `database.url` or `database.existingSecret`; Compose:
+  but no longer copies the database. The active server also holds a PostgreSQL advisory lock;
+  if its host goes down, PostgreSQL frees it within about 30 seconds. Helm: `database.url` or `database.existingSecret`; Compose:
   `docker-compose.postgres.yml`. See the PostgreSQL installation guide.
 - Traditional Chinese (zh-Hant) interface translation.
 - Arabic (ar) interface translation with right-to-left layout.
