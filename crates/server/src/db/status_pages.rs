@@ -135,14 +135,20 @@ fn serialize_scenes<S: serde::Serializer>(csv: &str, serializer: S) -> Result<S:
     serializer.collect_seq(split_scenes(csv))
 }
 
-/// Colonnes lues d'une page, dans l'ordre de [`StatusPage`].
+/// Colonnes lues d'une page, dans l'ordre de [`StatusPage`]. Les drapeaux,
+/// entiers 0/1 en base, sont comparés à zéro : un booléen sous PostgreSQL, un
+/// entier que `bool` accepte sous SQLite.
 macro_rules! select_page {
     ($tail:literal) => {
         concat!(
-            "SELECT id, slug, title, description, published, theme, show_uptime_days, ",
-            "created_at, updated_at, accent, scenes, scene_rotation, simple, show_calendar, show_latency, footer_text, homepage_url, ",
+            "SELECT id, slug, title, description, (published <> 0) AS published, theme, ",
+            "show_uptime_days, created_at, updated_at, accent, scenes, scene_rotation, ",
+            "(simple <> 0) AS simple, (show_calendar <> 0) AS show_calendar, ",
+            "(show_latency <> 0) AS show_latency, footer_text, homepage_url, ",
             "logo_type, subscribe_channel_id, link_origin, domain, seo, access_mode, ",
-            "(access_password_hash IS NOT NULL) AS has_password, hide_branding, subscribe_email, listed ",
+            "(access_password_hash IS NOT NULL) AS has_password, ",
+            "(hide_branding <> 0) AS hide_branding, (subscribe_email <> 0) AS subscribe_email, ",
+            "(listed <> 0) AS listed ",
             "FROM status_pages ",
             $tail
         )
@@ -1390,7 +1396,7 @@ pub async fn save_postmortem(pool: &Db, incident_id: i64, input: &PostmortemInpu
         "INSERT INTO incident_postmortems
              (incident_id, summary, impact, root_cause, timeline, actions, published, published_at)
          VALUES (?, ?, ?, ?, ?, ?, ?,
-                 CASE WHEN ? THEN ? END)
+                 CASE WHEN ? = 1 THEN ? END)
          ON CONFLICT (incident_id) DO UPDATE SET
              summary = excluded.summary,
              impact = excluded.impact,

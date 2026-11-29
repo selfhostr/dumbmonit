@@ -20,7 +20,7 @@ use async_trait::async_trait;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use dumbmonit_proto::{Collector, ProbeError, Sample, Target};
-use dumbmonit_server::{collectors, db};
+use dumbmonit_server::collectors;
 use http_body_util::BodyExt;
 use tower::ServiceExt;
 
@@ -47,7 +47,7 @@ impl Collector for Inconnu {
 async fn le_catalogue_des_types_reste_identique_a_linstantane() {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let config = common::base_config(dir.path());
-    let pool = db::open(&config.database_path()).await.expect("ouverture de la base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let mut config = config;
     config.probe_timeout = Duration::from_secs(5);
     let mut registry = collectors::builtin(&pool, &config, &[]);
@@ -95,7 +95,7 @@ async fn le_catalogue_des_types_reste_identique_a_linstantane() {
 async fn le_serveur_connait_tous_les_types_partages() {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let config = common::base_config(dir.path());
-    let pool = db::open(&config.database_path()).await.expect("ouverture de la base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let registry = collectors::builtin(&pool, &config, &[]);
     let app = common::build_with_registry(dir, config, pool, registry).await;
     app.create_admin().await;

@@ -1,0 +1,47 @@
+# Overlay: DumbMonit on PostgreSQL instead of SQLite (see docs/install/postgresql.md).
+#
+#   openssl rand -hex 24 > db_password && chmod 644 db_password
+#   docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d
+#
+# The password file must be readable by the server's user (65532, or PUID).
+# Moving an existing installation: stop it, run `dumbmonit db copy` first (same page).
+# Back up the database with pg_dump: the scheduled local backups copy the SQLite
+# file and are turned off with PostgreSQL.
+
+services:
+  dumbmonit:
+    environment:
+      DUMBMONIT_DATABASE_URL: "postgres://dumbmonit@postgres:5432/dumbmonit?sslmode=disable"
+      DUMBMONIT_DATABASE_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:19-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: dumbmonit
+      POSTGRES_DB: dumbmonit
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+      # UTF8 and the C locale: text sorts as with SQLite.
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    secrets:
+      - db_password
+    volumes:
+      - dumbmonit-postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dumbmonit -d dumbmonit"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # No published port: only the dumbmonit service reaches it.
+
+secrets:
+  db_password:
+    file: ./db_password
+
+volumes:
+  dumbmonit-postgres:

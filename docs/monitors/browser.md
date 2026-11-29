@@ -40,6 +40,7 @@ The sidecar is the `dumbmonit-browser` service of the Compose file, behind the `
 | `DUMBMONIT_BROWSER_CONCURRENCY` | server | Scenarios the server runs at once (default `2`). |
 | `BROWSER_TOKEN` | sidecar | The same token. |
 | `BROWSER_CONCURRENCY` | sidecar | Scenarios the sidecar accepts at once (default `2`). Keep it equal to the server value. |
+| `BROWSER_SANDBOX` | sidecar | Chromium sandbox: `auto` (default) uses it when the container allows it, `1` requires it, `0` disables it. See [Chromium sandbox](#chromium-sandbox). |
 
 The sidecar publishes no port. Never expose it: it fetches any URL it is given, within the filter
 described below, and the token is its only authentication.
@@ -101,28 +102,90 @@ an optional TOTP seed) or **API token** to the monitor, then use placeholders in
 ```
 
 Steps using a placeholder are sent to the sidecar flagged as secret. Their values are replaced by
-`***` in every error message and URL of the results, and the matching fields are masked in
-screenshots. Changing the steps of a monitor asks you to enter the credential again.
+`***` in every error message of the results, raw or encoded (URL component, form encoding with `+`
+for spaces, HTML escaping), and the matching fields are masked in screenshots. URLs in the results
+(step URLs, final URL, blocked requests) are stored without their query string, fragment and
+credentials: only the scheme, host and path are kept. Changing the steps of a monitor asks you to
+enter the credential again.
 
 ## Network filter (SSRF)
 
-A scenario must not become a way to reach your internal network. Two layers apply:
+A scenario must not become a way to reach your internal network. Three layers apply:
 
 - The server resolves the host of every `goto` and refuses loopback, link-local, cloud metadata and
   other forbidden addresses before anything is sent.
-- The sidecar checks **every** request of the browser (page, scripts, images, frames, redirects,
-  pop-ups and WebSockets) against the same list of denied networks, resolving names itself. A
-  blocked request is aborted and listed under `blocked_requests` in the run result. Navigations to
-  `file:`, `chrome:` or `data:` URLs are refused. The hosts of validated `goto` steps are pinned to
-  the addresses that were checked, so a DNS answer that changes mid-run cannot redirect them. WebRTC
-  is disabled.
+- The sidecar filters **every connection** of the browser. Each run gets its own forward proxy
+  inside the sidecar, and Chromium sends all its traffic through it, loopback included: pages,
+  redirects, scripts, images, frames, `fetch` and XHR, WebSockets, workers. For each connection the
+  proxy resolves the host itself, checks every resolved address against the denied networks, and
+  connects to the address it checked. A DNS answer that changes between the check and the
+  connection (DNS rebinding) therefore cannot reach a denied address, and a redirect to a denied
+  address is refused like any other connection. A host that does not resolve is refused. Blocked
+  connections are listed under `blocked_requests` in the run result (reason `deny_cidr`, `scheme`,
+  `navigation_scheme` or `unresolved`). Navigations to `file:`, `chrome:` or `data:` URLs are
+  refused. WebRTC and QUIC are disabled.
+- The sidecar network itself should be isolated, see below.
 
 To monitor an application on a private network, enable **Allow private targets**
-(`allow_private_targets`) on the monitor. It lifts the filter for that monitor only. Do it only for
-scenarios you wrote yourself.
+(`allow_private_targets`) on the monitor. It lifts the address check for that monitor only (hosts
+must still resolve). Do it only for scenarios you wrote yourself.
 
-If the main page of a scenario is blocked, the monitor reports a configuration error that names the
-setting, not an outage.
+If the main page of a scenario is blocked, including after a redirect, the monitor reports a
+configuration error that names the setting, not an outage. A main page whose host does not resolve
+is an outage (`net::ERR_NAME_NOT_RESOLVED`).
+
+### Isolate the sidecar network
+
+The filter runs inside the sidecar. As defence in depth, also restrict what the sidecar container
+can reach at the network level, so that a bug in the browser or in the filter cannot reach your
+LAN, the Docker host or a cloud metadata endpoint. Give the sidecar its own network with a fixed
+subnet, keep the `dumbmonit` service on both networks, and drop egress from that subnet to private
+ranges on the Docker host.
+
+```yaml
+services:
+  dumbmonit:
+    networks: [default, browser]
+  dumbmonit-browser:
+    networks: [browser]
+
+networks:
+  browser:
+    ipam:
+      config:
+        - subnet: 172.31.250.0/24
+```
+
+```sh
+# On the Docker host (iptables, DOCKER-USER chain). Replies to the dumbmonit
+# server stay allowed; new connections to private and link-local ranges do not.
+iptables -I DOCKER-USER -s 172.31.250.0/24 -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+for net in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 100.64.0.0/10; do
+  iptables -A DOCKER-USER -s 172.31.250.0/24 -d "$net" -m conntrack --ctstate NEW -j DROP
+done
+```
+
+Adapt the ranges if a scenario must reach a private application (and then enable **Allow private
+targets** only on that monitor). With `nftables` or a firewall appliance, apply the same rule:
+the sidecar subnet may open new connections to the internet only. DNS still works through Docker's
+embedded resolver.
+
+### Chromium sandbox
+
+Chromium has its own sandbox, which confines a compromised renderer process. Inside a container it
+needs unprivileged user namespaces, which Docker's default seccomp profile and some hosts refuse
+(for example Ubuntu 24.04 and later with `kernel.apparmor_restrict_unprivileged_userns=1`). With
+`BROWSER_SANDBOX=auto` (the default) the sidecar tries the sandbox at startup and, if Chromium
+cannot start with it, runs without it and logs `chromium sandbox unavailable`. `GET /v1/health`
+reports `"sandbox": true` or `false`.
+
+Without the sandbox, a page that exploits a Chromium vulnerability runs code with the rights of the
+sidecar process. The container hardening of the Compose file (read-only root, no capabilities,
+`no-new-privileges`, non-root user, memory and process limits) and the network isolation above are
+then the only barriers: keep the image up to date, and monitor only sites you trust. To get the
+sandbox, run the sidecar with a seccomp profile that allows user namespaces (Playwright documents
+one for Docker) and allow unprivileged user namespaces on the host, then set `BROWSER_SANDBOX=1` so
+that the sidecar refuses to start without it.
 
 ## Results and screenshots
 
@@ -144,7 +207,11 @@ reachable, as for HTTP scenarios.
 - Memory: about 300 MB per scenario running at the same time, plus the browser. The Compose service
   is limited to 1 GB (`mem_limit`) and `shm_size` 256 MB, enough for the default concurrency of 2.
   Raise both before raising the concurrency.
-- Sidecar at capacity answers 429; the server reports a timeout for that run.
+- Runs started from the interface (**Run now**, **Test**) never take the last free slot, so
+  scheduled runs always find one when the concurrency is 2 or more.
+- A scheduled run that finds no free slot within a tenth of its budget (5 s at most), or that the
+  sidecar refuses with 429, is skipped for that round: it reports "browser run skipped", a
+  configuration message, never an outage. A monitor already down stays down.
 - Run browser scenarios every few minutes, not every few seconds.
 
 ## Troubleshooting
@@ -154,9 +221,11 @@ reachable, as for HTTP scenarios.
 | "browser sidecar unavailable" | `DUMBMONIT_BROWSER_URL` is empty, the sidecar is not running, or the token differs (401). This is a configuration error, it raises no alert. Check `docker compose --profile browser ps` and the sidecar logs. |
 | The sidecar exits at startup | `BROWSER_TOKEN` is missing or shorter than 32 characters. |
 | "blocked" / mentions `allow_private_targets` | The page resolves to a private or forbidden address. Enable **Allow private targets** if this is intended. |
-| Run reports a timeout while the site is fast | The sidecar was at capacity, or the total budget was too short for the number of steps. |
+| "browser run skipped" | Every browser slot was busy. Lower the number of browser monitors running at once, lengthen their interval, or raise both concurrency settings (and the memory limit). |
+| Run reports a timeout while the site is fast | The total budget was too short for the number of steps. |
 | Chromium crashes under load | Memory limit too low for the concurrency: raise `mem_limit` or lower the concurrency. |
-| `Failed to move to new namespace` in the logs | You enabled `BROWSER_SANDBOX=1` without a seccomp profile that allows user namespaces. Unset it. |
+| `chromium sandbox unavailable` in the logs | The container does not allow the Chromium sandbox; the sidecar runs without it. See [Chromium sandbox](#chromium-sandbox). |
+| The sidecar exits with `No usable sandbox` | `BROWSER_SANDBOX=1` is set but the seccomp profile or the host refuses user namespaces. Fix them or set `auto`. |
 | A selector never matches | Selectors match the first element only. Test it in a browser console with `document.querySelector`, and wait for the page with `wait_for` first. |
 
 Check the sidecar itself: `docker compose exec dumbmonit-browser node -e "fetch('http://127.0.0.1:3000/v1/health').then(r=>r.text()).then(console.log)"`.

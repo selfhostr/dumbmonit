@@ -31,7 +31,7 @@ pub(super) async fn restore_silences(
 
         let existing = db::query(
             "SELECT id, comment, matchers, schedule, enabled FROM silences
-             WHERE name = ? AND target_id IS ?",
+             WHERE name = ? AND target_id IS NOT DISTINCT FROM ?",
         )
         .bind(&silence.name)
         .bind(target_id)

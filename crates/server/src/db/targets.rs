@@ -104,12 +104,20 @@ pub async fn create(pool: &Db, cipher: &Cipher, input: &TargetInput) -> Result<T
 /// Crée une cible chez le client `client`. Refusé ([`QuotaReached`]) quand le
 /// client a atteint son quota d'équipements : la vérification et l'insertion
 /// sont une seule instruction, deux créations simultanées ne le dépassent pas.
+/// Sur SQLite, l'écrivain unique le garantit ; sur PostgreSQL (`READ
+/// COMMITTED`), un verrou de transaction fait passer les créations l'une après
+/// l'autre (la position suit aussi la dernière).
+/// Verrou consultatif de [`create_in`] : quota et position se lisent puis s'écrivent.
+const CREATE_TARGET_LOCK: i64 = 0x646d_0002;
+
 pub async fn create_in(
     pool: &Db,
     cipher: &Cipher,
     input: &TargetInput,
     client: i64,
 ) -> Result<TargetId> {
+    let mut tx = pool.begin().await.context("ouverture de la transaction")?;
+    tx.lock(CREATE_TARGET_LOCK).await.context("verrou de création des cibles")?;
     // La position de départ place la nouvelle cible après toutes les autres :
     // un rang déjà trié à la main ne doit jamais recevoir une arrivée au hasard.
     let row = db::query(
@@ -136,9 +144,10 @@ pub async fn create_in(
     .bind(encrypt_credential(cipher, input.credential.as_ref().unwrap_or(&Credential::None))?)
     .bind(&input.group_name)
     .bind(client)
-    .fetch_optional(pool)
+    .fetch_optional(&mut *tx)
     .await
     .context("création de la cible")?;
+    tx.commit().await.context("validation de la création")?;
 
     let Some(row) = row else {
         if crate::auth::clients::exists(pool, client).await? {

@@ -17,6 +17,16 @@ impl Dialect {
         self == Dialect::Postgres
     }
 
+    /// Opérateur de motif insensible à la casse : `LIKE` l'est déjà sous SQLite
+    /// (lettres ASCII), PostgreSQL demande `ILIKE`. Jamais sur une colonne
+    /// `nocase` : PostgreSQL ne l'accepte qu'à partir de la version 18.
+    pub fn like(self) -> &'static str {
+        match self {
+            Dialect::Sqlite => "LIKE",
+            Dialect::Postgres => "ILIKE",
+        }
+    }
+
     /// Valeur texte de la clé `key` de l'objet JSON stocké en texte dans `column`
     /// (`NULL` si la clé manque).
     ///

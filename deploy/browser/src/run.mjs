@@ -1,10 +1,12 @@
 // Exécution d'un scénario : contexte neuf, filtre réseau, interpréteur d'étapes, capture d'écran.
-import { buildDenyList, checkHost, hostOf, hostResolverRules } from './guard.mjs';
+import { buildDenyList, checkHost, hostOf } from './guard.mjs';
+import { originKey, startProxy } from './proxy.mjs';
 import { urlPattern } from './schema.mjs';
 
 const SHOT_MAX_BYTES = 512 * 1024;
 const BLOCKED_MAX = 50;
 const CLOSE_TIMEOUT_MS = 10_000;
+const SHOT_RESERVE_MS = 1000;
 
 const BASE_ARGS = [
   '--disable-dev-shm-usage',
@@ -12,11 +14,17 @@ const BASE_ARGS = [
   '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
   '--webrtc-ip-handling-policy=disable_non_proxied_udp',
   '--disable-features=WebRtcHideLocalIpsWithMdns',
+  // QUIC (UDP) ne passe pas par un mandataire HTTP : jamais utilisé.
+  '--disable-quic',
 ];
 
-export function launchOptions(extraArgs = [], sandbox = false) {
-  // Sans bac à sable : le conteneur est durci (lecture seule, aucune capability).
-  return { headless: true, chromiumSandbox: sandbox, args: [...BASE_ARGS, ...extraArgs] };
+// `proxy` : mandataire par défaut du navigateur partagé. Chaque contexte a le
+// sien (celui du passage) ; celui-ci ne sert qu'à ce qui n'aurait pas de
+// contexte, et refuse tout. La boucle locale passe aussi par lui (<-loopback>).
+export function launchOptions(extraArgs = [], sandbox = false, proxy = null) {
+  const opts = { headless: true, chromiumSandbox: sandbox, args: [...BASE_ARGS, ...extraArgs] };
+  if (proxy) opts.proxy = { server: proxy, bypass: '<-loopback>' };
+  return opts;
 }
 
 class StepError extends Error {
@@ -27,17 +35,64 @@ class StepError extends Error {
   }
 }
 
-// Remplace les valeurs des étapes secret:true (brutes et encodées pour une URL) par ***.
+const HTML_QUOTES = [
+  ['&quot;', '&#39;'],
+  ['&quot;', '&#x27;'],
+  ['&quot;', '&apos;'],
+  ['&#34;', '&#39;'],
+  ['&#34;', '&#x27;'],
+];
+
+// Formes sous lesquelles une valeur peut reparaître dans une URL, un message ou
+// une page : brute, encodée pour un composant d'URL (%20 ou +), encodée comme
+// un formulaire (application/x-www-form-urlencoded : + pour l'espace, !'()~
+// encodés), hexadécimal en minuscules, et échappée pour le HTML.
+export function secretForms(value) {
+  const forms = new Set([value]);
+  const uri = encodeURIComponent(value);
+  const form = new URLSearchParams([['', value]]).toString().slice(1);
+  for (const enc of [uri, uri.replace(/%20/g, '+'), form]) {
+    forms.add(enc);
+    forms.add(enc.replace(/%[0-9A-F]{2}/g, (m) => m.toLowerCase()));
+  }
+  const amp = value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  for (const [dq, sq] of HTML_QUOTES) forms.add(amp.replace(/"/g, dq).replace(/'/g, sq));
+  forms.delete('');
+  return forms;
+}
+
+// Remplace les valeurs des étapes secret:true, sous toutes leurs formes, par ***.
 export function makeMasker(steps) {
   const vals = new Set();
   for (const s of steps) {
-    if (s.secret && s.value) {
-      vals.add(s.value);
-      vals.add(encodeURIComponent(s.value));
-    }
+    if (s.secret && s.value) for (const f of secretForms(s.value)) vals.add(f);
   }
   const sorted = [...vals].sort((a, b) => b.length - a.length);
   return (text) => (typeof text === 'string' ? sorted.reduce((acc, v) => acc.split(v).join('***'), text) : text);
+}
+
+// URL rapportée : sans identifiants, requête ni fragment (jetons, codes d'accès).
+export function bareUrl(raw) {
+  const text = String(raw ?? '');
+  try {
+    const u = new URL(text);
+    if (['http:', 'https:', 'ws:', 'wss:'].includes(u.protocol)) return `${u.protocol}//${u.host}${u.pathname}`;
+    if (text === 'about:blank') return text;
+    return u.protocol;
+  } catch {
+    return text.split(/[?#]/)[0];
+  }
+}
+
+// Clé d'origine d'une URL, comparée aux refus du mandataire.
+function keyOf(url) {
+  try {
+    const u = new URL(url);
+    const port = u.port || (u.protocol === 'https:' || u.protocol === 'wss:' ? 443 : 80);
+    return originKey(u.hostname, port);
+  } catch {
+    return null;
+  }
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -109,7 +164,7 @@ async function doStep(page, step, timeout) {
       const test = (u) => (step.equals !== undefined ? u === step.equals : step.contains !== undefined ? u.includes(step.contains) : re.test(u));
       let last = page.url();
       const ok = await poll(async () => test((last = page.url())), timeout);
-      if (!ok) throw new StepError('assertion', `url '${last}' does not match`);
+      if (!ok) throw new StepError('assertion', `url '${bareUrl(last)}' does not match`);
       return {};
     }
     case 'sleep':
@@ -130,17 +185,20 @@ function classify(e, step, timeout, budgetLimited) {
   return new StepError('assertion', firstLine(e));
 }
 
-async function screenshot(page, steps) {
+// La capture tient dans SHOT_RESERVE_MS après l'échéance du scénario (le serveur la lui réserve).
+async function screenshot(page, steps, deadline) {
   try {
     const masks = [page.locator('input[type=password]')];
     for (const s of steps) if (s.secret && s.selector) masks.push(page.locator(s.selector));
     for (const quality of [60, 30]) {
+      const left = Math.min(5000, deadline + SHOT_RESERVE_MS - Date.now());
+      if (left < 200) break;
       const buf = await page.screenshot({
         type: 'jpeg',
         quality,
         mask: masks,
         maskColor: '#000000',
-        timeout: 5000,
+        timeout: left,
         animations: 'disabled',
         caret: 'hide',
       });
@@ -152,74 +210,97 @@ async function screenshot(page, steps) {
   return null;
 }
 
-// req : requête validée (schema.mjs). deps : { chromium, shared, sandbox, lookup }.
+// req : requête validée (schema.mjs). deps : { shared, lookup }.
+// Rend { body, closed } : le résultat tout de suite, la fermeture du contexte
+// et du mandataire en tâche de fond (la place reste prise jusqu'à `closed`).
 export async function executeRun(req, deps) {
   const started = Date.now();
   const deadline = started + req.timeout_ms;
   const mask = makeMasker(req.steps);
   const net = req.network;
   const guard = { denyList: buildDenyList(net.deny_cidrs), allowPrivate: net.allow_private, allowHosts: new Set(net.allow_hosts) };
+  // Un verdict par hôte et par passage : le mandataire se connecte aux adresses
+  // de ce verdict, la route et le mandataire voient donc la même chose.
   const verdicts = new Map();
   const verdict = (host) => {
-    if (!verdicts.has(host)) verdicts.set(host, checkHost(host, guard, deps.lookup));
-    return verdicts.get(host);
+    const h = String(host).toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+    if (!verdicts.has(h)) verdicts.set(h, checkHost(h, guard, deps.lookup));
+    return verdicts.get(h);
   };
-
-  // Hôtes des goto : validés ici puis figés dans Chromium (anti DNS rebinding du niveau supérieur).
-  const mappings = new Map();
-  if (!guard.allowPrivate) {
-    for (const s of req.steps) {
-      if (s.action !== 'goto') continue;
-      const host = hostOf(s.url);
-      const v = await verdict(host);
-      if (v.ok && v.addrs.length > 0 && !mappings.has(host) && !guard.allowHosts.has(host)) {
-        const first = v.addrs.find((a) => !a.includes(':')) ?? v.addrs[0];
-        mappings.set(host, first);
-      }
-    }
-  }
-  const rules = hostResolverRules(mappings);
-  let browser = deps.shared;
-  let ownBrowser = false;
-  if (rules) {
-    browser = await deps.chromium.launch(launchOptions([`--host-resolver-rules=${rules}`], deps.sandbox));
-    ownBrowser = true;
-  }
 
   const blocked = [];
-  const block = async (route, url, reason) => {
-    if (blocked.length < BLOCKED_MAX) blocked.push({ url: mask(String(url).slice(0, 512)), reason });
-    await route.abort('blockedbyclient').catch(() => {});
+  const seen = new Set();
+  const record = (url, reason) => {
+    const shown = mask(bareUrl(url)).slice(0, 512);
+    const k = `${reason} ${shown}`;
+    if (seen.has(k)) return;
+    seen.add(k);
+    if (blocked.length < BLOCKED_MAX) blocked.push({ url: shown, reason });
+  };
+  // Refus de l'étape en cours : par origine (mandataire) et pour la page principale (route).
+  let stepRefused = new Map();
+  let mainRefused = null;
+  // Origines vers lesquelles la page principale a navigué (redirections comprises).
+  const navKeys = new Set();
+
+  let proxy = null;
+  let context = null;
+  const cleanup = async () => {
+    if (context) await withTimeout(context.close().catch(() => {}), CLOSE_TIMEOUT_MS);
+    if (proxy) await proxy.close().catch(() => {});
   };
 
-  let context;
   try {
-    context = await browser.newContext({
+    proxy = await startProxy({
+      vet: verdict,
+      onBlocked: ({ url, reason, key }) => {
+        record(url, reason);
+        stepRefused.set(key, reason);
+      },
+    });
+    context = await deps.shared.newContext({
       acceptDownloads: false,
       serviceWorkers: 'block',
       ignoreHTTPSErrors: req.ignore_https_errors,
       viewport: req.viewport,
       userAgent: req.user_agent,
       permissions: [],
+      // Toutes les connexions, boucle locale comprise, passent par le mandataire du passage.
+      proxy: { server: proxy.url, bypass: '<-loopback>' },
     });
+    let mainFrame = null;
+    const isMain = (request) => {
+      try {
+        return request.isNavigationRequest() && mainFrame !== null && request.frame() === mainFrame;
+      } catch {
+        return false; // requête de service worker : pas de cadre
+      }
+    };
     await context.route('**/*', async (route, request) => {
       try {
         const url = request.url();
+        const main = isMain(request);
         let proto;
         try {
           proto = new URL(url).protocol;
         } catch {
-          return await block(route, url, 'scheme');
+          record(url, 'scheme');
+          if (main) mainRefused = 'navigation_scheme';
+          return await route.abort('blockedbyclient');
         }
         if (proto === 'http:' || proto === 'https:') {
+          // Premier filtre, qui voit l'URL complète ; le mandataire reste l'autorité.
           const v = await verdict(hostOf(url));
-          if (!v.ok) return await block(route, url, v.reason);
-          return await route.continue();
+          if (v.ok) return await route.continue();
+          record(url, v.reason);
+          if (main) mainRefused = v.reason;
+          return await route.abort(v.reason === 'unresolved' ? 'namenotresolved' : 'blockedbyclient');
         }
-        const nav = request.isNavigationRequest();
-        if ((proto === 'data:' || proto === 'blob:') && !nav) return await route.continue();
+        if ((proto === 'data:' || proto === 'blob:') && !main) return await route.continue();
         if (proto === 'about:' && url === 'about:blank') return await route.continue();
-        return await block(route, url, nav ? 'navigation_scheme' : 'scheme');
+        record(url, main ? 'navigation_scheme' : 'scheme');
+        if (main) mainRefused = 'navigation_scheme';
+        return await route.abort('blockedbyclient');
       } catch {
         await route.abort('failed').catch(() => {});
       }
@@ -229,7 +310,7 @@ export async function executeRun(req, deps) {
         const v = await verdict(hostOf(ws.url()));
         if (v.ok) ws.connectToServer();
         else {
-          if (blocked.length < BLOCKED_MAX) blocked.push({ url: mask(ws.url().slice(0, 512)), reason: v.reason });
+          record(ws.url(), v.reason);
           await ws.close();
         }
       } catch {
@@ -238,8 +319,20 @@ export async function executeRun(req, deps) {
     });
 
     const page = await context.newPage();
+    mainFrame = page.mainFrame();
     page.on('dialog', (d) => d.dismiss().catch(() => {}));
     page.on('download', (d) => d.cancel().catch(() => {}));
+    page.on('request', (r) => {
+      if (!isMain(r)) return;
+      const k = keyOf(r.url());
+      if (k) navKeys.add(k);
+    });
+    // La page principale a-t-elle été refusée pendant l'étape (redirection comprise) ?
+    const navRefusal = () => {
+      if (mainRefused) return mainRefused;
+      for (const k of navKeys) if (stepRefused.has(k)) return stepRefused.get(k);
+      return null;
+    };
 
     const results = [];
     let failed = null;
@@ -252,11 +345,13 @@ export async function executeRun(req, deps) {
         results.push({ ...base, ok: null, duration_ms: 0 });
         continue;
       }
+      stepRefused = new Map();
+      mainRefused = null;
       const remaining = deadline - Date.now();
       const t0 = Date.now();
       let err = null;
       let extra = {};
-      let timeout = Math.min(req.step_timeout_ms, Math.max(remaining, 0));
+      const timeout = Math.min(req.step_timeout_ms, Math.max(remaining, 0));
       if (remaining <= 0) err = new StepError('timeout', 'total time budget exceeded');
       else {
         try {
@@ -265,13 +360,19 @@ export async function executeRun(req, deps) {
           err = classify(e, step, timeout, remaining < req.step_timeout_ms);
         }
       }
+      // Un refus de la page principale l'emporte sur l'erreur vue par le
+      // navigateur (tunnel refusé, page 403 du mandataire) ; un nom qui ne se
+      // résout pas reste une erreur de navigation : le site est en panne.
+      const refusal = navRefusal();
+      if (refusal === 'unresolved') err = new StepError('navigation', 'net::ERR_NAME_NOT_RESOLVED');
+      else if (refusal) err = new StepError('blocked', 'navigation blocked by the network filter');
       const r = { ...base, ok: err === null, duration_ms: Date.now() - t0 };
       if (step.action === 'goto') {
-        r.url = mask(page.url());
-        if (extra.status !== undefined && extra.status !== null) r.status = extra.status;
+        r.url = mask(bareUrl(page.url()));
+        if (extra?.status !== undefined && extra?.status !== null && !refusal) r.status = extra.status;
       }
       if (err) {
-        if (err.extra?.status !== undefined) r.status = err.extra.status;
+        if (err.extra?.status !== undefined && !refusal) r.status = err.extra.status;
         r.error = mask(err.message);
         failed = { index, kind: err.kind, message: r.error };
       }
@@ -285,15 +386,15 @@ export async function executeRun(req, deps) {
       error: failed ? { kind: failed.kind, message: failed.message } : null,
       steps: results,
       blocked_requests: blocked,
-      final_url: mask(page.url()),
+      final_url: mask(bareUrl(page.url())),
       screenshot: null,
     };
     if (req.screenshot === 'always' || (req.screenshot === 'on_failure' && failed)) {
-      out.screenshot = await screenshot(page, req.steps);
+      out.screenshot = await screenshot(page, req.steps, Math.max(deadline, Date.now()));
     }
-    return out;
-  } finally {
-    if (context) await withTimeout(context.close().catch(() => {}), CLOSE_TIMEOUT_MS);
-    if (ownBrowser) await withTimeout(browser.close().catch(() => {}), CLOSE_TIMEOUT_MS);
+    return { body: out, closed: cleanup() };
+  } catch (e) {
+    await cleanup();
+    throw e;
   }
 }

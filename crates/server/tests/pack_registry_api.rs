@@ -98,7 +98,7 @@ async fn the_registry_address_travels_with_the_backup() {
 
     let secret = "secret-de-test-suffisamment-long";
     let dir = tempfile::tempdir().unwrap();
-    let source = db::open(&dir.path().join("source.db")).await.unwrap();
+    let source = common::open_db(&dir.path().join("source.db")).await;
     let cipher = db::init_cipher(&source, secret).await.unwrap();
     let empty = collect(&source, &cipher, ExportOptions::default()).await.unwrap();
     assert!(empty.pack_registry.is_none());
@@ -108,7 +108,7 @@ async fn the_registry_address_travels_with_the_backup() {
     let bundle = collect(&source, &cipher, ExportOptions::default()).await.unwrap();
     assert!(bundle.pack_registry.is_some());
 
-    let target = db::open(&dir.path().join("target.db")).await.unwrap();
+    let target = common::open_db(&dir.path().join("target.db")).await;
     let target_cipher = db::init_cipher(&target, secret).await.unwrap();
     restore(&target, &target_cipher, &bundle, true).await.unwrap();
     assert_eq!(registry::load(&target).await.unwrap().url, url);

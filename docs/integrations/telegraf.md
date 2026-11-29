@@ -18,7 +18,9 @@ it at once: it is shown only this time (DumbMonit keeps only its SHA-256 fingerp
 ingestion token starts with `dmi_` and can do one thing only: write Telegraf series. It is not an
 API token and opens nothing else. Revoke it from the same place; it stops working at once.
 
-Several hosts can share a token, or each can have its own.
+Several hosts can share a token, or each can have its own. A token can write for any device
+that accepts Telegraf data (see step 3): treat it like a password, and give each site or team its
+own token so that one can be revoked without the others.
 
 ### 2. Add an output to telegraf.conf
 
@@ -52,9 +54,14 @@ Any of the three outputs works. `https://monit.example.com` stands for your Dumb
       url = "https://monit.example.com/api/telegraf/write"
       data_format = "influx"
       content_encoding = "gzip"
+      # Do not resend a batch DumbMonit refused for good (bad lines, too large).
+      non_retryable_statuscodes = [400, 413]
       [outputs.http.headers]
         Authorization = "Bearer dmi_..."
     ```
+
+    Without `non_retryable_statuscodes`, `outputs.http` keeps retrying a batch that can never be
+    accepted. Remove the line only if your Telegraf is too old to know it.
 
 Restart Telegraf. Keep the token in Telegraf's secret store or an environment variable
 (`token = "${DUMBMONIT_TOKEN}"`) rather than in clear in the file.
@@ -64,16 +71,21 @@ Restart Telegraf. Keep the token in Telegraf's secret store or an environment va
 Each line carries a `host` tag (Telegraf adds it unless `omit_hostname = true`). DumbMonit sends
 the line to:
 
-1. the device chosen for that host in **Settings, Monitoring, Telegraf, Host mappings**;
-2. otherwise the device whose **address or name** equals the host tag (case does not matter),
-   preferring a **Telegraf host** device, then an agent.
+1. the device chosen for that host in **Settings, Monitoring, Telegraf, Host mappings** (any
+   device type);
+2. otherwise the **Telegraf host** device, then the **agent**, whose **address or name** equals
+   the host tag (case does not matter). Other device types (a website, a router...) are never
+   attached automatically: map the host to them explicitly, so that an ingestion token cannot
+   write under their identity on its own.
 
 The simplest is to add a **Telegraf host** device (Add monitor, search "Telegraf") whose address
 is the host name. It shows when the host last wrote, and turns unreachable when the host stays
 quiet for three intervals (one minute at least).
 
-A line whose host matches no device is refused. The hosts refused since the server started are
-listed under Host mappings, with a **Map** button.
+A line whose host matches no device is refused, with the same message whether or not a device of
+another type has that name. The hosts refused since the server started are listed under Host
+mappings, with the number of refused lines and a **Map** button. A change to the mappings applies
+at once; a new device is seen on the next write, and an edited or deleted one within 30 seconds.
 
 ### Series names
 
@@ -97,12 +109,31 @@ rules and charts as usual.
 | Decompressed body (gzip) | 8 MiB | `413` |
 | Lines per request | 10,000 | `413` |
 | Values per request | 50,000 | `413` |
+| Distinct hosts per request | 100 | the lines of further hosts are refused |
 | Requests per token | 600 per minute | `429` with `Retry-After` |
+| New series per token | 10,000 per 10 minutes | the line is refused |
 | Timestamps | 30 days back, 1 hour ahead | the line is refused |
 
-A missing or unknown token answers `401`. When some lines are refused (syntax, unknown host,
-timestamp out of range), the others are still written and the answer is `400` with
-`partial write: N of M lines rejected` and the first reason, which Telegraf prints in its log.
+A series is a measurement field with one set of tags: a host usually has a few hundred. A series
+counts as new when the token has not sent it during the current or previous 10 minutes (and once
+again after a server restart). The limit stops a leaked token, or a tag that changes on every
+line, from flooding the time series database; a fleet starting at once under one token is
+accepted over a few windows.
+
+A missing or unknown token answers `401`. Lines are accepted one by one:
+
+- when **at least one line is written**, the answer is `204`, even if others were refused
+  (syntax, unknown host, timestamp out of range, series limit). Refused lines are dropped and
+  logged by DumbMonit (count and first reason, at most once per minute and per token): Telegraf
+  must not resend a batch it cannot fix;
+- when **no line could be written**, the answer is `400` with
+  `no line written: N of M lines rejected` and the first reason, which Telegraf prints in its log;
+  or `429` with `Retry-After` when every line was refused for the series limit, so the batch is
+  retried in the next window.
+
+`outputs.http` retries every error unless told otherwise: keep
+`non_retryable_statuscodes = [400, 413]` in its section, as above, and lower its
+`metric_batch_size` if you see `413`.
 
 The token is checked before the body is read. `/api/telegraf/query` answers the
 `CREATE DATABASE` that `outputs.influxdb` sends at startup, without doing anything.
@@ -128,7 +159,8 @@ The interval of the input, or of `[agent]`, is kept (10 seconds at least). Setti
 equivalent (a regular expression, request headers, `send`/`expect` of a UDP check, local
 certificate files) are named in the row's message. **Credentials are never imported**:
 passwords, bearer tokens, SNMP communities and SNMPv3 keys stay in your file; set them on the
-device afterwards. Addresses that point at the Telegraf host itself (`localhost`) are flagged:
+device afterwards. Credentials written in an address (`https://user:password@host/`) are removed
+from both the monitor name and its address, and the row says so. Addresses that point at the Telegraf host itself (`localhost`) are flagged:
 from DumbMonit they mean the DumbMonit server.
 
 The import goes through the same validation as a device added by hand, and a device that already

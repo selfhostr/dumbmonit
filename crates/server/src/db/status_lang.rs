@@ -81,8 +81,10 @@ where
          ON CONFLICT(page_id, lang) DO UPDATE SET
              title = excluded.title, description = excluded.description,
              footer_text = excluded.footer_text, labels = excluded.labels
-         WHERE title IS NOT excluded.title OR description IS NOT excluded.description
-            OR footer_text IS NOT excluded.footer_text OR labels IS NOT excluded.labels",
+         WHERE status_page_translations.title IS DISTINCT FROM excluded.title
+            OR status_page_translations.description IS DISTINCT FROM excluded.description
+            OR status_page_translations.footer_text IS DISTINCT FROM excluded.footer_text
+            OR status_page_translations.labels IS DISTINCT FROM excluded.labels",
     )
     .bind(page_id)
     .bind(&t.lang)

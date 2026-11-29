@@ -162,11 +162,11 @@ pub async fn load_flapping(
     let sql = format!(
         "SELECT fingerprint, MAX(rule_uid) AS rule_uid, MAX(target_id) AS target_id,
                 COUNT(*) AS changes,
-                CAST(SUM(CASE WHEN to_phase = 'firing' THEN 1 ELSE 0 END) AS INTEGER) AS firings
+                CAST(SUM(CASE WHEN to_phase = 'firing' THEN 1 ELSE 0 END) AS BIGINT) AS firings
          FROM alert_history
          WHERE at >= ? AND to_phase IN ('firing', 'resolved'){scope}
          GROUP BY fingerprint
-         HAVING CAST(SUM(CASE WHEN to_phase = 'firing' THEN 1 ELSE 0 END) AS INTEGER) >= ?
+         HAVING CAST(SUM(CASE WHEN to_phase = 'firing' THEN 1 ELSE 0 END) AS BIGINT) >= ?
          ORDER BY changes DESC, MAX(at) DESC
          LIMIT ?"
     );

@@ -131,7 +131,7 @@ pub async fn note_received(pool: &Db, target_id: TargetId, count: i64) -> Result
         "INSERT INTO agent_log_settings (target_id, last_received_at, received_total) \
          VALUES (?, ?, ?) \
          ON CONFLICT(target_id) DO UPDATE SET last_received_at = ?, \
-             received_total = received_total + excluded.received_total",
+             received_total = agent_log_settings.received_total + excluded.received_total",
     )
     .bind(target_id)
     .bind(&now)

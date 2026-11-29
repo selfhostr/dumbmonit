@@ -13,7 +13,7 @@ use dumbmonit_server::{collectors, db, scheduler, tsdb};
 const UNREACHABLE_VICTORIA: &str = "http://127.0.0.1:1";
 
 struct Lab {
-    pool: Db,
+    pool: crate::common::TestDb,
     state: AppState,
     _dir: tempfile::TempDir,
 }
@@ -25,7 +25,7 @@ async fn lab() -> Lab {
     config.victoria_url = Some(UNREACHABLE_VICTORIA.to_string());
     config.secret = Some("secret-de-test-suffisamment-long".to_string());
 
-    let pool = db::open(&config.database_path()).await.expect("base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("clé");
     let victoria = tsdb::Victoria::new(UNREACHABLE_VICTORIA).expect("client");
     let sink = tsdb::spawn_writer(victoria.clone(), Duration::from_secs(60));

@@ -404,7 +404,7 @@ pub async fn record(pool: &Db, target_id: TargetId, identity: &AgentIdentity) ->
     let now = Utc::now().timestamp_millis();
     db::query(
         "UPDATE agent_hosts
-         SET agent_sha_since_ms = CASE WHEN agent_sha256 IS ? THEN agent_sha_since_ms ELSE ? END,
+         SET agent_sha_since_ms = CASE WHEN agent_sha256 IS NOT DISTINCT FROM ? THEN agent_sha_since_ms ELSE ? END,
              agent_sha256 = ?, agent_platform = ?, update_ability = ?
          WHERE target_id = ?",
     )
@@ -723,7 +723,7 @@ pub async fn offer_for(state: &AppState, target_id: TargetId) -> Result<Option<A
     db::query(
         "UPDATE agent_hosts
          SET update_offered_ms =
-                 CASE WHEN update_offered_sha IS ? THEN update_offered_ms ELSE ? END,
+                 CASE WHEN update_offered_sha IS NOT DISTINCT FROM ? THEN update_offered_ms ELSE ? END,
              update_offered_sha = ?
          WHERE target_id = ?",
     )

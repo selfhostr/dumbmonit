@@ -108,7 +108,7 @@ async fn les_en_tetes_du_webhook_sont_des_secrets_jamais_relus() {
 async fn les_anciens_en_tetes_en_clair_migrent_vers_les_secrets() {
     let dir = tempfile::tempdir().unwrap();
     let config = common::base_config(dir.path());
-    let pool = db::open(&config.database_path()).await.unwrap();
+    let pool = common::open_db(&config.database_path()).await;
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.unwrap();
 
     db::query(

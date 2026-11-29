@@ -33,7 +33,7 @@ pub(super) async fn restore_incidents(tx: &mut db::Tx, bundle: &Bundle) -> Resul
         // Un incident est un fait daté, pas un réglage : s'il est déjà là, on
         // le laisse tel quel plutôt que de réécrire un récit.
         let existing = db::query(
-            "SELECT id FROM incidents WHERE page_id IS ? AND title = ? AND starts_at = ?",
+            "SELECT id FROM incidents WHERE page_id IS NOT DISTINCT FROM ? AND title = ? AND starts_at = ?",
         )
         .bind(page_id)
         .bind(&incident.title)

@@ -517,8 +517,8 @@ pub async fn find_active_token(pool: &Db, fingerprint: &str) -> Result<Option<i6
 pub async fn enrolment_allowed(pool: &Db, token_id: i64) -> Result<Result<(), EnrolmentDenied>> {
     let row = db::query(
         "SELECT max_uses, uses,
-                (expires_at IS NOT NULL
-                 AND expires_at <= ?) AS expired
+                CASE WHEN expires_at IS NOT NULL AND expires_at <= ? THEN 1 ELSE 0 END
+                    AS expired
          FROM agent_tokens WHERE id = ?",
     )
     .bind(db::now_iso_z())

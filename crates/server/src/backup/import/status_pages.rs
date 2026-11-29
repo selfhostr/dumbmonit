@@ -226,7 +226,7 @@ pub(super) async fn restore_status_pages(
             };
             db::query(
                 "UPDATE status_pages SET access_mode = ?, access_password_hash = ?
-                 WHERE id = ? AND (access_mode != ? OR access_password_hash IS NOT ?)",
+                 WHERE id = ? AND (access_mode != ? OR access_password_hash IS DISTINCT FROM ?)",
             )
             .bind(mode)
             .bind(&page.access_password_hash)
@@ -320,7 +320,7 @@ pub(super) async fn restore_status_pages(
             let changed = db::query(
                 "INSERT INTO status_page_groups (page_id, group_name, position) VALUES (?, ?, ?)
                  ON CONFLICT(page_id, group_name) DO UPDATE SET position = excluded.position
-                 WHERE position IS NOT excluded.position",
+                 WHERE status_page_groups.position IS DISTINCT FROM excluded.position",
             )
             .bind(id)
             .bind(name)
@@ -343,7 +343,7 @@ pub(super) async fn restore_status_pages(
             let changed = db::query(
                 "INSERT INTO status_page_group_labels (page_id, target_id, label) VALUES (?, ?, ?)
                  ON CONFLICT(page_id, target_id) DO UPDATE SET label = excluded.label
-                 WHERE label IS NOT excluded.label",
+                 WHERE status_page_group_labels.label IS DISTINCT FROM excluded.label",
             )
             .bind(id)
             .bind(target_id)
@@ -370,8 +370,9 @@ pub(super) async fn restore_status_pages(
                  ON CONFLICT(page_id, target_id) DO UPDATE SET
                      label = excluded.label, group_name = excluded.group_name,
                      position = excluded.position
-                 WHERE label IS NOT excluded.label OR group_name IS NOT excluded.group_name
-                    OR position IS NOT excluded.position",
+                 WHERE status_page_items.label IS DISTINCT FROM excluded.label
+                    OR status_page_items.group_name IS DISTINCT FROM excluded.group_name
+                    OR status_page_items.position IS DISTINCT FROM excluded.position",
             )
             .bind(id)
             .bind(target_id)

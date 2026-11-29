@@ -130,7 +130,7 @@ pub async fn update_schedule(
     }
     db::query(
         "UPDATE netscan_schedules SET name = ?, cidr = ?, agent_id = ?, interval_secs = ?,
-             depth = ?, enabled = ?, initialized = CASE WHEN ? THEN 0 ELSE initialized END
+             depth = ?, enabled = ?, initialized = CASE WHEN ? = 1 THEN 0 ELSE initialized END
          WHERE id = ?",
     )
     .bind(&input.name)
@@ -480,12 +480,12 @@ pub async fn counts(pool: &Db) -> Result<std::collections::HashMap<i64, Counts>>
     let mut out: std::collections::HashMap<i64, Counts> = std::collections::HashMap::new();
     let devices = db::query(
         "SELECT schedule_id, COUNT(*) AS total,
-                CAST(COALESCE(SUM(CASE WHEN known = 0 THEN 1 ELSE 0 END), 0) AS INTEGER)
+                CAST(COALESCE(SUM(CASE WHEN known = 0 THEN 1 ELSE 0 END), 0) AS BIGINT)
                     AS unknown,
-                CAST(COALESCE(SUM(CASE WHEN ignored = 1 THEN 1 ELSE 0 END), 0) AS INTEGER)
+                CAST(COALESCE(SUM(CASE WHEN ignored = 1 THEN 1 ELSE 0 END), 0) AS BIGINT)
                     AS ignored,
                 CAST(COALESCE(SUM(CASE WHEN mac_change_from IS NOT NULL AND known = 0
-                                       THEN 1 ELSE 0 END), 0) AS INTEGER) AS mac_changes
+                                       THEN 1 ELSE 0 END), 0) AS BIGINT) AS mac_changes
          FROM netscan_devices GROUP BY schedule_id",
     )
     .fetch_all(pool)

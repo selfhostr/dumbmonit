@@ -28,7 +28,7 @@ use dumbmonit_proto::{MetricKind, ProbeError, Sample};
 use serde::Serialize;
 
 use super::client::{Blocked, RunError, RunResponse, StepResult};
-use super::template::scrub;
+use super::template::{bare_url, scrub};
 
 /// Taille maximale d'une capture gardée.
 pub const MAX_SCREENSHOT_BYTES: usize = 512 * 1024;
@@ -82,7 +82,7 @@ impl RunResult {
             .into_iter()
             .map(|step| StepResult {
                 name: step.name.map(|name| clean(&name)),
-                url: step.url.map(|url| clean(&url)),
+                url: step.url.map(|url| clean(&bare_url(&url))),
                 error: step.error.map(|error| clean(&error)),
                 ..step
             })
@@ -91,7 +91,7 @@ impl RunResult {
             .blocked_requests
             .into_iter()
             .take(50)
-            .map(|blocked| Blocked { url: clean(&blocked.url), reason: blocked.reason })
+            .map(|blocked| Blocked { url: clean(&bare_url(&blocked.url)), reason: blocked.reason })
             .collect();
         let screenshot = response.screenshot.and_then(|shot| {
             let mime = shot.mime.to_ascii_lowercase();
@@ -112,7 +112,7 @@ impl RunResult {
                 .map(|error| RunError { kind: error.kind, message: clean(&error.message) }),
             steps,
             blocked_requests,
-            final_url: response.final_url.map(|url| clean(&url)),
+            final_url: response.final_url.map(|url| clean(&bare_url(&url))),
             has_screenshot: screenshot.is_some(),
             screenshot,
             budget,
@@ -233,6 +233,28 @@ mod tests {
         assert_eq!(value(&samples, "browser_step_duration_seconds", Some("1")), Some(0.812));
         let json = serde_json::to_string(&run).unwrap();
         assert!(!json.contains("base64") && !json.contains("alice-pw"), "{json}");
+    }
+
+    #[test]
+    fn les_url_gardees_nont_ni_requete_ni_secret_encode() {
+        let run = RunResult::from_response(
+            response(json!({
+                "ok": false, "duration_ms": 10, "failed_step": 1,
+                "error": {"kind": "assertion", "message": "page says p%40ss+w%27rd"},
+                "steps": [{"index": 1, "action": "goto", "ok": false, "duration_ms": 1,
+                           "url": "https://app.example.com/home?code=XYZ#t",
+                           "error": "p@ss w&#39;rd"}],
+                "blocked_requests": [{"url": "http://169.254.169.254/x?k=v", "reason": "deny_cidr"}],
+                "final_url": "https://user:pw@app.example.com/home?session=abc",
+            })),
+            &["p@ss w'rd".to_string()],
+            Duration::from_secs(60),
+        );
+        assert_eq!(run.final_url.as_deref(), Some("https://app.example.com/home"));
+        assert_eq!(run.steps[0].url.as_deref(), Some("https://app.example.com/home"));
+        assert_eq!(run.blocked_requests[0].url, "http://169.254.169.254/x");
+        assert_eq!(run.steps[0].error.as_deref(), Some("***"));
+        assert_eq!(run.error.as_ref().unwrap().message, "page says ***");
     }
 
     #[test]

@@ -391,8 +391,11 @@ pub async fn insert(pool: &Db, user: NewUser<'_>) -> Result<Option<i64>> {
 /// Crée le tout premier compte, seulement si la table est vide.
 ///
 /// La condition est dans la requête même : deux premières configurations
-/// simultanées ne peuvent pas créer deux administrateurs.
+/// simultanées ne peuvent pas créer deux administrateurs (sur PostgreSQL, grâce
+/// au verrou de la transaction).
 pub async fn insert_first_admin(pool: &Db, username: &str, hash: &str) -> Result<bool> {
+    let mut tx = pool.begin().await.context("ouverture de la transaction")?;
+    tx.lock(FIRST_ADMIN_LOCK).await.context("verrou de la première configuration")?;
     let result = db::query(
         "INSERT INTO users (username, display_name, role, password_hash)
          SELECT ?, '', 'admin', ?
@@ -400,11 +403,15 @@ pub async fn insert_first_admin(pool: &Db, username: &str, hash: &str) -> Result
     )
     .bind(username)
     .bind(hash)
-    .execute(pool)
+    .execute(&mut *tx)
     .await
     .context("création du premier administrateur")?;
+    tx.commit().await.context("validation du premier administrateur")?;
     Ok(result.rows_affected() == 1)
 }
+
+/// Verrou consultatif de [`insert_first_admin`] (valeur arbitraire, propre à cet usage).
+const FIRST_ADMIN_LOCK: i64 = 0x646d_0001;
 
 pub async fn set_password_hash(pool: &Db, id: i64, hash: &str) -> Result<()> {
     db::query("UPDATE users SET password_hash = ? WHERE id = ?")
