@@ -215,6 +215,7 @@ nav:
       - Format reference: packs/format.md
       - Community registry: packs/registry.md
       - Import templates: integrations/template-import.md
+      - Import LibreNMS definitions: integrations/librenms-import.md
   - Alerting:
       - How alerting works: alerting/index.md
       - Rules: alerting/rules.md

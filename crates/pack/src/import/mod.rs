@@ -1,6 +1,7 @@
 //! Import, à l'exécution, de modèles fournis par l'utilisateur : exports de
 //! templates Zabbix (YAML 6.0/7.0, ou XML) et fichiers de snmp_exporter
-//! (`generator.yml`, ou `snmp.yml` généré, préféré : ses OID sont numériques).
+//! (`generator.yml`, ou `snmp.yml` généré, préféré : ses OID sont numériques),
+//! définitions LibreNMS (YAML d'OS et de découverte).
 //!
 //! Rien n'est embarqué : l'utilisateur apporte son fichier, on le convertit en
 //! un paquet d'intégration ordinaire (profils SNMP, sources HTTP, règles), puis
@@ -9,6 +10,7 @@
 //! converti, converti en partie, ou ignoré avec sa raison. Jamais d'échec
 //! silencieux.
 
+mod librenms;
 mod out;
 mod snmp_exporter;
 mod zabbix;
@@ -31,6 +33,8 @@ pub enum SourceFormat {
     ZabbixXml,
     SnmpExporterGenerator,
     SnmpExporterSnmp,
+    /// Définitions LibreNMS : fichier d'OS et/ou fichier de découverte.
+    Librenms,
 }
 
 /// Réglages choisis par l'utilisateur avant la conversion.
@@ -100,11 +104,7 @@ pub fn convert(text: &str, options: &ImportOptions) -> Result<Conversion, Import
             MAX_INPUT_BYTES / 1024
         )));
     }
-    for prefix in &options.sysobjectid {
-        if out::numeric_oid(prefix).is_none() {
-            return Err(ImportError(format!("\"{prefix}\" is not a numeric sysObjectID prefix")));
-        }
-    }
+    check_prefixes(options)?;
     let (format, document) = detect(text)?;
     let mut draft = Draft::new(options);
     match format {
@@ -113,8 +113,52 @@ pub fn convert(text: &str, options: &ImportOptions) -> Result<Conversion, Import
         }
         SourceFormat::SnmpExporterGenerator => snmp_exporter::generator(&document, &mut draft)?,
         SourceFormat::SnmpExporterSnmp => snmp_exporter::generated(&document, &mut draft)?,
+        SourceFormat::Librenms => librenms::convert(&[document], &mut draft)?,
     }
     Ok(draft.finish(format))
+}
+
+/// Convertit plusieurs fichiers LibreNMS ensemble (par exemple l'OS et sa
+/// découverte) en un seul paquet. Un seul fichier : comme [`convert`].
+pub fn convert_many(texts: &[&str], options: &ImportOptions) -> Result<Conversion, ImportError> {
+    if let [only] = texts {
+        return convert(only, options);
+    }
+    if texts.is_empty() {
+        return Err(ImportError("no file given".into()));
+    }
+    let total: usize = texts.iter().map(|text| text.len()).sum();
+    if total > MAX_INPUT_BYTES {
+        return Err(ImportError(format!(
+            "the files total {} KiB, more than the {} KiB allowed",
+            total / 1024,
+            MAX_INPUT_BYTES / 1024
+        )));
+    }
+    check_prefixes(options)?;
+    let mut documents = Vec::new();
+    for text in texts {
+        let (format, document) = detect(text)?;
+        if format != SourceFormat::Librenms {
+            return Err(ImportError(
+                "several files are accepted only for LibreNMS definitions (OS and discovery)"
+                    .into(),
+            ));
+        }
+        documents.push(document);
+    }
+    let mut draft = Draft::new(options);
+    librenms::convert(&documents, &mut draft)?;
+    Ok(draft.finish(SourceFormat::Librenms))
+}
+
+fn check_prefixes(options: &ImportOptions) -> Result<(), ImportError> {
+    for prefix in &options.sysobjectid {
+        if out::numeric_oid(prefix).is_none() {
+            return Err(ImportError(format!("\"{prefix}\" is not a numeric sysObjectID prefix")));
+        }
+    }
+    Ok(())
 }
 
 /// Le format du fichier, et son contenu lu en arbre JSON.
@@ -131,6 +175,9 @@ fn detect(text: &str) -> Result<(SourceFormat, Value), ImportError> {
     };
     if root.contains_key("zabbix_export") {
         return Ok((SourceFormat::ZabbixYaml, document));
+    }
+    if librenms::is_os_definition(root) || librenms::is_discovery(root) {
+        return Ok((SourceFormat::Librenms, document));
     }
     // snmp_exporter récent : `auths` + `modules` ; ancien : les modules à la racine.
     let modules = match root.get("modules").and_then(Value::as_object) {
@@ -153,7 +200,7 @@ fn detect(text: &str) -> Result<(SourceFormat, Value), ImportError> {
 fn unknown() -> ImportError {
     ImportError(
         "unrecognised file: expected a Zabbix template export (YAML or XML), or a \
-         snmp_exporter generator.yml or snmp.yml"
+         snmp_exporter generator.yml or snmp.yml, or a LibreNMS OS or discovery definition"
             .into(),
     )
 }

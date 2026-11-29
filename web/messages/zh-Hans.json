@@ -8210,7 +8210,7 @@
 	"settings_tplimport_format_zabbix_yaml": "Zabbix YAML",
 	"settings_tplimport_id_help": "可选。小写字母、数字和连字符；留空时取自模板名称。",
 	"settings_tplimport_id_label": "扩展包 ID",
-	"settings_tplimport_intro": "将 Zabbix 模板导出（YAML 或 XML）或 snmp_exporter 的 generator.yml、snmp.yml 转换为扩展包。SNMP 监控项、HTTP 代理监控项和简单触发器会被转换，其余内容会连同原因一并列出。",
+	"settings_tplimport_intro": "将 Zabbix 模板导出（YAML 或 XML）、snmp_exporter 的 generator.yml 或 snmp.yml，或 LibreNMS 定义（OS 和发现）转换为包。SNMP 项、HTTP 代理项和简单触发器会被转换；其余内容连同原因一并列出。",
 	"settings_tplimport_label_help": "可选。显示在监控类型列表中。",
 	"settings_tplimport_label_label": "名称",
 	"settings_tplimport_loaded": "已加载 {name}",
@@ -11086,5 +11086,8 @@
 	"worldmap_verdict_idle": "未探测",
 	"worldmap_verdict_ok": "全部正常",
 	"worldmap_verdict_warn": "需要检查",
-	"worldmap_view_world": "世界"
+	"worldmap_view_world": "世界",
+	"settings_tplimport_format_librenms": "LibreNMS 定义",
+	"settings_tplimport_loaded_many": "已加载 {count} 个文件",
+	"settings_tplimport_file_help": "要导入 LibreNMS 定义，请同时选择其 OS 文件和发现文件（按住 Ctrl 或 Shift 点击）。"
 }

@@ -8294,7 +8294,7 @@
 	"settings_tplimport_format_zabbix_yaml": "Zabbix YAML",
 	"settings_tplimport_id_help": "Facultatif. Minuscules, chiffres et tirets ; tiré du nom du modèle s’il est vide.",
 	"settings_tplimport_id_label": "Identifiant du pack",
-	"settings_tplimport_intro": "Convertissez un export de modèle Zabbix (YAML ou XML) ou un generator.yml ou snmp.yml de snmp_exporter en pack. Les items SNMP, les items agent HTTP et les déclencheurs simples sont convertis ; tout le reste est listé avec sa raison.",
+	"settings_tplimport_intro": "Convertissez un export de modèle Zabbix (YAML ou XML), un generator.yml ou snmp.yml de snmp_exporter, ou une définition LibreNMS (OS et découverte) en pack. Les items SNMP, les items agent HTTP et les déclencheurs simples sont convertis ; tout le reste est listé avec sa raison.",
 	"settings_tplimport_label_help": "Facultatif. Affiché dans la liste des types de moniteur.",
 	"settings_tplimport_label_label": "Nom",
 	"settings_tplimport_loaded": "{name} chargé",
@@ -11214,5 +11214,8 @@
 	"worldmap_verdict_idle": "Non sondé",
 	"worldmap_verdict_ok": "Tout fonctionne",
 	"worldmap_verdict_warn": "À vérifier",
-	"worldmap_view_world": "Monde"
+	"worldmap_view_world": "Monde",
+	"settings_tplimport_format_librenms": "Définition LibreNMS",
+	"settings_tplimport_loaded_many": "{count} fichiers chargés",
+	"settings_tplimport_file_help": "Pour importer une définition LibreNMS, sélectionnez ensemble son fichier OS et son fichier de découverte (clic avec Ctrl ou Maj)."
 }

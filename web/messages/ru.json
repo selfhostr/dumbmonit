@@ -8448,7 +8448,7 @@
 	"settings_tplimport_format_zabbix_yaml": "Zabbix YAML",
 	"settings_tplimport_id_help": "Необязательно. Строчные буквы, цифры и дефисы; если пусто, берётся из имени шаблона.",
 	"settings_tplimport_id_label": "Идентификатор пакета",
-	"settings_tplimport_intro": "Преобразуйте экспорт шаблона Zabbix (YAML или XML) или файл generator.yml или snmp.yml из snmp_exporter в пакет. Преобразуются элементы SNMP, элементы HTTP-агента и простые триггеры; всё остальное перечисляется с указанием причины.",
+	"settings_tplimport_intro": "Преобразуйте экспорт шаблона Zabbix (YAML или XML), generator.yml или snmp.yml из snmp_exporter либо определение LibreNMS (OS и обнаружение) в пакет. Элементы SNMP, элементы HTTP-агента и простые триггеры преобразуются; всё остальное перечислено с причиной.",
 	"settings_tplimport_label_help": "Необязательно. Показывается в списке типов мониторов.",
 	"settings_tplimport_label_label": "Название",
 	"settings_tplimport_loaded": "{name} загружен",
@@ -11458,5 +11458,8 @@
 	"worldmap_verdict_idle": "Не опрошено",
 	"worldmap_verdict_ok": "Всё работает",
 	"worldmap_verdict_warn": "Требует внимания",
-	"worldmap_view_world": "Мир"
+	"worldmap_view_world": "Мир",
+	"settings_tplimport_format_librenms": "Определение LibreNMS",
+	"settings_tplimport_loaded_many": "Загружено файлов: {count}",
+	"settings_tplimport_file_help": "Чтобы импортировать определение LibreNMS, выберите вместе файл OS и файл обнаружения (щелчок с Ctrl или Shift)."
 }

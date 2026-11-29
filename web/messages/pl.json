@@ -8464,7 +8464,7 @@
 	"settings_tplimport_format_zabbix_yaml": "Zabbix YAML",
 	"settings_tplimport_id_help": "Opcjonalnie. Małe litery, cyfry i myślniki; gdy puste, z nazwy szablonu.",
 	"settings_tplimport_id_label": "Identyfikator pakietu",
-	"settings_tplimport_intro": "Przekształć eksport szablonu Zabbix (YAML lub XML) albo plik generator.yml lub snmp.yml z snmp_exporter w pakiet. Konwertowane są elementy SNMP, elementy agenta HTTP i proste wyzwalacze; wszystko inne jest wymienione wraz z powodem.",
+	"settings_tplimport_intro": "Przekonwertuj eksport szablonu Zabbix (YAML lub XML), plik generator.yml lub snmp.yml z snmp_exporter albo definicję LibreNMS (OS i wykrywanie) na pakiet. Elementy SNMP, elementy agenta HTTP i proste wyzwalacze są konwertowane; wszystko inne jest wypisane wraz z powodem.",
 	"settings_tplimport_label_help": "Opcjonalnie. Widoczna na liście typów monitorów.",
 	"settings_tplimport_label_label": "Nazwa",
 	"settings_tplimport_loaded": "Wczytano {name}",
@@ -11474,5 +11474,8 @@
 	"worldmap_verdict_idle": "Niesondowany",
 	"worldmap_verdict_ok": "Wszystko działa",
 	"worldmap_verdict_warn": "Wymaga uwagi",
-	"worldmap_view_world": "Świat"
+	"worldmap_view_world": "Świat",
+	"settings_tplimport_format_librenms": "Definicja LibreNMS",
+	"settings_tplimport_loaded_many": "Wczytano plików: {count}",
+	"settings_tplimport_file_help": "Aby zaimportować definicję LibreNMS, zaznacz razem jej plik OS i plik wykrywania (kliknięcie z Ctrl lub Shift)."
 }

@@ -8209,7 +8209,7 @@
 	"settings_tplimport_format_zabbix_yaml": "Zabbix YAML",
 	"settings_tplimport_id_help": "任意。小文字、数字、ハイフン。空の場合はテンプレート名から作成します。",
 	"settings_tplimport_id_label": "パック ID",
-	"settings_tplimport_intro": "Zabbix テンプレートのエクスポート（YAML または XML）、または snmp_exporter の generator.yml や snmp.yml をパックに変換します。SNMP アイテム、HTTP エージェントアイテム、単純なトリガーが変換され、それ以外は理由とともに一覧表示されます。",
+	"settings_tplimport_intro": "Zabbix テンプレートのエクスポート (YAML または XML)、snmp_exporter の generator.yml または snmp.yml、あるいは LibreNMS の定義 (OS とディスカバリ) をパックに変換します。SNMP アイテム、HTTP エージェントアイテム、単純なトリガーは変換され、それ以外は理由とともに一覧表示されます。",
 	"settings_tplimport_label_help": "任意。モニタータイプの一覧に表示されます。",
 	"settings_tplimport_label_label": "名前",
 	"settings_tplimport_loaded": "{name} を読み込みました",
@@ -11084,5 +11084,8 @@
 	"worldmap_verdict_idle": "未プローブ",
 	"worldmap_verdict_ok": "すべて稼働中",
 	"worldmap_verdict_warn": "要確認",
-	"worldmap_view_world": "世界"
+	"worldmap_view_world": "世界",
+	"settings_tplimport_format_librenms": "LibreNMS 定義",
+	"settings_tplimport_loaded_many": "{count} 個のファイルを読み込みました",
+	"settings_tplimport_file_help": "LibreNMS 定義をインポートするには、OS ファイルとディスカバリファイルを一緒に選択します (Ctrl または Shift を押しながらクリック)。"
 }
