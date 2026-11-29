@@ -26,7 +26,7 @@
 {:else}
 	<button
 		type="button"
-		class="block w-full max-w-xl overflow-hidden rounded-lg border border-line bg-surface-2 text-left"
+		class="block w-full max-w-xl overflow-hidden rounded-lg border border-line bg-surface-2 text-start"
 		aria-label={m.browser_screenshot_enlarge()}
 		onclick={() => dialog?.showModal()}
 	>
