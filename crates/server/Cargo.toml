@@ -22,6 +22,8 @@ dumbmonit-proto = { path = "../proto" }
 dumbmonit-collectors = { path = "../collectors" }
 # Paquets d'intégration : format, vérification, collecteur et commandes `pack`.
 dumbmonit-pack = { path = "../pack" }
+# Modules feuilles (chiffrement, chiffres d'instance, JSON borné, horodatages).
+dumbmonit-core = { path = "../core" }
 # Build de l'interface incorporé (`rust-embed`), recompilé seulement quand il change.
 dumbmonit-web-assets = { path = "../web-assets" }
 # Migrations SQLite et PostgreSQL incorporées (`sqlx::migrate!`).

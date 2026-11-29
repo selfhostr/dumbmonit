@@ -18,7 +18,7 @@ SQLite.
 | Agent | `crates/agent` | Linux, macOS, FreeBSD and Windows agent that pushes host metrics; it can also act as a relay that runs collectors for a remote site. |
 | Alerting | `crates/server/src/alerting/` | Rules, the alert state machine, suppression by parent, silences, learned baselines. |
 | Notifications | `crates/server/src/notify/` | Channels (chat, push, on-call, e-mail, webhooks), described to the UI by `catalog.rs`. |
-| Secrets | `crates/server/src/crypto.rs` | AES-256-GCM for credentials and tokens stored in SQLite; the key comes from `/data/secret.key` or `DUMBMONIT_SECRET`. |
+| Secrets | `crates/core/src/crypto.rs` | AES-256-GCM for credentials and tokens stored in SQLite; the key comes from `/data/secret.key` or `DUMBMONIT_SECRET`. |
 
 ## Data flow
 

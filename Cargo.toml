@@ -4,6 +4,7 @@ members = [
     "crates/agent",
     "crates/cli",
     "crates/collectors",
+    "crates/core",
     "crates/migrations",
     "crates/pack",
     "crates/proto",
