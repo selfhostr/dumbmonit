@@ -12,6 +12,9 @@ fn is_opaque(name: &str) -> bool {
 
 #[tokio::test]
 async fn existing_token_names_become_opaque_and_stay_so() {
+    if crate::common::sqlite_only("historique des migrations SQLite (open_up_to)") {
+        return;
+    }
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let path = dir.path().join(db::DATABASE_FILE);
     let old = db::open_up_to(&path, 231).await.expect("base ancienne");
@@ -21,7 +24,7 @@ async fn existing_token_names_become_opaque_and_stay_so() {
         ("h3", "Fleet enrolment · 2026-10-01"),
         ("h4", "tok_abcdefghij"),
     ] {
-        sqlx::query("INSERT INTO agent_tokens (name, token_hash, prefix) VALUES (?, ?, 'dmon_x')")
+        db::query("INSERT INTO agent_tokens (name, token_hash, prefix) VALUES (?, ?, 'dmon_x')")
             .bind(name)
             .bind(hash)
             .execute(&old)
@@ -32,7 +35,7 @@ async fn existing_token_names_become_opaque_and_stay_so() {
 
     let pool = db::open(&path).await.expect("migration");
     let names: Vec<(String, String)> =
-        sqlx::query_as("SELECT token_hash, name FROM agent_tokens ORDER BY token_hash")
+        db::query_as("SELECT token_hash, name FROM agent_tokens ORDER BY token_hash")
             .fetch_all(&pool)
             .await
             .unwrap();
@@ -51,7 +54,7 @@ async fn existing_token_names_become_opaque_and_stay_so() {
     // Une seconde ouverture ne retouche rien.
     let again = db::open(&path).await.expect("réouverture");
     let after: Vec<(String, String)> =
-        sqlx::query_as("SELECT token_hash, name FROM agent_tokens ORDER BY token_hash")
+        db::query_as("SELECT token_hash, name FROM agent_tokens ORDER BY token_hash")
             .fetch_all(&again)
             .await
             .unwrap();

@@ -12,17 +12,17 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use dumbmonit_server::alerting::notify_policy::GlobalPolicy;
 use dumbmonit_server::db;
+use dumbmonit_server::db::Db;
 use dumbmonit_server::notify::mail_server::{self, MailServer, PasswordChange};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
-use sqlx::SqlitePool;
 use tower::ServiceExt;
 
 use common::TestApp;
 
 struct Lab {
     app: TestApp,
-    pool: SqlitePool,
+    pool: crate::common::TestDb,
     admin: String,
 }
 
@@ -51,7 +51,7 @@ fn unknown_token() -> Value {
 async fn lab() -> Lab {
     let dir = tempfile::tempdir().unwrap();
     let config = common::base_config(dir.path());
-    let pool = db::open(&config.database_path()).await.unwrap();
+    let pool = crate::common::open_db(&config.database_path()).await;
     let app = common::build(dir, config, pool.clone()).await;
     app.create_admin().await;
     let admin = app.admin_cookie().await;
@@ -93,12 +93,12 @@ fn token_of(url: &str) -> String {
     url.split("token=").nth(1).expect("lien avec jeton").to_string()
 }
 
-async fn audit_actions(pool: &SqlitePool) -> Vec<String> {
-    sqlx::query_scalar("SELECT action FROM audit_log ORDER BY id").fetch_all(pool).await.unwrap()
+async fn audit_actions(pool: &Db) -> Vec<String> {
+    db::query_scalar("SELECT action FROM audit_log ORDER BY id").fetch_all(pool).await.unwrap()
 }
 
 /// Serveur de courriel (injoignable : rien ne part vraiment) et URL publique.
-async fn configure_mail(pool: &SqlitePool) {
+async fn configure_mail(pool: &Db) {
     let cipher = db::init_cipher(pool, "secret-de-test-suffisamment-long").await.unwrap();
     let server = MailServer {
         host: "127.0.0.1".into(),
@@ -126,7 +126,7 @@ async fn a_reset_link_works_once_and_signs_the_account_out_everywhere() {
     let token = token_of(url);
 
     // Seule l'empreinte du secret est en base.
-    let stored: (String, Vec<u8>) = sqlx::query_as("SELECT id, token_hash FROM password_resets")
+    let stored: (String, Vec<u8>) = db::query_as("SELECT id, token_hash FROM password_resets")
         .fetch_one(&lab.pool)
         .await
         .unwrap();
@@ -184,7 +184,7 @@ async fn a_new_link_replaces_the_previous_one_and_links_expire() {
     let (status, _) = lab.public(CHECK, check(second.clone())).await;
     assert_eq!(status, StatusCode::OK);
 
-    sqlx::query("UPDATE password_resets SET expires_at = '2000-01-01 00:00:00'")
+    db::query("UPDATE password_resets SET expires_at = '2000-01-01 00:00:00'")
         .execute(&lab.pool)
         .await
         .unwrap();
@@ -225,7 +225,7 @@ async fn without_a_mail_server_forgot_password_sends_nothing_and_says_the_same()
     assert_eq!(known, StatusCode::ACCEPTED);
     assert_eq!(unknown, StatusCode::ACCEPTED);
     assert_eq!(known_body, unknown_body);
-    let issued: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM password_resets")
+    let issued: i64 = db::query_scalar("SELECT COUNT(*) FROM password_resets")
         .fetch_one(&lab.pool)
         .await
         .unwrap();
@@ -255,7 +255,7 @@ async fn forgot_password_never_tells_whether_an_account_exists() {
     let links = |user: i64| {
         let pool = lab.pool.clone();
         async move {
-            sqlx::query_scalar::<_, i64>(
+            db::query_scalar::<i64>(
                 "SELECT COUNT(*) FROM password_resets WHERE user_id = ? AND used_at IS NULL",
             )
             .bind(user)

@@ -46,13 +46,12 @@ use axum::routing::{delete, get};
 use axum::{Json, Router};
 use dumbmonit_proto::TargetId;
 use serde::{Deserialize, Serialize};
-use sqlx::sqlite::SqliteRow;
-use sqlx::{Row, Sqlite, SqlitePool, Transaction};
 
 use super::topology::{Cidr, EdgeView, FIREWALL_KINDS, NodeView, TargetRow, host_key, ipv4_of};
 use crate::api::{ApiError, ApiResult};
 use crate::auth::middleware::AdminIdentity;
 use crate::collectors::agent::modules::SERVICE_KIND;
+use crate::db::{self, Db};
 use crate::state::AppState;
 
 pub fn routes() -> Router<AppState> {
@@ -241,7 +240,7 @@ macro_rules! correction_columns {
 const CORRECTIONS_ALL: &str = concat!(correction_columns!(), " ORDER BY id");
 const CORRECTION_ONE: &str = concat!(correction_columns!(), " WHERE id = ?");
 
-fn correction_row(row: &SqliteRow) -> Result<Correction, sqlx::Error> {
+fn correction_row(row: &db::Row) -> Result<Correction, sqlx::Error> {
     let kind: String = row.try_get("kind")?;
     Ok(Correction {
         id: row.try_get("id")?,
@@ -259,8 +258,8 @@ fn correction_row(row: &SqliteRow) -> Result<Correction, sqlx::Error> {
 }
 
 /// Toutes les corrections, les plus anciennes d'abord.
-pub async fn load_corrections(pool: &SqlitePool) -> anyhow::Result<Vec<Correction>> {
-    let rows = sqlx::query(CORRECTIONS_ALL).fetch_all(pool).await?;
+pub async fn load_corrections(pool: &Db) -> anyhow::Result<Vec<Correction>> {
+    let rows = db::query(CORRECTIONS_ALL).fetch_all(pool).await?;
     Ok(rows.iter().map(correction_row).collect::<Result<Vec<_>, _>>()?)
 }
 
@@ -402,7 +401,7 @@ pub struct Suggestion {
     pub matches: usize,
 }
 
-fn rule_row(row: &SqliteRow) -> Result<Rule, sqlx::Error> {
+fn rule_row(row: &db::Row) -> Result<Rule, sqlx::Error> {
     let kind: String = row.try_get("kind")?;
     let status: String = row.try_get("status")?;
     let unreadable = |what: &str| sqlx::Error::Decode(format!("règle illisible : {what}").into());
@@ -434,8 +433,8 @@ const RULES_ALL: &str = concat!(rule_columns!(), " ORDER BY id");
 const RULE_ONE: &str = concat!(rule_columns!(), " WHERE id = ?");
 
 /// Toutes les règles, les plus anciennes d'abord.
-pub async fn load_rules(pool: &SqlitePool) -> anyhow::Result<Vec<Rule>> {
-    let rows = sqlx::query(RULES_ALL).fetch_all(pool).await?;
+pub async fn load_rules(pool: &Db) -> anyhow::Result<Vec<Rule>> {
+    let rows = db::query(RULES_ALL).fetch_all(pool).await?;
     Ok(rows.iter().map(rule_row).collect::<Result<Vec<_>, _>>()?)
 }
 
@@ -838,33 +837,26 @@ fn bad(why: impl Into<String>) -> ApiError {
 }
 
 /// Vérifie qu'un nœud se lit et que son équipement existe ; renvoie celui-ci.
-async fn check_node(tx: &mut Transaction<'_, Sqlite>, id: &str) -> ApiResult<TargetId> {
+async fn check_node(tx: &mut db::Tx, id: &str) -> ApiResult<TargetId> {
     let node = parse_node(id).ok_or_else(|| bad(format!("\"{id}\" is not a node of the map.")))?;
-    let found: Option<TargetId> = sqlx::query_scalar("SELECT id FROM targets WHERE id = ?")
+    let found: Option<TargetId> = db::query_scalar("SELECT id FROM targets WHERE id = ?")
         .bind(node.host())
         .fetch_optional(&mut **tx)
         .await?;
     found.ok_or_else(|| bad(format!("No device behind the map node \"{id}\".")))
 }
 
-async fn parent_of(
-    tx: &mut Transaction<'_, Sqlite>,
-    id: TargetId,
-) -> ApiResult<Option<Option<TargetId>>> {
+async fn parent_of(tx: &mut db::Tx, id: TargetId) -> ApiResult<Option<Option<TargetId>>> {
     let parent: Option<Option<TargetId>> =
-        sqlx::query_scalar("SELECT parent_id FROM targets WHERE id = ?")
+        db::query_scalar("SELECT parent_id FROM targets WHERE id = ?")
             .bind(id)
             .fetch_optional(&mut **tx)
             .await?;
     Ok(parent)
 }
 
-async fn set_parent(
-    tx: &mut Transaction<'_, Sqlite>,
-    id: TargetId,
-    parent: Option<TargetId>,
-) -> ApiResult<()> {
-    sqlx::query("UPDATE targets SET parent_id = ? WHERE id = ?")
+async fn set_parent(tx: &mut db::Tx, id: TargetId, parent: Option<TargetId>) -> ApiResult<()> {
+    db::query("UPDATE targets SET parent_id = ? WHERE id = ?")
         .bind(parent)
         .bind(id)
         .execute(&mut **tx)
@@ -874,11 +866,7 @@ async fn set_parent(
 
 /// Vrai quand `parent` dépend déjà de `child` (parents d'alerte) : le
 /// rattachement fermerait une boucle.
-async fn would_loop(
-    tx: &mut Transaction<'_, Sqlite>,
-    child: TargetId,
-    parent: TargetId,
-) -> ApiResult<bool> {
+async fn would_loop(tx: &mut db::Tx, child: TargetId, parent: TargetId) -> ApiResult<bool> {
     let mut at = Some(parent);
     let mut seen = HashSet::new();
     while let Some(id) = at {
@@ -893,24 +881,21 @@ async fn would_loop(
     Ok(false)
 }
 
-async fn fetch_correction(
-    tx: &mut Transaction<'_, Sqlite>,
-    id: i64,
-) -> ApiResult<Option<Correction>> {
-    let row = sqlx::query(CORRECTION_ONE).bind(id).fetch_optional(&mut **tx).await?;
+async fn fetch_correction(tx: &mut db::Tx, id: i64) -> ApiResult<Option<Correction>> {
+    let row = db::query(CORRECTION_ONE).bind(id).fetch_optional(&mut **tx).await?;
     Ok(row.as_ref().map(correction_row).transpose()?)
 }
 
 /// Les corrections qu'une nouvelle remplace : même nœud pour un rattachement,
 /// un site ou un regroupement ; même paire pour un lien interdit ou forcé.
 async fn replaced_by(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     kind: CorrectionKind,
     from: Option<&str>,
     to: &str,
     source: Option<&str>,
 ) -> ApiResult<Vec<Correction>> {
-    let rows = sqlx::query(CORRECTIONS_ALL).fetch_all(&mut **tx).await?;
+    let rows = db::query(CORRECTIONS_ALL).fetch_all(&mut **tx).await?;
     let all = rows.iter().map(correction_row).collect::<Result<Vec<_>, _>>()?;
     let pair = |c: &Correction| match (c.from.as_deref(), from) {
         (Some(a), Some(b)) => (a == b && c.to == to) || (a == to && c.to == b),
@@ -947,7 +932,7 @@ async fn create_correction(
     let author = principal.label();
     let mut tx = state.pool.begin().await?;
     let count: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM topology_corrections").fetch_one(&mut *tx).await?;
+        db::query_scalar("SELECT COUNT(*) FROM topology_corrections").fetch_one(&mut *tx).await?;
     if count >= MAX_CORRECTIONS {
         return Err(bad(format!("At most {MAX_CORRECTIONS} map corrections.")));
     }
@@ -1020,7 +1005,7 @@ async fn create_correction(
     if input.kind == CorrectionKind::Parent {
         let service: Option<String> = match child {
             Some(id) => {
-                sqlx::query_scalar("SELECT kind FROM targets WHERE id = ?")
+                db::query_scalar("SELECT kind FROM targets WHERE id = ?")
                     .bind(id)
                     .fetch_optional(&mut *tx)
                     .await?
@@ -1055,12 +1040,12 @@ async fn create_correction(
     }
 
     for old in &replaced {
-        sqlx::query("DELETE FROM topology_corrections WHERE id = ?")
+        db::query("DELETE FROM topology_corrections WHERE id = ?")
             .bind(old.id)
             .execute(&mut *tx)
             .await?;
     }
-    let id: i64 = sqlx::query_scalar(
+    let id: i64 = db::query_scalar(
         "INSERT INTO topology_corrections (kind, from_node, to_node, from_target, to_target,
              source, value, use_for_alerts, previous_parent, author)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
@@ -1085,10 +1070,7 @@ async fn create_correction(
 }
 
 /// `previous` s'il existe encore.
-async fn existing(
-    tx: &mut Transaction<'_, Sqlite>,
-    previous: Option<TargetId>,
-) -> ApiResult<Option<TargetId>> {
+async fn existing(tx: &mut db::Tx, previous: Option<TargetId>) -> ApiResult<Option<TargetId>> {
     let Some(id) = previous else { return Ok(None) };
     Ok(parent_of(tx, id).await?.map(|_| id))
 }
@@ -1121,7 +1103,7 @@ async fn delete_correction(
             _ => {}
         }
     }
-    sqlx::query("DELETE FROM topology_corrections WHERE id = ?").bind(id).execute(&mut *tx).await?;
+    db::query("DELETE FROM topology_corrections WHERE id = ?").bind(id).execute(&mut *tx).await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -1136,10 +1118,7 @@ pub struct RuleInput {
 }
 
 /// Normalise et vérifie une règle ; renvoie aussi l'équipement de son parent.
-async fn check_rule(
-    tx: &mut Transaction<'_, Sqlite>,
-    spec: RuleSpec,
-) -> ApiResult<(RuleSpec, Option<TargetId>)> {
+async fn check_rule(tx: &mut db::Tx, spec: RuleSpec) -> ApiResult<(RuleSpec, Option<TargetId>)> {
     let subnet = match trimmed(spec.subnet.as_deref()) {
         Some(text) => Some(
             Cidr::parse(&text)
@@ -1185,23 +1164,23 @@ async fn save_rule(
     let mut tx = state.pool.begin().await?;
     let (spec, parent_target) = check_rule(&mut tx, input.spec).await?;
     let key = spec.key();
-    let known: Option<i64> = sqlx::query_scalar("SELECT id FROM topology_rules WHERE key = ?")
+    let known: Option<i64> = db::query_scalar("SELECT id FROM topology_rules WHERE key = ?")
         .bind(&key)
         .fetch_optional(&mut *tx)
         .await?;
     if known.is_none() {
         let count: i64 =
-            sqlx::query_scalar("SELECT COUNT(*) FROM topology_rules").fetch_one(&mut *tx).await?;
+            db::query_scalar("SELECT COUNT(*) FROM topology_rules").fetch_one(&mut *tx).await?;
         if count >= MAX_RULES {
             return Err(bad(format!("At most {MAX_RULES} map rules.")));
         }
     }
-    let id: i64 = sqlx::query_scalar(
+    let id: i64 = db::query_scalar(
         "INSERT INTO topology_rules (key, kind, status, subnet, address, target_kind, source,
              parent_node, parent_target, evidence, author)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(key) DO UPDATE SET status = excluded.status, evidence = excluded.evidence,
-             author = excluded.author, created_at = datetime('now')
+             author = excluded.author, created_at = ?
          RETURNING id",
     )
     .bind(&key)
@@ -1215,9 +1194,10 @@ async fn save_rule(
     .bind(parent_target)
     .bind(input.evidence.max(0))
     .bind(principal.label())
+    .bind(crate::db::now())
     .fetch_one(&mut *tx)
     .await?;
-    let row = sqlx::query(RULE_ONE).bind(id).fetch_one(&mut *tx).await?;
+    let row = db::query(RULE_ONE).bind(id).fetch_one(&mut *tx).await?;
     let rule = rule_row(&row)?;
     tx.commit().await?;
     Ok((StatusCode::CREATED, Json(rule)))
@@ -1226,10 +1206,8 @@ async fn save_rule(
 /// `DELETE /api/topology/rules/{id}` — la règle cesse de s'appliquer ; une
 /// règle refusée retirée peut de nouveau être proposée.
 async fn delete_rule(State(state): State<AppState>, Path(id): Path<i64>) -> ApiResult<StatusCode> {
-    let done = sqlx::query("DELETE FROM topology_rules WHERE id = ?")
-        .bind(id)
-        .execute(&state.pool)
-        .await?;
+    let done =
+        db::query("DELETE FROM topology_rules WHERE id = ?").bind(id).execute(&state.pool).await?;
     if done.rows_affected() == 0 {
         return Err(ApiError::NotFound(format!("Map rule {id} not found.")));
     }

@@ -17,6 +17,7 @@ use serde::Serialize;
 use crate::api::{ApiError, ApiResult};
 use crate::auth::middleware::{CurrentPrincipal, Principal};
 use crate::collectors::agent::sentinel::{self, Input, Stored};
+use crate::db;
 use crate::state::AppState;
 
 pub fn routes() -> Router<AppState> {
@@ -67,7 +68,7 @@ fn admin(principal: &Principal) -> ApiResult<()> {
 /// Le dernier lot de la machine est-il passé par le canal chiffré ?
 async fn on_tls(state: &AppState, id: TargetId) -> ApiResult<bool> {
     let seen: Option<(Option<i64>, Option<i64>)> =
-        sqlx::query_as("SELECT tls_seen_ms, legacy_seen_ms FROM agent_hosts WHERE target_id = ?")
+        db::query_as("SELECT tls_seen_ms, legacy_seen_ms FROM agent_hosts WHERE target_id = ?")
             .bind(id)
             .fetch_optional(&state.pool)
             .await
@@ -79,7 +80,7 @@ async fn on_tls(state: &AppState, id: TargetId) -> ApiResult<bool> {
 }
 
 async fn agent_target(state: &AppState, id: TargetId) -> ApiResult<()> {
-    let kind: Option<String> = sqlx::query_scalar("SELECT kind FROM targets WHERE id = ?")
+    let kind: Option<String> = db::query_scalar("SELECT kind FROM targets WHERE id = ?")
         .bind(id)
         .fetch_optional(&state.pool)
         .await

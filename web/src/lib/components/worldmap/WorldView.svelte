@@ -159,7 +159,7 @@
 					</div>
 					<button
 						type="button"
-						class="-mt-1 -mr-2 inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-ink-2 hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-signal"
+						class="-mt-1 -me-2 inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-ink-2 hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-signal"
 						aria-label={m.worldmap_detail_back()}
 						title={m.worldmap_detail_back()}
 						onclick={() => (selected = null)}
@@ -183,7 +183,7 @@
 										<span class={`shrink-0 text-xs ${STATE_TONE[monitor.state] === 'warning' ? 'font-semibold text-warning-ink' : 'text-ink-3'}`}>{STATE_LABEL[monitor.state]}</span>
 									</a>
 									{#if sourceText(monitor.source, current.location)}
-										<p class="-mt-1 pb-1 pl-7 text-xs text-ink-3">{sourceText(monitor.source, current.location)}</p>
+										<p class="-mt-1 pb-1 ps-7 text-xs text-ink-3">{sourceText(monitor.source, current.location)}</p>
 									{/if}
 								</li>
 							{/each}
@@ -199,7 +199,7 @@
 						<li>
 							<button
 								type="button"
-								class="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-signal"
+								class="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-start text-sm hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-signal"
 								onclick={() => (selected = String(row.location.id))}
 							>
 								<Led tone={VERDICT_TONE[row.verdict]} size="sm" />

@@ -148,7 +148,7 @@
 			<div id={`docker-policies-${target.id}`} class="mt-3 border-t border-line pt-3">
 				{#if !fleet.commandsSupported}
 					<p class="mb-3 rounded-lg border border-advisory/35 bg-advisory-soft px-3 py-2 text-sm text-ink" role="status">
-						<Plate tone="advisory" label={m.devices_docker_unavailable()} class="mr-1" />
+						<Plate tone="advisory" label={m.devices_docker_unavailable()} class="me-1" />
 						{m.devices_docker_strip_unavailable()}
 					</p>
 				{/if}

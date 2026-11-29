@@ -8,7 +8,7 @@
 //! eux). Rien n'est embarqué dans DumbMonit : seul l'utilisateur apporte le
 //! fichier, sous sa responsabilité.
 //!
-//! Corps JSON : `{"content": "…", "filename"?, "id"?, "label"?, "sysobjectid"?}`.
+//! Corps JSON : `{"content": "…" ou "contents": ["…"], "filename"?, "id"?, "label"?, "sysobjectid"?}`.
 
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, State};
@@ -16,7 +16,9 @@ use axum::http::StatusCode;
 use axum::routing::post;
 use axum::{Extension, Json, Router};
 use dumbmonit_pack::Pack;
-use dumbmonit_pack::import::{Conversion, ImportOptions, MAX_INPUT_BYTES, SourceFormat, convert};
+use dumbmonit_pack::import::{
+    Conversion, ImportOptions, MAX_INPUT_BYTES, SourceFormat, convert, convert_many,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::api::packs::{InstallReport, admin, install_parsed};
@@ -42,7 +44,12 @@ pub fn routes() -> Router<AppState> {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ImportBody {
-    content: String,
+    /// Un seul fichier.
+    #[serde(default)]
+    content: Option<String>,
+    /// Plusieurs fichiers convertis ensemble (LibreNMS : OS et découverte).
+    #[serde(default)]
+    contents: Option<Vec<String>>,
     /// Nom du fichier choisi, pour le journal d'audit seulement.
     #[serde(default)]
     filename: Option<String>,
@@ -57,7 +64,19 @@ struct ImportBody {
 fn read(body: &Bytes) -> ApiResult<(ImportBody, Conversion)> {
     let body: ImportBody = crate::untrusted::from_slice(body)
         .map_err(|error| ApiError::BadRequest(format!("Invalid request: {error}")))?;
-    if body.content.len() > MAX_INPUT_BYTES {
+    let texts: Vec<&str> = match (&body.content, &body.contents) {
+        (Some(_), Some(_)) => {
+            return Err(ApiError::BadRequest(
+                "Send either \"content\" or \"contents\", not both.".into(),
+            ));
+        }
+        (Some(one), None) => vec![one.as_str()],
+        (None, Some(many)) => many.iter().map(String::as_str).collect(),
+        (None, None) => {
+            return Err(ApiError::BadRequest("Missing \"content\" or \"contents\".".into()));
+        }
+    };
+    if texts.iter().map(|text| text.len()).sum::<usize>() > MAX_INPUT_BYTES {
         return Err(ApiError::BadRequest(format!(
             "The file is larger than {} KiB.",
             MAX_INPUT_BYTES / 1024
@@ -69,7 +88,8 @@ fn read(body: &Bytes) -> ApiResult<(ImportBody, Conversion)> {
         sysobjectid: body.sysobjectid.clone(),
     };
     let conversion =
-        convert(&body.content, &options).map_err(|error| ApiError::BadRequest(error.0))?;
+        if texts.len() == 1 { convert(texts[0], &options) } else { convert_many(&texts, &options) }
+            .map_err(|error| ApiError::BadRequest(error.0))?;
     Ok((body, conversion))
 }
 
@@ -79,6 +99,7 @@ fn format_name(format: SourceFormat) -> &'static str {
         SourceFormat::ZabbixXml => "Zabbix XML",
         SourceFormat::SnmpExporterGenerator => "snmp_exporter generator.yml",
         SourceFormat::SnmpExporterSnmp => "snmp_exporter snmp.yml",
+        SourceFormat::Librenms => "LibreNMS definition",
     }
 }
 

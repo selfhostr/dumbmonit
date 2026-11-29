@@ -128,3 +128,57 @@ async fn seul_un_administrateur_importe_et_un_fichier_illisible_est_refuse() {
     let rejected = app.post("/api/import/templates/preview", extra, Some(&admin)).await;
     assert_eq!(rejected.status, StatusCode::BAD_REQUEST);
 }
+
+const LIBRENMS_OS: &str = r#"
+os: acmeos
+text: 'Acme Power Unit'
+type: power
+discovery:
+  - sysObjectId:
+      - .1.3.6.1.4.1.99999.1.
+"#;
+
+const LIBRENMS_DISCOVERY: &str = r#"
+mib: ACME-MIB
+modules:
+  sensors:
+    temperature:
+      data:
+        - oid: acmeAmbient.0
+          num_oid: '.1.3.6.1.4.1.99999.3.1.0'
+          descr: Ambient
+          divisor: 10
+          high_limit: 60
+"#;
+
+#[tokio::test]
+async fn un_os_et_sa_decouverte_librenms_sinstallent_ensemble() {
+    let app = common::setup().await;
+    app.create_admin().await;
+    let cookie = app.admin_cookie().await;
+    let body = json!({
+        "contents": [LIBRENMS_OS, LIBRENMS_DISCOVERY],
+        "filename": "acmeos.yaml",
+    });
+
+    let preview = app.post("/api/import/templates/preview", body.clone(), Some(&cookie)).await;
+    assert_eq!(preview.status, StatusCode::OK, "{}", preview.body);
+    assert_eq!(preview.body["format"], "librenms");
+    assert_eq!(preview.body["pack_id"], "acme-power-unit");
+    assert_eq!(preview.body["installable"], true);
+    assert_eq!(preview.body["summary"]["snmp_metrics"], 1);
+
+    let applied = app.post("/api/import/templates/apply", body, Some(&cookie)).await;
+    assert_eq!(applied.status, StatusCode::CREATED, "{}", applied.body);
+    assert_eq!(applied.body["pack_id"], "acme-power-unit");
+    assert_eq!(applied.body["snmp_profiles"], json!(["acme-power-unit"]));
+
+    // `content` et `contents` ensemble, ou aucun des deux : refusé.
+    for bad in [
+        json!({ "content": LIBRENMS_OS, "contents": [LIBRENMS_DISCOVERY] }),
+        json!({ "filename": "x.yaml" }),
+    ] {
+        let refused = app.post("/api/import/templates/preview", bad, Some(&cookie)).await;
+        assert_eq!(refused.status, StatusCode::BAD_REQUEST, "{}", refused.body);
+    }
+}

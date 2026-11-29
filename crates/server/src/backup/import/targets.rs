@@ -2,8 +2,10 @@
 
 use super::*;
 
-pub(super) async fn target_ids(tx: &mut Transaction<'_, Sqlite>) -> Result<HashMap<String, i64>> {
-    let rows = sqlx::query("SELECT id, kind, address FROM targets")
+use crate::db;
+
+pub(super) async fn target_ids(tx: &mut db::Tx) -> Result<HashMap<String, i64>> {
+    let rows = db::query("SELECT id, kind, address FROM targets")
         .fetch_all(&mut **tx)
         .await
         .context("relecture des équipements")?;
@@ -16,8 +18,8 @@ pub(super) async fn target_ids(tx: &mut Transaction<'_, Sqlite>) -> Result<HashM
         .collect()
 }
 
-pub(super) async fn channel_ids(tx: &mut Transaction<'_, Sqlite>) -> Result<HashMap<String, i64>> {
-    let rows = sqlx::query("SELECT id, name FROM notification_channels")
+pub(super) async fn channel_ids(tx: &mut db::Tx) -> Result<HashMap<String, i64>> {
+    let rows = db::query("SELECT id, name FROM notification_channels")
         .fetch_all(&mut **tx)
         .await
         .context("relecture des canaux")?;
@@ -35,7 +37,7 @@ fn credential_bytes(value: &Value) -> Result<Vec<u8>> {
 }
 
 pub(super) async fn restore_targets(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     cipher: &Cipher,
     bundle: &Bundle,
 ) -> Result<SectionReport> {
@@ -48,11 +50,15 @@ pub(super) async fn restore_targets(
     // Premier passage : les équipements eux-mêmes, sans leurs liens. Un parent
     // peut apparaître après son enfant dans le lot.
     for target in &bundle.targets {
-        match upsert_target(tx, cipher, target).await {
+        tx.savepoint().await?;
+        let result = upsert_target(tx, cipher, target).await;
+        match tx.settle(result).await? {
             Ok(outcome) => {
                 outcomes.insert(target_ref(&target.kind, &target.address), outcome);
             }
-            Err(error) => report.refused(&format!("Monitor \"{}\"", target.name), &error),
+            Err(error) => {
+                report.refused(&format!("Monitor \"{}\"", target.name), &error);
+            }
         }
     }
 
@@ -82,7 +88,7 @@ pub(super) async fn restore_targets(
             outcomes.insert(key.clone(), RestoreOutcome::Updated);
         }
 
-        let current = sqlx::query("SELECT parent_id, via_agent FROM targets WHERE id = ?")
+        let current = db::query("SELECT parent_id, via_agent FROM targets WHERE id = ?")
             .bind(id)
             .fetch_one(&mut **tx)
             .await
@@ -93,7 +99,7 @@ pub(super) async fn restore_targets(
             continue;
         }
 
-        sqlx::query("UPDATE targets SET parent_id = ?, via_agent = ? WHERE id = ?")
+        db::query("UPDATE targets SET parent_id = ?, via_agent = ? WHERE id = ?")
             .bind(parent)
             .bind(relay)
             .bind(id)
@@ -115,13 +121,13 @@ pub(super) async fn restore_targets(
 /// conteneur du lot est écrit, ceux que le lot ne cite pas restent tels quels.
 /// Rend `true` si quelque chose a changé.
 async fn restore_container_policies(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     id: i64,
     policies: &[BundleContainerPolicy],
 ) -> Result<bool> {
     let mut changed = false;
     for policy in policies {
-        let current = sqlx::query(
+        let current = db::query(
             "SELECT auto_restart, auto_update, prune_old_image, only_in_maintenance
              FROM container_policies WHERE target_id = ? AND container = ?",
         )
@@ -138,7 +144,7 @@ async fn restore_container_policies(
         {
             continue;
         }
-        sqlx::query(
+        db::query(
             "INSERT INTO container_policies
                  (target_id, container, auto_restart, auto_update, prune_old_image,
                   only_in_maintenance)
@@ -167,7 +173,7 @@ async fn restore_container_policies(
 /// laissé de côté (avec une note), un quorum devenu trop grand revient à la
 /// majorité. Rend `true` si quelque chose a changé.
 async fn restore_multisite(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     report: &mut SectionReport,
     refs: &HashMap<String, i64>,
     id: i64,
@@ -186,12 +192,12 @@ async fn restore_multisite(
     let quorum = multisite.quorum.filter(|q| *q as usize <= locations).map(i64::from);
 
     let current =
-        sqlx::query("SELECT include_server, quorum FROM target_multisite WHERE target_id = ?")
+        db::query("SELECT include_server, quorum FROM target_multisite WHERE target_id = ?")
             .bind(id)
             .fetch_optional(&mut **tx)
             .await
             .context("lecture de la sonde multi-emplacements")?;
-    let current_agents = sqlx::query_scalar::<_, i64>(
+    let current_agents = db::query_scalar::<i64>(
         "SELECT agent_id FROM target_multisite_agents WHERE target_id = ? ORDER BY agent_id",
     )
     .bind(id)
@@ -206,22 +212,20 @@ async fn restore_multisite(
         return Ok(false);
     }
 
-    sqlx::query("DELETE FROM target_multisite WHERE target_id = ?")
+    db::query("DELETE FROM target_multisite WHERE target_id = ?")
         .bind(id)
         .execute(&mut **tx)
         .await
         .context("retrait de la sonde multi-emplacements")?;
-    sqlx::query(
-        "INSERT INTO target_multisite (target_id, include_server, quorum) VALUES (?, ?, ?)",
-    )
-    .bind(id)
-    .bind(i64::from(multisite.server))
-    .bind(quorum)
-    .execute(&mut **tx)
-    .await
-    .context("restauration de la sonde multi-emplacements")?;
+    db::query("INSERT INTO target_multisite (target_id, include_server, quorum) VALUES (?, ?, ?)")
+        .bind(id)
+        .bind(i64::from(multisite.server))
+        .bind(quorum)
+        .execute(&mut **tx)
+        .await
+        .context("restauration de la sonde multi-emplacements")?;
     for agent in agents {
-        sqlx::query("INSERT INTO target_multisite_agents (target_id, agent_id) VALUES (?, ?)")
+        db::query("INSERT INTO target_multisite_agents (target_id, agent_id) VALUES (?, ?)")
             .bind(id)
             .bind(agent)
             .execute(&mut **tx)
@@ -252,7 +256,7 @@ fn resolve(
 }
 
 async fn upsert_target(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     cipher: &Cipher,
     target: &BundleTarget,
 ) -> Result<RestoreOutcome> {
@@ -262,7 +266,7 @@ async fn upsert_target(
     };
     let tags = serde_json::to_string(&target.tags)?;
 
-    let existing = sqlx::query(
+    let existing = db::query(
         "SELECT id, name, profile_id, interval_secs, enabled, cve_scan, tags, credential_enc,
                 group_name, note, position
          FROM targets WHERE kind = ? AND address = ?",
@@ -274,7 +278,7 @@ async fn upsert_target(
     .context("recherche de l'équipement")?;
 
     let Some(row) = existing else {
-        sqlx::query(
+        db::query(
             "INSERT INTO targets (name, address, kind, profile_id, interval_secs, enabled, cve_scan,
                                   tags, credential_enc, group_name, note, position)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -316,10 +320,10 @@ async fn upsert_target(
         return Ok(RestoreOutcome::Skipped);
     }
 
-    sqlx::query(
+    db::query(
         "UPDATE targets SET name = ?, profile_id = ?, interval_secs = ?, enabled = ?,
              cve_scan = ?, tags = ?, credential_enc = ?, group_name = ?, note = ?, position = ?,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+             updated_at = ?
          WHERE id = ?",
     )
     .bind(&target.name)
@@ -332,6 +336,7 @@ async fn upsert_target(
     .bind(&target.group_name)
     .bind(&target.note)
     .bind(target.position)
+    .bind(crate::db::now_iso_z())
     .bind(id)
     .execute(&mut **tx)
     .await
@@ -351,10 +356,7 @@ pub(super) fn same_secret(cipher: &Cipher, stored: Option<&[u8]>, wanted: Option
     }
 }
 
-pub(super) async fn restore_packs(
-    tx: &mut Transaction<'_, Sqlite>,
-    bundle: &Bundle,
-) -> Result<SectionReport> {
+pub(super) async fn restore_packs(tx: &mut db::Tx, bundle: &Bundle) -> Result<SectionReport> {
     let mut report = SectionReport::new("packs");
     for entry in &bundle.packs {
         let pack = match dumbmonit_pack::Pack::parse(&entry.yaml) {
@@ -369,7 +371,7 @@ pub(super) async fn restore_packs(
                 continue;
             }
         };
-        let existing = sqlx::query("SELECT sha256, enabled FROM packs WHERE id = ?")
+        let existing = db::query("SELECT sha256, enabled FROM packs WHERE id = ?")
             .bind(pack.id())
             .fetch_optional(&mut **tx)
             .await
@@ -381,23 +383,27 @@ pub(super) async fn restore_packs(
             report.skipped += 1;
             continue;
         }
-        let result = sqlx::query(
+        tx.savepoint().await?;
+        let result = db::query(
             "INSERT INTO packs (id, version, yaml, sha256, enabled) VALUES (?, ?, ?, ?, ?)
              ON CONFLICT(id) DO UPDATE SET version = excluded.version, yaml = excluded.yaml,
                  sha256 = excluded.sha256, enabled = excluded.enabled,
-                 installed_at = datetime('now')",
+                 installed_at = ?",
         )
         .bind(pack.id())
         .bind(pack.version())
         .bind(pack.yaml())
         .bind(pack.sha256())
         .bind(i64::from(entry.enabled))
+        .bind(crate::db::now())
         .execute(&mut **tx)
         .await;
-        match result {
+        match tx.settle(result).await? {
             Ok(_) if existing.is_some() => report.count(RestoreOutcome::Updated),
             Ok(_) => report.count(RestoreOutcome::Created),
-            Err(error) => report.refused(&format!("pack \"{}\"", entry.id), &error.into()),
+            Err(error) => {
+                report.refused(&format!("pack \"{}\"", entry.id), &error.into());
+            }
         }
     }
     Ok(report)

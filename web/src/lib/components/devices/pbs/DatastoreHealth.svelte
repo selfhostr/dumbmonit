@@ -253,7 +253,7 @@
 						{#if disk.wearout_percent !== null && disk.wearout_percent <= 90}
 							<span class="tnum text-[0.8125rem] text-ink-3">{m.devicesb_pbs_ds_worn({ pct: Math.round(disk.wearout_percent) })}</span>
 						{/if}
-						<span class="ml-auto">
+						<span class="ms-auto">
 							<Button variant="ghost" size="sm" class="max-sm:h-10" onclick={() => void toggleSmart(disk)} aria-expanded={openDisk[disk.name] ?? false}>
 								{#if openDisk[disk.name]}
 									{m.devicesb_pbs_ds_smart_hide()} <ChevronUp class="size-3.5" aria-hidden="true" />
@@ -277,23 +277,23 @@
 									<div class="mt-1 overflow-x-auto">
 										<table class="table-stack tnum w-full text-[0.75rem] [--stack-inset:0] sm:min-w-[28rem]">
 											<thead>
-												<tr class="text-left text-ink-3">
-													<th class="py-1 pr-3 font-semibold">{m.devicesb_pbs_ds_smart_col_id()}</th>
-													<th class="py-1 pr-3 font-semibold">{m.devicesb_pbs_ds_smart_col_attribute()}</th>
-													<th class="py-1 pr-3 font-semibold">{m.devicesb_pbs_ds_smart_col_value()}</th>
-													<th class="py-1 pr-3 font-semibold">{m.devicesb_pbs_ds_smart_col_worst()}</th>
-													<th class="py-1 pr-3 font-semibold">{m.devicesb_pbs_ds_smart_col_threshold()}</th>
+												<tr class="text-start text-ink-3">
+													<th class="py-1 pe-3 font-semibold">{m.devicesb_pbs_ds_smart_col_id()}</th>
+													<th class="py-1 pe-3 font-semibold">{m.devicesb_pbs_ds_smart_col_attribute()}</th>
+													<th class="py-1 pe-3 font-semibold">{m.devicesb_pbs_ds_smart_col_value()}</th>
+													<th class="py-1 pe-3 font-semibold">{m.devicesb_pbs_ds_smart_col_worst()}</th>
+													<th class="py-1 pe-3 font-semibold">{m.devicesb_pbs_ds_smart_col_threshold()}</th>
 													<th class="py-1 font-semibold">{m.devicesb_pbs_ds_smart_col_raw()}</th>
 												</tr>
 											</thead>
 											<tbody>
 												{#each state.smart.attributes as attribute, i (attribute.id ?? i)}
 													<tr class="text-ink-2 max-sm:border-t max-sm:border-line/60 max-sm:first:border-t-0">
-														<td class="py-0.5 pr-3" data-label={m.devicesb_pbs_ds_smart_col_id()}>{attribute.id ?? '—'}</td>
-														<td class="py-0.5 pr-3 text-ink" data-label={m.devicesb_pbs_ds_smart_col_attribute()}>{attribute.name ?? '—'}</td>
-														<td class="py-0.5 pr-3" data-label={m.devicesb_pbs_ds_smart_col_value()}>{attribute.normalized ?? '—'}</td>
-														<td class="py-0.5 pr-3" data-label={m.devicesb_pbs_ds_smart_col_worst()}>{attribute.worst ?? '—'}</td>
-														<td class="py-0.5 pr-3" data-label={m.devicesb_pbs_ds_smart_col_threshold()}>{attribute.threshold ?? '—'}</td>
+														<td class="py-0.5 pe-3" data-label={m.devicesb_pbs_ds_smart_col_id()}>{attribute.id ?? '—'}</td>
+														<td class="py-0.5 pe-3 text-ink" data-label={m.devicesb_pbs_ds_smart_col_attribute()}>{attribute.name ?? '—'}</td>
+														<td class="py-0.5 pe-3" data-label={m.devicesb_pbs_ds_smart_col_value()}>{attribute.normalized ?? '—'}</td>
+														<td class="py-0.5 pe-3" data-label={m.devicesb_pbs_ds_smart_col_worst()}>{attribute.worst ?? '—'}</td>
+														<td class="py-0.5 pe-3" data-label={m.devicesb_pbs_ds_smart_col_threshold()}>{attribute.threshold ?? '—'}</td>
 														<td class="py-0.5" data-label={m.devicesb_pbs_ds_smart_col_raw()}>{attribute.raw ?? '—'}</td>
 													</tr>
 												{/each}

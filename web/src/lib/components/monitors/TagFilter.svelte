@@ -42,7 +42,7 @@
 		{#snippet trigger({ toggle: open, open: isOpen })}
 			<button
 				type="button"
-				class="input !flex !min-h-10 !w-auto max-w-full min-w-40 items-center justify-between gap-2 !py-1.5 text-left text-sm max-sm:!w-full"
+				class="input !flex !min-h-10 !w-auto max-w-full min-w-40 items-center justify-between gap-2 !py-1.5 text-start text-sm max-sm:!w-full"
 				aria-haspopup="menu"
 				aria-expanded={isOpen}
 				aria-label={`${m.devices_targets_filter_tags()}: ${summary}`}
@@ -59,10 +59,10 @@
 			<div class="flex w-64 max-w-full flex-col gap-1">
 				<label class="relative block">
 					<span class="sr-only">{m.devices_targets_tags_search()}</span>
-					<Search class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
+					<Search class="pointer-events-none absolute top-1/2 inset-s-2.5 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
 					<input
 						type="search"
-						class="input !h-10 !pl-8 text-[0.8125rem]"
+						class="input !h-10 !ps-8 text-[0.8125rem]"
 						placeholder={m.devices_targets_tags_search()}
 						bind:value={query}
 						autocomplete="off"

@@ -13,11 +13,11 @@
 
 use chrono::{DateTime, Utc};
 use serde_json::{Value, json};
-use sqlx::SqlitePool;
 use subtle::ConstantTimeEq;
 
 use super::{BUTTON_ACTIONS, OPEN_LABEL};
 use crate::crypto::Cipher;
+use crate::db::{self, Db};
 use crate::notify::action_link::{self, Action, TTL};
 use crate::notify::channel::ChannelConfig;
 use crate::notify::error::NotifyError;
@@ -65,11 +65,7 @@ fn stamp(at: DateTime<Utc>) -> String {
 /// Range les jetons des boutons de geste et pose leurs références courtes
 /// dans `message.context.callbacks`. Sans liens d'action utilisables en
 /// bouton, ne fait rien : le message garde ses boutons-liens.
-pub async fn remember(
-    pool: &SqlitePool,
-    message: &mut Message,
-    now: DateTime<Utc>,
-) -> sqlx::Result<()> {
+pub async fn remember(pool: &Db, message: &mut Message, now: DateTime<Utc>) -> sqlx::Result<()> {
     let links: Vec<_> = BUTTON_ACTIONS
         .iter()
         .filter_map(|action| message.actions.iter().find(|link| link.action == *action))
@@ -77,7 +73,7 @@ pub async fn remember(
     if links.len() != BUTTON_ACTIONS.len() || !links.iter().all(|link| button_url_ok(&link.url)) {
         return Ok(());
     }
-    sqlx::query("DELETE FROM chat_action_tokens WHERE expires_at < ?")
+    db::query("DELETE FROM chat_action_tokens WHERE expires_at < ?")
         .bind(stamp(now))
         .execute(pool)
         .await?;
@@ -85,7 +81,7 @@ pub async fn remember(
     for link in links {
         let token = link.token();
         let Some(nonce) = action_link::nonce_hex_unverified(token) else { return Ok(()) };
-        sqlx::query(
+        db::query(
             "INSERT INTO chat_action_tokens (nonce, token, expires_at) VALUES (?, ?, ?)
              ON CONFLICT(nonce) DO NOTHING",
         )
@@ -102,7 +98,7 @@ pub async fn remember(
 
 /// Le jeton d'une référence de bouton, s'il est encore rangé.
 pub async fn recall(
-    pool: &SqlitePool,
+    pool: &Db,
     reference: &str,
     now: DateTime<Utc>,
 ) -> sqlx::Result<Option<String>> {
@@ -110,7 +106,7 @@ pub async fn recall(
     if nonce.len() != 24 || !nonce.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Ok(None);
     }
-    sqlx::query_scalar("SELECT token FROM chat_action_tokens WHERE nonce = ? AND expires_at >= ?")
+    db::query_scalar("SELECT token FROM chat_action_tokens WHERE nonce = ? AND expires_at >= ?")
         .bind(nonce)
         .bind(stamp(now))
         .fetch_optional(pool)

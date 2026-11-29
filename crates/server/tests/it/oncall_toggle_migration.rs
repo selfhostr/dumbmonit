@@ -9,13 +9,13 @@ async fn upgraded(with_schedule: bool, instance_row: Option<&str>) -> instance::
     let path = dir.path().join(db::DATABASE_FILE);
     let old = db::open_up_to(&path, 244).await.expect("base ancienne");
     if with_schedule {
-        sqlx::query("INSERT INTO oncall_schedules (name) VALUES ('Weekly')")
+        db::query("INSERT INTO oncall_schedules (name) VALUES ('Weekly')")
             .execute(&old)
             .await
             .expect("planning");
     }
     if let Some(json) = instance_row {
-        sqlx::query("INSERT INTO settings (key, value) VALUES ('instance', ?)")
+        db::query("INSERT INTO settings (key, value) VALUES ('instance', ?)")
             .bind(json.as_bytes())
             .execute(&old)
             .await
@@ -31,6 +31,9 @@ async fn upgraded(with_schedule: bool, instance_row: Option<&str>) -> instance::
 
 #[tokio::test]
 async fn an_instance_with_a_schedule_arrives_with_on_call_enabled() {
+    if crate::common::sqlite_only("historique des migrations SQLite (open_up_to)") {
+        return;
+    }
     let value =
         upgraded(true, Some(r#"{"setup_completed":true,"name":"Lab","language":"fr"}"#)).await;
     assert!(value.oncall_enabled);
@@ -41,6 +44,9 @@ async fn an_instance_with_a_schedule_arrives_with_on_call_enabled() {
 
 #[tokio::test]
 async fn an_instance_without_any_schedule_keeps_it_off() {
+    if crate::common::sqlite_only("historique des migrations SQLite (open_up_to)") {
+        return;
+    }
     let value = upgraded(false, Some(r#"{"setup_completed":true,"name":"Lab"}"#)).await;
     assert!(!value.oncall_enabled);
     assert_eq!(value.name, "Lab");
@@ -52,6 +58,9 @@ async fn an_instance_without_any_schedule_keeps_it_off() {
 
 #[tokio::test]
 async fn a_schedule_without_an_instance_record_creates_it_enabled() {
+    if crate::common::sqlite_only("historique des migrations SQLite (open_up_to)") {
+        return;
+    }
     let value = upgraded(true, None).await;
     assert!(value.oncall_enabled);
     assert!(value.setup_completed);

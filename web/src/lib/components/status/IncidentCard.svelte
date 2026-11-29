@@ -75,7 +75,7 @@
 		{#if !preview}
 			<button
 				type="button"
-				class="ml-auto inline-flex min-h-10 items-center gap-1.5 rounded-md px-2 text-[0.8125rem] text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+				class="ms-auto inline-flex min-h-10 items-center gap-1.5 rounded-md px-2 text-[0.8125rem] text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
 				onclick={copyLink}
 			>
 				{#if copied}
@@ -110,7 +110,7 @@
 	</p>
 
 	{#if latest}
-		<div class="mt-3 border-l-2 border-line pl-3">
+		<div class="mt-3 border-s-2 border-line ps-3">
 			<p class="text-sm whitespace-pre-line text-ink">{latest.body}</p>
 			<p class="mt-1 text-[0.75rem] text-ink-2">
 				<span class="font-semibold">{INCIDENT_STATUS[latest.status]?.label ?? latest.status}</span>
@@ -124,7 +124,7 @@
 			<summary class="cursor-pointer text-[0.8125rem] text-ink-2 hover:text-ink">
 				{m.status_incident_card_earlier({ count: earlier.length })}
 			</summary>
-			<ol class="mt-2 space-y-3 border-l-2 border-line pl-3">
+			<ol class="mt-2 space-y-3 border-s-2 border-line ps-3">
 				{#each earlier as update (update.created_at + update.status)}
 					<li>
 						<p class="text-sm whitespace-pre-line text-ink">{update.body}</p>
@@ -143,7 +143,7 @@
 			<summary class="flex min-h-10 cursor-pointer items-center text-sm font-semibold text-ink hover:text-ink-2">
 				{m.status_postmortem_public_heading()}
 				{#if postmortem.published_at}
-					<span class="ml-2 font-normal text-[0.8125rem] text-ink-2">
+					<span class="ms-2 font-normal text-[0.8125rem] text-ink-2">
 						{m.status_postmortem_public_published({ date: formatDateTime(postmortem.published_at) })}
 					</span>
 				{/if}
@@ -160,7 +160,7 @@
 				{#if postmortem.timeline.length > 0}
 					<section>
 						<h4 class="text-[0.8125rem] font-semibold text-ink-2">{m.status_postmortem_public_timeline()}</h4>
-						<ol class="mt-1.5 space-y-2 border-l-2 border-line pl-3">
+						<ol class="mt-1.5 space-y-2 border-s-2 border-line ps-3">
 							{#each postmortem.timeline as entry, index (index)}
 								<li>
 									<time class="tnum text-[0.75rem] text-ink-2" datetime={entry.at}>{zoned(entry.at)}</time>

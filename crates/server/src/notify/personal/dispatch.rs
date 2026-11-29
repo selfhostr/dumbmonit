@@ -11,7 +11,6 @@ use std::collections::{HashMap, HashSet};
 use anyhow::{Context, Result};
 use chrono::{DateTime, TimeDelta, Utc};
 use serde_json::json;
-use sqlx::{Row, SqlitePool};
 use tracing::{debug, warn};
 
 use super::{Prefs, Scope, Sent, TargetFacts, in_scope, select_items};
@@ -19,6 +18,7 @@ use crate::alerting::group::{AlertGroup, GroupItem, NotifyReason};
 use crate::alerting::notify_policy::Digest;
 use crate::auth::users::{self, User};
 use crate::crypto::Cipher;
+use crate::db::{self, Db};
 use crate::notify::ChannelConfig;
 use crate::notify::webpush::{self, Audience};
 
@@ -28,7 +28,7 @@ const LOG_DAYS: i64 = 30;
 
 /// Ce dont l'envoi a besoin, fourni par le moteur.
 pub struct Ctx<'a> {
-    pub pool: &'a SqlitePool,
+    pub pool: &'a Db,
     pub cipher: &'a Cipher,
     pub http: &'a reqwest::Client,
     /// Base des liens vers l'équipement dans les messages.
@@ -188,8 +188,8 @@ fn read_stamp(raw: &str) -> Option<DateTime<Utc>> {
     chrono::NaiveDateTime::parse_from_str(raw, "%Y-%m-%d %H:%M:%S").ok().map(|at| at.and_utc())
 }
 
-async fn purge(pool: &SqlitePool, now: DateTime<Utc>) -> Result<()> {
-    sqlx::query("DELETE FROM user_notify_log WHERE at < ?")
+async fn purge(pool: &Db, now: DateTime<Utc>) -> Result<()> {
+    db::query("DELETE FROM user_notify_log WHERE at < ?")
         .bind(stamp(now - TimeDelta::days(LOG_DAYS)))
         .execute(pool)
         .await
@@ -197,8 +197,8 @@ async fn purge(pool: &SqlitePool, now: DateTime<Utc>) -> Result<()> {
     Ok(())
 }
 
-async fn load_log(pool: &SqlitePool, user_id: i64, now: DateTime<Utc>) -> Result<Vec<Sent>> {
-    let rows = sqlx::query(
+async fn load_log(pool: &Db, user_id: i64, now: DateTime<Utc>) -> Result<Vec<Sent>> {
+    let rows = db::query(
         "SELECT fingerprint, reason, at FROM user_notify_log
          WHERE user_id = ? AND at >= ? ORDER BY at, id",
     )
@@ -221,8 +221,8 @@ async fn load_log(pool: &SqlitePool, user_id: i64, now: DateTime<Utc>) -> Result
 
 /// Messages partis vers le compte depuis `since` : un par équipement et par
 /// cycle.
-async fn messages_since(pool: &SqlitePool, user_id: i64, since: DateTime<Utc>) -> Result<i64> {
-    sqlx::query_scalar::<_, i64>(
+async fn messages_since(pool: &Db, user_id: i64, since: DateTime<Utc>) -> Result<i64> {
+    db::query_scalar::<i64>(
         "SELECT COUNT(*) FROM (SELECT DISTINCT at, target_id FROM user_notify_log
                                WHERE user_id = ? AND at > ?)",
     )
@@ -234,7 +234,7 @@ async fn messages_since(pool: &SqlitePool, user_id: i64, since: DateTime<Utc>) -
 }
 
 async fn record(
-    pool: &SqlitePool,
+    pool: &Db,
     user_id: i64,
     target_id: Option<i64>,
     items: &[GroupItem],
@@ -242,7 +242,7 @@ async fn record(
 ) -> Result<()> {
     let mut tx = pool.begin().await.context("ouverture de la transaction")?;
     for item in items {
-        sqlx::query(
+        db::query(
             "INSERT INTO user_notify_log (user_id, target_id, fingerprint, reason, at)
              VALUES (?, ?, ?, ?, ?)",
         )
@@ -260,8 +260,8 @@ async fn record(
 }
 
 /// Empreintes retenues pour battement par la politique de notification.
-async fn flap_holds(pool: &SqlitePool, now: DateTime<Utc>) -> Result<HashSet<String>> {
-    let rows = sqlx::query("SELECT fingerprint, held_until FROM notify_flap")
+async fn flap_holds(pool: &Db, now: DateTime<Utc>) -> Result<HashSet<String>> {
+    let rows = db::query("SELECT fingerprint, held_until FROM notify_flap")
         .fetch_all(pool)
         .await
         .context("retenues de battement")?;
@@ -281,8 +281,8 @@ async fn flap_holds(pool: &SqlitePool, now: DateTime<Utc>) -> Result<HashSet<Str
 }
 
 /// Dossier de chaque équipement.
-async fn target_folders(pool: &SqlitePool) -> Result<HashMap<i64, String>> {
-    let rows = sqlx::query("SELECT id, group_name FROM targets")
+async fn target_folders(pool: &Db) -> Result<HashMap<i64, String>> {
+    let rows = db::query("SELECT id, group_name FROM targets")
         .fetch_all(pool)
         .await
         .context("dossiers des équipements")?;
@@ -290,8 +290,8 @@ async fn target_folders(pool: &SqlitePool) -> Result<HashMap<i64, String>> {
 }
 
 /// Dossiers ouverts par les équipes d'un compte, quel qu'en soit le niveau.
-pub async fn folders_of_teams(pool: &SqlitePool, user_id: i64) -> Result<Vec<String>> {
-    sqlx::query_scalar::<_, String>(
+pub async fn folders_of_teams(pool: &Db, user_id: i64) -> Result<Vec<String>> {
+    db::query_scalar::<String>(
         "SELECT DISTINCT g.folder FROM team_folder_grants g
          JOIN team_members m ON m.team_id = g.team_id
          WHERE m.user_id = ? ORDER BY g.folder",

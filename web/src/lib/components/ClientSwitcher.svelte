@@ -36,10 +36,10 @@
 		<!-- Phone strip: the whole select, with its names in full. -->
 		<div class="relative flex w-full items-center">
 			<label for={id} class="sr-only">{m.msp_switcher_label()}</label>
-			<Building2 class="pointer-events-none absolute left-2.5 size-4 text-ink-2" aria-hidden="true" />
+			<Building2 class="pointer-events-none absolute inset-s-2.5 size-4 text-ink-2" aria-hidden="true" />
 			<select
 				{id}
-				class="input h-10 w-full min-w-0 truncate !pl-8 text-sm font-semibold"
+				class="input h-10 w-full min-w-0 truncate !ps-8 text-sm font-semibold"
 				{value}
 				title={m.msp_switcher_title()}
 				onchange={(event) => pick(event.currentTarget.value)}

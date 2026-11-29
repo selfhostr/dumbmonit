@@ -25,11 +25,11 @@ use std::time::Duration;
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
-use sqlx::SqlitePool;
 
 use crate::auth::oidc::Source;
 use crate::auth::settings;
 use crate::crypto::Cipher;
+use crate::db::Db;
 
 /// Clé du réglage enregistré (JSON en clair) et du mot de passe de service (chiffré).
 const SETTINGS_KEY: &str = "ldap";
@@ -303,7 +303,7 @@ pub struct Resolved {
 }
 
 /// Configuration effective : le réglage enregistré, sinon l'environnement.
-pub async fn resolve(pool: &SqlitePool, cipher: &Cipher, env: &LdapEnv) -> Result<Resolved> {
+pub async fn resolve(pool: &Db, cipher: &Cipher, env: &LdapEnv) -> Result<Resolved> {
     if let Some(mut saved) = settings::get::<LdapConfig>(pool, SETTINGS_KEY).await? {
         saved.bind_password =
             settings::get_secret(pool, cipher, SECRET_KEY).await?.unwrap_or_default();
@@ -317,7 +317,7 @@ pub async fn resolve(pool: &SqlitePool, cipher: &Cipher, env: &LdapEnv) -> Resul
 
 /// Enregistre la configuration. Un mot de passe vide conserve celui déjà
 /// stocké ; un DN de service vide (recherche anonyme) l'efface.
-pub async fn save(pool: &SqlitePool, cipher: &Cipher, config: LdapConfig) -> Result<()> {
+pub async fn save(pool: &Db, cipher: &Cipher, config: LdapConfig) -> Result<()> {
     let config = config.normalized();
     if config.bind_dn.is_empty() {
         settings::delete(pool, SECRET_KEY).await?;
@@ -328,12 +328,12 @@ pub async fn save(pool: &SqlitePool, cipher: &Cipher, config: LdapConfig) -> Res
 }
 
 /// Efface le mot de passe du compte de service enregistré.
-pub async fn clear_secret(pool: &SqlitePool) -> Result<()> {
+pub async fn clear_secret(pool: &Db) -> Result<()> {
     settings::delete(pool, SECRET_KEY).await
 }
 
 /// Oublie le réglage enregistré : l'environnement reprend la main.
-pub async fn clear(pool: &SqlitePool) -> Result<()> {
+pub async fn clear(pool: &Db) -> Result<()> {
     settings::delete(pool, SETTINGS_KEY).await?;
     settings::delete(pool, SECRET_KEY).await
 }

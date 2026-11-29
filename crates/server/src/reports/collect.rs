@@ -11,7 +11,6 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use anyhow::{Context, Result};
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
 use dumbmonit_proto::{Target, TargetId};
-use sqlx::Row;
 
 use crate::api::status_pages::{
     PROBE_KINDS, first_up_query, instant_map, presence_slots, probe_uptime_query, rescale, selector,
@@ -533,7 +532,7 @@ async fn latencies(
 }
 
 async fn history(state: &AppState, since: DateTime<Utc>) -> Result<Vec<HistoryRow>> {
-    let rows = sqlx::query(
+    let rows = db::query(
         "SELECT fingerprint, rule_uid, target_id, to_phase, severity, at
          FROM alert_history WHERE at >= ? ORDER BY at, id",
     )
@@ -559,7 +558,7 @@ async fn history(state: &AppState, since: DateTime<Utc>) -> Result<Vec<HistoryRo
 }
 
 async fn rule_names(state: &AppState) -> Result<HashMap<String, String>> {
-    let rows = sqlx::query("SELECT uid, name FROM alert_rules")
+    let rows = db::query("SELECT uid, name FROM alert_rules")
         .fetch_all(&state.pool)
         .await
         .context("lecture des règles")?;

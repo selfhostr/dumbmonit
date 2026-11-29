@@ -7,7 +7,8 @@
 
 use anyhow::{Context, Result};
 use dumbmonit_proto::TargetId;
-use sqlx::{Row, SqlitePool};
+
+use crate::db::{self, Db};
 
 /// Ce que le serveur sait du tampon d'un relais.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,8 +18,8 @@ pub struct BacklogCursor {
     pub dropped: u64,
 }
 
-pub async fn cursor(pool: &SqlitePool, agent_id: TargetId) -> Result<Option<BacklogCursor>> {
-    let row = sqlx::query(
+pub async fn cursor(pool: &Db, agent_id: TargetId) -> Result<Option<BacklogCursor>> {
+    let row = db::query(
         "SELECT spool_id, last_seq, dropped FROM relay_backlog_cursors WHERE agent_id = ?",
     )
     .bind(agent_id)
@@ -35,10 +36,10 @@ pub async fn cursor(pool: &SqlitePool, agent_id: TargetId) -> Result<Option<Back
     .transpose()
 }
 
-pub async fn save(pool: &SqlitePool, agent_id: TargetId, cursor: &BacklogCursor) -> Result<()> {
-    sqlx::query(
+pub async fn save(pool: &Db, agent_id: TargetId, cursor: &BacklogCursor) -> Result<()> {
+    db::query(
         "INSERT INTO relay_backlog_cursors (agent_id, spool_id, last_seq, dropped, updated_at)
-         VALUES (?, ?, ?, ?, datetime('now'))
+         VALUES (?, ?, ?, ?, ?)
          ON CONFLICT(agent_id) DO UPDATE SET
             spool_id = excluded.spool_id,
             last_seq = excluded.last_seq,
@@ -49,6 +50,7 @@ pub async fn save(pool: &SqlitePool, agent_id: TargetId, cursor: &BacklogCursor)
     .bind(&cursor.spool_id)
     .bind(i64::try_from(cursor.last_seq).unwrap_or(i64::MAX))
     .bind(i64::try_from(cursor.dropped).unwrap_or(i64::MAX))
+    .bind(crate::db::now())
     .execute(pool)
     .await
     .context("écriture du curseur de rattrapage du relais")?;

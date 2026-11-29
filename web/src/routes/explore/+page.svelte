@@ -129,7 +129,7 @@
 							<button
 								type="button"
 								aria-pressed={chosen === metric.name}
-								class={`flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left font-mono text-xs hover:bg-surface-2 ${chosen === metric.name ? 'bg-surface-2 text-ink' : 'text-ink-2'}`}
+								class={`flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-start font-mono text-xs hover:bg-surface-2 ${chosen === metric.name ? 'bg-surface-2 text-ink' : 'text-ink-2'}`}
 								onclick={() => choose(metric.name)}
 							>
 								<span class="min-w-0 flex-1 break-all">{metric.name}</span>
@@ -203,16 +203,16 @@
 				<table class="mt-4 w-full text-sm">
 					<caption class="sr-only">{m.explore_latest()}</caption>
 					<thead>
-						<tr class="text-left text-xs text-ink-3">
+						<tr class="text-start text-xs text-ink-3">
 							<th class="py-1 font-medium">{m.explore_series()}</th>
-							<th class="py-1 text-right font-medium">{m.explore_latest()}</th>
+							<th class="py-1 text-end font-medium">{m.explore_latest()}</th>
 						</tr>
 					</thead>
 					<tbody>
 						{#each latest as row, i (i)}
 							<tr class="border-t border-line">
 								<td class="min-h-10 py-2 break-all text-ink">{row.label}</td>
-								<td class="tnum py-2 text-right text-ink">{row.value}</td>
+								<td class="tnum py-2 text-end text-ink">{row.value}</td>
 							</tr>
 						{/each}
 					</tbody>

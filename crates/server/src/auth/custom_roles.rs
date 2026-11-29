@@ -9,10 +9,9 @@
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
-use sqlx::sqlite::SqliteRow;
-use sqlx::{Row, SqlitePool};
 
 use crate::auth::permissions::{self, Permission};
+use crate::db::{self, Db};
 
 /// Longueurs maximales d'un nom et d'une description.
 pub const MAX_NAME_CHARS: usize = 64;
@@ -110,7 +109,7 @@ pub fn stored(permissions: &[Permission]) -> String {
     serde_json::to_string(&names).unwrap_or_else(|_| "[\"view\"]".to_string())
 }
 
-fn read(row: &SqliteRow) -> Result<CustomRole> {
+fn read(row: &db::Row) -> Result<CustomRole> {
     let raw: String = row.try_get("permissions")?;
     Ok(CustomRole {
         id: row.try_get("id")?,
@@ -128,16 +127,16 @@ const SELECT: &str = "SELECT r.id, r.name, r.description, r.permissions, r.creat
             (SELECT COUNT(*) FROM users u WHERE u.custom_role_id = r.id) AS users
      FROM custom_roles r";
 
-pub async fn list(pool: &SqlitePool) -> Result<Vec<CustomRole>> {
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!("{SELECT} ORDER BY r.name COLLATE NOCASE")))
+pub async fn list(pool: &Db) -> Result<Vec<CustomRole>> {
+    let rows = db::query(sqlx::AssertSqlSafe(format!("{SELECT} ORDER BY r.name COLLATE NOCASE")))
         .fetch_all(pool)
         .await
         .context("liste des rôles personnalisés")?;
     rows.iter().map(read).collect()
 }
 
-pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<CustomRole>> {
-    let row = sqlx::query(sqlx::AssertSqlSafe(format!("{SELECT} WHERE r.id = ?")))
+pub async fn get(pool: &Db, id: i64) -> Result<Option<CustomRole>> {
+    let row = db::query(sqlx::AssertSqlSafe(format!("{SELECT} WHERE r.id = ?")))
         .bind(id)
         .fetch_optional(pool)
         .await
@@ -145,8 +144,8 @@ pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<CustomRole>> {
     row.as_ref().map(read).transpose()
 }
 
-pub async fn by_name(pool: &SqlitePool, name: &str) -> Result<Option<CustomRole>> {
-    let row = sqlx::query(sqlx::AssertSqlSafe(format!("{SELECT} WHERE r.name = ? COLLATE NOCASE")))
+pub async fn by_name(pool: &Db, name: &str) -> Result<Option<CustomRole>> {
+    let row = db::query(sqlx::AssertSqlSafe(format!("{SELECT} WHERE r.name = ? COLLATE NOCASE")))
         .bind(name.trim())
         .fetch_optional(pool)
         .await
@@ -167,8 +166,8 @@ pub enum WriteError {
 }
 
 /// Crée un rôle et renvoie son identifiant.
-pub async fn create(pool: &SqlitePool, role: &Checked) -> Result<Result<i64, WriteError>> {
-    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM custom_roles")
+pub async fn create(pool: &Db, role: &Checked) -> Result<Result<i64, WriteError>> {
+    let count: i64 = db::query_scalar("SELECT COUNT(*) FROM custom_roles")
         .fetch_one(pool)
         .await
         .context("comptage des rôles personnalisés")?;
@@ -177,26 +176,24 @@ pub async fn create(pool: &SqlitePool, role: &Checked) -> Result<Result<i64, Wri
     }
     // Le conflit de nom est laissé à la contrainte d'unicité : c'est la seule
     // façon de fermer la fenêtre entre « vérifier » et « écrire ».
-    let result = sqlx::query(
+    let inserted: Option<i64> = db::query_scalar(
         "INSERT INTO custom_roles (name, description, permissions) VALUES (?, ?, ?)
-         ON CONFLICT(name) DO NOTHING",
+         ON CONFLICT(name) DO NOTHING
+         RETURNING id",
     )
     .bind(&role.name)
     .bind(&role.description)
     .bind(stored(&role.permissions))
-    .execute(pool)
+    .fetch_optional(pool)
     .await
     .context("création d'un rôle personnalisé")?;
-    if result.rows_affected() == 0 {
-        return Ok(Err(WriteError::NameTaken));
-    }
-    Ok(Ok(result.last_insert_rowid()))
+    Ok(inserted.ok_or(WriteError::NameTaken))
 }
 
 /// Remplace le nom, la description et les permissions d'un rôle.
-pub async fn update(pool: &SqlitePool, id: i64, role: &Checked) -> Result<Result<(), WriteError>> {
+pub async fn update(pool: &Db, id: i64, role: &Checked) -> Result<Result<(), WriteError>> {
     let other: Option<i64> =
-        sqlx::query_scalar("SELECT id FROM custom_roles WHERE name = ? COLLATE NOCASE AND id <> ?")
+        db::query_scalar("SELECT id FROM custom_roles WHERE name = ? COLLATE NOCASE AND id <> ?")
             .bind(&role.name)
             .bind(id)
             .fetch_optional(pool)
@@ -205,14 +202,15 @@ pub async fn update(pool: &SqlitePool, id: i64, role: &Checked) -> Result<Result
     if other.is_some() {
         return Ok(Err(WriteError::NameTaken));
     }
-    let result = sqlx::query(
+    let result = db::query(
         "UPDATE custom_roles SET name = ?, description = ?, permissions = ?,
-                updated_at = strftime('%Y-%m-%d %H:%M:%S', 'now')
+                updated_at = ?
          WHERE id = ?",
     )
     .bind(&role.name)
     .bind(&role.description)
     .bind(stored(&role.permissions))
+    .bind(crate::db::now())
     .bind(id)
     .execute(pool)
     .await
@@ -222,8 +220,8 @@ pub async fn update(pool: &SqlitePool, id: i64, role: &Checked) -> Result<Result
 
 /// Supprime un rôle que plus aucun compte n'a. La condition est dans la
 /// requête : une attribution faite entre-temps fait échouer la suppression.
-pub async fn delete(pool: &SqlitePool, id: i64) -> Result<Result<(), WriteError>> {
-    let result = sqlx::query(
+pub async fn delete(pool: &Db, id: i64) -> Result<Result<(), WriteError>> {
+    let result = db::query(
         "DELETE FROM custom_roles
          WHERE id = ? AND NOT EXISTS (SELECT 1 FROM users WHERE custom_role_id = ?)",
     )

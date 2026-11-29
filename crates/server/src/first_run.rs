@@ -16,7 +16,7 @@
 //! `settings` et ne se lisent que par `GET /api/onboarding`, affichés dans
 //! Réglages → À propos.
 //!
-//! Une ligne par étape (`first_run.<étape>`), écrite par `INSERT OR IGNORE` :
+//! Une ligne par étape (`first_run.<étape>`), écrite par `ON CONFLICT DO NOTHING` :
 //! la première valeur gagne, sans verrou ni relecture, même si deux requêtes
 //! arrivent ensemble. Les étapes 3 à 6 ne sont notées que si la création du
 //! compte l'a été : sur une instance mise à jour depuis une version qui ne
@@ -27,7 +27,8 @@
 //! réécrit pas.
 
 use serde::Serialize;
-use sqlx::{Row, SqlitePool};
+
+use crate::db::{self, Db};
 
 /// Préfixe des clés dans `settings`.
 const PREFIX: &str = "first_run.";
@@ -102,19 +103,20 @@ impl Timings {
 
 /// Note l'étape si elle ne l'a jamais été. Ne fait jamais échouer l'appelant :
 /// une mesure manquée ne vaut pas une création de moniteur refusée.
-pub async fn record(pool: &SqlitePool, milestone: Milestone) {
+pub async fn record(pool: &Db, milestone: Milestone) {
     if let Err(error) = try_record(pool, milestone, &crate::db::now()).await {
         tracing::debug!(?error, step = milestone.field(), "first-run step not recorded");
     }
 }
 
-async fn try_record(pool: &SqlitePool, milestone: Milestone, at: &str) -> sqlx::Result<()> {
+async fn try_record(pool: &Db, milestone: Milestone, at: &str) -> sqlx::Result<()> {
     // Même encodage que `auth::settings::set` : une chaîne JSON, en octets.
     let value = serde_json::to_vec(at).unwrap_or_default();
     if milestone.needs_setup() {
-        sqlx::query(
-            "INSERT OR IGNORE INTO settings (key, value)
-             SELECT ?, ? WHERE EXISTS (SELECT 1 FROM settings WHERE key = ?)",
+        db::query(
+            "INSERT INTO settings (key, value)
+             SELECT ?, ? WHERE EXISTS (SELECT 1 FROM settings WHERE key = ?)
+             ON CONFLICT DO NOTHING",
         )
         .bind(milestone.key())
         .bind(value)
@@ -122,7 +124,7 @@ async fn try_record(pool: &SqlitePool, milestone: Milestone, at: &str) -> sqlx::
         .execute(pool)
         .await?;
     } else {
-        sqlx::query("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)")
+        db::query("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT DO NOTHING")
             .bind(milestone.key())
             .bind(value)
             .execute(pool)
@@ -132,8 +134,8 @@ async fn try_record(pool: &SqlitePool, milestone: Milestone, at: &str) -> sqlx::
 }
 
 /// Lit les étapes franchies. Une valeur illisible compte comme absente.
-pub async fn load(pool: &SqlitePool) -> sqlx::Result<Timings> {
-    let rows = sqlx::query("SELECT key, value FROM settings WHERE key LIKE 'first_run.%'")
+pub async fn load(pool: &Db) -> sqlx::Result<Timings> {
+    let rows = db::query("SELECT key, value FROM settings WHERE key LIKE 'first_run.%'")
         .fetch_all(pool)
         .await?;
     let mut timings = Timings::default();

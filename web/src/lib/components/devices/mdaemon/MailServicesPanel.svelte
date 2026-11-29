@@ -268,7 +268,7 @@
 						<Plate tone={s.up ? 'signal' : 'warning'} label={s.up ? m.devices_mail_answering() : m.devices_mail_down()} />
 						<span class="min-w-0 text-sm font-medium text-ink break-all">{label(s.name)}</span>
 						<span class="tnum text-sm text-ink-2">{m.devices_mail_port({ port: s.port })}</span>
-						<span class="tnum text-sm text-ink-2 sm:ml-auto">{s.up ? ms(s.seconds) : '—'}</span>
+						<span class="tnum text-sm text-ink-2 sm:ms-auto">{s.up ? ms(s.seconds) : '—'}</span>
 					</li>
 				{/each}
 			</ul>

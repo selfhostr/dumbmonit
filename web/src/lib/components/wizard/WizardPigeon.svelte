@@ -44,13 +44,20 @@
 		content: '';
 		position: absolute;
 		top: 1.125rem;
-		left: -0.3125rem;
+		inset-inline-start: -0.3125rem;
 		width: 0.5625rem;
 		height: 0.5625rem;
 		background: var(--c-surface-2);
 		border-left: 1px solid var(--c-line-strong);
 		border-bottom: 1px solid var(--c-line-strong);
 		transform: rotate(45deg);
+	}
+	/* Right-to-left: the pigeon sits on the right, the tail turns to face it. */
+	:global([dir='rtl']) .bubble::before {
+		border-left: 0;
+		border-bottom: 0;
+		border-top: 1px solid var(--c-line-strong);
+		border-right: 1px solid var(--c-line-strong);
 	}
 	.bubble {
 		transform-origin: 0 1.4rem;

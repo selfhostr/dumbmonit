@@ -12,9 +12,10 @@ use dumbmonit_proto::{
     SENTINEL_MIN_INTERVAL_SECS, SentinelChannel, SentinelSetting, TargetId, https_authority,
     normalize_pin,
 };
-use sqlx::{Row, SqlitePool};
 
 use crate::crypto::Cipher;
+use crate::db;
+use crate::db::Db;
 
 /// Réglage tel que stocké, canal déchiffré.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,8 +60,8 @@ pub struct Input {
 }
 
 /// Réglage de la machine, s'il en existe un.
-pub async fn load(pool: &SqlitePool, cipher: &Cipher, id: TargetId) -> Result<Option<Stored>> {
-    let row = sqlx::query(
+pub async fn load(pool: &Db, cipher: &Cipher, id: TargetId) -> Result<Option<Stored>> {
+    let row = db::query(
         "SELECT enabled, urls, pins, interval_secs, threshold, channel_enc FROM agent_sentinel \
          WHERE target_id = ?",
     )
@@ -87,19 +88,19 @@ pub async fn load(pool: &SqlitePool, cipher: &Cipher, id: TargetId) -> Result<Op
     }))
 }
 
-pub async fn save(pool: &SqlitePool, cipher: &Cipher, id: TargetId, stored: &Stored) -> Result<()> {
+pub async fn save(pool: &Db, cipher: &Cipher, id: TargetId, stored: &Stored) -> Result<()> {
     let encrypted = match &stored.channel {
         Some(channel) => Some(cipher.encrypt(&serde_json::to_vec(channel)?)?),
         None => None,
     };
-    sqlx::query(
+    db::query(
         "INSERT INTO agent_sentinel \
              (target_id, enabled, urls, pins, interval_secs, threshold, channel_enc) \
          VALUES (?, ?, ?, ?, ?, ?, ?) \
          ON CONFLICT(target_id) DO UPDATE SET enabled = excluded.enabled, urls = excluded.urls, \
              pins = excluded.pins, interval_secs = excluded.interval_secs, \
              threshold = excluded.threshold, \
-             channel_enc = excluded.channel_enc, updated_at = datetime('now')",
+             channel_enc = excluded.channel_enc, updated_at = ?",
     )
     .bind(id)
     .bind(i64::from(stored.enabled))
@@ -108,6 +109,7 @@ pub async fn save(pool: &SqlitePool, cipher: &Cipher, id: TargetId, stored: &Sto
     .bind(stored.interval_secs as i64)
     .bind(i64::from(stored.threshold))
     .bind(encrypted)
+    .bind(db::now())
     .execute(pool)
     .await
     .context("saving the sentinel setting")?;

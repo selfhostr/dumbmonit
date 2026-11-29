@@ -5,10 +5,10 @@ use dumbmonit_proto::{
     AgentIdentity, Credential, GatewayCheck, GatewayState, MAX_SERVER_LINK_TEXT, RelaySetting,
     ServerLink, TargetId,
 };
-use sqlx::{Row, SqlitePool};
 
 use crate::crypto::Cipher;
 use crate::db;
+use crate::db::Db;
 
 use super::token;
 
@@ -99,7 +99,7 @@ struct HostRow {
 ///   fenêtre de reliaison ouverte par un administrateur.
 #[cfg(test)]
 pub async fn register(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     identity: &AgentIdentity,
     token_id: i64,
@@ -113,7 +113,7 @@ pub async fn register(
 /// inconnue venue du réseau : validation, débit du jeton, mise en veille.
 /// Tant que la garde la retient, rien n'est créé pour elle.
 pub async fn register_with(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     identity: &AgentIdentity,
     token_id: i64,
@@ -156,7 +156,7 @@ pub async fn register_with(
     // l'installation : on l'adopte plutôt que de buter sur `UNIQUE (kind, address)`
     // et de laisser la machine dehors — chez le même client seulement.
     let existing =
-        sqlx::query("SELECT id, client_id FROM targets WHERE kind = 'agent' AND address = ?")
+        db::query("SELECT id, client_id FROM targets WHERE kind = 'agent' AND address = ?")
             .bind(&key)
             .fetch_optional(pool)
             .await
@@ -223,7 +223,7 @@ pub async fn register_with(
 
 /// Décide si l'agent qui se présente est bien celui de cette machine.
 async fn claim(
-    pool: &SqlitePool,
+    pool: &Db,
     host: HostRow,
     identity: &AgentIdentity,
     token_id: i64,
@@ -312,11 +312,7 @@ async fn claim(
 
 /// Mode MSP : une machine ne se relie qu'avec un jeton de son client. Une
 /// machine déjà liée, elle, est reconnue à son secret, quel que soit le jeton.
-async fn same_client(
-    pool: &SqlitePool,
-    target_id: TargetId,
-    token_id: i64,
-) -> Result<(), RegisterError> {
+async fn same_client(pool: &Db, target_id: TargetId, token_id: i64) -> Result<(), RegisterError> {
     let target = crate::auth::clients::target_client(pool, target_id).await?;
     let token = crate::auth::clients::token_client(pool, token_id).await?;
     if target != Some(token) {
@@ -326,13 +322,13 @@ async fn same_client(
     Ok(())
 }
 
-async fn find_host(pool: &SqlitePool, key: &str) -> Result<Option<HostRow>> {
-    let row = sqlx::query(
+async fn find_host(pool: &Db, key: &str) -> Result<Option<HostRow>> {
+    let row = db::query(
         "SELECT target_id, secret_hash, token_id,
-                (rebind_until IS NOT NULL
-                 AND rebind_until > strftime('%Y-%m-%dT%H:%M:%SZ', 'now')) AS rebind_open
+                CAST(rebind_until IS NOT NULL AND rebind_until > ? AS INTEGER) AS rebind_open
          FROM agent_hosts WHERE agent_key = ?",
     )
+    .bind(crate::db::now_iso_z())
     .bind(key)
     .fetch_optional(pool)
     .await
@@ -350,20 +346,16 @@ async fn find_host(pool: &SqlitePool, key: &str) -> Result<Option<HostRow>> {
 
 /// Enregistre l'empreinte du secret d'une machine, et referme la fenêtre de
 /// reliaison : elle a servi.
-async fn bind_host(
-    pool: &SqlitePool,
-    target_id: TargetId,
-    secret: &str,
-    token_id: i64,
-) -> Result<()> {
-    sqlx::query(
+async fn bind_host(pool: &Db, target_id: TargetId, secret: &str, token_id: i64) -> Result<()> {
+    db::query(
         "UPDATE agent_hosts
          SET secret_hash = ?, binding_supported = 1, rebind_until = NULL, token_id = ?,
-             bound_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+             bound_at = ?
          WHERE target_id = ?",
     )
     .bind(token::fingerprint(secret))
     .bind(token_id)
+    .bind(crate::db::now_iso_z())
     .bind(target_id)
     .execute(pool)
     .await
@@ -379,11 +371,11 @@ async fn bind_host(
 /// disque remplacé, conteneur d'agent recréé sans son volume. Elle est explicite
 /// et datée, parce qu'une machine liée doit le rester tant que personne n'a
 /// décidé le contraire.
-pub async fn allow_rebind(pool: &SqlitePool, target_id: TargetId) -> Result<Option<String>> {
+pub async fn allow_rebind(pool: &Db, target_id: TargetId) -> Result<Option<String>> {
     let until = (chrono::Utc::now() + chrono::Duration::minutes(REBIND_WINDOW_MINUTES))
         .format("%Y-%m-%dT%H:%M:%SZ")
         .to_string();
-    let result = sqlx::query("UPDATE agent_hosts SET rebind_until = ? WHERE target_id = ?")
+    let result = db::query("UPDATE agent_hosts SET rebind_until = ? WHERE target_id = ?")
         .bind(&until)
         .bind(target_id)
         .execute(pool)
@@ -393,7 +385,7 @@ pub async fn allow_rebind(pool: &SqlitePool, target_id: TargetId) -> Result<Opti
 }
 
 /// Machine qui porte une clé d'identité, si elle est connue.
-pub async fn target_of_key(pool: &SqlitePool, key: &str) -> Result<Option<TargetId>> {
+pub async fn target_of_key(pool: &Db, key: &str) -> Result<Option<TargetId>> {
     Ok(find_host(pool, key).await?.map(|host| host.target_id))
 }
 
@@ -416,7 +408,7 @@ pub enum KeyAuth {
 /// machine du parc viendrait chercher — et consommerait — les commandes Docker
 /// destinées à une autre.
 pub async fn authorise_key(
-    pool: &SqlitePool,
+    pool: &Db,
     key: &str,
     presented_secret: Option<&str>,
 ) -> Result<KeyAuth> {
@@ -442,21 +434,21 @@ pub async fn authorise_key(
 }
 
 async fn insert_host(
-    pool: &SqlitePool,
+    pool: &Db,
     target_id: TargetId,
     key: &str,
     identity: &AgentIdentity,
     token_id: i64,
     secret: Option<&str>,
 ) -> Result<()> {
-    sqlx::query(
+    db::query(
         "INSERT INTO agent_hosts
              (target_id, agent_key, hostname, os, os_version, kernel_version, arch,
               agent_version, commands_enabled, relay, site, relay_control, relay_local,
               token_id, secret_hash, binding_supported, bound_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                  CASE WHEN ? IS NULL THEN NULL
-                      ELSE strftime('%Y-%m-%dT%H:%M:%SZ', 'now') END)",
+                      ELSE ? END)",
     )
     .bind(target_id)
     .bind(key)
@@ -475,6 +467,7 @@ async fn insert_host(
     .bind(secret.map(token::fingerprint))
     .bind(i64::from(identity.binding_supported))
     .bind(secret)
+    .bind(crate::db::now_iso_z())
     .execute(pool)
     .await
     .context("registering the machine")?;
@@ -485,12 +478,8 @@ async fn insert_host(
 ///
 /// Une mise à jour du système ou de l'agent doit se voir dans l'interface sans
 /// qu'on ait à désinstaller quoi que ce soit.
-async fn update_host(
-    pool: &SqlitePool,
-    target_id: TargetId,
-    identity: &AgentIdentity,
-) -> Result<()> {
-    sqlx::query(
+async fn update_host(pool: &Db, target_id: TargetId, identity: &AgentIdentity) -> Result<()> {
+    db::query(
         "UPDATE agent_hosts
          SET hostname = ?, os = ?, os_version = ?, kernel_version = ?, arch = ?,
              agent_version = ?, commands_enabled = ?, relay = ?, site = ?,
@@ -523,18 +512,14 @@ async fn update_host(
 
 /// Range ce que l'agent déclare de ses actions de remédiation, borné et
 /// assaini : la déclaration vient d'une machine que le serveur ne contrôle pas.
-async fn store_remediation(
-    pool: &SqlitePool,
-    target_id: TargetId,
-    identity: &AgentIdentity,
-) -> Result<()> {
+async fn store_remediation(pool: &Db, target_id: TargetId, identity: &AgentIdentity) -> Result<()> {
     let declared = identity
         .remediation
         .clone()
         .map(|info| serde_json::to_string(&info.sanitized()))
         .transpose()
         .context("encoding the remediation declaration")?;
-    sqlx::query("UPDATE agent_hosts SET remediation = ? WHERE target_id = ?")
+    db::query("UPDATE agent_hosts SET remediation = ? WHERE target_id = ?")
         .bind(declared)
         .bind(target_id)
         .execute(pool)
@@ -606,19 +591,20 @@ fn site_of(identity: &AgentIdentity) -> Option<String> {
 /// Note la réception d'un lot. C'est cette trace que le collecteur relit pour
 /// juger de la fraîcheur d'une machine.
 pub async fn record_batch(
-    pool: &SqlitePool,
+    pool: &Db,
     target_id: TargetId,
     received_at_ms: i64,
     samples: usize,
 ) -> Result<()> {
-    sqlx::query(
+    db::query(
         "UPDATE agent_hosts
          SET last_seen_ms = ?,
-             last_seen_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
+             last_seen_at = ?,
              last_samples = ?
          WHERE target_id = ?",
     )
     .bind(received_at_ms)
+    .bind(crate::db::now_iso_z())
     .bind(samples as i64)
     .bind(target_id)
     .execute(pool)

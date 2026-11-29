@@ -358,7 +358,7 @@
 				<div class="flex items-center gap-2">
 					<button
 						type="button"
-						class="-ml-2 flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left hover:bg-surface-2/60"
+						class="-ms-2 flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-start hover:bg-surface-2/60"
 						aria-expanded={open}
 						onclick={() => (toggled = { ...toggled, [group.key]: !open })}
 					>
@@ -377,7 +377,7 @@
 							<span class="tnum shrink-0 text-[0.8125rem] text-ink-3">{group.items.reduce((n, item) => n + 1 + item.extra.length, 0)}</span>
 						{/if}
 						{#if group.plate && !group.bucket}
-							<Plate tone={group.plate.tone} label={group.plate.label} class="ml-1 shrink-0 max-sm:hidden" />
+							<Plate tone={group.plate.tone} label={group.plate.label} class="ms-1 shrink-0 max-sm:hidden" />
 						{/if}
 					</button>
 					{#if group.href}
@@ -389,7 +389,7 @@
 				</div>
 				{#if open}
 					{#if group.bucket === 'acked'}
-						<p class="mt-1 mb-2 pl-8 text-[0.8125rem] text-ink-2">{m.alerts_needs_acked_hint()}</p>
+						<p class="mt-1 mb-2 ps-8 text-[0.8125rem] text-ink-2">{m.alerts_needs_acked_hint()}</p>
 					{/if}
 					<ul class="mt-1.5 divide-y divide-line rounded-[var(--radius-card)] border border-line bg-surface shadow-lift [&>li:first-child]:rounded-t-[var(--radius-card)] [&>li:last-child]:rounded-b-[var(--radius-card)]">
 						{#each group.items as item (item.row.key)}

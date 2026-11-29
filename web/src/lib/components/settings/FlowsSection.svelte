@@ -162,20 +162,20 @@
 				</ul>
 				<dl class="grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm sm:max-w-md">
 					<dt class="text-ink-2">{m.flows_settings_received()}</dt>
-					<dd class="text-right tabular-nums text-ink">{formatGroupedCount(data.counters.datagrams)}</dd>
+					<dd class="text-end tabular-nums text-ink">{formatGroupedCount(data.counters.datagrams)}</dd>
 					<dt class="text-ink-2">{m.flows_settings_flows()}</dt>
-					<dd class="text-right tabular-nums text-ink">{formatGroupedCount(data.counters.flows)}</dd>
+					<dd class="text-end tabular-nums text-ink">{formatGroupedCount(data.counters.flows)}</dd>
 					<dt class="text-ink-2">{m.flows_settings_dropped_unknown()}</dt>
-					<dd class="text-right tabular-nums text-ink">{formatGroupedCount(data.counters.dropped_unknown)}</dd>
+					<dd class="text-end tabular-nums text-ink">{formatGroupedCount(data.counters.dropped_unknown)}</dd>
 					<dt class="text-ink-2">{m.flows_settings_dropped_malformed()}</dt>
-					<dd class="text-right tabular-nums text-ink">{formatGroupedCount(data.counters.dropped_malformed)}</dd>
+					<dd class="text-end tabular-nums text-ink">{formatGroupedCount(data.counters.dropped_malformed)}</dd>
 					{#if data.counters.missing_template > 0}
 						<dt class="text-ink-2">{m.flows_settings_missing_template()}</dt>
-						<dd class="text-right tabular-nums text-ink">{formatGroupedCount(data.counters.missing_template)}</dd>
+						<dd class="text-end tabular-nums text-ink">{formatGroupedCount(data.counters.missing_template)}</dd>
 					{/if}
 					{#if data.counters.series_capped > 0}
 						<dt class="text-ink-2">{m.flows_settings_series_capped()}</dt>
-						<dd class="text-right tabular-nums text-ink">{formatGroupedCount(data.counters.series_capped)}</dd>
+						<dd class="text-end tabular-nums text-ink">{formatGroupedCount(data.counters.series_capped)}</dd>
 					{/if}
 				</dl>
 				<p class="text-[0.8125rem] text-ink-3">{m.flows_settings_since_start()}</p>
@@ -192,7 +192,7 @@
 								<a class="inline-flex min-h-10 min-w-0 items-center font-medium text-ink hover:underline" href={withBase(`/targets/${exporter.target_id}`)}>{exporter.target_name}</a>
 								<span class="font-mono text-ink-2">{exporter.address}</span>
 								<span class="text-ink-2">{exporter.protocol === 'sflow' ? m.flows_settings_protocol_sflow() : m.flows_settings_protocol_netflow()}</span>
-								<span class="ml-auto text-ink-3">{m.flows_settings_exporter_seen({ count: formatGroupedCount(exporter.datagrams), when: formatRelative(exporter.last_seen) })}</span>
+								<span class="ms-auto text-ink-3">{m.flows_settings_exporter_seen({ count: formatGroupedCount(exporter.datagrams), when: formatRelative(exporter.last_seen) })}</span>
 							</li>
 						{/each}
 					</ul>

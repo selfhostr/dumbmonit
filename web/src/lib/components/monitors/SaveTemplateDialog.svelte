@@ -93,7 +93,7 @@
 			<h2 id="save-template-title" class="min-w-0 text-lg font-semibold">{m.w5monitors_template_save_title()}</h2>
 			<button
 				type="button"
-				class="-mt-1.5 -mr-2 inline-flex size-10 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-ink"
+				class="-mt-1.5 -me-2 inline-flex size-10 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-ink"
 				aria-label={m.w5monitors_bulkedit_close()}
 				onclick={close}
 			>

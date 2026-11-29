@@ -67,7 +67,7 @@ async fn le_reglage_voyage_avec_la_sauvegarde() {
     let open = |dir: &tempfile::TempDir| {
         let path = dir.path().join("dumbmonit.db");
         async move {
-            let pool = db::open(&path).await.expect("base");
+            let pool = crate::common::open_db(&path).await;
             let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.unwrap();
             (pool, cipher)
         }

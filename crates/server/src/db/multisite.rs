@@ -5,7 +5,8 @@ use std::collections::HashMap;
 use anyhow::{Context, Result};
 use dumbmonit_proto::TargetId;
 use serde::{Deserialize, Serialize};
-use sqlx::{Row, SqlitePool};
+
+use crate::db::{self, Db};
 
 /// Emplacements d'où un moniteur est sondé, et seuil de la panne.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,8 +30,8 @@ impl MultisiteConfig {
 }
 
 /// Réglages de toutes les cibles qui en ont, indexés par cible.
-pub async fn all(pool: &SqlitePool) -> Result<HashMap<TargetId, MultisiteConfig>> {
-    let rows = sqlx::query("SELECT target_id, include_server, quorum FROM target_multisite")
+pub async fn all(pool: &Db) -> Result<HashMap<TargetId, MultisiteConfig>> {
+    let rows = db::query("SELECT target_id, include_server, quorum FROM target_multisite")
         .fetch_all(pool)
         .await
         .context("lecture des sondes multi-emplacements")?;
@@ -46,7 +47,7 @@ pub async fn all(pool: &SqlitePool) -> Result<HashMap<TargetId, MultisiteConfig>
             },
         );
     }
-    let agents = sqlx::query(
+    let agents = db::query(
         "SELECT target_id, agent_id FROM target_multisite_agents ORDER BY target_id, agent_id",
     )
     .fetch_all(pool)
@@ -62,9 +63,9 @@ pub async fn all(pool: &SqlitePool) -> Result<HashMap<TargetId, MultisiteConfig>
 }
 
 /// Réglages d'une cible, s'il y en a.
-pub async fn get(pool: &SqlitePool, id: TargetId) -> Result<Option<MultisiteConfig>> {
+pub async fn get(pool: &Db, id: TargetId) -> Result<Option<MultisiteConfig>> {
     let Some(row) =
-        sqlx::query("SELECT include_server, quorum FROM target_multisite WHERE target_id = ?")
+        db::query("SELECT include_server, quorum FROM target_multisite WHERE target_id = ?")
             .bind(id)
             .fetch_optional(pool)
             .await
@@ -73,7 +74,7 @@ pub async fn get(pool: &SqlitePool, id: TargetId) -> Result<Option<MultisiteConf
         return Ok(None);
     };
     let quorum: Option<i64> = row.try_get("quorum")?;
-    let agents = sqlx::query_scalar::<_, TargetId>(
+    let agents = db::query_scalar::<TargetId>(
         "SELECT agent_id FROM target_multisite_agents WHERE target_id = ? ORDER BY agent_id",
     )
     .bind(id)
@@ -88,15 +89,15 @@ pub async fn get(pool: &SqlitePool, id: TargetId) -> Result<Option<MultisiteConf
 }
 
 /// Enregistre (ou retire, `None`) les réglages d'une cible, d'un bloc.
-pub async fn set(pool: &SqlitePool, id: TargetId, config: Option<&MultisiteConfig>) -> Result<()> {
+pub async fn set(pool: &Db, id: TargetId, config: Option<&MultisiteConfig>) -> Result<()> {
     let mut tx = pool.begin().await?;
-    sqlx::query("DELETE FROM target_multisite WHERE target_id = ?")
+    db::query("DELETE FROM target_multisite WHERE target_id = ?")
         .bind(id)
         .execute(&mut *tx)
         .await
         .context("retrait de la sonde multi-emplacements")?;
     if let Some(config) = config {
-        sqlx::query(
+        db::query(
             "INSERT INTO target_multisite (target_id, include_server, quorum) VALUES (?, ?, ?)",
         )
         .bind(id)
@@ -106,8 +107,9 @@ pub async fn set(pool: &SqlitePool, id: TargetId, config: Option<&MultisiteConfi
         .await
         .context("enregistrement de la sonde multi-emplacements")?;
         for agent in &config.agents {
-            sqlx::query(
-                "INSERT OR IGNORE INTO target_multisite_agents (target_id, agent_id) VALUES (?, ?)",
+            db::query(
+                "INSERT INTO target_multisite_agents (target_id, agent_id) VALUES (?, ?)
+                 ON CONFLICT DO NOTHING",
             )
             .bind(id)
             .bind(agent)

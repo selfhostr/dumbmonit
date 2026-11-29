@@ -11,7 +11,9 @@ use std::path::Path;
 
 use anyhow::{Context, Result};
 use dumbmonit_proto::TargetId;
-use sqlx::{FromRow, SqlitePool};
+use sqlx::FromRow;
+
+use crate::db::{self, Db};
 
 /// Changements gardés par cible.
 pub const KEEP_CHANGES: i64 = 500;
@@ -45,8 +47,8 @@ pub struct State {
     pub last_check_found: Option<i64>,
 }
 
-pub async fn state(pool: &SqlitePool, target: TargetId) -> Result<Option<State>> {
-    sqlx::query_as(
+pub async fn state(pool: &Db, target: TargetId) -> Result<Option<State>> {
+    db::query_as(
         "SELECT fingerprint, running_since, last_check_at, last_check_changes, last_error,
                 last_error_kind, last_check_summary, last_check_found
          FROM webchange_state WHERE target_id = ?",
@@ -60,10 +62,8 @@ pub async fn state(pool: &SqlitePool, target: TargetId) -> Result<Option<State>>
 /// Dernière vérification de chaque surveillance qui a trouvé des changements :
 /// `(cible, fin de la vérification, changements, résumé des pages)`. C'est ce
 /// que l'alerte « Website changed » annonce, une fois par vérification.
-pub async fn changed_checks(
-    pool: &SqlitePool,
-) -> Result<Vec<(TargetId, String, i64, Option<String>)>> {
-    sqlx::query_as(
+pub async fn changed_checks(pool: &Db) -> Result<Vec<(TargetId, String, i64, Option<String>)>> {
+    db::query_as(
         "SELECT target_id, last_check_at, last_check_changes, last_check_summary
          FROM webchange_state
          WHERE last_check_changes > 0 AND last_check_at IS NOT NULL",
@@ -74,40 +74,41 @@ pub async fn changed_checks(
 }
 
 /// Âge de la dernière vérification, en secondes ; `None` s'il n'y en a pas eu.
-pub async fn last_check_age(pool: &SqlitePool, target: TargetId) -> Result<Option<i64>> {
-    let age: Option<Option<i64>> = sqlx::query_scalar(
-        "SELECT CAST(strftime('%s', 'now') - strftime('%s', last_check_at) AS INTEGER)
+pub async fn last_check_age(pool: &Db, target: TargetId) -> Result<Option<i64>> {
+    let last: Option<Option<String>> = db::query_scalar(
+        "SELECT last_check_at
          FROM webchange_state WHERE target_id = ? AND last_check_at IS NOT NULL",
     )
     .bind(target)
     .fetch_optional(pool)
     .await
     .context("âge de la dernière vérification")?;
-    Ok(age.flatten())
+    Ok(crate::db::seconds_since(last.flatten().as_deref()))
 }
 
 /// Prend le verrou de vérification ; faux si une autre la tient déjà.
-pub async fn try_lock(pool: &SqlitePool, target: TargetId) -> Result<bool> {
-    sqlx::query("INSERT INTO webchange_state (target_id) VALUES (?) ON CONFLICT DO NOTHING")
+pub async fn try_lock(pool: &Db, target: TargetId) -> Result<bool> {
+    db::query("INSERT INTO webchange_state (target_id) VALUES (?) ON CONFLICT DO NOTHING")
         .bind(target)
         .execute(pool)
         .await
         .context("création de l'état de la surveillance")?;
-    let taken = sqlx::query(
-        "UPDATE webchange_state SET running_since = datetime('now')
+    let taken = db::query(
+        "UPDATE webchange_state SET running_since = ?
          WHERE target_id = ?
-           AND (running_since IS NULL OR running_since < datetime('now', ?))",
+           AND (running_since IS NULL OR running_since < ?)",
     )
+    .bind(crate::db::now())
     .bind(target)
-    .bind(format!("-{STALE_LOCK_MINUTES} minutes"))
+    .bind(crate::db::timestamp(crate::db::shifted(chrono::TimeDelta::minutes(-STALE_LOCK_MINUTES))))
     .execute(pool)
     .await
     .context("verrou de vérification")?;
     Ok(taken.rows_affected() == 1)
 }
 
-pub async fn unlock(pool: &SqlitePool, target: TargetId) -> Result<()> {
-    sqlx::query("UPDATE webchange_state SET running_since = NULL WHERE target_id = ?")
+pub async fn unlock(pool: &Db, target: TargetId) -> Result<()> {
+    db::query("UPDATE webchange_state SET running_since = NULL WHERE target_id = ?")
         .bind(target)
         .execute(pool)
         .await
@@ -116,8 +117,8 @@ pub async fn unlock(pool: &SqlitePool, target: TargetId) -> Result<()> {
 }
 
 /// Au démarrage : aucune vérification ne peut être en cours.
-pub async fn release_all(pool: &SqlitePool) -> Result<()> {
-    sqlx::query("UPDATE webchange_state SET running_since = NULL")
+pub async fn release_all(pool: &Db) -> Result<()> {
+    db::query("UPDATE webchange_state SET running_since = NULL")
         .execute(pool)
         .await
         .context("libération des verrous de vérification")?;
@@ -127,7 +128,7 @@ pub async fn release_all(pool: &SqlitePool) -> Result<()> {
 /// Fin d'une vérification qui a abouti : la référence est prise, les erreurs
 /// effacées.
 pub async fn finish_ok(
-    pool: &SqlitePool,
+    pool: &Db,
     target: TargetId,
     fingerprint: &str,
     changes: i64,
@@ -135,13 +136,14 @@ pub async fn finish_ok(
     found: Option<i64>,
     error: Option<(&str, &str)>,
 ) -> Result<()> {
-    sqlx::query(
+    db::query(
         "UPDATE webchange_state
-         SET fingerprint = ?, last_check_at = datetime('now'), last_check_changes = ?,
+         SET fingerprint = ?, last_check_at = ?, last_check_changes = ?,
              last_check_summary = ?, last_check_found = ?, last_error = ?, last_error_kind = ?
          WHERE target_id = ?",
     )
     .bind(fingerprint)
+    .bind(crate::db::now())
     .bind(changes)
     .bind(summary)
     .bind(found)
@@ -159,18 +161,14 @@ pub async fn finish_ok(
 /// tous la même vérification, celle-ci : elle n'a rien trouvé, pas même de
 /// pages au-delà de « Max pages ». Garder le compte d'avant l'attribuerait à
 /// une vérification qui n'a rien lu.
-pub async fn finish_failed(
-    pool: &SqlitePool,
-    target: TargetId,
-    kind: &str,
-    message: &str,
-) -> Result<()> {
-    sqlx::query(
+pub async fn finish_failed(pool: &Db, target: TargetId, kind: &str, message: &str) -> Result<()> {
+    db::query(
         "UPDATE webchange_state
-         SET last_check_at = datetime('now'), last_check_changes = 0, last_check_summary = NULL,
+         SET last_check_at = ?, last_check_changes = 0, last_check_summary = NULL,
              last_check_found = NULL, last_error = ?, last_error_kind = ?
          WHERE target_id = ?",
     )
+    .bind(crate::db::now())
     .bind(message)
     .bind(kind)
     .bind(target)
@@ -196,10 +194,10 @@ pub struct PageRow {
     pub changes: i64,
 }
 
-pub async fn pages(pool: &SqlitePool, target: TargetId) -> Result<Vec<PageRow>> {
-    sqlx::query_as(
+pub async fn pages(pool: &Db, target: TargetId) -> Result<Vec<PageRow>> {
+    db::query_as(
         "SELECT p.url, p.title, p.status, p.error, p.hash, p.last_checked, p.last_changed,
-                p.removed, p.latest_snapshot,
+                (p.removed <> 0) AS removed, p.latest_snapshot,
                 (SELECT COUNT(*) FROM webchange_changes c
                  WHERE c.target_id = p.target_id AND c.url = p.url) AS changes
          FROM webchange_pages p
@@ -213,9 +211,10 @@ pub async fn pages(pool: &SqlitePool, target: TargetId) -> Result<Vec<PageRow>> 
 }
 
 /// Pages suivies (non disparues) et, parmi elles, celles en erreur.
-pub async fn page_counts(pool: &SqlitePool, target: TargetId) -> Result<(i64, i64)> {
-    sqlx::query_as(
-        "SELECT COUNT(*), COALESCE(SUM(error IS NOT NULL), 0)
+pub async fn page_counts(pool: &Db, target: TargetId) -> Result<(i64, i64)> {
+    db::query_as(
+        "SELECT COUNT(*),
+                CAST(COALESCE(SUM(CASE WHEN error IS NOT NULL THEN 1 ELSE 0 END), 0) AS BIGINT)
          FROM webchange_pages WHERE target_id = ? AND removed = 0",
     )
     .bind(target)
@@ -239,12 +238,13 @@ pub struct PageUpdate<'a> {
     pub changed: bool,
 }
 
-pub async fn save_page(pool: &SqlitePool, target: TargetId, page: &PageUpdate<'_>) -> Result<()> {
-    sqlx::query(
+pub async fn save_page(pool: &Db, target: TargetId, page: &PageUpdate<'_>) -> Result<()> {
+    let now = crate::db::now();
+    db::query(
         "INSERT INTO webchange_pages
             (target_id, url, title, status, error, hash, last_checked, last_changed, removed,
              latest_snapshot)
-         VALUES (?, ?, ?, ?, ?, ?, datetime('now'), CASE WHEN ? THEN datetime('now') END, ?, ?)
+         VALUES (?, ?, ?, ?, ?, ?, ?, CASE WHEN ? = 1 THEN ? END, ?, ?)
          ON CONFLICT (target_id, url) DO UPDATE SET
             title = COALESCE(excluded.title, webchange_pages.title),
             status = excluded.status,
@@ -261,7 +261,9 @@ pub async fn save_page(pool: &SqlitePool, target: TargetId, page: &PageUpdate<'_
     .bind(page.status)
     .bind(page.error)
     .bind(page.hash)
+    .bind(&now)
     .bind(page.changed)
+    .bind(&now)
     .bind(page.removed)
     .bind(page.snapshot)
     .execute(pool)
@@ -272,13 +274,9 @@ pub async fn save_page(pool: &SqlitePool, target: TargetId, page: &PageUpdate<'_
 
 /// Oublie les pages qu'une nouvelle référence ne contient plus (réglages
 /// changés) : elles ne relèvent plus de cette surveillance.
-pub async fn forget_pages_except(
-    pool: &SqlitePool,
-    target: TargetId,
-    keep: &[String],
-) -> Result<()> {
+pub async fn forget_pages_except(pool: &Db, target: TargetId, keep: &[String]) -> Result<()> {
     let known: Vec<String> =
-        sqlx::query_scalar("SELECT url FROM webchange_pages WHERE target_id = ?")
+        db::query_scalar("SELECT url FROM webchange_pages WHERE target_id = ?")
             .bind(target)
             .fetch_all(pool)
             .await
@@ -292,7 +290,7 @@ pub async fn forget_pages_except(
     // convention que le reste du nettoyage (`db/alerts.rs`, `db/pbs.rs`, …).
     let mut tx = pool.begin().await.context("ouverture de la transaction d'oubli")?;
     for url in to_forget {
-        sqlx::query("DELETE FROM webchange_pages WHERE target_id = ? AND url = ?")
+        db::query("DELETE FROM webchange_pages WHERE target_id = ? AND url = ?")
             .bind(target)
             .bind(url)
             .execute(&mut *tx)
@@ -304,7 +302,7 @@ pub async fn forget_pages_except(
 }
 
 pub async fn insert_snapshot(
-    pool: &SqlitePool,
+    pool: &Db,
     target: TargetId,
     url: &str,
     title: Option<&str>,
@@ -312,7 +310,7 @@ pub async fn insert_snapshot(
     content: &str,
 ) -> Result<i64> {
     let content = truncate(content, MAX_CONTENT_BYTES);
-    let id: i64 = sqlx::query_scalar(
+    let id: i64 = db::query_scalar(
         "INSERT INTO webchange_snapshots (target_id, url, title, hash, content)
          VALUES (?, ?, ?, ?, ?) RETURNING id",
     )
@@ -328,8 +326,8 @@ pub async fn insert_snapshot(
 }
 
 /// Texte d'un instantané.
-pub async fn snapshot_content(pool: &SqlitePool, snapshot: i64) -> Result<Option<String>> {
-    sqlx::query_scalar("SELECT content FROM webchange_snapshots WHERE id = ?")
+pub async fn snapshot_content(pool: &Db, snapshot: i64) -> Result<Option<String>> {
+    db::query_scalar("SELECT content FROM webchange_snapshots WHERE id = ?")
         .bind(snapshot)
         .fetch_optional(pool)
         .await
@@ -346,12 +344,8 @@ pub struct SnapshotRow {
 
 /// Un instantané de la cible ; `None` s'il n'existe pas ou appartient à une
 /// autre cible.
-pub async fn snapshot(
-    pool: &SqlitePool,
-    target: TargetId,
-    snapshot: i64,
-) -> Result<Option<SnapshotRow>> {
-    sqlx::query_as(
+pub async fn snapshot(pool: &Db, target: TargetId, snapshot: i64) -> Result<Option<SnapshotRow>> {
+    db::query_as(
         "SELECT id, fetched_at, title FROM webchange_snapshots
          WHERE id = ? AND target_id = ?",
     )
@@ -373,12 +367,8 @@ pub struct NewChange<'a> {
     pub signature: Option<&'a str>,
 }
 
-pub async fn insert_change(
-    pool: &SqlitePool,
-    target: TargetId,
-    change: &NewChange<'_>,
-) -> Result<()> {
-    sqlx::query(
+pub async fn insert_change(pool: &Db, target: TargetId, change: &NewChange<'_>) -> Result<()> {
+    db::query(
         "INSERT INTO webchange_changes
             (target_id, url, kind, added, removed, before_snapshot, after_snapshot, signature)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -432,12 +422,12 @@ pub struct ChangesFilter<'a> {
 
 /// Changements de la cible, du plus récent au plus ancien.
 pub async fn changes(
-    pool: &SqlitePool,
+    pool: &Db,
     target: TargetId,
     filter: ChangesFilter<'_>,
     limit: i64,
 ) -> Result<Vec<ChangeRow>> {
-    sqlx::query_as(concat!(
+    db::query_as(concat!(
         "SELECT ",
         change_columns!(),
         " FROM webchange_changes
@@ -458,8 +448,8 @@ pub async fn changes(
     .context("lecture des changements")
 }
 
-pub async fn change(pool: &SqlitePool, target: TargetId, id: i64) -> Result<Option<ChangeRow>> {
-    sqlx::query_as(concat!(
+pub async fn change(pool: &Db, target: TargetId, id: i64) -> Result<Option<ChangeRow>> {
+    db::query_as(concat!(
         "SELECT ",
         change_columns!(),
         " FROM webchange_changes WHERE id = ? AND target_id = ?"
@@ -472,8 +462,8 @@ pub async fn change(pool: &SqlitePool, target: TargetId, id: i64) -> Result<Opti
 }
 
 /// Applique la rétention de la cible.
-pub async fn prune(pool: &SqlitePool, target: TargetId) -> Result<()> {
-    sqlx::query(
+pub async fn prune(pool: &Db, target: TargetId) -> Result<()> {
+    db::query(
         "DELETE FROM webchange_changes
          WHERE target_id = ?
            AND id NOT IN (SELECT id FROM webchange_changes WHERE target_id = ?
@@ -486,7 +476,7 @@ pub async fn prune(pool: &SqlitePool, target: TargetId) -> Result<()> {
     .await
     .context("purge des changements anciens")?;
 
-    let orphans: Vec<i64> = sqlx::query_scalar(
+    let orphans: Vec<i64> = db::query_scalar(
         "SELECT s.id FROM webchange_snapshots s
          WHERE s.target_id = ?
            AND NOT EXISTS (SELECT 1 FROM webchange_pages p
@@ -500,7 +490,7 @@ pub async fn prune(pool: &SqlitePool, target: TargetId) -> Result<()> {
     .await
     .context("recherche des instantanés à purger")?;
     for id in orphans {
-        sqlx::query("DELETE FROM webchange_snapshots WHERE id = ?")
+        db::query("DELETE FROM webchange_snapshots WHERE id = ?")
             .bind(id)
             .execute(pool)
             .await

@@ -101,8 +101,8 @@
 		{#if users.length > 8}
 			<div class="relative">
 				<label for="team-member-filter" class="sr-only">{m.settings_teams_members_filter()}</label>
-				<Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
-				<input id="team-member-filter" type="search" class="input h-10 w-full !pl-9" placeholder={m.settings_teams_members_filter()} bind:value={filter} autocomplete="off" />
+				<Search class="pointer-events-none absolute top-1/2 inset-s-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
+				<input id="team-member-filter" type="search" class="input h-10 w-full !ps-9" placeholder={m.settings_teams_members_filter()} bind:value={filter} autocomplete="off" />
 			</div>
 		{/if}
 		<ul class="grid max-h-72 gap-1 overflow-y-auto rounded-lg border border-line bg-canvas p-1">

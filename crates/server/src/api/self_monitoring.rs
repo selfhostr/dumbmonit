@@ -81,7 +81,7 @@ async fn overview(State(state): State<AppState>) -> ApiResult<Json<Overview>> {
         components,
         data_free_bytes: volume.map(|(free, _)| free),
         data_total_bytes: volume.map(|(_, size)| size),
-        database_bytes: selfmon::database_bytes(&state.config.database_path()).await,
+        database_bytes: selfmon::database_bytes(&state).await,
         vm_embedded: state.config.vm_embedded(),
         vm_restarts: stats().vm_restarts(),
         scheduler_idle_seconds: stats().scheduler_idle().as_secs(),

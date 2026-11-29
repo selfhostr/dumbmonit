@@ -1,9 +1,10 @@
 //! Changements de rôle, d'état et de profil d'un compte, appliqués en transaction.
 
 use anyhow::{Context, Result};
-use sqlx::SqlitePool;
 
 use super::Role;
+
+use crate::db::{self, Db};
 
 /// Ferme les sessions d'un écran mural qui quitte ce rôle, avant le
 /// changement. Sa session se renouvelle tant qu'il affiche le mur : laissée
@@ -20,17 +21,17 @@ const SET_BUILT_IN_ROLE: &str = "UPDATE users SET role = ?,
          custom_role_id = CASE WHEN ? = 'viewer' THEN custom_role_id ELSE NULL END
      WHERE id = ?";
 
-pub async fn set_role(pool: &SqlitePool, id: i64, role: Role) -> Result<()> {
+pub async fn set_role(pool: &Db, id: i64, role: Role) -> Result<()> {
     let mut tx = pool.begin().await.context("ouverture de la transaction")?;
     if !role.is_wall() {
-        sqlx::query(CLOSE_WALL_SESSIONS)
+        db::query(CLOSE_WALL_SESSIONS)
             .bind(id)
             .bind(id)
             .execute(&mut *tx)
             .await
             .context("fermeture des sessions de l'écran mural")?;
     }
-    sqlx::query(SET_BUILT_IN_ROLE)
+    db::query(SET_BUILT_IN_ROLE)
         .bind(role.as_str())
         .bind(role.as_str())
         .bind(id)
@@ -41,8 +42,8 @@ pub async fn set_role(pool: &SqlitePool, id: i64, role: Role) -> Result<()> {
     Ok(())
 }
 
-pub async fn set_disabled(pool: &SqlitePool, id: i64, disabled: bool) -> Result<()> {
-    sqlx::query(
+pub async fn set_disabled(pool: &Db, id: i64, disabled: bool) -> Result<()> {
+    db::query(
         "UPDATE users SET disabled = ?, disabled_by_ldap = 0, disabled_by_scim = 0
          WHERE id = ?",
     )
@@ -73,10 +74,10 @@ pub struct AccountChanges<'a> {
 
 /// Applique tous les changements ou aucun : un échec en cours de route ne laisse
 /// pas un compte à moitié modifié.
-pub async fn apply_changes(pool: &SqlitePool, id: i64, changes: &AccountChanges<'_>) -> Result<()> {
+pub async fn apply_changes(pool: &Db, id: i64, changes: &AccountChanges<'_>) -> Result<()> {
     let mut tx = pool.begin().await.context("ouverture de la transaction")?;
     if let Some(display_name) = changes.display_name {
-        sqlx::query("UPDATE users SET display_name = ? WHERE id = ?")
+        db::query("UPDATE users SET display_name = ? WHERE id = ?")
             .bind(display_name)
             .bind(id)
             .execute(&mut *tx)
@@ -84,7 +85,7 @@ pub async fn apply_changes(pool: &SqlitePool, id: i64, changes: &AccountChanges<
             .context("mise à jour du nom affiché")?;
     }
     if let Some(email) = changes.email {
-        sqlx::query("UPDATE users SET email = ? WHERE id = ?")
+        db::query("UPDATE users SET email = ? WHERE id = ?")
             .bind(email)
             .bind(id)
             .execute(&mut *tx)
@@ -93,14 +94,14 @@ pub async fn apply_changes(pool: &SqlitePool, id: i64, changes: &AccountChanges<
     }
     if let Some(role) = changes.role {
         if !role.is_wall() {
-            sqlx::query(CLOSE_WALL_SESSIONS)
+            db::query(CLOSE_WALL_SESSIONS)
                 .bind(id)
                 .bind(id)
                 .execute(&mut *tx)
                 .await
                 .context("fermeture des sessions de l'écran mural")?;
         }
-        sqlx::query("UPDATE users SET role = ?, custom_role_id = NULL WHERE id = ?")
+        db::query("UPDATE users SET role = ?, custom_role_id = NULL WHERE id = ?")
             .bind(role.as_str())
             .bind(id)
             .execute(&mut *tx)
@@ -108,13 +109,13 @@ pub async fn apply_changes(pool: &SqlitePool, id: i64, changes: &AccountChanges<
             .context("mise à jour du rôle")?;
     }
     if let Some(custom) = changes.custom_role {
-        sqlx::query(CLOSE_WALL_SESSIONS)
+        db::query(CLOSE_WALL_SESSIONS)
             .bind(id)
             .bind(id)
             .execute(&mut *tx)
             .await
             .context("fermeture des sessions de l'écran mural")?;
-        sqlx::query("UPDATE users SET role = 'viewer', custom_role_id = ? WHERE id = ?")
+        db::query("UPDATE users SET role = 'viewer', custom_role_id = ? WHERE id = ?")
             .bind(custom)
             .bind(id)
             .execute(&mut *tx)
@@ -122,7 +123,7 @@ pub async fn apply_changes(pool: &SqlitePool, id: i64, changes: &AccountChanges<
             .context("attribution du rôle personnalisé")?;
     }
     if let Some(hash) = changes.password_hash {
-        sqlx::query("UPDATE users SET password_hash = ? WHERE id = ?")
+        db::query("UPDATE users SET password_hash = ? WHERE id = ?")
             .bind(hash)
             .bind(id)
             .execute(&mut *tx)
@@ -130,7 +131,7 @@ pub async fn apply_changes(pool: &SqlitePool, id: i64, changes: &AccountChanges<
             .context("mise à jour du mot de passe")?;
     }
     if let Some(disabled) = changes.disabled {
-        sqlx::query(
+        db::query(
             "UPDATE users SET disabled = ?, disabled_by_ldap = 0, disabled_by_scim = 0
              WHERE id = ?",
         )
@@ -141,7 +142,7 @@ pub async fn apply_changes(pool: &SqlitePool, id: i64, changes: &AccountChanges<
         .context("activation ou désactivation du compte")?;
     }
     if changes.close_sessions {
-        sqlx::query("DELETE FROM auth_sessions WHERE user_id = ?")
+        db::query("DELETE FROM auth_sessions WHERE user_id = ?")
             .bind(id)
             .execute(&mut *tx)
             .await

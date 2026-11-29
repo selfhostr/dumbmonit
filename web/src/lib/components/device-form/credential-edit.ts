@@ -77,6 +77,9 @@ function savedSecret(key: string, saved: SavedCredential): boolean {
 		case 'secret':
 			// Only a token saved as `user@realm!name=secret` can be split again.
 			return 'token_id' in saved.public;
+		case 'totp_secret':
+			// A web login says whether a TOTP seed is stored, never the seed.
+			return saved.public.has_totp === 'true';
 		default:
 			return true;
 	}
@@ -104,6 +107,8 @@ export function secretPolicy(
 		) ?? null;
 	for (const field of view.fields) {
 		if (field.input !== 'password' || !savedSecret(field.key, saved)) continue;
+		// A web login whose user changed loses its seed: the password is asked again, the seed is optional.
+		if (view.kind === 'web_login' && field.key === 'totp_secret' && (policy.identityKey || destinationChanged)) continue;
 		if (policy.identityKey) policy.reenter[field.key] = 'identity';
 		else if (destinationChanged) policy.reenter[field.key] = 'destination';
 		else policy.kept.push(field.key);
@@ -205,6 +210,17 @@ export function toCredential(view: CredentialView, draft: Draft, kept: string[] 
 				username: value(draft, 'username'),
 				...(keeps('password') ? {} : { password: draft.password ?? '' }),
 				...(enable ? { enable_secret: enable } : {})
+			};
+		}
+		case 'web_login': {
+			// A blank TOTP seed keeps the saved one; "remove" erases it.
+			const seed = sanitizeSecret(draft.totp_secret ?? '');
+			return {
+				type: 'web_login',
+				username: value(draft, 'username'),
+				...(keeps('password') ? {} : { password: draft.password ?? '' }),
+				...(seed ? { totp_secret: seed } : {}),
+				...(draft.remove_totp ? { remove_totp: true } : {})
 			};
 		}
 		case 'radius':

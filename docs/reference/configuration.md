@@ -21,7 +21,9 @@ configuration file to mount.
 | `DUMBMONIT_FLUSH_INTERVAL_SECS` | `5` | Period of the batched writes towards VictoriaMetrics. |
 | `DUMBMONIT_FLUSH_BATCH` | `5000` | Number of buffered samples that triggers a write before the period elapses. |
 | `DUMBMONIT_WORKERS` | `min(4, CPUs)` | Threads of the async runtime. The server spends its time waiting on the network: four cover a homelab, raise it only for hundreds of monitors. |
-| `DUMBMONIT_DB_POOL` | `4` | Maximum open SQLite connections. Each one costs a thread and a 2 MB page cache; idle connections close after five minutes. |
+| `DUMBMONIT_DATABASE_URL` | *(unset: SQLite)* | PostgreSQL database, `postgres://USER[:PASSWORD]@HOST[:PORT]/DATABASE[?sslmode=…]` (PostgreSQL 15 or later). Unset: the SQLite file in the data directory. See [PostgreSQL](../install/postgresql.md). |
+| `DUMBMONIT_DATABASE_PASSWORD_FILE` | *(unset)* | File holding the PostgreSQL password, read when `DUMBMONIT_DATABASE_URL` carries none (Docker or Kubernetes secret). |
+| `DUMBMONIT_DB_POOL` | `4` (SQLite), `10` (PostgreSQL) | Maximum open database connections. With SQLite, each one costs a thread and a 2 MB page cache; idle connections close after five minutes. |
 | `DUMBMONIT_LOG` | `info` | Log filter, `tracing` syntax: `debug`, `warn`, `dumbmonit=debug,sqlx=warn`… |
 | `DUMBMONIT_AGENT_DIR` | `/agents` | Directory of the agent binaries served under `/download/`. Empty or missing: the install command fails with `404`, the server still runs. |
 | `DUMBMONIT_RESET_PASSWORD` | *(off)* | `1`, `true`, `yes` or `on`: clear the password and every session at startup. The UI then shows `/setup` again. Remove it afterwards. |

@@ -365,7 +365,7 @@
 			{:else if shown.length > 0}
 				<ul class="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface">
 					{#each shown as device (device.id)}
-						<li class={`grid gap-2 px-4 py-3 ${device.known ? '' : 'border-l-4 border-l-advisory bg-advisory-soft'}`}>
+						<li class={`grid gap-2 px-4 py-3 ${device.known ? '' : 'border-s-4 border-s-advisory bg-advisory-soft'}`}>
 							<div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
 								<div class="min-w-0">
 									<p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink">

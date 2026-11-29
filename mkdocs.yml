@@ -84,6 +84,7 @@ nav:
       - Agents behind a proxy: install/agents-behind-proxy.md
       - Backup and restore: install/backup.md
       - High availability: install/high-availability.md
+      - PostgreSQL database: install/postgresql.md
       - Running resiliently: operating/high-availability.md
       - Watching DumbMonit itself: install/self-monitoring.md
       - Sentinel mode: install/sentinel.md
@@ -158,6 +159,7 @@ nav:
       - Active Directory: devices/activedirectory.md
       - Veeam Backup & Replication: devices/veeam.md
       - Windows without an agent (WinRM): devices/winrm.md
+      - Browser scenarios (Playwright): monitors/browser.md
       - Kopia (beta): devices/kopia.md
       - Duplicati (beta): devices/duplicati.md
       - Tailscale: devices/tailscale.md
@@ -207,12 +209,14 @@ nav:
       - Homepage and Homarr: integrations/homepage.md
       - Prometheus exporters (10 recipes): integrations/prometheus-exporters.md
       - Terraform and Ansible: integrations/automation.md
+      - Telegraf: integrations/telegraf.md
   - Integration packs:
       - What a pack is: packs/index.md
       - Write your first pack: packs/first-pack.md
       - Format reference: packs/format.md
       - Community registry: packs/registry.md
       - Import templates: integrations/template-import.md
+      - Import LibreNMS definitions: integrations/librenms-import.md
   - Alerting:
       - How alerting works: alerting/index.md
       - Rules: alerting/rules.md

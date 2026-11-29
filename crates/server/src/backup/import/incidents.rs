@@ -2,12 +2,11 @@
 
 use super::*;
 
-pub(super) async fn restore_incidents(
-    tx: &mut Transaction<'_, Sqlite>,
-    bundle: &Bundle,
-) -> Result<SectionReport> {
+use crate::db;
+
+pub(super) async fn restore_incidents(tx: &mut db::Tx, bundle: &Bundle) -> Result<SectionReport> {
     let mut report = SectionReport::new("incidents");
-    let pages: HashMap<String, i64> = sqlx::query("SELECT id, slug FROM status_pages")
+    let pages: HashMap<String, i64> = db::query("SELECT id, slug FROM status_pages")
         .fetch_all(&mut **tx)
         .await
         .context("relecture des pages de statut")?
@@ -33,8 +32,8 @@ pub(super) async fn restore_incidents(
 
         // Un incident est un fait daté, pas un réglage : s'il est déjà là, on
         // le laisse tel quel plutôt que de réécrire un récit.
-        let existing = sqlx::query(
-            "SELECT id FROM incidents WHERE page_id IS ? AND title = ? AND starts_at = ?",
+        let existing = db::query(
+            "SELECT id FROM incidents WHERE page_id IS NOT DISTINCT FROM ? AND title = ? AND starts_at = ?",
         )
         .bind(page_id)
         .bind(&incident.title)
@@ -60,7 +59,7 @@ pub(super) async fn restore_incidents(
             continue;
         }
 
-        let row = sqlx::query(
+        let row = db::query(
             "INSERT INTO incidents (page_id, title, kind, status, severity, starts_at, ends_at)
              VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
         )
@@ -77,7 +76,7 @@ pub(super) async fn restore_incidents(
         let id: i64 = row.try_get("id")?;
 
         for update in &incident.updates {
-            sqlx::query(
+            db::query(
                 "INSERT INTO incident_updates (incident_id, status, body, created_at)
                  VALUES (?, ?, ?, ?)",
             )
@@ -100,7 +99,7 @@ pub(super) async fn restore_incidents(
 /// Écrit le post-mortem d'un incident s'il n'en a pas encore. Un lot édité à
 /// la main ne publie pas le post-mortem d'un incident encore ouvert.
 async fn restore_postmortem(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     incident_id: i64,
     status: &str,
     postmortem: &BundlePostmortem,
@@ -111,10 +110,11 @@ async fn restore_postmortem(
     } else {
         None
     };
-    let done = sqlx::query(
-        "INSERT OR IGNORE INTO incident_postmortems
+    let done = db::query(
+        "INSERT INTO incident_postmortems
              (incident_id, summary, impact, root_cause, timeline, actions, published, published_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT DO NOTHING",
     )
     .bind(incident_id)
     .bind(&postmortem.summary)
@@ -131,7 +131,7 @@ async fn restore_postmortem(
 }
 
 pub(super) async fn restore_slos(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     bundle: &Bundle,
     refs: &HashMap<String, i64>,
 ) -> Result<SectionReport> {
@@ -175,7 +175,7 @@ pub(super) async fn restore_slos(
             }
         };
         let scope_json = serde_json::to_string(&input.scope)?;
-        let existing = sqlx::query(
+        let existing = db::query(
             "SELECT id, description, objective, window_days, scope, enabled
              FROM slos WHERE name = ?",
         )
@@ -194,9 +194,9 @@ pub(super) async fn restore_slos(
                     report.skipped += 1;
                     continue;
                 }
-                sqlx::query(
+                db::query(
                     "UPDATE slos SET description = ?, objective = ?, window_days = ?, scope = ?,
-                         enabled = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+                         enabled = ?, updated_at = ?
                      WHERE id = ?",
                 )
                 .bind(&input.description)
@@ -204,6 +204,7 @@ pub(super) async fn restore_slos(
                 .bind(i64::from(input.window_days))
                 .bind(&scope_json)
                 .bind(input.enabled)
+                .bind(crate::db::now_iso_z())
                 .bind(row.try_get::<i64, _>("id")?)
                 .execute(&mut **tx)
                 .await
@@ -211,7 +212,7 @@ pub(super) async fn restore_slos(
                 report.updated += 1;
             }
             None => {
-                sqlx::query(
+                db::query(
                     "INSERT INTO slos (name, description, objective, window_days, scope, enabled)
                      VALUES (?, ?, ?, ?, ?, ?)",
                 )

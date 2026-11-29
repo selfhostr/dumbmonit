@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * "Import from UptimeRobot / Gatus / Healthchecks.io": a modal dialog.
+	 * "Import from UptimeRobot / Gatus / Healthchecks.io / Telegraf": a modal dialog.
 	 *
 	 * Same flow as the Uptime Kuma import: give the source (an API key, a CSV
 	 * export or a config file), preview what will be created and what is skipped
@@ -19,7 +19,7 @@
 	import { Button, DocLink, ErrorNotice, Field, Plate } from '#lib/ui/index.js';
 	import type { Tone } from '#lib/ui/index.js';
 
-	export type Provider = 'uptimerobot' | 'gatus' | 'healthchecks';
+	export type Provider = 'uptimerobot' | 'gatus' | 'healthchecks' | 'telegraf';
 
 	interface Props {
 		provider: Provider;
@@ -50,7 +50,13 @@
 	const TONE: Record<TargetImportStatus, Tone> = { ok: 'info', created: 'signal', skipped: 'advisory', error: 'warning' };
 
 	const title = $derived(
-		provider === 'uptimerobot' ? m.devices_svc_uptimerobot_title() : provider === 'gatus' ? m.devices_svc_gatus_title() : m.devices_svc_healthchecks_title()
+		provider === 'uptimerobot'
+			? m.devices_svc_uptimerobot_title()
+			: provider === 'gatus'
+				? m.devices_svc_gatus_title()
+				: provider === 'telegraf'
+					? m.devices_svc_telegraf_title()
+					: m.devices_svc_healthchecks_title()
 	);
 
 	function statusLabel(status: TargetImportStatus): string {
@@ -91,6 +97,7 @@
 	/** The request the form currently describes, or null while it is incomplete. */
 	function describe(): ServiceImport | null {
 		if (provider === 'gatus') return text.trim() ? { provider, yaml: text } : null;
+		if (provider === 'telegraf') return text.trim() ? { provider, conf: text } : null;
 		if (provider === 'healthchecks') return apiKey.trim() ? { provider, apiKey: apiKey.trim(), baseUrl: baseUrl.trim() || undefined } : null;
 		return apiKey.trim() ? { provider, apiKey: apiKey.trim() } : null;
 	}
@@ -129,7 +136,7 @@
 			return;
 		}
 		const content = await file.text();
-		if (provider === 'gatus') {
+		if (provider === 'gatus' || provider === 'telegraf') {
 			text = content;
 			return;
 		}
@@ -176,7 +183,7 @@
 			</div>
 			<button
 				type="button"
-				class="-mt-1.5 -mr-2 inline-flex size-10 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-ink"
+				class="-mt-1.5 -me-2 inline-flex size-10 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-ink"
 				aria-label={m.devices_import_close()}
 				onclick={close}
 			>
@@ -211,6 +218,17 @@
 						<Button variant="secondary" onclick={() => fileInput?.click()}>
 							<Upload class="size-4" aria-hidden="true" />
 							{m.devices_svc_yaml_choose()}
+						</Button>
+					</div>
+				{:else if provider === 'telegraf'}
+					<Field label={m.devices_svc_telegraf_label()} for="svc-telegraf" help={m.devices_svc_telegraf_help()}>
+						<textarea id="svc-telegraf" class="input min-h-40 font-mono text-[0.8125rem]" spellcheck="false" bind:value={text} placeholder={'[[inputs.ping]]\n  urls = ["192.0.2.1"]'}></textarea>
+					</Field>
+					<input bind:this={fileInput} type="file" accept=".conf,.toml,text/plain" class="sr-only" tabindex="-1" onchange={onfile} />
+					<div class="flex flex-wrap items-center gap-2">
+						<Button variant="secondary" onclick={() => fileInput?.click()}>
+							<Upload class="size-4" aria-hidden="true" />
+							{m.devices_svc_telegraf_choose()}
 						</Button>
 					</div>
 				{:else}
@@ -251,7 +269,7 @@
 				})}
 			</p>
 			<div class="mt-3 max-h-[46dvh] overflow-auto rounded-lg border border-line">
-				<table class="block w-full text-left text-[0.8125rem] sm:table sm:min-w-[40rem]">
+				<table class="block w-full text-start text-[0.8125rem] sm:table sm:min-w-[40rem]">
 					<thead class="bg-surface-2 text-ink-2 max-sm:sr-only sm:sticky sm:top-0">
 						<tr>
 							<th scope="col" class="w-10 px-3 py-2 font-medium max-sm:hidden">
@@ -298,7 +316,7 @@
 								<td class="px-3 py-2 break-words sm:max-w-[16rem] max-sm:block max-sm:px-0 max-sm:py-0.5">
 									{#if row.kind}
 										<span class="font-medium">{row.kind}</span>
-										<span class="block truncate text-ink-3" title={row.address}>{row.address}</span>
+										<span class="ltr block truncate text-ink-3" title={row.address}>{row.address}</span>
 										<span class="block text-ink-3">
 											{#if row.interval_secs}{m.devices_kuma_every({ seconds: row.interval_secs })}{/if}
 											{#if row.tags.length}· {row.tags.join(', ')}{/if}

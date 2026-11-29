@@ -158,7 +158,7 @@
 						{:else}
 							<ul class="flex flex-wrap gap-2">
 								{#each step.targets as target, k (`${target.type}-${target.id}`)}
-									<li class="inline-flex min-h-10 max-w-full items-center gap-1 rounded-lg border border-line-strong bg-surface py-1 pr-1 pl-3 text-sm text-ink sm:min-h-8">
+									<li class="inline-flex min-h-10 max-w-full items-center gap-1 rounded-lg border border-line-strong bg-surface py-1 pe-1 ps-3 text-sm text-ink sm:min-h-8">
 										<span class="truncate">{targetLabel(target)}</span>
 										<button type="button" class="inline-flex size-8 items-center justify-center rounded-md text-ink-2 hover:bg-warning-soft hover:text-warning-ink" onclick={() => step.targets.splice(k, 1)} aria-label={m.oncall_policy_target_remove({ name: targetLabel(target) })}>
 											<X class="size-4" aria-hidden="true" />
@@ -196,7 +196,7 @@
 		</Field>
 
 		{#if errors.length > 0}
-			<ul class="list-disc space-y-0.5 pl-5 text-[0.8125rem] font-medium text-warning-ink" role="alert">
+			<ul class="list-disc space-y-0.5 ps-5 text-[0.8125rem] font-medium text-warning-ink" role="alert">
 				{#each errors as message (message)}<li>{message}</li>{/each}
 			</ul>
 		{/if}

@@ -84,7 +84,7 @@
 			<SecurityBadge quiet grade={security.grade} score={security.score} href={`/targets/${target.id}#security`} class="relative z-[1] -my-1.5" />
 		{/if}
 		{#if !phone}
-			<span class="tnum w-10 shrink-0 text-right text-[0.8125rem] text-ink-3" title={target.last_probe_at ? formatDateTime(target.last_probe_at) : undefined}>{formatAge(target.last_probe_at)}</span>
+			<span class="tnum w-10 shrink-0 text-end text-[0.8125rem] text-ink-3" title={target.last_probe_at ? formatDateTime(target.last_probe_at) : undefined}>{formatAge(target.last_probe_at)}</span>
 		{/if}
 	</div>
 

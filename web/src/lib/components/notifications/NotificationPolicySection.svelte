@@ -300,7 +300,7 @@
 			<div class="grid gap-3">
 				<button
 					type="button"
-					class="inline-flex min-h-10 w-fit flex-wrap items-center gap-x-1.5 text-left text-sm font-semibold text-ink sm:min-h-0"
+					class="inline-flex min-h-10 w-fit flex-wrap items-center gap-x-1.5 text-start text-sm font-semibold text-ink sm:min-h-0"
 					aria-expanded={showMore}
 					aria-controls="policy-more"
 					onclick={() => (showMore = !showMore)}

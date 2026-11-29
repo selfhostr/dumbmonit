@@ -16,7 +16,7 @@ async fn demo_app() -> TestApp {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let mut config = common::base_config(dir.path());
     config.demo = true;
-    let pool = db::open(&config.database_path()).await.expect("base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("clé");
     let victoria = tsdb::Victoria::new(UNREACHABLE_VICTORIA).expect("client");
     let sink = tsdb::spawn_writer(victoria, std::time::Duration::from_secs(60));

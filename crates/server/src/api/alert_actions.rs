@@ -190,7 +190,7 @@ async fn linked_alerts(state: &AppState, claims: &Claims) -> ApiResult<Vec<(Stri
         let rule = rules.iter().find(|rule| rule.uid == alert.rule_uid);
         let target_name = match alert.target_id {
             Some(id) => {
-                sqlx::query_scalar::<_, String>("SELECT name FROM targets WHERE id = ?")
+                db::query_scalar::<String>("SELECT name FROM targets WHERE id = ?")
                     .bind(id)
                     .fetch_optional(&state.pool)
                     .await?
@@ -213,7 +213,7 @@ async fn linked_alerts(state: &AppState, claims: &Claims) -> ApiResult<Vec<(Stri
 }
 
 async fn already_used(state: &AppState, claims: &Claims) -> ApiResult<bool> {
-    let found: Option<i64> = sqlx::query_scalar("SELECT 1 FROM alert_action_uses WHERE nonce = ?")
+    let found: Option<i64> = db::query_scalar("SELECT 1 FROM alert_action_uses WHERE nonce = ?")
         .bind(claims.nonce_hex())
         .fetch_optional(&state.pool)
         .await?;
@@ -224,11 +224,11 @@ async fn already_used(state: &AppState, claims: &Claims) -> ApiResult<bool> {
 /// simultanés n'agissent qu'une fois (la clé primaire tranche).
 async fn consume(state: &AppState, claims: &Claims, now: DateTime<Utc>) -> ApiResult<bool> {
     let stamp = |at: DateTime<Utc>| at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
-    sqlx::query("DELETE FROM alert_action_uses WHERE expires_at < ?")
+    db::query("DELETE FROM alert_action_uses WHERE expires_at < ?")
         .bind(stamp(now))
         .execute(&state.pool)
         .await?;
-    let inserted = sqlx::query(
+    let inserted = db::query(
         "INSERT INTO alert_action_uses (nonce, used_at, expires_at) VALUES (?, ?, ?)
          ON CONFLICT(nonce) DO NOTHING",
     )

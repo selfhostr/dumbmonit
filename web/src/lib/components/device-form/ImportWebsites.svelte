@@ -161,7 +161,7 @@
 			</div>
 			<button
 				type="button"
-				class="-mt-1.5 -mr-2 inline-flex size-10 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-ink"
+				class="-mt-1.5 -me-2 inline-flex size-10 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-ink"
 				aria-label={m.devices_import_close()}
 				onclick={close}
 			>
@@ -195,7 +195,7 @@
 					<Download class="size-4" aria-hidden="true" />
 					{m.devices_import_template()}
 				</Button>
-				<Button variant="primary" class="ml-auto" loading={busy} disabled={!csv.trim()} onclick={() => run(true)}>
+				<Button variant="primary" class="ms-auto" loading={busy} disabled={!csv.trim()} onclick={() => run(true)}>
 					{m.devices_import_preview()}
 				</Button>
 			</div>
@@ -209,7 +209,7 @@
 				})}
 			</p>
 			<div class="mt-3 max-h-[46dvh] overflow-auto rounded-lg border border-line">
-				<table class="block w-full text-left text-[0.8125rem] sm:table sm:min-w-[34rem]">
+				<table class="block w-full text-start text-[0.8125rem] sm:table sm:min-w-[34rem]">
 					<thead class="bg-surface-2 text-ink-2 max-sm:sr-only sm:sticky sm:top-0">
 						<tr>
 							<th scope="col" class="px-3 py-2 font-medium">{m.devices_import_col_row()}</th>
@@ -224,7 +224,7 @@
 								<td class="tnum px-3 py-2 text-ink-3 max-sm:hidden">{row.row}</td>
 								<td class="px-3 py-2 sm:max-w-[16rem] max-sm:block max-sm:px-0 max-sm:py-0.5">
 									<span class="block truncate font-medium" title={row.url}>{row.name || row.url}</span>
-									<span class="block truncate text-ink-3" title={row.url}>{row.url}</span>
+									<span class="ltr block truncate text-ink-3" title={row.url}>{row.url}</span>
 								</td>
 								<td class="px-3 py-2 break-words text-ink-2 max-sm:block max-sm:px-0 max-sm:py-0.5">{row.folder}</td>
 								<td class="px-3 py-2 max-sm:block max-sm:px-0 max-sm:py-0.5">

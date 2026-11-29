@@ -10,13 +10,13 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, anyhow};
 use serde::Deserialize;
-use sqlx::SqlitePool;
 use tracing::{info, warn};
 
 use crate::auth::AuthState;
 use crate::auth::oidc::token::{IdTokenClaims, TokenError};
 use crate::auth::oidc::{OidcConfig, discovery, pkce, roles, token};
 use crate::auth::users::{self, NewUser, Role, User};
+use crate::db::Db;
 
 /// Délai laissé à l'utilisateur pour revenir du fournisseur.
 const PENDING_TTL: Duration = Duration::from_secs(10 * 60);
@@ -178,7 +178,7 @@ struct TokenResponse {
 /// Termine la connexion : échange du code, validation du jeton, rattachement au
 /// compte. Rend le compte et la page à rouvrir.
 pub async fn finish(
-    pool: &SqlitePool,
+    pool: &Db,
     auth: &AuthState,
     config: &OidcConfig,
     params: CallbackParams,
@@ -283,7 +283,7 @@ async fn validate_with_jwks(
 /// Retrouve le compte : par identité (`sub`), sinon par courriel vérifié
 /// correspondant à un compte local, sinon création si elle est permise.
 async fn map_identity(
-    pool: &SqlitePool,
+    pool: &Db,
     config: &OidcConfig,
     claims: &IdTokenClaims,
 ) -> Result<User, FlowError> {
@@ -344,7 +344,7 @@ async fn map_identity(
 /// qu'un utilisateur choisit souvent lui-même. Et un administrateur qui a un mot
 /// de passe n'est jamais repris par une première connexion SSO : il garde la
 /// main, et le SSO crée un compte distinct.
-async fn find_linkable(pool: &SqlitePool, claims: &IdTokenClaims) -> anyhow::Result<Option<User>> {
+async fn find_linkable(pool: &Db, claims: &IdTokenClaims) -> anyhow::Result<Option<User>> {
     let Some(email) = verified_email(claims) else { return Ok(None) };
     let Some(user) = users::by_username(pool, email).await? else { return Ok(None) };
     if user.oidc_subject.is_some() {
@@ -370,7 +370,7 @@ fn verified_email(claims: &IdTokenClaims) -> Option<&str> {
 }
 
 async fn create_account(
-    pool: &SqlitePool,
+    pool: &Db,
     issuer: &str,
     claims: &IdTokenClaims,
     role: Role,

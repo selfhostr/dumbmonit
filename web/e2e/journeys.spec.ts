@@ -59,6 +59,23 @@ test('1. first run: the setup creates the admin account and opens the wizard', a
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Name this instance');
 	await expectNoHorizontalOverflow(page);
 
+	// Status pages and the wall are optional modules, off on a fresh instance: the
+	// journeys below use both, so the "Modules" step turns them on.
+	await page.goto('/welcome?step=modules');
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('Modules');
+	for (const name of ['Status pages', 'Wall mode']) {
+		const toggle = page.getByRole('switch', { name, exact: true });
+		await expect(toggle).toHaveAttribute('aria-checked', 'false');
+		await toggle.click();
+		await expect(toggle).toHaveAttribute('aria-checked', 'true');
+	}
+	await expectNoHorizontalOverflow(page);
+	await page.getByRole('button', { name: 'Continue', exact: true }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('Single sign-on and teams');
+	const features = await context.request.get('/api/settings/features', { headers: CSRF });
+	expect(features.ok(), 'GET /api/settings/features').toBeTruthy();
+	expect(await features.json()).toMatchObject({ status_pages: true, wall: true });
+
 	await page.getByRole('button', { name: 'Skip setup', exact: true }).click();
 	await expect.poll(() => new URL(page.url()).pathname).toBe('/');
 	await expect(page.locator('main#main')).toBeVisible();

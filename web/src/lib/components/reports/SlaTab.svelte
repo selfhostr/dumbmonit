@@ -193,7 +193,7 @@
 	}
 
 	const menuItem =
-		'flex min-h-10 w-full items-center gap-2 rounded-md px-3 text-left text-sm text-ink hover:bg-surface focus-visible:outline-2 focus-visible:outline-signal disabled:opacity-50';
+		'flex min-h-10 w-full items-center gap-2 rounded-md px-3 text-start text-sm text-ink hover:bg-surface focus-visible:outline-2 focus-visible:outline-signal disabled:opacity-50';
 </script>
 
 <div class="sla-page">

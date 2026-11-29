@@ -18,8 +18,9 @@ use std::time::{Duration, Instant};
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
-use sqlx::SqlitePool;
 use tokio::sync::Mutex;
+
+use crate::db::Db;
 
 /// Clé du réglage dans `settings`.
 pub const SETTINGS_KEY: &str = "wall.weather";
@@ -103,11 +104,11 @@ pub struct Settings {
     pub unit: Unit,
 }
 
-pub async fn load_settings(pool: &SqlitePool) -> Result<Settings> {
+pub async fn load_settings(pool: &Db) -> Result<Settings> {
     Ok(crate::auth::settings::get::<Settings>(pool, SETTINGS_KEY).await?.unwrap_or_default())
 }
 
-pub async fn save_settings(pool: &SqlitePool, settings: &Settings) -> Result<()> {
+pub async fn save_settings(pool: &Db, settings: &Settings) -> Result<()> {
     crate::auth::settings::set(pool, SETTINGS_KEY, settings).await
 }
 

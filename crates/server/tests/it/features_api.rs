@@ -50,7 +50,7 @@ async fn un_module_coupe_repond_404_et_rallume_son_api() {
 #[tokio::test]
 async fn les_modules_voyagent_avec_la_sauvegarde() {
     let source_dir = tempfile::tempdir().unwrap();
-    let source = db::open(&source_dir.path().join("dumbmonit.db")).await.unwrap();
+    let source = crate::common::open_db(&source_dir.path().join("dumbmonit.db")).await;
     let cipher = db::init_cipher(&source, "secret-de-test-suffisamment-long").await.unwrap();
     let chosen = Features { wall: true, status_pages: true, ..Features::default() };
     features::save(&source, &chosen).await.unwrap();
@@ -59,7 +59,7 @@ async fn les_modules_voyagent_avec_la_sauvegarde() {
     assert_eq!(lot.features, Some(chosen));
 
     let target_dir = tempfile::tempdir().unwrap();
-    let pool = db::open(&target_dir.path().join("dumbmonit.db")).await.unwrap();
+    let pool = crate::common::open_db(&target_dir.path().join("dumbmonit.db")).await;
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.unwrap();
     assert_eq!(features::load(&pool).await, Features::default());
     restore(&pool, &cipher, &lot, true).await.expect("restauration");
@@ -68,10 +68,13 @@ async fn les_modules_voyagent_avec_la_sauvegarde() {
 
 #[tokio::test]
 async fn la_migration_active_ce_qu_une_instance_utilise_deja() {
+    if crate::common::sqlite_only("historique des migrations SQLite (open_up_to)") {
+        return;
+    }
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join(db::DATABASE_FILE);
     let old = db::open_up_to(&path, 308).await.expect("base ancienne");
-    sqlx::query("INSERT INTO status_pages (slug, title) VALUES ('main', 'Main')")
+    db::query("INSERT INTO status_pages (slug, title) VALUES ('main', 'Main')")
         .execute(&old)
         .await
         .expect("page de statut");

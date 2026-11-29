@@ -81,7 +81,7 @@
 				<li class="flex min-h-10 items-center gap-3 px-3 py-1">
 					<span class="min-w-0 flex-1 text-sm text-ink">
 						<span class="break-words">{row.kind === 'group' ? groupLabel(row.name) : row.name}</span>
-						<span class="ml-1 text-[0.8125rem] text-ink-2">{row.kind === 'group' ? m.reports_objectives_kind_group() : m.reports_objectives_kind_monitor()}</span>
+						<span class="ms-1 text-[0.8125rem] text-ink-2">{row.kind === 'group' ? m.reports_objectives_kind_group() : m.reports_objectives_kind_monitor()}</span>
 					</span>
 					<span class="tnum text-sm font-semibold text-ink">{row.value}%</span>
 					<button

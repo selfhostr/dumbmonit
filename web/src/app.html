@@ -55,6 +55,17 @@
 					document.documentElement.classList.add('density-compact');
 			} catch (e) {}
 			if (dark) document.documentElement.classList.add('dark');
+			// Text direction before first paint: the stored language (Paraglide's
+			// key), else the browser's first one. src/lib/i18n/direction.ts holds the
+			// same list and sets the final `lang`/`dir` once the language is known.
+			try {
+				var RTL_LOCALES = ['ar'];
+				var tag = localStorage.getItem('PARAGLIDE_LOCALE');
+				if (tag) document.documentElement.setAttribute('lang', tag);
+				else tag = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+				if (RTL_LOCALES.indexOf(String(tag).toLowerCase().split('-')[0]) !== -1)
+					document.documentElement.setAttribute('dir', 'rtl');
+			} catch (e) {}
 			// The instance's accent, cached by src/lib/accent.ts (same key and variable
 			// names): the solid button and the focus ring, never on a public status page.
 			try {

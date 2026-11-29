@@ -297,7 +297,7 @@
 		<Skeleton class="h-10 w-3/4" />
 	</div>
 {:else if !isEmpty}
-	<ol class="relative ml-2 border-l border-line pl-5">
+	<ol class="relative ms-2 border-s border-line ps-5">
 		{#each activeGroups as group, i (group.key)}
 			{@const first = group.alerts[0]}
 			{@const plate = activePlate(first)}
@@ -306,7 +306,7 @@
 			{@const firing = first.effective_phase === 'firing' && !first.acked}
 			<li class="rise-in relative pb-3" style={`--rise-delay: ${Math.min(i, 8) * 30}ms`}>
 				<span
-					class={`absolute top-1.5 -left-[1.5625rem] size-2.5 rounded-full ring-4 ring-canvas ${DOT[plate.tone]} ${firing ? 'animate-pulse' : ''}`}
+					class={`absolute top-1.5 -inset-s-[1.5625rem] size-2.5 rounded-full ring-4 ring-canvas ${DOT[plate.tone]} ${firing ? 'animate-pulse' : ''}`}
 					aria-hidden="true"
 				></span>
 				<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
@@ -362,7 +362,7 @@
 
 		{#if rows.length === 0 && alerts.length === 0}
 			<li class="relative pb-3 text-sm text-ink-2">
-				<span class="absolute top-1.5 -left-[1.5625rem] size-2.5 rounded-full bg-ink-3 ring-4 ring-canvas" aria-hidden="true"></span>
+				<span class="absolute top-1.5 -inset-s-[1.5625rem] size-2.5 rounded-full bg-ink-3 ring-4 ring-canvas" aria-hidden="true"></span>
 				{quietCount === 1 ? m.devices_timeline_nothing_one({ count: quietCount }) : m.devices_timeline_nothing_other({ count: quietCount })}
 			</li>
 		{/if}
@@ -373,7 +373,7 @@
 			{@const oldest = fold.entries[fold.entries.length - 1]}
 			{@const detail = detailOf(fold)}
 			<li class="rise-in relative pb-3 last:pb-0" style={`--rise-delay: ${Math.min(alerts.length + i, 10) * 30}ms`}>
-				<span class={`absolute top-1.5 -left-[1.5625rem] size-2.5 rounded-full ring-4 ring-canvas ${DOT[tone]}`} aria-hidden="true"></span>
+				<span class={`absolute top-1.5 -inset-s-[1.5625rem] size-2.5 rounded-full ring-4 ring-canvas ${DOT[tone]}`} aria-hidden="true"></span>
 				<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
 					<span class="min-w-0 text-ink">
 						<span class="font-semibold">{ruleName(newest)}</span>

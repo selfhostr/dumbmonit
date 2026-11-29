@@ -34,7 +34,11 @@ jobs:
   image:
     name: Image
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # Same build and the same cache as upgrade.yml, hence the same limit: the cache
+    # is only written on main, so after a dependency change on dev or in a pull
+    # request the server and the four agents build cold (about 50 minutes), and
+    # 45 minutes cancelled the job before the journeys could start.
+    timeout-minutes: 90
     steps:
       # The image build of the whole workspace fills the runner's disk.
       - name: Free disk space

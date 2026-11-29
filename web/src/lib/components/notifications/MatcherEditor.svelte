@@ -154,7 +154,7 @@
 	</Field>
 
 	{#if enabled}
-		<div class="grid gap-3 pl-1">
+		<div class="grid gap-3 ps-1">
 			{#each rows as row, index (index)}
 				<div class="flex flex-wrap items-end gap-2">
 					<label class="grid gap-1 text-[0.8125rem] font-semibold text-ink">

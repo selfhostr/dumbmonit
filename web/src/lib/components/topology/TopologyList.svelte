@@ -48,7 +48,7 @@
 			<ul>
 				{#each section.rows as row (row.node.id)}
 					{@const link = href(row)}
-					<li class="border-b border-line last:border-b-0" style={`padding-left: ${Math.min(row.depth, 6) * 1.1}rem`}>
+					<li class="border-b border-line last:border-b-0" style={`padding-inline-start: ${Math.min(row.depth, 6) * 1.1}rem`}>
 						<svelte:element
 							this={link ? 'a' : 'div'}
 							href={link}

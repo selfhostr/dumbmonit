@@ -7,14 +7,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::http::StatusCode;
-use dumbmonit_server::{collectors, db};
+use dumbmonit_server::collectors;
 use serde_json::json;
 
 async fn app() -> (common::TestApp, String) {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let mut config = common::base_config(dir.path());
     config.probe_timeout = Duration::from_secs(2);
-    let pool = db::open(&config.database_path()).await.expect("ouverture de la base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let mut registry = collectors::Registry::new();
     registry.register(Arc::new(collectors::DummyCollector));
     registry.register(Arc::new(collectors::SnmpCollector::new()));

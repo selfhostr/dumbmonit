@@ -99,6 +99,10 @@ use dumbmonit_proto::{
 /// Marge laissée à une sonde pour écrire son verdict après son propre délai.
 const PROBE_TIMEOUT_MARGIN: Duration = Duration::from_secs(2);
 
+/// Type du scénario de navigateur, collecteur du serveur (`crates/server/src/browser`)
+/// dont le délai dépasse celui des sondes (voir [`Registry::deadline_for`]).
+const BROWSER_KIND: &str = "browser";
+
 /// Types autrefois compilés, devenus des paquets communautaires du même nom
 /// (`packs/<id>` du dépôt) : leurs cibles prennent le type `pack.<id>`.
 pub const MOVED_TO_PACKS: &[&str] = &["meraki", "paloalto", "sonicwall", "unifiprotect"];
@@ -469,12 +473,17 @@ impl Registry {
     /// registre à 10 s : `Timeout`, aucun `probe_success = 0`, et l'équipement passe
     /// pour « injoignable » au lieu d'être signalé en panne de service. Une valeur
     /// absente, illisible ou hors de 1..=60 est ignorée (le collecteur la refusera).
+    ///
+    /// Le scénario de navigateur (`browser`, collecteur du serveur) fait
+    /// exception : 60 s par défaut, 120 s au plus, le temps d'un vrai parcours.
     pub fn deadline_for(target: &Target, timeout: Duration) -> Duration {
+        let (max, default) = if target.kind == BROWSER_KIND { (120, Some(60)) } else { (60, None) };
         let own = target
             .tags
             .get("timeout_seconds")
             .and_then(|raw| raw.trim().parse::<u64>().ok())
-            .filter(|seconds| (1..=60).contains(seconds))
+            .filter(|seconds| (1..=max).contains(seconds))
+            .or(default)
             .map(|seconds| Duration::from_secs(seconds) + PROBE_TIMEOUT_MARGIN);
         own.map_or(timeout, |own| own.max(timeout))
     }
@@ -620,6 +629,12 @@ mod tests {
         }
         cible.tags.insert("timeout_seconds".into(), "30".into());
         assert_eq!(Registry::deadline_for(&cible, base), Duration::from_secs(32));
+        // Le scénario de navigateur : 60 s sans réglage, jusqu'à 120 s.
+        cible.kind = BROWSER_KIND.into();
+        cible.tags.remove("timeout_seconds");
+        assert_eq!(Registry::deadline_for(&cible, base), Duration::from_secs(62));
+        cible.tags.insert("timeout_seconds".into(), "120".into());
+        assert_eq!(Registry::deadline_for(&cible, base), Duration::from_secs(122));
     }
 
     /// Un collecteur dont le type est choisi à l'exécution.

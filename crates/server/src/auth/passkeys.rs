@@ -23,10 +23,11 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result};
 use axum::http::{HeaderMap, header};
 use serde::Serialize;
-use sqlx::{Row, SqlitePool};
 
 use super::AuthError;
 use super::webauthn::RelyingParty;
+
+use crate::db::{self, Db};
 
 const TTL: Duration = Duration::from_secs(5 * 60);
 const MAX_PENDING: usize = 1_000;
@@ -193,8 +194,8 @@ pub struct Stored {
     pub sign_count: u32,
 }
 
-pub async fn list(pool: &SqlitePool, user_id: i64) -> Result<Vec<PasskeyView>> {
-    let rows = sqlx::query(
+pub async fn list(pool: &Db, user_id: i64) -> Result<Vec<PasskeyView>> {
+    let rows = db::query(
         "SELECT id, name, created_at, last_used_at, backup_state
          FROM passkeys WHERE user_id = ? ORDER BY created_at, id",
     )
@@ -215,8 +216,8 @@ pub async fn list(pool: &SqlitePool, user_id: i64) -> Result<Vec<PasskeyView>> {
         .collect()
 }
 
-pub async fn credential_ids(pool: &SqlitePool, user_id: i64) -> Result<Vec<Vec<u8>>> {
-    let rows = sqlx::query("SELECT credential_id FROM passkeys WHERE user_id = ?")
+pub async fn credential_ids(pool: &Db, user_id: i64) -> Result<Vec<Vec<u8>>> {
+    let rows = db::query("SELECT credential_id FROM passkeys WHERE user_id = ?")
         .bind(user_id)
         .fetch_all(pool)
         .await
@@ -224,10 +225,10 @@ pub async fn credential_ids(pool: &SqlitePool, user_id: i64) -> Result<Vec<Vec<u
     rows.iter().map(|row| Ok(row.try_get("credential_id")?)).collect()
 }
 
-pub async fn count(pool: &SqlitePool, user_id: Option<i64>) -> Result<i64> {
+pub async fn count(pool: &Db, user_id: Option<i64>) -> Result<i64> {
     let row = match user_id {
-        Some(id) => sqlx::query("SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?").bind(id),
-        None => sqlx::query("SELECT COUNT(*) AS n FROM passkeys"),
+        Some(id) => db::query("SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?").bind(id),
+        None => db::query("SELECT COUNT(*) AS n FROM passkeys"),
     }
     .fetch_one(pool)
     .await
@@ -247,12 +248,13 @@ pub struct NewPasskey<'a> {
 }
 
 /// Range une clé. Faux si cet identifiant existe déjà (même clé, autre compte).
-pub async fn insert(pool: &SqlitePool, key: &NewPasskey<'_>) -> Result<bool> {
-    let result = sqlx::query(
-        "INSERT OR IGNORE INTO passkeys
+pub async fn insert(pool: &Db, key: &NewPasskey<'_>) -> Result<bool> {
+    let result = db::query(
+        "INSERT INTO passkeys
              (user_id, name, credential_id, public_key, sign_count, backup_eligible, backup_state,
               transports)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT DO NOTHING",
     )
     .bind(key.user_id)
     .bind(key.name)
@@ -268,8 +270,8 @@ pub async fn insert(pool: &SqlitePool, key: &NewPasskey<'_>) -> Result<bool> {
     Ok(result.rows_affected() > 0)
 }
 
-pub async fn find(pool: &SqlitePool, credential_id: &[u8]) -> Result<Option<Stored>> {
-    let row = sqlx::query(
+pub async fn find(pool: &Db, credential_id: &[u8]) -> Result<Option<Stored>> {
+    let row = db::query(
         "SELECT id, user_id, public_key, sign_count FROM passkeys WHERE credential_id = ?",
     )
     .bind(credential_id)
@@ -291,28 +293,24 @@ pub async fn find(pool: &SqlitePool, credential_id: &[u8]) -> Result<Option<Stor
 /// entre-temps présenté un compteur égal ou supérieur : deux assertions de même
 /// compteur, menées en parallèle, trahissent une clé clonée comme un compteur qui
 /// recule — la comparaison se fait donc dans l'`UPDATE`, pas seulement avant.
-pub async fn record_use(
-    pool: &SqlitePool,
-    id: i64,
-    sign_count: u32,
-    backup_state: bool,
-) -> Result<bool> {
-    let result = sqlx::query(
+pub async fn record_use(pool: &Db, id: i64, sign_count: u32, backup_state: bool) -> Result<bool> {
+    let result = db::query(
         "UPDATE passkeys SET sign_count = ?1, backup_state = ?2,
-             last_used_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+             last_used_at = ?4
          WHERE id = ?3 AND (sign_count < ?1 OR (?1 = 0 AND sign_count = 0))",
     )
     .bind(i64::from(sign_count))
     .bind(i64::from(backup_state))
     .bind(id)
+    .bind(crate::db::now_iso_z())
     .execute(pool)
     .await
     .context("usage d'une clé d'accès")?;
     Ok(result.rows_affected() > 0)
 }
 
-pub async fn rename(pool: &SqlitePool, user_id: i64, id: i64, name: &str) -> Result<bool> {
-    let result = sqlx::query("UPDATE passkeys SET name = ? WHERE id = ? AND user_id = ?")
+pub async fn rename(pool: &Db, user_id: i64, id: i64, name: &str) -> Result<bool> {
+    let result = db::query("UPDATE passkeys SET name = ? WHERE id = ? AND user_id = ?")
         .bind(name)
         .bind(id)
         .bind(user_id)
@@ -322,8 +320,8 @@ pub async fn rename(pool: &SqlitePool, user_id: i64, id: i64, name: &str) -> Res
     Ok(result.rows_affected() > 0)
 }
 
-pub async fn delete(pool: &SqlitePool, user_id: i64, id: i64) -> Result<bool> {
-    let result = sqlx::query("DELETE FROM passkeys WHERE id = ? AND user_id = ?")
+pub async fn delete(pool: &Db, user_id: i64, id: i64) -> Result<bool> {
+    let result = db::query("DELETE FROM passkeys WHERE id = ? AND user_id = ?")
         .bind(id)
         .bind(user_id)
         .execute(pool)
@@ -420,14 +418,14 @@ mod tests {
     async fn un_compteur_deja_presente_n_est_pas_accepte_deux_fois() {
         let dir = tempfile::tempdir().unwrap();
         let pool = crate::db::open(&dir.path().join("t.db")).await.unwrap();
-        sqlx::query(
+        db::query(
             "INSERT INTO users (username, display_name, role, password_hash)
              VALUES ('a', '', 'admin', 'x')",
         )
         .execute(&pool)
         .await
         .unwrap();
-        let user_id: i64 = sqlx::query_scalar("SELECT id FROM users WHERE username = 'a'")
+        let user_id: i64 = db::query_scalar("SELECT id FROM users WHERE username = 'a'")
             .fetch_one(&pool)
             .await
             .unwrap();

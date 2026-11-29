@@ -21,13 +21,13 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sqlx::{Row, Sqlite, SqlitePool, Transaction};
 
 use crate::auth::custom_roles::{self, RoleInput};
 use crate::auth::permissions::Permission;
 use crate::auth::recovery::{self, RecoverySettings};
 use crate::auth::users::Role;
 use crate::backup::import::{RestoreOutcome, SectionReport};
+use crate::db::{self, Db};
 use crate::notify::personal::Prefs;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -107,15 +107,15 @@ fn names_of(ids: &[i64], names: &HashMap<i64, String>) -> Vec<String> {
     ids.iter().filter_map(|id| names.get(id).cloned()).collect()
 }
 
-pub async fn collect(pool: &SqlitePool) -> Result<BundleAccounts> {
-    let team_names: HashMap<i64, String> = sqlx::query("SELECT id, name FROM teams")
+pub async fn collect(pool: &Db) -> Result<BundleAccounts> {
+    let team_names: HashMap<i64, String> = db::query("SELECT id, name FROM teams")
         .fetch_all(pool)
         .await
         .context("noms des équipes")?
         .iter()
         .map(|row| Ok((row.try_get("id")?, row.try_get("name")?)))
         .collect::<Result<_>>()?;
-    let user_names: HashMap<i64, String> = sqlx::query("SELECT id, username FROM users")
+    let user_names: HashMap<i64, String> = db::query("SELECT id, username FROM users")
         .fetch_all(pool)
         .await
         .context("noms des comptes")?
@@ -157,7 +157,7 @@ pub async fn collect(pool: &SqlitePool) -> Result<BundleAccounts> {
             permissions: role.permissions.iter().map(|p| p.as_str().to_string()).collect(),
         })
         .collect();
-    let role_assignments: Vec<BundleRoleAssignment> = sqlx::query(
+    let role_assignments: Vec<BundleRoleAssignment> = db::query(
         "SELECT u.username AS username, r.name AS role_name
          FROM users u JOIN custom_roles r ON r.id = u.custom_role_id
          WHERE u.role = 'viewer' ORDER BY u.id",
@@ -185,10 +185,7 @@ pub async fn collect(pool: &SqlitePool) -> Result<BundleAccounts> {
 // --------------------------------------------------------------------------
 
 /// Restaure les trois parties, chacune son compte rendu.
-pub async fn restore(
-    tx: &mut Transaction<'_, Sqlite>,
-    bundle: &BundleAccounts,
-) -> Result<Vec<SectionReport>> {
+pub async fn restore(tx: &mut db::Tx, bundle: &BundleAccounts) -> Result<Vec<SectionReport>> {
     Ok(vec![
         restore_recovery(tx, bundle).await?,
         restore_invitations(tx, bundle).await?,
@@ -199,10 +196,7 @@ pub async fn restore(
 /// Rôles personnalisés : créés, ou remplacés par ceux du lot quand ils
 /// diffèrent. Avant les comptes, qui les citent ([`assigned_role`]). Une
 /// permission inconnue de cette version (lot plus récent) est laissée de côté.
-pub async fn restore_roles(
-    tx: &mut Transaction<'_, Sqlite>,
-    bundle: &BundleAccounts,
-) -> Result<SectionReport> {
+pub async fn restore_roles(tx: &mut db::Tx, bundle: &BundleAccounts) -> Result<SectionReport> {
     let mut report = SectionReport::new("custom_roles");
     for role in &bundle.roles {
         let (known, unknown): (Vec<String>, Vec<String>) = role
@@ -229,7 +223,7 @@ pub async fn restore_roles(
             }
         };
         let stored_permissions = custom_roles::stored(&checked.permissions);
-        let existing = sqlx::query(
+        let existing = db::query(
             "SELECT id, description, permissions FROM custom_roles WHERE name = ? COLLATE NOCASE",
         )
         .bind(&checked.name)
@@ -245,13 +239,14 @@ pub async fn restore_roles(
                 if same {
                     RestoreOutcome::Skipped
                 } else {
-                    sqlx::query(
+                    db::query(
                         "UPDATE custom_roles SET description = ?, permissions = ?,
-                                updated_at = strftime('%Y-%m-%d %H:%M:%S', 'now')
+                                updated_at = ?
                          WHERE id = ?",
                     )
                     .bind(&checked.description)
                     .bind(&stored_permissions)
+                    .bind(crate::db::now())
                     .bind(row.try_get::<i64, _>("id")?)
                     .execute(&mut **tx)
                     .await
@@ -260,7 +255,7 @@ pub async fn restore_roles(
                 }
             }
             None => {
-                sqlx::query(
+                db::query(
                     "INSERT INTO custom_roles (name, description, permissions) VALUES (?, ?, ?)",
                 )
                 .bind(&checked.name)
@@ -281,7 +276,7 @@ pub async fn restore_roles(
 /// s'il existe ici, pour un compte créé par la restauration avec le rôle livré
 /// `role` (seul `viewer` en prend un).
 pub async fn assigned_role(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     bundle: &BundleAccounts,
     username: &str,
     role: &str,
@@ -294,7 +289,7 @@ pub async fn assigned_role(
     else {
         return Ok(None);
     };
-    sqlx::query_scalar::<_, i64>("SELECT id FROM custom_roles WHERE name = ? COLLATE NOCASE")
+    db::query_scalar::<i64>("SELECT id FROM custom_roles WHERE name = ? COLLATE NOCASE")
         .bind(assignment.role.trim())
         .fetch_optional(&mut **tx)
         .await
@@ -302,10 +297,7 @@ pub async fn assigned_role(
 }
 
 /// Réglages des liens : remplacés par ceux du lot.
-async fn restore_recovery(
-    tx: &mut Transaction<'_, Sqlite>,
-    bundle: &BundleAccounts,
-) -> Result<SectionReport> {
+async fn restore_recovery(tx: &mut db::Tx, bundle: &BundleAccounts) -> Result<SectionReport> {
     let mut report = SectionReport::new("account_links");
     let Some(raw) = &bundle.recovery else { return Ok(report) };
     let parsed = serde_json::from_value::<RecoverySettings>(raw.clone()).ok();
@@ -315,7 +307,7 @@ async fn restore_recovery(
         return Ok(report);
     };
     let value = serde_json::to_vec(&settings)?;
-    let existing: Option<Vec<u8>> = sqlx::query_scalar("SELECT value FROM settings WHERE key = ?")
+    let existing: Option<Vec<u8>> = db::query_scalar("SELECT value FROM settings WHERE key = ?")
         .bind(recovery::SETTINGS_KEY)
         .fetch_optional(&mut **tx)
         .await
@@ -328,13 +320,14 @@ async fn restore_recovery(
         report.skipped += 1;
         return Ok(report);
     }
-    sqlx::query(
+    db::query(
         "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
+             updated_at = ?",
     )
     .bind(recovery::SETTINGS_KEY)
     .bind(&value)
+    .bind(crate::db::now_iso_z())
     .execute(&mut **tx)
     .await
     .context("écriture des réglages des liens de compte")?;
@@ -346,13 +339,10 @@ async fn restore_recovery(
 
 /// Invitations : créées si aucune n'attend déjà pour la même adresse. Une
 /// invitation échue depuis la sauvegarde n'est pas recréée.
-async fn restore_invitations(
-    tx: &mut Transaction<'_, Sqlite>,
-    bundle: &BundleAccounts,
-) -> Result<SectionReport> {
+async fn restore_invitations(tx: &mut db::Tx, bundle: &BundleAccounts) -> Result<SectionReport> {
     let mut report = SectionReport::new("invitations");
     let now = crate::db::now();
-    let teams: HashMap<String, i64> = sqlx::query("SELECT id, name FROM teams")
+    let teams: HashMap<String, i64> = db::query("SELECT id, name FROM teams")
         .fetch_all(&mut **tx)
         .await
         .context("équipes de l'instance")?
@@ -376,7 +366,7 @@ async fn restore_invitations(
             report.notes.push(format!("{label} has expired since the backup, left out"));
             continue;
         }
-        let open: Option<i64> = sqlx::query_scalar(
+        let open: Option<i64> = db::query_scalar(
             "SELECT id FROM user_invitations
              WHERE (email = ? COLLATE NOCASE AND accepted_at IS NULL AND revoked_at IS NULL)
                 OR token_id = ?",
@@ -386,7 +376,7 @@ async fn restore_invitations(
         .fetch_optional(&mut **tx)
         .await
         .context("recherche d'une invitation")?;
-        let member: Option<i64> = sqlx::query_scalar(
+        let member: Option<i64> = db::query_scalar(
             "SELECT id FROM users WHERE email = ? COLLATE NOCASE OR username = ? COLLATE NOCASE",
         )
         .bind(&email)
@@ -407,7 +397,7 @@ async fn restore_invitations(
                 }
             }
         }
-        sqlx::query(
+        db::query(
             "INSERT INTO user_invitations
                  (token_id, token_hash, email, role, teams, invited_by, created_at, expires_at,
                   last_sent_at)
@@ -431,14 +421,11 @@ async fn restore_invitations(
 }
 
 /// Notifications personnelles : remplacées par celles du lot, compte par compte.
-async fn restore_prefs(
-    tx: &mut Transaction<'_, Sqlite>,
-    bundle: &BundleAccounts,
-) -> Result<SectionReport> {
+async fn restore_prefs(tx: &mut db::Tx, bundle: &BundleAccounts) -> Result<SectionReport> {
     let mut report = SectionReport::new("notification_prefs");
     for entry in &bundle.notification_prefs {
         let user: Option<i64> =
-            sqlx::query_scalar("SELECT id FROM users WHERE username = ? COLLATE NOCASE")
+            db::query_scalar("SELECT id FROM users WHERE username = ? COLLATE NOCASE")
                 .bind(&entry.user)
                 .fetch_optional(&mut **tx)
                 .await
@@ -456,7 +443,7 @@ async fn restore_prefs(
             continue;
         };
         let stored: Option<String> =
-            sqlx::query_scalar("SELECT prefs FROM user_notification_prefs WHERE user_id = ?")
+            db::query_scalar("SELECT prefs FROM user_notification_prefs WHERE user_id = ?")
                 .bind(user)
                 .fetch_optional(&mut **tx)
                 .await
@@ -469,13 +456,14 @@ async fn restore_prefs(
             report.count(RestoreOutcome::Skipped);
             continue;
         }
-        sqlx::query(
+        db::query(
             "INSERT INTO user_notification_prefs (user_id, prefs) VALUES (?, ?)
              ON CONFLICT(user_id) DO UPDATE SET prefs = excluded.prefs,
-                 updated_at = strftime('%Y-%m-%d %H:%M:%S', 'now')",
+                 updated_at = ?",
         )
         .bind(user)
         .bind(serde_json::to_string(&prefs)?)
+        .bind(crate::db::now())
         .execute(&mut **tx)
         .await
         .context("restauration des notifications personnelles")?;

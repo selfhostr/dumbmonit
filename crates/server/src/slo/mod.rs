@@ -37,12 +37,12 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use anyhow::Result;
 use chrono::{DateTime, Utc};
 use serde::Serialize;
-use sqlx::SqlitePool;
 
 use crate::alerting::cycle::Annotation;
 use crate::alerting::derived::Derived;
 use crate::alerting::model::{self, Rule};
 use crate::alerting::source::{MetricSource, SeriesPoint};
+use crate::db::Db;
 use crate::reports::layout::Scope;
 
 /// Fenêtres glissantes proposées, en jours.
@@ -434,7 +434,7 @@ pub fn status_of(slo: &Slo, members: &[&MonitorRef], measures: Option<&Measures>
 /// Une mesure qui échoue fait échouer la règle : ses alertes sont gelées
 /// plutôt que résolues à tort.
 pub async fn burn_rule(
-    pool: &SqlitePool,
+    pool: &Db,
     source: &dyn MetricSource,
     rule: &Rule,
     now: DateTime<Utc>,

@@ -22,9 +22,9 @@ use anyhow::Result;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde::{Deserialize, Serialize};
-use sqlx::SqlitePool;
 
 use crate::auth::settings;
+use crate::db::Db;
 
 /// Clé du réglage enregistré.
 const SETTINGS_KEY: &str = "saml";
@@ -258,11 +258,11 @@ pub fn escape_xml(value: &str) -> String {
 }
 
 /// Configuration enregistrée, ou la configuration par défaut (désactivée).
-pub async fn load(pool: &SqlitePool) -> Result<SamlConfig> {
+pub async fn load(pool: &Db) -> Result<SamlConfig> {
     Ok(settings::get::<SamlConfig>(pool, SETTINGS_KEY).await?.unwrap_or_default().normalized())
 }
 
-pub async fn save(pool: &SqlitePool, config: &SamlConfig) -> Result<()> {
+pub async fn save(pool: &Db, config: &SamlConfig) -> Result<()> {
     settings::set(pool, SETTINGS_KEY, config).await
 }
 

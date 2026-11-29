@@ -82,7 +82,7 @@ export interface CollectorRequirement {
 
 /** Input shapes a collector option can ask for. */
 /** `steps`: the requests of an HTTP scenario, a JSON array edited by `StepsEditor`. */
-export type CollectorOptionInput = 'text' | 'number' | 'boolean' | 'select' | 'checklist' | 'rows' | 'agent' | 'steps';
+export type CollectorOptionInput = 'text' | 'number' | 'boolean' | 'select' | 'checklist' | 'rows' | 'agent' | 'steps' | 'browser_steps';
 
 /** One tick box of a `checklist` option. */
 export interface CollectorOptionItem {
@@ -316,7 +316,7 @@ function normalizeMetric(raw: Partial<MetricDescription> & { name: string }): Me
 	};
 }
 
-const OPTION_INPUTS: readonly CollectorOptionInput[] = ['text', 'number', 'boolean', 'select', 'checklist', 'rows', 'agent'];
+const OPTION_INPUTS: readonly CollectorOptionInput[] = ['text', 'number', 'boolean', 'select', 'checklist', 'rows', 'agent', 'steps', 'browser_steps'];
 
 /**
  * Fills in an option so that it is always displayable.
@@ -481,6 +481,17 @@ function fallbackCredentialView(kind: string): CredentialView {
 					credentialField('username', 'User name', 'text', true),
 					credentialField('password', 'Password', 'password', true),
 					credentialField('enable_secret', 'Enable password', 'password', false)
+				]
+			};
+		case 'web_login':
+			return {
+				kind,
+				label,
+				help: '',
+				fields: [
+					credentialField('username', 'User name', 'text', true),
+					credentialField('password', 'Password', 'password', true),
+					credentialField('totp_secret', 'TOTP seed', 'password', false, { placeholder: 'JBSWY3DPEHPK3PXP' })
 				]
 			};
 		default:

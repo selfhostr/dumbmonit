@@ -577,14 +577,19 @@ pub fn filesystem_space(_path: &Path) -> Option<(u64, u64)> {
 fn usage_paths(state: &AppState) -> Vec<(&'static str, PathBuf, bool)> {
     let config = &state.config;
     let data = &config.data_dir;
-    vec![
+    let mut paths = vec![
         ("metrics", config.vm_data_path(), false),
         ("rollup", config.vm_long_data_path(), false),
         ("logs_store", config.vlogs_data_path(), false),
         ("database", data.join("*.db"), true),
         ("logs", crate::logs::dir(data), false),
         ("backups", config.backup_path(), false),
-    ]
+    ];
+    // PostgreSQL : la base n'occupe pas ce volume.
+    if state.pool.dialect().is_postgres() {
+        paths.retain(|(key, _, _)| *key != "database");
+    }
+    paths
 }
 
 /// Mesure de l'espace occupé : parcours de répertoires, hors du runtime.

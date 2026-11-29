@@ -16,8 +16,8 @@ use dumbmonit_server::auth::session;
 use dumbmonit_server::auth::users::{self, NewUser, Role};
 use dumbmonit_server::backup::{ExportOptions, collect, restore};
 use dumbmonit_server::db;
+use dumbmonit_server::db::Db;
 use serde_json::{Value, json};
-use sqlx::SqlitePool;
 
 const WALL_PASSWORD: &str = "mot-de-passe-de-l-ecran-mural";
 
@@ -29,7 +29,7 @@ fn max_age() -> String {
 
 struct Lab {
     app: TestApp,
-    pool: SqlitePool,
+    pool: crate::common::TestDb,
     admin: String,
     wall_id: i64,
     wall: String,
@@ -38,7 +38,7 @@ struct Lab {
 async fn lab() -> Lab {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let config = common::base_config(dir.path());
-    let pool = db::open(&config.database_path()).await.expect("ouverture de la base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     db::alerts::seed_builtin_rules(&pool).await.expect("règles intégrées");
     let app = common::build(dir, config, pool.clone()).await;
     app.create_admin().await;
@@ -168,6 +168,11 @@ async fn every_other_route_is_refused_to_a_wall_display() {
             let session_guarded = path.starts_with("/api/")
                 && !path.starts_with("/api/scim")
                 && !path.starts_with("/api/otlp")
+                // Réception Telegraf : jeton de réception seulement ; sa
+                // gestion (`tokens`, `hosts`) reste sous la session.
+                && !(path.starts_with("/api/telegraf/")
+                    && !path.starts_with("/api/telegraf/tokens")
+                    && path != "/api/telegraf/hosts")
                 && path != "/api/mcp";
             let refused = if session_guarded {
                 reply.status == StatusCode::FORBIDDEN
@@ -224,8 +229,8 @@ async fn a_wall_display_limited_to_a_team_shows_only_its_monitors() {
 }
 
 /// Lit l'échéance enregistrée de la session du compte.
-async fn expires_at(pool: &SqlitePool, user_id: i64) -> chrono::DateTime<Utc> {
-    let raw: String = sqlx::query_scalar("SELECT expires_at FROM auth_sessions WHERE user_id = ?")
+async fn expires_at(pool: &Db, user_id: i64) -> chrono::DateTime<Utc> {
+    let raw: String = db::query_scalar("SELECT expires_at FROM auth_sessions WHERE user_id = ?")
         .bind(user_id)
         .fetch_one(pool)
         .await
@@ -234,9 +239,9 @@ async fn expires_at(pool: &SqlitePool, user_id: i64) -> chrono::DateTime<Utc> {
 }
 
 /// Vieillit la session du compte : vue il y a une heure, échéance dans un jour.
-async fn age_session(pool: &SqlitePool, user_id: i64) {
+async fn age_session(pool: &Db, user_id: i64) {
     let at = |delta: Duration| (Utc::now() + delta).to_rfc3339_opts(SecondsFormat::Millis, true);
-    sqlx::query("UPDATE auth_sessions SET last_seen_at = ?, expires_at = ? WHERE user_id = ?")
+    db::query("UPDATE auth_sessions SET last_seen_at = ?, expires_at = ? WHERE user_id = ?")
         .bind(at(Duration::hours(-1)))
         .bind(at(Duration::days(1)))
         .bind(user_id)
@@ -269,7 +274,7 @@ async fn a_wall_session_is_renewed_while_the_wall_is_shown() {
 
     // Un autre compte garde l'échéance fixée à sa connexion.
     let viewer = app.viewer_cookie(&lab.admin).await;
-    let viewer_id: i64 = sqlx::query_scalar("SELECT id FROM users WHERE username = 'viewer'")
+    let viewer_id: i64 = db::query_scalar("SELECT id FROM users WHERE username = 'viewer'")
         .fetch_one(&lab.pool)
         .await
         .expect("lecteur");
@@ -391,7 +396,7 @@ async fn a_token_whose_owner_became_a_wall_display_opens_nothing() {
 #[tokio::test]
 async fn a_wall_display_travels_with_the_backup() {
     let source_dir = tempfile::tempdir().unwrap();
-    let source = db::open(&source_dir.path().join("dumbmonit.db")).await.expect("base");
+    let source = crate::common::open_db(&source_dir.path().join("dumbmonit.db")).await;
     let cipher = db::init_cipher(&source, "secret-de-test-suffisamment-long").await.expect("clé");
     users::insert(
         &source,
@@ -412,7 +417,7 @@ async fn a_wall_display_travels_with_the_backup() {
     assert_eq!(exported.role, "wall");
 
     let target_dir = tempfile::tempdir().unwrap();
-    let pool = db::open(&target_dir.path().join("dumbmonit.db")).await.expect("base");
+    let pool = crate::common::open_db(&target_dir.path().join("dumbmonit.db")).await;
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("clé");
     restore(&pool, &cipher, &lot, true).await.expect("restauration");
     let restored = users::by_username(&pool, "lobby").await.expect("lecture").expect("restauré");

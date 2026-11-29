@@ -225,12 +225,15 @@ export type TemplateFormat =
 	| 'zabbix_yaml'
 	| 'zabbix_xml'
 	| 'snmp_exporter_generator'
-	| 'snmp_exporter_snmp';
+	| 'snmp_exporter_snmp'
+	| 'librenms';
 
 /** Body of `POST /api/import/templates/preview` and `/apply`. */
 export interface TemplateImportRequest {
-	/** The file's text, at most 2 MiB. */
-	content: string;
+	/** The file's text, at most 2 MiB. Send `content` or `contents`. */
+	content?: string;
+	/** Several files converted together (LibreNMS OS and discovery), 2 MiB in total. */
+	contents?: string[];
 	filename?: string;
 	/** Pack id; derived from the template name when omitted. */
 	id?: string;

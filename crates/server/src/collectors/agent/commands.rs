@@ -11,7 +11,8 @@ use dumbmonit_proto::{
     AgentCommand, COMMAND_MAX_AGE_SECS, CommandReport, CommandStatus, TargetId, truncate_result,
 };
 use serde::{Deserialize, Serialize};
-use sqlx::{Row, SqlitePool};
+
+use crate::db::{self, Db};
 
 /// Une commande, telle qu'elle est en base.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -95,7 +96,7 @@ pub fn container_name(args: &serde_json::Value) -> Option<&str> {
 /// aucun conteneur (la désinstallation de l'agent) n'existe qu'une fois par
 /// machine tant qu'elle n'est pas close.
 pub async fn enqueue(
-    pool: &SqlitePool,
+    pool: &Db,
     target_id: TargetId,
     kind: &str,
     args: &serde_json::Value,
@@ -112,7 +113,7 @@ pub async fn enqueue(
             "A '{kind}' command{subject} is already queued or running."
         )));
     }
-    let row = sqlx::query(
+    let row = db::query(
         "INSERT INTO agent_commands (target_id, kind, args, requested_by)
          VALUES (?, ?, ?, ?)
          RETURNING id, target_id, kind, args, status, requested_by, created_at,
@@ -129,31 +130,28 @@ pub async fn enqueue(
 }
 
 /// Vrai si une commande de ce type, pour ce conteneur, attend ou s'exécute.
-pub async fn has_pending(
-    pool: &SqlitePool,
-    target_id: TargetId,
-    kind: &str,
-    name: &str,
-) -> Result<bool> {
-    let row = sqlx::query(
+pub async fn has_pending(pool: &Db, target_id: TargetId, kind: &str, name: &str) -> Result<bool> {
+    let sql = format!(
         "SELECT 1 FROM agent_commands
          WHERE target_id = ? AND kind = ? AND status IN ('queued', 'running')
-           AND json_extract(args, '$.name') = ?
+           AND {} = ?
          LIMIT 1",
-    )
-    .bind(target_id)
-    .bind(kind)
-    .bind(name)
-    .fetch_optional(pool)
-    .await
-    .context("checking pending commands")?;
+        pool.dialect().json_text("args", "name")
+    );
+    let row = db::query(sqlx::AssertSqlSafe(sql))
+        .bind(target_id)
+        .bind(kind)
+        .bind(name)
+        .fetch_optional(pool)
+        .await
+        .context("checking pending commands")?;
     Ok(row.is_some())
 }
 
 /// Vrai si une commande de ce type attend ou s'exécute pour cette machine,
 /// quels que soient ses arguments.
-pub async fn has_pending_kind(pool: &SqlitePool, target_id: TargetId, kind: &str) -> Result<bool> {
-    let row = sqlx::query(
+pub async fn has_pending_kind(pool: &Db, target_id: TargetId, kind: &str) -> Result<bool> {
+    let row = db::query(
         "SELECT 1 FROM agent_commands
          WHERE target_id = ? AND kind = ? AND status IN ('queued', 'running')
          LIMIT 1",
@@ -168,11 +166,11 @@ pub async fn has_pending_kind(pool: &SqlitePool, target_id: TargetId, kind: &str
 
 /// Dernières commandes d'une cible, la plus récente en tête.
 pub async fn list_for_target(
-    pool: &SqlitePool,
+    pool: &Db,
     target_id: TargetId,
     limit: i64,
 ) -> Result<Vec<CommandRecord>> {
-    let rows = sqlx::query(
+    let rows = db::query(
         "SELECT id, target_id, kind, args, status, requested_by, created_at,
                 started_at, finished_at, result
          FROM agent_commands WHERE target_id = ? ORDER BY id DESC LIMIT ?",
@@ -187,7 +185,7 @@ pub async fn list_for_target(
 
 /// Dernière commande par conteneur, tous types confondus.
 pub async fn last_command_per_container(
-    pool: &SqlitePool,
+    pool: &Db,
     target_id: TargetId,
 ) -> Result<std::collections::BTreeMap<String, CommandRecord>> {
     // Les cent dernières suffisent : au-delà, un conteneur sans commande récente
@@ -204,22 +202,24 @@ pub async fn last_command_per_container(
 /// Instant de la dernière commande de ce type pour ce conteneur, expirées et
 /// annulées comprises : c'est un limiteur de cadence, pas un journal de succès.
 pub async fn last_command_at(
-    pool: &SqlitePool,
+    pool: &Db,
     target_id: TargetId,
     kind: &str,
     name: &str,
 ) -> Result<Option<DateTime<Utc>>> {
-    let row = sqlx::query(
+    let sql = format!(
         "SELECT created_at FROM agent_commands
-         WHERE target_id = ? AND kind = ? AND json_extract(args, '$.name') = ?
+         WHERE target_id = ? AND kind = ? AND {} = ?
          ORDER BY id DESC LIMIT 1",
-    )
-    .bind(target_id)
-    .bind(kind)
-    .bind(name)
-    .fetch_optional(pool)
-    .await
-    .context("reading the last command")?;
+        pool.dialect().json_text("args", "name")
+    );
+    let row = db::query(sqlx::AssertSqlSafe(sql))
+        .bind(target_id)
+        .bind(kind)
+        .bind(name)
+        .fetch_optional(pool)
+        .await
+        .context("reading the last command")?;
     Ok(row.and_then(|row| row.try_get::<String, _>("created_at").ok()).and_then(|t| parse_ts(&t)))
 }
 
@@ -235,20 +235,23 @@ pub const EXPIRED_RESULT: &str = "Expired: the agent did not pick it up within 1
 /// configuré sans actions ne viendra jamais vider sa file. Sans cela, une
 /// commande « en attente » y resterait pour toujours, et bloquerait toute
 /// nouvelle demande sur le même conteneur.
-pub async fn expire_stale(pool: &SqlitePool, target_id: Option<TargetId>) -> Result<u64> {
-    let result = sqlx::query(
+pub async fn expire_stale(pool: &Db, target_id: Option<TargetId>) -> Result<u64> {
+    let result = db::query(
         "UPDATE agent_commands
          SET status = 'expired',
-             finished_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
+             finished_at = ?,
              result = ?
          WHERE status = 'queued'
            AND (? IS NULL OR target_id = ?)
-           AND created_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?)",
+           AND created_at < ?",
     )
+    .bind(crate::db::now_iso_z())
     .bind(EXPIRED_RESULT)
     .bind(target_id)
     .bind(target_id)
-    .bind(format!("-{COMMAND_MAX_AGE_SECS} seconds"))
+    .bind(crate::db::timestamp_iso_z(crate::db::shifted(chrono::TimeDelta::seconds(
+        -(COMMAND_MAX_AGE_SECS as i64),
+    ))))
     .execute(pool)
     .await
     .context("expiring stale commands")?;
@@ -262,13 +265,8 @@ pub async fn expire_stale(pool: &SqlitePool, target_id: Option<TargetId>) -> Res
 ///
 /// Seule une commande encore en attente s'annule : une commande en cours est
 /// déjà entre les mains de l'agent, et une commande close ne change plus.
-pub async fn cancel(
-    pool: &SqlitePool,
-    target_id: TargetId,
-    id: i64,
-    by: &str,
-) -> Result<(), CommandError> {
-    let row = sqlx::query("SELECT status FROM agent_commands WHERE id = ? AND target_id = ?")
+pub async fn cancel(pool: &Db, target_id: TargetId, id: i64, by: &str) -> Result<(), CommandError> {
+    let row = db::query("SELECT status FROM agent_commands WHERE id = ? AND target_id = ?")
         .bind(id)
         .bind(target_id)
         .fetch_optional(pool)
@@ -283,13 +281,14 @@ pub async fn cancel(
             "Command {id} is {current}: only a queued command can be cancelled."
         )));
     }
-    let result = sqlx::query(
+    let result = db::query(
         "UPDATE agent_commands
          SET status = 'cancelled',
-             finished_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
+             finished_at = ?,
              result = ?
          WHERE id = ? AND status = 'queued'",
     )
+    .bind(crate::db::now_iso_z())
     .bind(format!("Cancelled by {by} before the agent picked it up."))
     .bind(id)
     .execute(pool)
@@ -314,13 +313,10 @@ pub async fn cancel(
 ///
 /// Les commandes trop anciennes expirent au passage : l'agent les refuserait de
 /// toute façon, autant que l'interface le dise tout de suite.
-pub async fn pending_for_target(
-    pool: &SqlitePool,
-    target_id: TargetId,
-) -> Result<Vec<AgentCommand>> {
+pub async fn pending_for_target(pool: &Db, target_id: TargetId) -> Result<Vec<AgentCommand>> {
     expire_stale(pool, Some(target_id)).await?;
 
-    let rows = sqlx::query(
+    let rows = db::query(
         "SELECT id, kind, args, created_at FROM agent_commands
          WHERE target_id = ? AND status = 'queued' ORDER BY id",
     )
@@ -353,12 +349,12 @@ pub async fn pending_for_target(
 /// qu'il s'impose, et un journal de plusieurs mégaoctets n'a rien à faire dans
 /// la base ni dans l'interface.
 pub async fn report(
-    pool: &SqlitePool,
+    pool: &Db,
     target_id: TargetId,
     id: i64,
     report: &CommandReport,
 ) -> Result<bool> {
-    let row = sqlx::query("SELECT status FROM agent_commands WHERE id = ? AND target_id = ?")
+    let row = db::query("SELECT status FROM agent_commands WHERE id = ? AND target_id = ?")
         .bind(id)
         .bind(target_id)
         .fetch_optional(pool)
@@ -375,27 +371,31 @@ pub async fn report(
     }
 
     let result = truncate_result(&report.result);
+    let now = crate::db::now_iso_z();
     if report.status.is_final() {
-        sqlx::query(
+        db::query(
             "UPDATE agent_commands
-             SET status = ?, finished_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), result = ?,
-                 started_at = COALESCE(started_at, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+             SET status = ?, finished_at = ?, result = ?,
+                 started_at = COALESCE(started_at, ?)
              WHERE id = ?",
         )
         .bind(report.status.as_str())
+        .bind(&now)
         .bind(result)
+        .bind(&now)
         .bind(id)
         .execute(pool)
         .await
         .context("closing the command")?;
     } else {
-        sqlx::query(
+        db::query(
             "UPDATE agent_commands
-             SET status = ?, started_at = COALESCE(started_at, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+             SET status = ?, started_at = COALESCE(started_at, ?),
                  result = CASE WHEN ? = '' THEN result ELSE ? END
              WHERE id = ?",
         )
         .bind(report.status.as_str())
+        .bind(&now)
         .bind(&result)
         .bind(&result)
         .bind(id)
@@ -409,11 +409,11 @@ pub async fn report(
 }
 
 pub async fn get_policy(
-    pool: &SqlitePool,
+    pool: &Db,
     target_id: TargetId,
     container: &str,
 ) -> Result<ContainerPolicy> {
-    let row = sqlx::query(
+    let row = db::query(
         "SELECT auto_restart, auto_update, prune_old_image, only_in_maintenance
          FROM container_policies WHERE target_id = ? AND container = ?",
     )
@@ -426,12 +426,12 @@ pub async fn get_policy(
 }
 
 pub async fn set_policy(
-    pool: &SqlitePool,
+    pool: &Db,
     target_id: TargetId,
     container: &str,
     policy: ContainerPolicy,
 ) -> Result<()> {
-    sqlx::query(
+    db::query(
         "INSERT INTO container_policies
              (target_id, container, auto_restart, auto_update, prune_old_image, only_in_maintenance)
          VALUES (?, ?, ?, ?, ?, ?)
@@ -457,7 +457,7 @@ pub async fn set_policy(
 /// seule transaction : tout est écrit, ou rien. Un conteneur sans politique
 /// enregistrée part des valeurs par défaut. Rend les politiques obtenues.
 pub async fn update_policies(
-    pool: &SqlitePool,
+    pool: &Db,
     target_id: TargetId,
     containers: &[String],
     change: impl Fn(ContainerPolicy) -> ContainerPolicy,
@@ -465,7 +465,7 @@ pub async fn update_policies(
     let mut tx = pool.begin().await.context("opening the policy transaction")?;
     let mut out = Vec::with_capacity(containers.len());
     for container in containers {
-        let row = sqlx::query(
+        let row = db::query(
             "SELECT auto_restart, auto_update, prune_old_image, only_in_maintenance
              FROM container_policies WHERE target_id = ? AND container = ?",
         )
@@ -476,7 +476,7 @@ pub async fn update_policies(
         .context("reading the container policy")?;
         let current = row.map(|row| row_to_policy(&row)).transpose()?.unwrap_or_default();
         let policy = change(current);
-        sqlx::query(
+        db::query(
             "INSERT INTO container_policies
                  (target_id, container, auto_restart, auto_update, prune_old_image,
                   only_in_maintenance)
@@ -504,10 +504,10 @@ pub async fn update_policies(
 
 /// Politiques d'une cible, par nom de conteneur.
 pub async fn list_policies(
-    pool: &SqlitePool,
+    pool: &Db,
     target_id: TargetId,
 ) -> Result<std::collections::BTreeMap<String, ContainerPolicy>> {
-    let rows = sqlx::query(
+    let rows = db::query(
         "SELECT container, auto_restart, auto_update, prune_old_image, only_in_maintenance
          FROM container_policies WHERE target_id = ?",
     )
@@ -521,10 +521,8 @@ pub async fn list_policies(
 }
 
 /// Toutes les politiques qui autorisent au moins une action automatique.
-pub async fn list_active_policies(
-    pool: &SqlitePool,
-) -> Result<Vec<(TargetId, String, ContainerPolicy)>> {
-    let rows = sqlx::query(
+pub async fn list_active_policies(pool: &Db) -> Result<Vec<(TargetId, String, ContainerPolicy)>> {
+    let rows = db::query(
         "SELECT target_id, container, auto_restart, auto_update, prune_old_image,
                 only_in_maintenance
          FROM container_policies WHERE auto_restart = 1 OR auto_update = 1",
@@ -543,7 +541,7 @@ pub async fn list_active_policies(
         .collect()
 }
 
-fn row_to_policy(row: &sqlx::sqlite::SqliteRow) -> Result<ContainerPolicy> {
+fn row_to_policy(row: &db::Row) -> Result<ContainerPolicy> {
     Ok(ContainerPolicy {
         auto_restart: row.try_get::<i64, _>("auto_restart")? != 0,
         auto_update: row.try_get::<i64, _>("auto_update")? != 0,
@@ -552,7 +550,7 @@ fn row_to_policy(row: &sqlx::sqlite::SqliteRow) -> Result<ContainerPolicy> {
     })
 }
 
-fn row_to_command(row: &sqlx::sqlite::SqliteRow) -> Result<CommandRecord> {
+fn row_to_command(row: &db::Row) -> Result<CommandRecord> {
     let args: String = row.try_get("args")?;
     let status: String = row.try_get("status")?;
     Ok(CommandRecord {
@@ -588,7 +586,7 @@ mod tests {
     use crate::collectors::agent::store;
 
     struct Bench {
-        pool: SqlitePool,
+        pool: Db,
         target_id: TargetId,
         _dir: tempfile::TempDir,
     }
@@ -729,9 +727,11 @@ mod tests {
     }
 
     /// Vieillit une commande à la main, en minutes.
-    async fn age(pool: &SqlitePool, id: i64, minutes: u32) {
-        sqlx::query("UPDATE agent_commands SET created_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?) WHERE id = ?")
-            .bind(format!("-{minutes} minutes"))
+    async fn age(pool: &Db, id: i64, minutes: u32) {
+        db::query("UPDATE agent_commands SET created_at = ? WHERE id = ?")
+            .bind(crate::db::timestamp_iso_z(crate::db::shifted(chrono::TimeDelta::minutes(
+                -i64::from(minutes),
+            ))))
             .bind(id)
             .execute(pool)
             .await

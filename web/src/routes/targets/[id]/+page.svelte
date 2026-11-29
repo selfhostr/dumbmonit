@@ -53,6 +53,7 @@
 		type UptimeSummary
 	} from '#lib/metrics.js';
 	import { lastRun, parseSteps } from '#lib/components/device-form/scenario-steps.js';
+	import LastBrowserRun from '#lib/components/browser/LastRun.svelte';
 	import type { ChartEvent, Serie } from '#lib/components/Chart.svelte';
 	import AnnotationsPanel from '#lib/components/annotations/AnnotationsPanel.svelte';
 	import { eventsFromHistory, eventsFromRestarts, thresholdsFor } from '#lib/chart-context.js';
@@ -729,6 +730,11 @@
 		<KindPanelSection {target} />
 	{/if}
 
+	<!-- A browser scenario: the steps of its latest run and the screenshot of its last failure -->
+	{#if target.kind === 'browser'}
+		<LastBrowserRun targetId={target.id} refreshKey={target.last_probe_at} />
+	{/if}
+
 	<!-- Instruments: a website-change watcher already says everything in its own panel -->
 	{#if target.kind !== 'webchange' && !(idle && noMeasurements)}
 	<section class="mt-8" aria-labelledby="device-metrics">
@@ -737,7 +743,7 @@
 				{service ? m.devices_target_availability() : m.devices_target_metrics()}
 				<!-- A service's figures each name their own window (24 h, last hour, the range):
 				     the heading does not claim one for all of them. -->
-				{#if !service}<span class="ml-1 font-normal text-ink-2">{m.devices_target_last_range({ range: rangeLabel })}</span>{/if}
+				{#if !service}<span class="ms-1 font-normal text-ink-2">{m.devices_target_last_range({ range: rangeLabel })}</span>{/if}
 			</h2>
 			<Segmented options={rangeOptions} value={range} onchange={setRange} label={m.devices_target_time_range()} size="sm" />
 		</div>
