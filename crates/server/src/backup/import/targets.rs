@@ -50,11 +50,15 @@ pub(super) async fn restore_targets(
     // Premier passage : les équipements eux-mêmes, sans leurs liens. Un parent
     // peut apparaître après son enfant dans le lot.
     for target in &bundle.targets {
+        tx.savepoint().await?;
         match upsert_target(tx, cipher, target).await {
             Ok(outcome) => {
                 outcomes.insert(target_ref(&target.kind, &target.address), outcome);
             }
-            Err(error) => report.refused(&format!("Monitor \"{}\"", target.name), &error),
+            Err(error) => {
+                tx.rollback_to_savepoint().await?;
+                report.refused(&format!("Monitor \"{}\"", target.name), &error);
+            }
         }
     }
 
@@ -355,6 +359,7 @@ pub(super) fn same_secret(cipher: &Cipher, stored: Option<&[u8]>, wanted: Option
 pub(super) async fn restore_packs(tx: &mut db::Tx, bundle: &Bundle) -> Result<SectionReport> {
     let mut report = SectionReport::new("packs");
     for entry in &bundle.packs {
+        tx.savepoint().await?;
         let pack = match dumbmonit_pack::Pack::parse(&entry.yaml) {
             Ok(pack) => pack,
             Err(error) => {
@@ -396,7 +401,10 @@ pub(super) async fn restore_packs(tx: &mut db::Tx, bundle: &Bundle) -> Result<Se
         match result {
             Ok(_) if existing.is_some() => report.count(RestoreOutcome::Updated),
             Ok(_) => report.count(RestoreOutcome::Created),
-            Err(error) => report.refused(&format!("pack \"{}\"", entry.id), &error.into()),
+            Err(error) => {
+                tx.rollback_to_savepoint().await?;
+                report.refused(&format!("pack \"{}\"", entry.id), &error.into());
+            }
         }
     }
     Ok(report)

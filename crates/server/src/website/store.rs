@@ -50,7 +50,8 @@ impl StateRow {
 pub async fn state(pool: &Db, target: TargetId) -> Result<Option<StateRow>> {
     let row: Option<StateRow> = db::query_as(
         "SELECT fingerprint, tracker, changed_at, last_probe, last_probe_at, last_error,
-                robots_checked_at, robots_blocks_all, sitemap_ok, changes_checked_at
+                robots_checked_at, (robots_blocks_all <> 0) AS robots_blocks_all,
+                (sitemap_ok <> 0) AS sitemap_ok, changes_checked_at
          FROM website_state WHERE target_id = ?",
     )
     .bind(target)

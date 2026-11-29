@@ -433,7 +433,7 @@ pub async fn note_channel(pool: &Db, target_id: TargetId, cert: Option<&AgentCer
 pub async fn note_route(pool: &Db, target_id: TargetId, via_relay: Option<TargetId>) -> Result<()> {
     db::query(
         "UPDATE targets SET via_agent = ? \
-         WHERE id = ? AND kind = 'agent' AND via_agent IS NOT ?",
+         WHERE id = ? AND kind = 'agent' AND via_agent IS DISTINCT FROM ?",
     )
     .bind(via_relay)
     .bind(target_id)

@@ -26,7 +26,7 @@ struct Lab {
 async fn lab() -> Lab {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let config = common::base_config(dir.path());
-    let pool = db::open(&config.database_path()).await.expect("ouverture de la base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     db::alerts::seed_builtin_rules(&pool).await.expect("règles intégrées");
     let app = common::build(dir, config, pool).await;
     app.create_admin().await;

@@ -36,7 +36,7 @@ async fn builtin_rule(pool: &Db, uid: &str, builtin: bool) {
 #[tokio::test]
 async fn les_cibles_des_types_devenus_paquets_prennent_le_type_du_paquet() {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
-    let pool = db::open(&dir.path().join(db::DATABASE_FILE)).await.expect("base");
+    let pool = crate::common::open_db(&dir.path().join(db::DATABASE_FILE)).await;
 
     let meraki = target(
         &pool,

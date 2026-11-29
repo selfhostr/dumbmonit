@@ -43,15 +43,22 @@ async fn lab_configured<T>(
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let mut config = common::base_config(dir.path());
     configure(&mut config);
-    let pool = db::open(&config.database_path()).await.expect("base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("chiffre");
     common::accept_enrolments(&pool).await;
     let mut registry = collectors::Registry::new();
     registry.register(Arc::new(collectors::AgentCollector::new(pool.clone())));
     let victoria = tsdb::Victoria::new(common::UNREACHABLE_VICTORIA.to_string()).expect("client");
     let sink = tsdb::spawn_writer(victoria.clone(), std::time::Duration::from_secs(60));
-    let state = AppState::new(Inner { config, pool, cipher, victoria, sink, collectors: registry });
-    let app = TestApp { router: api::router(state.clone()), _dir: dir };
+    let state = AppState::new(Inner {
+        config,
+        pool: pool.db(),
+        cipher,
+        victoria,
+        sink,
+        collectors: registry,
+    });
+    let app = TestApp { router: api::router(state.clone()), db: pool, _dir: dir };
     app.create_admin().await;
     let admin = app.admin_cookie().await;
     let prepared = before_init(&app, &admin).await;

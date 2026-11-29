@@ -75,7 +75,7 @@ async fn setup() -> (TestApp, i64, i64) {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let mut config = common::base_config(dir.path());
     config.victoria_url = Some(victoria);
-    let pool = db::open(&config.database_path()).await.expect("ouverture de la base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     db::alerts::seed_builtin_rules(&pool).await.expect("règles intégrées");
     let app = common::build(dir, config, pool.clone()).await;
     app.create_admin().await;

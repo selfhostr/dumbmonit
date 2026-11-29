@@ -253,6 +253,9 @@ async fn a_module_can_be_ticked_before_it_is_found_and_goes_with_its_host() {
 
 #[tokio::test]
 async fn an_existing_install_moves_its_settings_and_alerts_to_the_new_service_device() {
+    if crate::common::sqlite_only("historique des migrations SQLite (open_up_to)") {
+        return;
+    }
     // Une base d'avant la séparation : une machine liée, une règle et une
     // surcharge qui la visent pour ses conteneurs, un silence, une alerte en cours.
     let dir = tempfile::tempdir().expect("répertoire temporaire");

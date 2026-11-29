@@ -645,7 +645,7 @@ pub async fn policy_runs_since(
 ) -> Result<i64> {
     let count: i64 = db::query_scalar(
         "SELECT COUNT(*) FROM remediation_runs
-         WHERE policy_id = ? AND target_id IS ?
+         WHERE policy_id = ? AND target_id IS NOT DISTINCT FROM ?
            AND created_at >= ?",
     )
     .bind(policy_id)

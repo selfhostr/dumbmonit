@@ -12,7 +12,6 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use dumbmonit_proto::Collector;
 use dumbmonit_server::collectors::push::{self, PushCollector};
-use dumbmonit_server::db::Db;
 use dumbmonit_server::{collectors, db};
 use serde_json::json;
 use tower::ServiceExt;
@@ -22,10 +21,10 @@ use common::TestApp;
 const SECRET: &str = "secret-de-test-suffisamment-long";
 
 /// Instance configurée avec le collecteur `push` enregistré, comme en production.
-async fn setup() -> (TestApp, Db, String) {
+async fn setup() -> (TestApp, dumbmonit_server::db::Db, String) {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let config = common::base_config(dir.path());
-    let pool = db::open(&config.database_path()).await.expect("ouverture de la base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let cipher = db::init_cipher(&pool, SECRET).await.expect("chiffrement");
     let victoria = dumbmonit_server::tsdb::Victoria::new(common::UNREACHABLE_VICTORIA).unwrap();
     let sink =
@@ -41,10 +40,11 @@ async fn setup() -> (TestApp, Db, String) {
         sink,
         collectors: registry,
     });
-    let app = TestApp { router: dumbmonit_server::api::router(state), _dir: dir };
+    let db = pool.db();
+    let app = TestApp { router: dumbmonit_server::api::router(state), db: pool, _dir: dir };
     app.create_admin().await;
     let cookie = app.admin_cookie().await;
-    (app, pool, cookie)
+    (app, db, cookie)
 }
 
 async fn create_heartbeat(app: &TestApp, cookie: &str, expected: &str) -> i64 {

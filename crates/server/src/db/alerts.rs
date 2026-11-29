@@ -53,8 +53,12 @@ fn json_or_default<T: serde::de::DeserializeOwned + Default>(raw: &str) -> T {
 /// `ON CONFLICT DO NOTHING` sur `uid` : une règle que l'utilisateur a modifiée, désactivée
 /// ou réglée à un autre seuil n'est jamais réécrite. Seule une règle qu'il a
 /// supprimée réapparaît — compromis assumé, il peut la désactiver pour de bon.
+///
+/// Une seule transaction : sur PostgreSQL, une validation par règle coûterait une
+/// écriture synchrone du journal chacune, au démarrage.
 pub async fn seed_builtin_rules(pool: &Db) -> Result<usize> {
     let mut inserted = 0;
+    let mut tx = pool.begin().await.context("ouverture de la transaction")?;
     for rule in rules::builtin_rules() {
         let result = db::query(
             "INSERT INTO alert_rules
@@ -81,7 +85,7 @@ pub async fn seed_builtin_rules(pool: &Db) -> Result<usize> {
         .bind(rule.repeat_interval.map(|d| d.as_secs() as i64))
         .bind(rule.escalate_after.map(|d| d.as_secs() as i64))
         .bind(rule.enabled)
-        .execute(pool)
+        .execute(&mut *tx)
         .await
         .with_context(|| format!("insertion de la règle livrée « {} »", rule.uid))?;
         inserted += result.rows_affected() as usize;
@@ -100,10 +104,11 @@ pub async fn seed_builtin_rules(pool: &Db) -> Result<usize> {
         .bind(&rule.unit)
         .bind(&rule.query)
         .bind(&rule.uid)
-        .execute(pool)
+        .execute(&mut *tx)
         .await
         .with_context(|| format!("mise à jour du libellé de la règle livrée « {} »", rule.uid))?;
     }
+    tx.commit().await.context("validation des règles livrées")?;
     Ok(inserted)
 }
 
@@ -1037,8 +1042,10 @@ pub async fn list_channels(pool: &Db, cipher: &Cipher) -> Result<Vec<ChannelConf
 /// L'API ne renvoie de toute façon jamais ces en-têtes.
 pub async fn lift_legacy_webhook_headers(pool: &Db, cipher: &Cipher) -> Result<usize> {
     let rows = db::query(
+        // Tri grossier en SQL, la vraie vérification (JSON valide, clé `headers`)
+        // se fait en Rust : pareil sur les deux moteurs.
         "SELECT id, name, settings, secret_enc FROM notification_channels
-         WHERE json_valid(settings) AND json_type(settings, '$.headers') IS NOT NULL",
+         WHERE settings LIKE '%\"headers\"%'",
     )
     .fetch_all(pool)
     .await
@@ -1050,7 +1057,10 @@ pub async fn lift_legacy_webhook_headers(pool: &Db, cipher: &Cipher) -> Result<u
         let name: String = row.try_get("name")?;
         let raw_settings: String = row.try_get("settings")?;
         let encrypted: Option<Vec<u8>> = row.try_get("secret_enc")?;
-        let mut settings: Value = serde_json::from_str(&raw_settings)?;
+        let Ok(mut settings) = serde_json::from_str::<Value>(&raw_settings) else { continue };
+        if settings.get("headers").is_none() {
+            continue;
+        }
         let mut secrets = match &encrypted {
             None => Value::Null,
             Some(bytes) => match cipher.decrypt(bytes) {

@@ -291,6 +291,23 @@ goes into `CONTRIBUTING.md` and the development docs.
   costs microseconds on a local file costs a network round trip on
   PostgreSQL. Batch where a loop runs one query per target.
 
+Status: done. `db::open_configured` opens `DUMBMONIT_DATABASE_URL` through
+`db/postgres.rs` (checks, then `MIGRATOR_PG`); sqlx has the
+`tls-rustls-aws-lc-rs-native-roots` feature. Minimum version 15: no query
+uses `LIKE` on a `nocase` column (guarded by `tests/it/pg_runtime.rs`), so
+PostgreSQL 18 is not required, and 14 is end of life. `Dialect::like` gives
+`ILIKE` where SQLite's case-insensitive `LIKE` mattered. `Row::try_get` reads
+an `INT2`/`INT4`/`BOOL` column into `i64` on PostgreSQL (literals, `CASE`,
+comparisons). The remaining SQLite-only statements (`UPDATE OR IGNORE`, the
+Meraki `json_remove`) are rewritten. Transaction audit: single-use links,
+invitations and the agent enrolment counters already re-check their
+condition in the `UPDATE`; `Tx::lock` (an advisory transaction lock on
+PostgreSQL, nothing on SQLite) now serialises the first-admin insert and
+target creation (client quota, `MAX(position) + 1`). Known leftovers: the
+agent enrolment check and the use counter are two statements (same window as
+on SQLite); `oncall_contacts.position` can tie under a race (display order
+only); query counts on hot paths are not measured yet.
+
 **Phase 5: tests on both backends (8-12 days).** The biggest unknown.
 
 - `tests/common/mod.rs` and the unit tests open the backend given by
@@ -303,6 +320,14 @@ goes into `CONTRIBUTING.md` and the development docs.
   (check at the time) and one on the oldest supported, only on changes to
   `crates/server`. Coverage stays on the SQLite job.
 - Fix what fails: decode mismatches, `NULL` ordering, case rules, races.
+
+Status: done for the integration tests. `tests/it/common/database.rs` gives
+each test a database copied from a template migrated once per schema version
+(`dmt_tpl_<hash>`), dropped when the test's last handle goes; tests that
+rebuild an old SQLite schema call `common::sqlite_only(reason)` and skip.
+The "Rust (PostgreSQL)" CI job runs every server integration test on
+PostgreSQL 19, then the `pg_` tests on PostgreSQL 15. Unit tests inside
+`src/` still use SQLite.
 
 **Phase 6: copy tool (4-5 days).** `dumbmonit db copy --to
 postgres://…`, run with the server stopped:
@@ -322,13 +347,12 @@ The same tool in the other direction (`--from postgres://… --to sqlite`) is
 cheap once the first exists and gives a way out; propose it as a follow-up.
 
 Status: done in `crates/server/src/db/copy/`, user procedure in
-`docs/install/postgresql.md`. The connection has no TLS yet (sqlx is built
-without a TLS feature); to add with the runtime support.
+`docs/install/postgresql.md`. TLS follows `sslmode` since phase 4.
 
 **Phase 7: deploy and docs (2-3 days).** A `docker-compose.postgres.yml`
 overlay example; Helm values `database.url` / `database.existingSecret` (the
 "one replica" rule stays, see below); `docs/install/postgresql.md`, the
-configuration reference, the backup and HA pages.
+configuration reference, the backup and HA pages. Status: done with phase 4.
 
 ### Ongoing cost after delivery
 
@@ -372,5 +396,5 @@ more effort on any change that touches the database.
    spike's numbers.
 2. Phases 1 and 2 can be approved alone: they make the SQL portable and
    cleaner with no user-visible change.
-3. Minimum PostgreSQL version (proposal: 14) and whether the reverse copy
-   tool is part of the first release.
+3. Minimum PostgreSQL version (decided: 15, see phase 4) and whether the
+   reverse copy tool is part of the first release.

@@ -6,7 +6,7 @@ use crate::common;
 use std::sync::Arc;
 
 use axum::http::StatusCode;
-use dumbmonit_server::{collectors, db};
+use dumbmonit_server::collectors;
 use serde_json::{Value, json};
 
 use common::TestApp;
@@ -15,7 +15,7 @@ use common::TestApp;
 async fn app() -> TestApp {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let config = common::base_config(dir.path());
-    let pool = db::open(&config.database_path()).await.expect("base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let mut registry = collectors::Registry::new();
     registry.register(Arc::new(collectors::DummyCollector));
     registry.register(Arc::new(collectors::OpnsenseCollector::new()));

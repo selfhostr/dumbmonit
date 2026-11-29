@@ -12,6 +12,9 @@ fn is_opaque(name: &str) -> bool {
 
 #[tokio::test]
 async fn existing_token_names_become_opaque_and_stay_so() {
+    if crate::common::sqlite_only("historique des migrations SQLite (open_up_to)") {
+        return;
+    }
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let path = dir.path().join(db::DATABASE_FILE);
     let old = db::open_up_to(&path, 231).await.expect("base ancienne");

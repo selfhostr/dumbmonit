@@ -109,13 +109,13 @@ pub fn rule_prefix(id: &str) -> String {
 pub async fn remove(pool: &Db, id: &str) -> Result<bool> {
     let mut tx = pool.begin().await?;
     let prefix = rule_prefix(id);
-    db::query("DELETE FROM alert_rules WHERE substr(uid, 1, ?) = ?")
+    db::query("DELETE FROM alert_rules WHERE substr(uid, 1, CAST(? AS INTEGER)) = ?")
         .bind(prefix.len() as i64)
         .bind(&prefix)
         .execute(&mut *tx)
         .await
         .context("suppression des règles du paquet")?;
-    db::query("DELETE FROM rule_overrides WHERE substr(rule_uid, 1, ?) = ?")
+    db::query("DELETE FROM rule_overrides WHERE substr(rule_uid, 1, CAST(? AS INTEGER)) = ?")
         .bind(prefix.len() as i64)
         .bind(&prefix)
         .execute(&mut *tx)
@@ -288,9 +288,12 @@ const MOVED_RULES: &[&str] = &[
     "unifiprotect_recording_disabled",
 ];
 
-/// `OR IGNORE` : une cible du paquet existe déjà à cette adresse (unicité type +
-/// adresse) ; l'ancienne reste telle quelle, et son erreur dit quoi faire.
-const MOVE_KIND: &str = "UPDATE OR IGNORE targets SET kind = ?, last_error = ? WHERE kind = ?";
+/// Une cible du paquet existe déjà à cette adresse (unicité type + adresse) :
+/// l'ancienne reste telle quelle, et son erreur dit quoi faire (comme le faisait
+/// `UPDATE OR IGNORE`, propre à SQLite).
+const MOVE_KIND: &str = "UPDATE targets SET kind = ?1, last_error = ?2 WHERE kind = ?3
+     AND NOT EXISTS (SELECT 1 FROM targets AS other
+                     WHERE other.kind = ?1 AND other.address = targets.address)";
 
 /// Fait passer les cibles des types devenus paquets communautaires au type du
 /// paquet (`meraki` → `pack.meraki`) et retire les règles livrées de ces types.
@@ -316,15 +319,25 @@ pub async fn convert_moved_kinds(pool: &Db) -> Result<u64> {
         converted += result.rows_affected();
     }
     // Le paquet Meraki n'a plus de filtre de réseaux : l'étiquette deviendrait
-    // une étiquette de série sans effet.
-    db::query(
-        "UPDATE targets SET tags = json_remove(tags, '$.networks')
-         WHERE kind = 'pack.meraki' AND json_valid(tags)
-           AND json_extract(tags, '$.networks') IS NOT NULL",
-    )
-    .execute(&mut *tx)
-    .await
-    .context("réglages des cibles Meraki")?;
+    // une étiquette de série sans effet. Retirée en Rust, pareil sur les deux moteurs.
+    let meraki: Vec<(i64, String)> =
+        db::query_as("SELECT id, tags FROM targets WHERE kind = 'pack.meraki'")
+            .fetch_all(&mut *tx)
+            .await
+            .context("réglages des cibles Meraki")?;
+    for (id, tags) in meraki {
+        let Ok(serde_json::Value::Object(mut map)) = serde_json::from_str(&tags) else {
+            continue;
+        };
+        if map.remove("networks").is_some_and(|value| !value.is_null()) {
+            db::query("UPDATE targets SET tags = ? WHERE id = ?")
+                .bind(serde_json::Value::Object(map).to_string())
+                .bind(id)
+                .execute(&mut *tx)
+                .await
+                .context("réglages des cibles Meraki")?;
+        }
+    }
     for uid in MOVED_RULES.iter().copied() {
         for sql in [
             "DELETE FROM alert_rules WHERE uid = ? AND builtin = 1",

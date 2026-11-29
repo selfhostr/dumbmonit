@@ -10,7 +10,6 @@ use axum::http::StatusCode;
 use dumbmonit_server::collectors::{
     self, DnsCollector, HttpCollector, PingCollector, PushCollector, TcpCollector,
 };
-use dumbmonit_server::db;
 use serde_json::{Value, json};
 
 use common::TestApp;
@@ -22,7 +21,7 @@ const CSV: &str = "Friendly Name,URL / IP,Type,Port,Interval\nBlog,https://blog.
 async fn lab() -> (TestApp, String) {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let config = common::base_config(dir.path());
-    let pool = db::open(&config.database_path()).await.expect("base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let mut registry = collectors::Registry::new();
     registry.register(Arc::new(HttpCollector::new()));
     registry.register(Arc::new(PingCollector::new()));

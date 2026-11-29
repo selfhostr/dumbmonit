@@ -66,6 +66,26 @@ database nor any port and probes nothing until it becomes active.
   released lease back at once; the standby waits for its takeover delay, so a
   simple restart of the primary does not move anything.
 
+## With PostgreSQL
+
+When both servers use the same [PostgreSQL](postgresql.md) database
+(`DUMBMONIT_DATABASE_URL`, same value on both), the database is already
+shared, so there is no replica:
+
+- the lease works as described above, and still decides which server is
+  active: only one server at a time connects to the database;
+- the active server publishes no copy of the database, and the standby
+  installs none when it takes over: it simply opens the shared database.
+  `DUMBMONIT_HA_SNAPSHOT_SECS` has no effect;
+- nothing is lost on a switch-over: every change is in PostgreSQL;
+- the shared directory only holds the lease and the state files, so it no
+  longer needs protecting like `/data`;
+- making PostgreSQL itself highly available (replication, failover) is the
+  database's job, outside DumbMonit.
+
+The instance secret must still be the same on both servers: it decrypts the
+credentials stored in the database.
+
 ## Settings
 
 | Variable | Default | Meaning |

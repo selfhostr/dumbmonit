@@ -6,6 +6,9 @@
 // l'attend pendant un `await`.
 #![allow(clippy::await_holding_lock)]
 
+#[path = "it/common/mod.rs"]
+mod common;
+
 use std::sync::{Arc, Mutex};
 
 use axum::Router;
@@ -18,7 +21,6 @@ use dumbmonit_server::alerting::machine::EffectivePhase;
 use dumbmonit_server::alerting::model::Severity;
 use dumbmonit_server::alerting::notify_policy::Digest;
 use dumbmonit_server::db;
-use dumbmonit_server::db::Db;
 use dumbmonit_server::notify::tickets;
 use dumbmonit_server::notify::{self, ChannelConfig, NotifyError};
 use serde_json::{Value, json};
@@ -75,13 +77,13 @@ async fn mock(respond: Responder) -> (String, Log) {
 }
 
 struct Fixture {
-    pool: Db,
+    pool: common::TestDb,
     _dir: tempfile::TempDir,
 }
 
 async fn fixture(kind: &str) -> Fixture {
     let dir = tempfile::tempdir().unwrap();
-    let pool = db::open(&dir.path().join("dumbmonit.db")).await.unwrap();
+    let pool = common::open_db(&dir.path().join("dumbmonit.db")).await;
     db::query("INSERT INTO notification_channels (id, name, kind) VALUES (1, 'tickets', ?)")
         .bind(kind)
         .execute(&pool)

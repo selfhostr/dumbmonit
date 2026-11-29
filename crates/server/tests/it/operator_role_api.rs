@@ -37,7 +37,7 @@ struct Lab {
 async fn lab() -> Lab {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let config = common::base_config(dir.path());
-    let pool = db::open(&config.database_path()).await.expect("ouverture de la base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     db::alerts::seed_builtin_rules(&pool).await.expect("règles intégrées");
     let app = common::build(dir, config, pool.clone()).await;
     app.create_admin().await;
@@ -373,6 +373,9 @@ async fn a_write_token_owned_by_an_operator_is_read_only() {
 
 #[tokio::test]
 async fn the_users_table_accepts_the_operator_role_after_migration() {
+    if crate::common::sqlite_only("historique des migrations SQLite (open_up_to)") {
+        return;
+    }
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let path = dir.path().join("dumbmonit.db");
     let old = db::open_up_to(&path, 41).await.expect("base ancienne");

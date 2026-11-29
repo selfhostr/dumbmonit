@@ -74,12 +74,17 @@ pub struct Config {
     /// la valeur reste réglable pour une instance qui interroge des centaines de
     /// cibles.
     pub workers: usize,
-    /// Nombre maximal de connexions SQLite ouvertes en parallèle.
+    /// Nombre maximal de connexions à la base ouvertes en parallèle.
     ///
-    /// Chaque connexion coûte un thread `sqlx` et son cache de pages : quatre
-    /// suffisent à l'interface et au planificateur d'un homelab, la base ne
-    /// servant qu'à la configuration et aux états d'alerte.
+    /// Sur SQLite, chaque connexion coûte un thread `sqlx` et son cache de pages :
+    /// quatre suffisent à l'interface et au planificateur d'un homelab, la base ne
+    /// servant qu'à la configuration et aux états d'alerte. Sur PostgreSQL, dix
+    /// par défaut : chaque requête y coûte un aller-retour réseau.
     pub db_pool_size: u32,
+    /// Base PostgreSQL (`DUMBMONIT_DATABASE_URL`, `postgres://…`). `None` : le
+    /// fichier SQLite de `data_dir`, comme toujours. Contient parfois un mot de
+    /// passe : jamais affichée telle quelle.
+    pub database_url: Option<String>,
     /// Répertoire des binaires de l'agent servis sous `/download/`.
     ///
     /// Rempli à la construction de l'image ; s'il est vide ou absent, la commande
@@ -422,6 +427,14 @@ impl Config {
             let bind = env_parsed("DUMBMONIT_BIND", "0.0.0.0:8080")?;
             check_single_listen(single, agent_listen, bind)?;
         }
+        let database_url = env_var("DUMBMONIT_DATABASE_URL")
+            .map(|url| url.trim().to_string())
+            .filter(|url| !url.is_empty());
+        let default_pool = if database_url.is_some() {
+            crate::db::DEFAULT_PG_POOL_SIZE
+        } else {
+            crate::db::DEFAULT_POOL_SIZE
+        };
         Ok(Self {
             bind: env_parsed("DUMBMONIT_BIND", "0.0.0.0:8080")?,
             data_dir: PathBuf::from(env_or("DUMBMONIT_DATA_DIR", "/data")),
@@ -452,7 +465,9 @@ impl Config {
             write_flush_size: env_parsed("DUMBMONIT_FLUSH_BATCH", "5000")?,
             workers: env_parsed::<usize>("DUMBMONIT_WORKERS", &default_workers().to_string())?
                 .clamp(1, 256),
-            db_pool_size: env_parsed::<u32>("DUMBMONIT_DB_POOL", "4")?.clamp(1, 64),
+            db_pool_size: env_parsed::<u32>("DUMBMONIT_DB_POOL", &default_pool.to_string())?
+                .clamp(1, 64),
+            database_url,
             agent_dir: PathBuf::from(env_or("DUMBMONIT_AGENT_DIR", "/agents")),
             reset_password: env_flag("DUMBMONIT_RESET_PASSWORD"),
             setup_code: env_var("DUMBMONIT_SETUP_CODE")
@@ -535,6 +550,11 @@ impl Config {
     /// Port de l'écoute unique, si elle est ouverte.
     pub fn single_port(&self) -> Option<u16> {
         self.single_listen.map(|listen| listen.port())
+    }
+
+    /// Vrai quand la base est PostgreSQL (`DUMBMONIT_DATABASE_URL`).
+    pub fn uses_postgres(&self) -> bool {
+        self.database_url.is_some()
     }
 
     pub fn database_path(&self) -> PathBuf {

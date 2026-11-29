@@ -197,7 +197,7 @@ pub struct PageRow {
 pub async fn pages(pool: &Db, target: TargetId) -> Result<Vec<PageRow>> {
     db::query_as(
         "SELECT p.url, p.title, p.status, p.error, p.hash, p.last_checked, p.last_changed,
-                p.removed, p.latest_snapshot,
+                (p.removed <> 0) AS removed, p.latest_snapshot,
                 (SELECT COUNT(*) FROM webchange_changes c
                  WHERE c.target_id = p.target_id AND c.url = p.url) AS changes
          FROM webchange_pages p
@@ -214,7 +214,7 @@ pub async fn pages(pool: &Db, target: TargetId) -> Result<Vec<PageRow>> {
 pub async fn page_counts(pool: &Db, target: TargetId) -> Result<(i64, i64)> {
     db::query_as(
         "SELECT COUNT(*),
-                CAST(COALESCE(SUM(CASE WHEN error IS NOT NULL THEN 1 ELSE 0 END), 0) AS INTEGER)
+                CAST(COALESCE(SUM(CASE WHEN error IS NOT NULL THEN 1 ELSE 0 END), 0) AS BIGINT)
          FROM webchange_pages WHERE target_id = ? AND removed = 0",
     )
     .bind(target)
@@ -244,7 +244,7 @@ pub async fn save_page(pool: &Db, target: TargetId, page: &PageUpdate<'_>) -> Re
         "INSERT INTO webchange_pages
             (target_id, url, title, status, error, hash, last_checked, last_changed, removed,
              latest_snapshot)
-         VALUES (?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN ? END, ?, ?)
+         VALUES (?, ?, ?, ?, ?, ?, ?, CASE WHEN ? = 1 THEN ? END, ?, ?)
          ON CONFLICT (target_id, url) DO UPDATE SET
             title = COALESCE(excluded.title, webchange_pages.title),
             status = excluded.status,
