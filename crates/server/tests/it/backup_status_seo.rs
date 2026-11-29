@@ -5,11 +5,10 @@
 use dumbmonit_server::backup::{Bundle, ExportOptions, RestoreReport, collect, restore};
 use dumbmonit_server::crypto::Cipher;
 use dumbmonit_server::db;
-use dumbmonit_server::db::Db;
 use serde_json::json;
 
-async fn instance(dir: &tempfile::TempDir) -> (Db, Cipher) {
-    let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
+async fn instance(dir: &tempfile::TempDir) -> (crate::common::TestDb, Cipher) {
+    let pool = crate::common::open_db(&dir.path().join("dumbmonit.db")).await;
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("clé");
     (pool, cipher)
 }

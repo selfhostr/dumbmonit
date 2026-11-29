@@ -269,7 +269,7 @@ async fn a_team_restricted_operator_only_touches_its_own_monitors() {
 async fn an_alert_cites_the_marker_of_the_half_hour_before() {
     let dir = tempfile::tempdir().unwrap();
     let config = common::base_config(dir.path());
-    let pool = db::open(&config.database_path()).await.unwrap();
+    let pool = crate::common::open_db(&config.database_path()).await;
     let app = common::build(dir, config, pool.clone()).await;
     app.create_admin().await;
     let admin = app.admin_cookie().await;

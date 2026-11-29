@@ -169,6 +169,13 @@ impl Active {
     /// Publie la réplique de la base, toutes les `snapshot_every`, quand elle
     /// a changé. Le premier instantané part tout de suite.
     pub fn spawn_replication(&self, pool: Db) {
+        if pool.sqlite().is_none() {
+            info!(
+                "high availability with PostgreSQL: both servers use the same database, \
+                 no replica is published"
+            );
+            return;
+        }
         let active = self.clone();
         tokio::spawn(async move {
             let mut failing = false;
@@ -199,6 +206,8 @@ impl Active {
 
     /// Un instantané, s'il y a du nouveau : `None` sinon.
     pub(super) async fn snapshot(&self, pool: &Db) -> Result<Option<Manifest>> {
+        // PostgreSQL : la base est partagée, il n'y a rien à répliquer.
+        let Some(sqlite) = pool.sqlite() else { return Ok(None) };
         let mut last = self.0.snapshot.lock().await;
         let stamp = stamp(&self.0.database).await;
         if last.as_ref() == Some(&stamp) {
@@ -216,11 +225,6 @@ impl Active {
         // `VACUUM INTO` : une copie complète et cohérente, la base restant
         // servie. Le chemin part en paramètre, jamais dans le SQL.
         let target = outgoing.to_string_lossy().to_string();
-        let Some(sqlite) = pool.sqlite() else {
-            anyhow::bail!(
-                "the HA replica copies the SQLite database file: it does not apply to PostgreSQL"
-            );
-        };
         sqlx::query("VACUUM INTO ?")
             .bind(&target)
             .execute(sqlite)

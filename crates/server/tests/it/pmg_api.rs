@@ -12,7 +12,6 @@ use dumbmonit_collectors::pmg::{
     SubscriptionView, VirusView,
 };
 use dumbmonit_server::db;
-use dumbmonit_server::db::Db;
 use serde_json::{Value, json};
 
 const HOUR: i64 = 3600;
@@ -208,15 +207,13 @@ struct Pmg {
     app: TestApp,
     cookie: String,
     id: i64,
-    pool: Db,
+    pool: crate::common::TestDb,
 }
 
 async fn pmg() -> Pmg {
     let app = TestApp::configured().await;
     let cookie = app.admin_cookie().await;
-    let pool = db::open(&common::base_config(app._dir.path()).database_path())
-        .await
-        .expect("seconde connexion à la base");
+    let pool = common::open_db(&common::base_config(app._dir.path()).database_path()).await;
     // Le harnais n'enregistre pas le collecteur PMG (il ferait du réseau) :
     // la cible est écrite directement, comme le ferait le formulaire.
     let cipher =

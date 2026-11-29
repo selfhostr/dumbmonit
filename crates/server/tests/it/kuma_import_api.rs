@@ -11,7 +11,6 @@ use axum::http::{Request, StatusCode, header};
 use dumbmonit_server::collectors::{
     self, DnsCollector, HttpCollector, PingCollector, PushCollector, TcpCollector,
 };
-use dumbmonit_server::db;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -30,7 +29,7 @@ async fn lab() -> Lab {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let data_dir = dir.path().to_path_buf();
     let config = common::base_config(dir.path());
-    let pool = db::open(&config.database_path()).await.expect("base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let mut registry = collectors::Registry::new();
     registry.register(Arc::new(HttpCollector::new()));
     registry.register(Arc::new(PingCollector::new()));

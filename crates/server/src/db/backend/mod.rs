@@ -124,6 +124,18 @@ impl Tx {
         }
     }
 
+    /// Fait passer l'une après l'autre les transactions qui prennent le même
+    /// verrou `key`, jusqu'à leur fin. Sur PostgreSQL (`READ COMMITTED`), c'est
+    /// un verrou consultatif : une vérification suivie d'une écriture n'y est
+    /// plus devancée par une transaction concurrente. Sans effet sur SQLite, où
+    /// l'écrivain unique le garantit déjà.
+    pub async fn lock(&mut self, key: i64) -> sqlx::Result<()> {
+        if let TxConn::Postgres(tx) = &mut self.0 {
+            sqlx::query("SELECT pg_advisory_xact_lock($1)").bind(key).execute(&mut **tx).await?;
+        }
+        Ok(())
+    }
+
     /// Annule la transaction.
     pub async fn rollback(self) -> sqlx::Result<()> {
         match self.0 {

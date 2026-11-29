@@ -676,6 +676,9 @@ async fn nobody_deletes_their_own_account() {
 
 #[tokio::test]
 async fn a_legacy_instance_password_becomes_the_admin_account() {
+    if crate::common::sqlite_only("historique des migrations SQLite (open_up_to)") {
+        return;
+    }
     use dumbmonit_server::auth::password;
     use sha2::{Digest, Sha256};
 

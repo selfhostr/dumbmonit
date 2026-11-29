@@ -2,7 +2,7 @@
 
 use sqlx::postgres::PgRow;
 use sqlx::sqlite::SqliteRow;
-use sqlx::{ColumnIndex, Decode, Postgres, Row as _, Sqlite, Type};
+use sqlx::{Column, ColumnIndex, Decode, Postgres, Row as _, Sqlite, Type, TypeInfo};
 
 /// Type lisible dans une colonne par les deux pilotes.
 pub trait Decodable<'r>:
@@ -33,17 +33,31 @@ impl Row {
     /// autre type, comme `sqlx::Row::get`.
     #[track_caller]
     pub fn get<'r, T: Decodable<'r>, I: Index>(&'r self, index: I) -> T {
-        match self {
-            Row::Sqlite(row) => row.get(index),
-            Row::Postgres(row) => row.get(index),
+        match self.try_get(index) {
+            Ok(value) => value,
+            Err(error) => panic!("{error}"),
         }
     }
 
     /// Valeur de la colonne `index`, ou l'erreur de lecture.
+    ///
+    /// Sur PostgreSQL, un entier 64 bits se lit aussi dans une colonne `INT2`,
+    /// `INT4` ou `BOOL` : un littéral, `CASE … THEN 1`, `LENGTH()` ou une
+    /// comparaison y sont de ces types, alors que SQLite n'a qu'un entier.
     pub fn try_get<'r, T: Decodable<'r>, I: Index>(&'r self, index: I) -> sqlx::Result<T> {
         match self {
             Row::Sqlite(row) => row.try_get(index),
-            Row::Postgres(row) => row.try_get(index),
+            Row::Postgres(row) => {
+                let column = index.index(row)?;
+                if <T as Type<Postgres>>::type_info().name() == "INT8"
+                    && matches!(row.column(column).type_info().name(), "INT2" | "INT4" | "BOOL")
+                {
+                    // Décodage d'un entier big-endian de 1, 2 ou 4 octets (ou
+                    // texte) : celui de `i64`, sans la vérification de type stricte.
+                    return row.try_get_unchecked(column);
+                }
+                row.try_get(column)
+            }
         }
     }
 

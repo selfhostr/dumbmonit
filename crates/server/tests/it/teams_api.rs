@@ -12,7 +12,6 @@ use std::sync::{Arc, Mutex};
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use dumbmonit_server::db;
-use dumbmonit_server::db::Db;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -46,7 +45,7 @@ async fn fake_victoria() -> (String, Arc<Mutex<Vec<String>>>) {
 
 struct Lab {
     app: TestApp,
-    pool: Db,
+    pool: crate::common::TestDb,
     admin: String,
     seen: Arc<Mutex<Vec<String>>>,
     paris: i64,
@@ -87,7 +86,7 @@ async fn lab() -> Lab {
     let dir = tempfile::tempdir().unwrap();
     let mut config = common::base_config(dir.path());
     config.victoria_url = Some(victoria);
-    let pool = db::open(&config.database_path()).await.unwrap();
+    let pool = crate::common::open_db(&config.database_path()).await;
     let app = common::build(dir, config, pool.clone()).await;
     app.create_admin().await;
     let admin = app.admin_cookie().await;

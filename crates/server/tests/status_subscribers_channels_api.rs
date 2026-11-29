@@ -166,7 +166,7 @@ async fn sms_webhook_and_slack_subscribers() {
         .map(|e| e.path())
         .find(|p| p.extension().is_some_and(|e| e == "db"))
         .expect("base");
-    let pool = dumbmonit_server::db::open(&db_file).await.expect("base");
+    let pool = common::open_db(&db_file).await;
 
     let reply = app
         .post(

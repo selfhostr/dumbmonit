@@ -28,7 +28,7 @@ const OPERATOR_PASSWORD: &str = "mot-de-passe-de-l-operateur";
 
 struct Lab {
     app: TestApp,
-    pool: Db,
+    pool: crate::common::TestDb,
     admin: String,
     operator: String,
     viewer: String,
@@ -40,7 +40,7 @@ struct Lab {
 async fn lab() -> Lab {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let config = common::base_config(dir.path());
-    let pool = db::open(&config.database_path()).await.expect("base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     db::alerts::seed_builtin_rules(&pool).await.expect("règles intégrées");
     let app = common::build(dir, config, pool.clone()).await;
     app.create_admin().await;
@@ -586,7 +586,7 @@ async fn runbooks_actions_and_policies_travel_with_the_backup_disarmed() {
     assert_eq!(lot.remediation_policies.len(), 1);
 
     let dir = tempfile::tempdir().unwrap();
-    let pool = db::open(&dir.path().join("dumbmonit.db")).await.unwrap();
+    let pool = crate::common::open_db(&dir.path().join("dumbmonit.db")).await;
     let target_cipher = cipher(&pool).await;
     let report = restore(&pool, &target_cipher, &lot, true).await.unwrap();
     let section = |name: &str| report.sections.iter().find(|s| s.section == name).unwrap().created;

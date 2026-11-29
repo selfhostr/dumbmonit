@@ -15,10 +15,10 @@ const CURRENT: &str = env!("CARGO_PKG_VERSION");
 const PORT_NOTE: &str = "agent-channel-port";
 
 /// Instance montée sur une base dont le test garde la main, sans compte.
-async fn lab() -> (TestApp, Db) {
+async fn lab() -> (TestApp, crate::common::TestDb) {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let config = common::base_config(dir.path());
-    let pool = db::open(&config.database_path()).await.expect("base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let app = common::build(dir, config, pool.clone()).await;
     (app, pool)
 }
@@ -44,7 +44,7 @@ async fn put_setting(pool: &Db, key: &str, value: &str) {
 }
 
 /// Instance administrée qui vient de passer de 0.13.0 à la version courante.
-async fn upgraded() -> (TestApp, Db, String) {
+async fn upgraded() -> (TestApp, crate::common::TestDb, String) {
     let (app, pool) = lab().await;
     app.create_admin().await;
     let admin = app.admin_cookie().await;

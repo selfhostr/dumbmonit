@@ -102,7 +102,7 @@ async fn a_team_reader_only_sees_its_own_monitors_alerts_and_series() {
     let dir = tempfile::tempdir().unwrap();
     let mut config = common::base_config(dir.path());
     config.victoria_url = Some(victoria);
-    let pool = db::open(&config.database_path()).await.unwrap();
+    let pool = crate::common::open_db(&config.database_path()).await;
     let app = common::build(dir, config, pool.clone()).await;
     app.create_admin().await;
     let admin = app.admin_cookie().await;

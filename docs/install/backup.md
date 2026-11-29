@@ -12,6 +12,11 @@ Two different things, for two different accidents.
 Neither replaces an archive of the whole volume if you want the graphs back
 too; that is at the bottom of this page.
 
+!!! note "With PostgreSQL"
+    The scheduled local backup copies the SQLite file, so it is off when the
+    server uses [PostgreSQL](postgresql.md#backups): back up that database
+    with `pg_dump`. The encrypted bundle works the same with both databases.
+
 !!! danger "`/data/secret.key` is what decrypts your monitor credentials"
     SNMP communities, Proxmox tokens, SMTP passwords and heartbeat URLs are
     stored encrypted with a key derived from the instance secret. On first start

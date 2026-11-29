@@ -231,10 +231,10 @@ async fn a_machine_cannot_fetch_the_container_commands_of_another() {
 
 /// Instance configurée dont le test garde la base, pour y reproduire l'état
 /// d'une machine enrôlée avant la liaison.
-async fn configured_with_pool() -> (TestApp, Db) {
+async fn configured_with_pool() -> (TestApp, crate::common::TestDb) {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let config = common::base_config(dir.path());
-    let pool = dumbmonit_server::db::open(&config.database_path()).await.expect("base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let app = common::build(dir, config, pool.clone()).await;
     app.create_admin().await;
     (app, pool)

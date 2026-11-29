@@ -10,7 +10,6 @@ use dumbmonit_collectors::pdm::{
     CertificateView, EstateView, NodeView, ProbeView, RemoteView, SubscriptionView, TaskView,
 };
 use dumbmonit_server::db;
-use dumbmonit_server::db::Db;
 use serde_json::{Value, json};
 
 const HOUR: i64 = 3600;
@@ -178,15 +177,13 @@ struct Pdm {
     app: TestApp,
     cookie: String,
     id: i64,
-    pool: Db,
+    pool: crate::common::TestDb,
 }
 
 async fn pdm() -> Pdm {
     let app = TestApp::configured().await;
     let cookie = app.admin_cookie().await;
-    let pool = db::open(&common::base_config(app._dir.path()).database_path())
-        .await
-        .expect("seconde connexion à la base");
+    let pool = common::open_db(&common::base_config(app._dir.path()).database_path()).await;
     // Le harnais n'enregistre pas le collecteur PDM (il ferait du réseau) : la
     // cible est écrite directement, comme le ferait le formulaire.
     let cipher =

@@ -107,7 +107,7 @@ async fn time_helpers_match_sqlite_formats() {
     use dumbmonit_server::db;
 
     let dir = tempfile::tempdir().unwrap();
-    let pool = db::open(&dir.path().join("t.db")).await.unwrap();
+    let pool = crate::common::open_db(&dir.path().join("t.db")).await;
     let at = Utc.with_ymd_and_hms(2024, 5, 1, 12, 34, 56).unwrap();
     let cases = [
         ("%Y-%m-%d %H:%M:%S", db::timestamp(at)),

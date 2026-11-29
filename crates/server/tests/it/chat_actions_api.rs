@@ -19,7 +19,6 @@ use dumbmonit_server::alerting::model::Severity;
 use dumbmonit_server::backup::{Bundle, ExportOptions, collect, restore};
 use dumbmonit_server::config::Config;
 use dumbmonit_server::crypto::Cipher;
-use dumbmonit_server::db::Db;
 use dumbmonit_server::notify::action_link::{self, Action, ActionKey, AlertRef, Claims};
 use dumbmonit_server::notify::interactive::telegram;
 use dumbmonit_server::notify::message_template::{BODY_KEY, TITLE_KEY};
@@ -40,7 +39,7 @@ const HOOK: &str = "https://hooks.slack.com/services/T000/B000/XXXX";
 
 struct TestApp {
     router: Router,
-    pool: Db,
+    pool: crate::common::TestDb,
     key: ActionKey,
     cipher: Cipher,
     admin: String,
@@ -54,7 +53,7 @@ async fn setup() -> TestApp {
     config.setup_code = Some("test-setup-code".into());
     config.victoria_url = Some(UNREACHABLE_VICTORIA.to_string());
 
-    let pool = db::open(&config.database_path()).await.expect("database opened");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let cipher = db::init_cipher(&pool, SECRET).await.expect("cipher initialised");
     let key = ActionKey::from_cipher(&cipher);
     // Le même secret relu : une seconde clé identique pour le test.
@@ -529,7 +528,7 @@ async fn templates_travel_with_the_backup() {
     let lot: Bundle = serde_json::from_str(&serde_json::to_string(&lot).unwrap()).unwrap();
 
     let dir = tempfile::tempdir().unwrap();
-    let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
+    let pool = crate::common::open_db(&dir.path().join("dumbmonit.db")).await;
     let other = db::init_cipher(&pool, "une-tout-autre-cle-d-instance-longue").await.expect("clé");
     restore(&pool, &other, &lot, true).await.expect("restore");
     let channels = db::alerts::list_channels(&pool, &other).await.unwrap();

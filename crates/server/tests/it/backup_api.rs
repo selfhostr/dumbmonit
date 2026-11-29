@@ -35,7 +35,7 @@ const WEBHOOK: &str = "https://127.0.0.1:1/hook/jeton-de-canal-secret";
 
 struct TestApp {
     router: Router,
-    pool: Db,
+    pool: crate::common::TestDb,
     secret: String,
     config: Config,
     cookie: String,
@@ -54,7 +54,7 @@ async fn setup(secret: &str) -> TestApp {
     config.secret = Some(secret.to_string());
     config.backup_dir = Some(dir.path().join("backups"));
 
-    let pool = db::open(&config.database_path()).await.expect("database opened");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let cipher = db::init_cipher(&pool, secret).await.expect("cipher initialised");
     db::alerts::seed_builtin_rules(&pool).await.expect("built-in rules seeded");
 

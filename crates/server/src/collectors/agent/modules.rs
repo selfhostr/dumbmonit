@@ -330,10 +330,13 @@ async fn reassign_alerts(
         }
         let series_key = model::series_key(&labels);
         let fingerprint = model::fingerprint(rule_uid, &model::identity_key(&labels));
+        // Une ligne déjà présente sous la nouvelle empreinte l'emporte : l'ancienne
+        // reste, comme le faisait `UPDATE OR IGNORE` (propre à SQLite).
         db::query(
-            "UPDATE OR IGNORE alert_state
-             SET fingerprint = ?, target_id = ?, labels = ?, series_key = ?
-             WHERE fingerprint = ?",
+            "UPDATE alert_state
+             SET fingerprint = ?1, target_id = ?2, labels = ?3, series_key = ?4
+             WHERE fingerprint = ?5
+               AND NOT EXISTS (SELECT 1 FROM alert_state AS other WHERE other.fingerprint = ?1)",
         )
         .bind(&fingerprint)
         .bind(child)
@@ -344,8 +347,12 @@ async fn reassign_alerts(
         .await
         .context("moving an alert")?;
         for statement in [
-            "UPDATE OR IGNORE notify_queue SET fingerprint = ? WHERE fingerprint = ?",
-            "UPDATE OR IGNORE notify_flap SET fingerprint = ? WHERE fingerprint = ?",
+            "UPDATE notify_queue SET fingerprint = ?1 WHERE fingerprint = ?2
+               AND NOT EXISTS (SELECT 1 FROM notify_queue AS other
+                               WHERE other.channel_id = notify_queue.channel_id
+                                 AND other.fingerprint = ?1)",
+            "UPDATE notify_flap SET fingerprint = ?1 WHERE fingerprint = ?2
+               AND NOT EXISTS (SELECT 1 FROM notify_flap AS other WHERE other.fingerprint = ?1)",
         ] {
             db::query(statement)
                 .bind(&fingerprint)
