@@ -159,14 +159,9 @@ async fn sms_webhook_and_slack_subscribers() {
     let app = TestApp::configured().await;
     let admin = app.admin_cookie().await;
 
-    // Base de l'instance, pour y poser deux équipements suivis.
-    let db_file = std::fs::read_dir(app._dir.path())
-        .unwrap()
-        .filter_map(Result::ok)
-        .map(|e| e.path())
-        .find(|p| p.extension().is_some_and(|e| e == "db"))
-        .expect("base");
-    let pool = common::open_db(&db_file).await;
+    // Base de l'instance (fichier SQLite ou base PostgreSQL du test), pour y
+    // poser deux équipements suivis.
+    let pool = app.db.db();
 
     let reply = app
         .post(
