@@ -142,6 +142,7 @@ mod telegraf_backup;
 mod template_import_api;
 mod topology_api;
 mod topology_backup;
+mod update_api;
 mod upgrade_notes_api;
 mod upgrade_notes_backup;
 mod wall_extras_removed;
