@@ -8302,7 +8302,7 @@
 	"settings_telegraf_save": "Eşlemeleri kaydet",
 	"settings_telegraf_saved": "Kaydedildi",
 	"settings_telegraf_snippet": "telegraf.conf için çıktı",
-	"settings_telegraf_snippet_help": "Bu bölümü telegraf.conf dosyasına ekleyin ve Telegraf'ı yeniden başlatın. Her ana bilgisayar, adresi veya adı host etiketiyle eşleşen cihaza düşer. Yalnızca Telegraf ana bilgisayarı ve aracı türündeki cihazlar otomatik eşleştirilir; diğer cihaz türlerini ana bilgisayar eşlemelerinde eşleyin.",
+	"settings_telegraf_snippet_help": "Bu bölümü telegraf.conf dosyasına ekleyin ve Telegraf'ı yeniden başlatın. Her ana bilgisayar, adresi veya adı host etiketiyle eşleşen cihaza düşer. Yalnızca Telegraf ana bilgisayarı türündeki cihazlar otomatik eşleştirilir; diğer cihaz türlerini ana bilgisayar eşlemelerinde eşleyin.",
 	"settings_telegraf_title": "Telegraf",
 	"settings_telegraf_token_created": "{date} tarihinde {user} tarafından oluşturuldu",
 	"settings_telegraf_token_name": "Belirteç adı",

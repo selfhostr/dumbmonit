@@ -8302,7 +8302,7 @@
 	"settings_telegraf_save": "Guardar las correspondencias",
 	"settings_telegraf_saved": "Guardado",
 	"settings_telegraf_snippet": "Salida para telegraf.conf",
-	"settings_telegraf_snippet_help": "Añade esta sección a telegraf.conf y reinicia Telegraf. Cada host llega al dispositivo cuya dirección o nombre coincide con su etiqueta host. Solo los dispositivos de tipo host de Telegraf y agente se asocian automáticamente; asocia cualquier otro tipo en las asignaciones de host.",
+	"settings_telegraf_snippet_help": "Añade esta sección a telegraf.conf y reinicia Telegraf. Cada host llega al dispositivo cuya dirección o nombre coincide con su etiqueta host. Solo los dispositivos de tipo host de Telegraf se asocian automáticamente; asocia cualquier otro tipo en las asignaciones de host.",
 	"settings_telegraf_title": "Telegraf",
 	"settings_telegraf_token_created": "creado el {date} por {user}",
 	"settings_telegraf_token_name": "Nombre del token",

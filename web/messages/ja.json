@@ -8217,7 +8217,7 @@
 	"settings_telegraf_save": "対応付けを保存",
 	"settings_telegraf_saved": "保存しました",
 	"settings_telegraf_snippet": "telegraf.conf 用の出力",
-	"settings_telegraf_snippet_help": "このセクションを telegraf.conf に追加して Telegraf を再起動してください。各ホストは、host タグとアドレスまたは名前が一致するデバイスに届きます。 自動で対応付けられるのは Telegraf ホストとエージェントの種類のデバイスだけです。それ以外の種類は、ホストのマッピングで指定してください。",
+	"settings_telegraf_snippet_help": "このセクションを telegraf.conf に追加して Telegraf を再起動してください。各ホストは、host タグとアドレスまたは名前が一致するデバイスに届きます。 自動で対応付けられるのは Telegraf ホストの種類のデバイスだけです。それ以外の種類は、ホストのマッピングで指定してください。",
 	"settings_telegraf_title": "Telegraf",
 	"settings_telegraf_token_created": "{date} に {user} が作成",
 	"settings_telegraf_token_name": "トークン名",

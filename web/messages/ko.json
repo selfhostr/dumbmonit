@@ -8217,7 +8217,7 @@
 	"settings_telegraf_save": "매핑 저장",
 	"settings_telegraf_saved": "저장됨",
 	"settings_telegraf_snippet": "telegraf.conf용 출력",
-	"settings_telegraf_snippet_help": "이 섹션을 telegraf.conf에 추가하고 Telegraf를 다시 시작하세요. 각 호스트는 host 태그와 주소나 이름이 일치하는 장치로 들어갑니다. Telegraf 호스트와 에이전트 유형의 장치만 자동으로 연결됩니다. 다른 유형은 호스트 매핑에서 직접 지정하세요.",
+	"settings_telegraf_snippet_help": "이 섹션을 telegraf.conf에 추가하고 Telegraf를 다시 시작하세요. 각 호스트는 host 태그와 주소나 이름이 일치하는 장치로 들어갑니다. Telegraf 호스트 유형의 장치만 자동으로 연결됩니다. 다른 유형은 호스트 매핑에서 직접 지정하세요.",
 	"settings_telegraf_title": "Telegraf",
 	"settings_telegraf_token_created": "{date}에 {user}님이 생성",
 	"settings_telegraf_token_name": "토큰 이름",
