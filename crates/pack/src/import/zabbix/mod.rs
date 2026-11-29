@@ -349,6 +349,7 @@ fn label_of(macro_name: &str) -> String {
 /// Lit un export XML en arbre de même forme que l'export YAML : les
 /// conteneurs au pluriel (`<items><item>…`) deviennent des listes.
 pub(in crate::import) fn xml_to_value(text: &str) -> Result<Value, ImportError> {
+    check_xml_depth(text)?;
     let document = roxmltree::Document::parse(text)
         .map_err(|error| ImportError(format!("invalid XML: {error}")))?;
     let root = document.root_element();
@@ -356,6 +357,91 @@ pub(in crate::import) fn xml_to_value(text: &str) -> Result<Value, ImportError> 
         return Err(ImportError("this XML file is not a Zabbix export (zabbix_export)".into()));
     }
     Ok(json!({ "zabbix_export": element(root, 0) }))
+}
+
+/// Imbrication maximale des éléments d'un export XML : un export Zabbix en
+/// compte une dizaine, et l'analyseur XML est récursif.
+const MAX_XML_DEPTH: usize = 64;
+
+/// Refuse un XML trop imbriqué avant de l'analyser (la pile déborderait). Un
+/// simple parcours : commentaires, CDATA, instructions et DOCTYPE sont sautés,
+/// les `>` entre guillemets d'un attribut ne comptent pas.
+fn check_xml_depth(text: &str) -> Result<(), ImportError> {
+    let bytes = text.as_bytes();
+    let mut depth = 0usize;
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] != b'<' {
+            i += 1;
+            continue;
+        }
+        let rest = &bytes[i..];
+        if rest.starts_with(b"<!--") {
+            i = skip_past(bytes, i + 4, b"-->");
+        } else if rest.starts_with(b"<![CDATA[") {
+            i = skip_past(bytes, i + 9, b"]]>");
+        } else if rest.starts_with(b"<?") {
+            i = skip_past(bytes, i + 2, b"?>");
+        } else if rest.starts_with(b"<!") {
+            i = skip_markup(bytes, i + 2, true).0;
+        } else if rest.starts_with(b"</") {
+            depth = depth.saturating_sub(1);
+            i = skip_markup(bytes, i + 2, false).0;
+        } else {
+            let (end, self_closing) = skip_markup(bytes, i + 1, false);
+            i = end;
+            if !self_closing {
+                depth += 1;
+                if depth > MAX_XML_DEPTH {
+                    return Err(ImportError(format!(
+                        "invalid XML: elements nested more than {MAX_XML_DEPTH} levels deep"
+                    )));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Position après la première occurrence de `end` (fin du texte sinon).
+fn skip_past(bytes: &[u8], from: usize, end: &[u8]) -> usize {
+    bytes[from.min(bytes.len())..]
+        .windows(end.len())
+        .position(|window| window == end)
+        .map_or(bytes.len(), |at| from + at + end.len())
+}
+
+/// Position après le `>` qui ferme la balise, sans compter ceux des valeurs
+/// entre guillemets ni (pour un DOCTYPE) du sous-ensemble interne `[...]` ;
+/// vrai en second si la balise se ferme d'elle-même (`<a/>`).
+fn skip_markup(bytes: &[u8], from: usize, doctype: bool) -> (usize, bool) {
+    let mut quote = 0u8;
+    let mut bracket = 0usize;
+    let mut i = from;
+    while i < bytes.len() {
+        let byte = bytes[i];
+        if quote != 0 {
+            if byte == quote {
+                quote = 0;
+            }
+        } else if doctype && bytes[i..].starts_with(b"<!--") {
+            i = skip_past(bytes, i + 4, b"-->");
+            continue;
+        } else if doctype && bytes[i..].starts_with(b"<?") {
+            i = skip_past(bytes, i + 2, b"?>");
+            continue;
+        } else if byte == b'"' || byte == b'\'' {
+            quote = byte;
+        } else if doctype && byte == b'[' {
+            bracket += 1;
+        } else if doctype && byte == b']' {
+            bracket = bracket.saturating_sub(1);
+        } else if byte == b'>' && bracket == 0 {
+            return (i + 1, i > from && bytes[i - 1] == b'/');
+        }
+        i += 1;
+    }
+    (bytes.len(), false)
 }
 
 fn element(node: roxmltree::Node<'_, '_>, depth: usize) -> Value {
