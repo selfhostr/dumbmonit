@@ -6,6 +6,7 @@
 use serde_json::{Value, json};
 
 use super::{Located, alert, has_template, list, locate, number, plain, text};
+use crate::MAX_METRICS;
 use crate::import::out::Draft;
 
 /// L'OID d'un champ de mémoire : `<champ>_num_oid`, sinon le champ lui-même.
@@ -27,6 +28,11 @@ fn push(
     unit: &str,
     scale: Option<f64>,
 ) -> Option<String> {
+    // Plafond atteint : inutile de réserver un nom (recherche quadratique).
+    if draft.profiles[profile].metrics.len() >= MAX_METRICS {
+        draft.ignored("metric", element, format!("more than {MAX_METRICS} metrics in one profile"));
+        return None;
+    }
     let name = draft.metric_name(base);
     let mut metric = json!({
         "name": name,

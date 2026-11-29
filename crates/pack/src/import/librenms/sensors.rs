@@ -8,6 +8,7 @@
 use serde_json::{Value, json};
 
 use super::{Located, alert, has_template, list, locate, number, plain, scale, text};
+use crate::MAX_METRICS;
 use crate::import::out::{Draft, numeric_oid, with_states};
 
 /// Unité DumbMonit d'une classe de capteur LibreNMS (vide : sans unité).
@@ -127,6 +128,16 @@ fn one(draft: &mut Draft, profile: usize, class: &str, entry: &Value) {
         notes.push("state texts are written in the label; the series keeps the code".into());
     }
 
+    // Plafond atteint : inutile de réserver un nom (la recherche d'un nom libre
+    // est linéaire, donc quadratique sur des milliers de capteurs identiques).
+    if draft.profiles[profile].metrics.len() >= MAX_METRICS {
+        draft.ignored(
+            "sensor",
+            &element,
+            format!("more than {MAX_METRICS} metrics in one profile"),
+        );
+        return;
+    }
     let name = draft.metric_name(&format!("{class}_{label}"));
     let mut metric = json!({
         "name": name,
