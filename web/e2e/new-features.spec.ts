@@ -211,24 +211,36 @@ test('4. Arabic switches the page to right to left and back', async ({ page }) =
 	await expect(html).toHaveAttribute('lang', 'ar');
 	await expect(page.locator('main#main')).toBeVisible();
 
-	// The navigation of the shown layout (rail on a desktop, bar on a phone) fits the screen.
+	// The main navigation of the shown layout (rail on a desktop, bar on a phone) fits the
+	// screen. Its scrollWidth is not a measure of that: the folded rail keeps the name of each
+	// destination as a hidden tooltip beside its icon, overflowing on purpose (in both
+	// directions), so the check bears on the navigation box and on each of its controls.
+	const viewport = page.viewportSize()!.width;
 	for (const path of ['/settings/account', '/targets']) {
 		await page.goto(path);
 		await expect(html).toHaveAttribute('dir', 'rtl');
-		const navs = page.locator('nav:visible');
-		await expect(navs.first()).toBeVisible();
-		const boxes = await navs.evaluateAll((nodes) =>
-			nodes.map((node) => ({
-				overflow: node.scrollWidth - node.clientWidth,
-				left: node.getBoundingClientRect().left,
-				right: node.getBoundingClientRect().right
-			}))
-		);
-		const viewport = page.viewportSize()!.width;
-		for (const nav of boxes) {
-			expect(nav.overflow, 'navigation scrolls sideways').toBeLessThanOrEqual(0);
-			expect(nav.left, 'navigation starts inside the screen').toBeGreaterThanOrEqual(-1);
-			expect(nav.right, 'navigation ends inside the screen').toBeLessThanOrEqual(viewport + 1);
+		const nav = page.getByRole('navigation', { name: 'الرئيسية', exact: true }).locator('visible=true');
+		await expect(nav).toHaveCount(1);
+		const layout = await nav.evaluate((node) => {
+			const box = node.getBoundingClientRect();
+			const style = getComputedStyle(node);
+			return {
+				scrolls: /auto|scroll/.test(style.overflowX) && node.scrollWidth > node.clientWidth,
+				left: box.left,
+				right: box.right,
+				controls: [...node.querySelectorAll('a, button')]
+					.map((control) => control.getBoundingClientRect())
+					.filter((rect) => rect.width > 0)
+					.map((rect) => ({ left: rect.left, right: rect.right }))
+			};
+		});
+		expect(layout.scrolls, 'navigation scrolls sideways').toBe(false);
+		expect(layout.left, 'navigation starts inside the screen').toBeGreaterThanOrEqual(-1);
+		expect(layout.right, 'navigation ends inside the screen').toBeLessThanOrEqual(viewport + 1);
+		expect(layout.controls.length, 'navigation has its links').toBeGreaterThan(0);
+		for (const control of layout.controls) {
+			expect(control.left, 'navigation link starts inside the navigation').toBeGreaterThanOrEqual(layout.left - 1);
+			expect(control.right, 'navigation link ends inside the navigation').toBeLessThanOrEqual(layout.right + 1);
 		}
 		await expectNoHorizontalOverflow(page);
 	}
