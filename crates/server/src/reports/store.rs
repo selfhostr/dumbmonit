@@ -2,9 +2,10 @@
 
 use anyhow::{Context, Result};
 use chrono::{DateTime, SecondsFormat, Utc};
-use sqlx::{Row, SqlitePool, sqlite::SqliteRow};
 
 use super::layout::{Layout, Scope};
+
+use crate::db::{self, Db};
 
 fn to_sql(at: DateTime<Utc>) -> String {
     at.to_rfc3339_opts(SecondsFormat::Millis, true)
@@ -69,7 +70,7 @@ const COLUMNS: &str = "id, name, enabled, frequency, weekday, day_of_month, hour
                        recipients, channel_id, armed_at, last_sent_at, last_error, kind, \
                        attach_pdf, attach_csv, page_id, objective, layout, scope";
 
-fn from_row(row: &SqliteRow) -> Result<StoredSchedule> {
+fn from_row(row: &db::Row) -> Result<StoredSchedule> {
     let recipients: String = row.try_get("recipients")?;
     let last_sent: Option<String> = row.try_get("last_sent_at")?;
     let armed: String = row.try_get("armed_at")?;
@@ -99,8 +100,8 @@ fn from_row(row: &SqliteRow) -> Result<StoredSchedule> {
     })
 }
 
-pub async fn list(pool: &SqlitePool) -> Result<Vec<StoredSchedule>> {
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+pub async fn list(pool: &Db) -> Result<Vec<StoredSchedule>> {
+    let rows = db::query(sqlx::AssertSqlSafe(format!(
         "SELECT {COLUMNS} FROM report_schedules ORDER BY id"
     )))
     .fetch_all(pool)
@@ -109,8 +110,8 @@ pub async fn list(pool: &SqlitePool) -> Result<Vec<StoredSchedule>> {
     rows.iter().map(from_row).collect()
 }
 
-pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<StoredSchedule>> {
-    let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+pub async fn get(pool: &Db, id: i64) -> Result<Option<StoredSchedule>> {
+    let row = db::query(sqlx::AssertSqlSafe(format!(
         "SELECT {COLUMNS} FROM report_schedules WHERE id = ?"
     )))
     .bind(id)
@@ -120,16 +121,16 @@ pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<StoredSchedule>> {
     row.as_ref().map(from_row).transpose()
 }
 
-pub async fn count(pool: &SqlitePool) -> Result<i64> {
-    let row = sqlx::query("SELECT COUNT(*) AS n FROM report_schedules")
+pub async fn count(pool: &Db) -> Result<i64> {
+    let row = db::query("SELECT COUNT(*) AS n FROM report_schedules")
         .fetch_one(pool)
         .await
         .context("comptage des rapports planifiés")?;
     Ok(row.try_get("n")?)
 }
 
-pub async fn insert(pool: &SqlitePool, input: &ScheduleInput, now: DateTime<Utc>) -> Result<i64> {
-    let id = sqlx::query_scalar(
+pub async fn insert(pool: &Db, input: &ScheduleInput, now: DateTime<Utc>) -> Result<i64> {
+    let id = db::query_scalar(
         "INSERT INTO report_schedules
              (name, enabled, frequency, weekday, day_of_month, hour, timezone, recipients,
               channel_id, armed_at, kind, attach_pdf, attach_csv, page_id, objective,
@@ -163,7 +164,7 @@ pub async fn insert(pool: &SqlitePool, input: &ScheduleInput, now: DateTime<Utc>
 /// Met à jour un calendrier. Un changement d'horaire ou une réactivation
 /// réarme : le créneau qui précède la modification ne partira pas après coup.
 pub async fn update(
-    pool: &SqlitePool,
+    pool: &Db,
     current: &StoredSchedule,
     input: &ScheduleInput,
     now: DateTime<Utc>,
@@ -175,7 +176,7 @@ pub async fn update(
         || current.timezone != input.timezone
         || (!current.enabled && input.enabled);
     let armed_at = if retimed { now } else { current.armed_at };
-    sqlx::query(
+    db::query(
         "UPDATE report_schedules
          SET name = ?, enabled = ?, frequency = ?, weekday = ?, day_of_month = ?, hour = ?,
              timezone = ?, recipients = ?, channel_id = ?, armed_at = ?, kind = ?,
@@ -206,8 +207,8 @@ pub async fn update(
     Ok(())
 }
 
-pub async fn delete(pool: &SqlitePool, id: i64) -> Result<bool> {
-    let result = sqlx::query("DELETE FROM report_schedules WHERE id = ?")
+pub async fn delete(pool: &Db, id: i64) -> Result<bool> {
+    let result = db::query("DELETE FROM report_schedules WHERE id = ?")
         .bind(id)
         .execute(pool)
         .await
@@ -218,13 +219,8 @@ pub async fn delete(pool: &SqlitePool, id: i64) -> Result<bool> {
 /// Réclame un créneau avant de l'envoyer. Vrai pour un seul appelant : le
 /// `UPDATE` conditionnel est ce qui rend l'envoi unique, même si deux passes de
 /// la boucle (ou deux instances sur la même base) se croisent.
-pub async fn claim(
-    pool: &SqlitePool,
-    id: i64,
-    slot: DateTime<Utc>,
-    now: DateTime<Utc>,
-) -> Result<bool> {
-    let result = sqlx::query(
+pub async fn claim(pool: &Db, id: i64, slot: DateTime<Utc>, now: DateTime<Utc>) -> Result<bool> {
+    let result = db::query(
         "UPDATE report_schedules SET last_sent_at = ?, last_error = NULL
          WHERE id = ? AND enabled = 1 AND (last_sent_at IS NULL OR last_sent_at < ?)",
     )
@@ -237,8 +233,8 @@ pub async fn claim(
     Ok(result.rows_affected() == 1)
 }
 
-pub async fn set_error(pool: &SqlitePool, id: i64, error: Option<&str>) -> Result<()> {
-    sqlx::query("UPDATE report_schedules SET last_error = ? WHERE id = ?")
+pub async fn set_error(pool: &Db, id: i64, error: Option<&str>) -> Result<()> {
+    db::query("UPDATE report_schedules SET last_error = ? WHERE id = ?")
         .bind(error)
         .bind(id)
         .execute(pool)
@@ -299,7 +295,7 @@ mod tests {
     async fn a_row_from_before_the_layout_reads_as_the_default() {
         let dir = tempfile::tempdir().expect("tempdir");
         let pool = crate::db::open(&dir.path().join("t.db")).await.expect("db");
-        sqlx::query(
+        db::query(
             "INSERT INTO report_schedules (name, frequency, timezone, armed_at)
              VALUES ('Old', 'weekly', 'UTC', '2026-01-01T00:00:00.000Z')",
         )

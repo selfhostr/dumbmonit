@@ -6,9 +6,11 @@ use std::collections::BTreeMap;
 
 use anyhow::{Context, Result};
 use dumbmonit_proto::TargetId;
-use sqlx::{FromRow, SqlitePool};
+use sqlx::FromRow;
 
 use super::changes::{Change, Tracker};
+
+use crate::db::{self, Db};
 
 /// Changements gardés par cible.
 pub const KEEP_CHANGES: i64 = 200;
@@ -45,8 +47,8 @@ impl StateRow {
     }
 }
 
-pub async fn state(pool: &SqlitePool, target: TargetId) -> Result<Option<StateRow>> {
-    let row: Option<StateRow> = sqlx::query_as(
+pub async fn state(pool: &Db, target: TargetId) -> Result<Option<StateRow>> {
+    let row: Option<StateRow> = db::query_as(
         "SELECT fingerprint, tracker, changed_at, last_probe, last_probe_at, last_error,
                 robots_checked_at, robots_blocks_all, sitemap_ok, changes_checked_at
          FROM website_state WHERE target_id = ?",
@@ -76,10 +78,10 @@ pub struct Saved<'a> {
 }
 
 /// Enregistre une lecture et ses changements, d'un bloc.
-pub async fn save(pool: &SqlitePool, target: TargetId, saved: Saved<'_>) -> Result<()> {
+pub async fn save(pool: &Db, target: TargetId, saved: Saved<'_>) -> Result<()> {
     let mut tx = pool.begin().await?;
     let mut changed_at: BTreeMap<String, String> =
-        sqlx::query_scalar::<_, String>("SELECT changed_at FROM website_state WHERE target_id = ?")
+        db::query_scalar::<String>("SELECT changed_at FROM website_state WHERE target_id = ?")
             .bind(target)
             .fetch_optional(&mut *tx)
             .await?
@@ -88,7 +90,7 @@ pub async fn save(pool: &SqlitePool, target: TargetId, saved: Saved<'_>) -> Resu
     let now = crate::db::now();
     if !saved.changes.is_empty() {
         for change in saved.changes {
-            sqlx::query(
+            db::query(
                 "INSERT INTO website_changes (target_id, detected_at, field, before, after)
                  VALUES (?, ?, ?, ?, ?)",
             )
@@ -101,7 +103,7 @@ pub async fn save(pool: &SqlitePool, target: TargetId, saved: Saved<'_>) -> Resu
             .await?;
             changed_at.insert(change.field.clone(), now.clone());
         }
-        sqlx::query(
+        db::query(
             "DELETE FROM website_changes WHERE target_id = ? AND id NOT IN
                (SELECT id FROM website_changes WHERE target_id = ? ORDER BY id DESC LIMIT ?)",
         )
@@ -111,7 +113,7 @@ pub async fn save(pool: &SqlitePool, target: TargetId, saved: Saved<'_>) -> Resu
         .execute(&mut *tx)
         .await?;
     }
-    sqlx::query(
+    db::query(
         "INSERT INTO website_state (target_id, fingerprint, tracker, changed_at, last_probe,
                                     last_probe_at, last_error)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL)
@@ -129,14 +131,14 @@ pub async fn save(pool: &SqlitePool, target: TargetId, saved: Saved<'_>) -> Resu
     .execute(&mut *tx)
     .await?;
     if saved.checked {
-        sqlx::query("UPDATE website_state SET changes_checked_at = ? WHERE target_id = ?")
+        db::query("UPDATE website_state SET changes_checked_at = ? WHERE target_id = ?")
             .bind(&now)
             .bind(target)
             .execute(&mut *tx)
             .await?;
     }
     if let Some((blocks_all, sitemap_ok)) = saved.robots {
-        sqlx::query(
+        db::query(
             "UPDATE website_state SET robots_checked_at = ?,
                     robots_blocks_all = ?, sitemap_ok = ? WHERE target_id = ?",
         )
@@ -151,14 +153,14 @@ pub async fn save(pool: &SqlitePool, target: TargetId, saved: Saved<'_>) -> Resu
 }
 
 /// Repart d'une référence neuve : réglages changés, ou numéro de cible repris.
-pub async fn reset(pool: &SqlitePool, target: TargetId) -> Result<()> {
-    sqlx::query("DELETE FROM website_state WHERE target_id = ?").bind(target).execute(pool).await?;
+pub async fn reset(pool: &Db, target: TargetId) -> Result<()> {
+    db::query("DELETE FROM website_state WHERE target_id = ?").bind(target).execute(pool).await?;
     Ok(())
 }
 
 /// Note l'échec d'une lecture, sans toucher à la référence.
-pub async fn save_error(pool: &SqlitePool, target: TargetId, message: &str) -> Result<()> {
-    sqlx::query(
+pub async fn save_error(pool: &Db, target: TargetId, message: &str) -> Result<()> {
+    db::query(
         "UPDATE website_state SET last_error = ?, last_probe_at = ?
          WHERE target_id = ?",
     )
@@ -180,8 +182,8 @@ pub struct ChangeRow {
 }
 
 /// Les derniers changements, du plus récent au plus ancien.
-pub async fn changes(pool: &SqlitePool, target: TargetId, limit: i64) -> Result<Vec<ChangeRow>> {
-    sqlx::query_as(
+pub async fn changes(pool: &Db, target: TargetId, limit: i64) -> Result<Vec<ChangeRow>> {
+    db::query_as(
         "SELECT id, detected_at, field, before, after FROM website_changes
          WHERE target_id = ? ORDER BY id DESC LIMIT ?",
     )

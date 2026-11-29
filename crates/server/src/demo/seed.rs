@@ -10,7 +10,6 @@ use std::time::Duration;
 use anyhow::{Context, Result};
 use chrono::{DateTime, Timelike, Utc};
 use dumbmonit_proto::{AgentIdentity, Credential, PUSH_PROTOCOL_VERSION, PushBatch, TargetId};
-use sqlx::SqlitePool;
 
 use super::estate::DemoDevice;
 use super::extras;
@@ -21,6 +20,7 @@ use crate::auth::users::{self, NewUser, Role};
 use crate::collectors::agent::{self, TokenPolicy};
 use crate::crypto::Cipher;
 use crate::db;
+use crate::db::Db;
 use crate::db::status_pages::{IncidentInput, PageItemInput, StatusPageInput};
 use crate::db::targets::TargetInput;
 use crate::tsdb::SampleSink;
@@ -63,7 +63,7 @@ pub struct Seeded {
 }
 
 pub async fn run(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     sink: &SampleSink,
     devices: &[DemoDevice],
@@ -143,7 +143,7 @@ pub async fn run(
     seed_network_inventory(pool, agent_id).await?;
     // Un emplacement : la carte du monde et la carte en direct du pare-feu ont
     // de quoi se dessiner (les équipements y sont affectés dans `workspace`).
-    sqlx::query(
+    db::query(
         "INSERT INTO locations (name, address, latitude, longitude)
          VALUES ('Home', 'Utrecht, Netherlands', 52.0907, 5.1214)",
     )
@@ -155,7 +155,7 @@ pub async fn run(
 
 /// Crée une sonde synthétique : aucun identifiant, aucune connexion sortante.
 async fn add_check(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     name: &str,
     kind: &str,
@@ -182,7 +182,7 @@ async fn add_check(
 /// Un lot de l'agent simulé, par le vrai chemin d'ingestion. Rend la cible et
 /// le secret de liaison remis au premier lot, s'il y en a un.
 pub async fn push_agent_batch(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     sink: &SampleSink,
     host: &AgentHost,
@@ -235,7 +235,7 @@ pub async fn push_agent_batch(
 
 /// Deux canaux pour que la page des notifications ne soit pas vide. Ils ne
 /// partiront jamais : les envois sont coupés pour tout le processus.
-async fn seed_notifications(pool: &SqlitePool) -> Result<()> {
+async fn seed_notifications(pool: &Db) -> Result<()> {
     for (name, kind, settings) in [
         (
             "Phone (ntfy)",
@@ -248,7 +248,7 @@ async fn seed_notifications(pool: &SqlitePool) -> Result<()> {
             r#"{"url":"https://chat.home.arpa/hooks/monitoring"}"#,
         ),
     ] {
-        sqlx::query(
+        db::query(
             "INSERT INTO notification_channels (name, kind, enabled, settings) VALUES (?, ?, 1, ?)",
         )
         .bind(name)
@@ -334,10 +334,7 @@ const PAGES: &[PageSpec] = &[
     },
 ];
 
-async fn seed_status_pages(
-    pool: &SqlitePool,
-    targets: &[(TargetId, String, String)],
-) -> Result<()> {
+async fn seed_status_pages(pool: &Db, targets: &[(TargetId, String, String)]) -> Result<()> {
     let find = |name: &str| targets.iter().find(|(_, n, _)| n == name).map(|(id, _, _)| *id);
     let mut first = None;
     for spec in PAGES {
@@ -429,11 +426,11 @@ async fn seed_status_pages(
     // Un incident en cours sur la page du bureau, la dégradation d'Exchange
     // Online que remonte Microsoft 365, et sa maintenance planifiée.
     let office: Option<i64> =
-        sqlx::query_scalar("SELECT id FROM status_pages WHERE slug = 'larkspur'")
+        db::query_scalar("SELECT id FROM status_pages WHERE slug = 'larkspur'")
             .fetch_optional(pool)
             .await?;
     if let Some(office) = office {
-        sqlx::query(
+        db::query(
             "UPDATE status_pages SET client_id = (SELECT id FROM clients WHERE name = ?)
              WHERE id = ?",
         )
@@ -501,7 +498,7 @@ async fn seed_status_pages(
 /// nouveau, apparu depuis quelques heures. Les listes sont écrites telles quelles :
 /// le balayage ne repartira pas avant une semaine, et il ne sortirait de toute
 /// façon pas du processus.
-async fn seed_network_inventory(pool: &SqlitePool, agent: TargetId) -> Result<()> {
+async fn seed_network_inventory(pool: &Db, agent: TargetId) -> Result<()> {
     /// (adresse MAC, IP, nom, fabricant, connu, ports : (numéro, produit, connu)).
     type Host = (&'static str, &'static str, &'static str, &'static str, bool, &'static [Port]);
     type Port = (u16, &'static str, bool);
@@ -527,7 +524,7 @@ async fn seed_network_inventory(pool: &SqlitePool, agent: TargetId) -> Result<()
     ];
     let at = |ago: chrono::Duration| (Utc::now() - ago).format("%Y-%m-%dT%H:%M:%S").to_string();
 
-    let schedule: i64 = sqlx::query_scalar(
+    let schedule: i64 = db::query_scalar(
         "INSERT INTO netscan_schedules
              (name, cidr, agent_id, interval_secs, depth, enabled, initialized, last_run_at,
               last_status)
@@ -545,7 +542,7 @@ async fn seed_network_inventory(pool: &SqlitePool, agent: TargetId) -> Result<()
         // semaines ; l'intrus, depuis trois heures.
         let first_seen =
             at(if *known { chrono::Duration::days(14) } else { chrono::Duration::hours(3) });
-        let device: i64 = sqlx::query_scalar(
+        let device: i64 = db::query_scalar(
             "INSERT INTO netscan_devices
                  (schedule_id, ident, mac, ip, hostname, vendor, known, first_seen, last_seen)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
@@ -566,7 +563,7 @@ async fn seed_network_inventory(pool: &SqlitePool, agent: TargetId) -> Result<()
             // Un port inattendu sur un appareil connu est apparu hier soir.
             let port_seen =
                 if *port_known { first_seen.clone() } else { at(chrono::Duration::hours(14)) };
-            sqlx::query(
+            db::query(
                 "INSERT INTO netscan_ports
                      (device_id, port, protocol, product, known, first_seen, last_seen)
                  VALUES (?, ?, 'tcp', ?, ?, ?, ?)",
@@ -591,10 +588,7 @@ type PastAlert = (&'static str, Option<TargetId>, &'static str, DateTime<Utc>, D
 /// Quelques alertes passées, résolues, pour que l'historique raconte une
 /// semaine ordinaire. Les pannes de Jellyfin suivent le calendrier des sondes
 /// synthétiques : l'historique et les courbes disent la même chose.
-async fn seed_alert_history(
-    pool: &SqlitePool,
-    targets: &[(TargetId, String, String)],
-) -> Result<()> {
+async fn seed_alert_history(pool: &Db, targets: &[(TargetId, String, String)]) -> Result<()> {
     let find = |name: &str| targets.iter().find(|(_, n, _)| n == name).map(|(id, _, _)| *id);
     let now = Utc::now();
     let now_h = now.timestamp() / 3600;
@@ -624,7 +618,7 @@ async fn seed_alert_history(
     for (index, (rule, target, severity, start, end, value)) in events.into_iter().enumerate() {
         let fingerprint = format!("demo-history-{index}");
         for (from, to, at) in [("pending", "firing", start), ("firing", "resolved", end)] {
-            sqlx::query(
+            db::query(
                 "INSERT INTO alert_history
                      (fingerprint, rule_uid, target_id, from_phase, to_phase, severity, value,
                       notified, reason, at)

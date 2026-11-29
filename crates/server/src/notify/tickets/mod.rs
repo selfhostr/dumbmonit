@@ -22,7 +22,6 @@ mod store;
 
 use async_trait::async_trait;
 use chrono::{DateTime, TimeDelta, Utc};
-use sqlx::SqlitePool;
 use tracing::{debug, warn};
 
 use super::channel::ChannelConfig;
@@ -33,6 +32,7 @@ use crate::alerting::group::{AlertGroup, GroupItem, NotifyReason};
 use crate::alerting::model::Severity;
 use crate::alerting::notify_policy::Digest;
 use crate::crypto::Cipher;
+use crate::db::Db;
 pub use store::{TicketLink, links_by_fingerprint};
 
 /// Types de canaux qui tiennent des tickets.
@@ -170,7 +170,7 @@ fn device_link(group: Option<&AlertGroup>, public_url: Option<&str>) -> String {
 
 /// Ce que le cycle d'un envoi fait pour une alerte.
 struct Run<'a> {
-    pool: &'a SqlitePool,
+    pool: &'a Db,
     tracker: &'a dyn Tracker,
     channel_id: i64,
     reopen: TimeDelta,
@@ -301,7 +301,7 @@ fn summarize(errors: &[NotifyError]) -> Option<String> {
 
 /// Applique au canal ce que dit un message groupé : ouvrir, commenter, fermer.
 pub async fn deliver(
-    pool: &SqlitePool,
+    pool: &Db,
     http: &reqwest::Client,
     config: &ChannelConfig,
     digest: &Digest,
@@ -365,7 +365,7 @@ pub async fn deliver(
 /// Lancé en arrière-plan par l'API d'acquittement : un service de tickets lent
 /// ne doit pas faire attendre le bouton. Les échecs sont consignés sur le canal
 /// comme n'importe quel envoi.
-pub async fn on_acknowledged(pool: &SqlitePool, cipher: &Cipher, fingerprint: &str, text: &str) {
+pub async fn on_acknowledged(pool: &Db, cipher: &Cipher, fingerprint: &str, text: &str) {
     if super::sending_disabled() {
         return;
     }

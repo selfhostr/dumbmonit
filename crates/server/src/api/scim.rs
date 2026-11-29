@@ -44,8 +44,6 @@ use axum::routing::get;
 use axum::{Extension, Json, Router};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
-use sqlx::sqlite::SqliteRow;
-use sqlx::{Row, Sqlite, SqlitePool, Transaction};
 
 use super::oidc::Origin;
 use crate::auth::client_ip::ClientIp;
@@ -56,6 +54,7 @@ use crate::auth::scim::{self, DefaultRole};
 use crate::auth::users::{self, Role};
 use crate::auth::{AuthError, AuthResult, AuthState, audit, teams, token};
 use crate::db;
+use crate::db::Db;
 use crate::state::AppState;
 
 const USER_SCHEMA: &str = "urn:ietf:params:scim:schemas:core:2.0:User";
@@ -595,7 +594,7 @@ struct ScimUser {
     updated_at: Option<String>,
 }
 
-fn read_user(row: &SqliteRow) -> anyhow::Result<ScimUser> {
+fn read_user(row: &db::Row) -> anyhow::Result<ScimUser> {
     let role: String = row.try_get("role")?;
     Ok(ScimUser {
         id: row.try_get("id")?,
@@ -612,16 +611,16 @@ fn read_user(row: &SqliteRow) -> anyhow::Result<ScimUser> {
     })
 }
 
-async fn scim_users(pool: &SqlitePool) -> anyhow::Result<Vec<ScimUser>> {
-    let rows = sqlx::query(select_user!("WHERE scim_id IS NOT NULL ORDER BY id"))
+async fn scim_users(pool: &Db) -> anyhow::Result<Vec<ScimUser>> {
+    let rows = db::query(select_user!("WHERE scim_id IS NOT NULL ORDER BY id"))
         .fetch_all(pool)
         .await
         .context("liste des comptes SCIM")?;
     rows.iter().map(read_user).collect()
 }
 
-async fn load_user(pool: &SqlitePool, scim_id: &str) -> ScimResult<ScimUser> {
-    let row = sqlx::query(select_user!("WHERE scim_id = ?"))
+async fn load_user(pool: &Db, scim_id: &str) -> ScimResult<ScimUser> {
+    let row = db::query(select_user!("WHERE scim_id = ?"))
         .bind(scim_id)
         .fetch_optional(pool)
         .await
@@ -632,8 +631,8 @@ async fn load_user(pool: &SqlitePool, scim_id: &str) -> ScimResult<ScimUser> {
     }
 }
 
-async fn load_user_by_id(pool: &SqlitePool, id: i64) -> ScimResult<ScimUser> {
-    let row = sqlx::query(select_user!("WHERE id = ? AND scim_id IS NOT NULL"))
+async fn load_user_by_id(pool: &Db, id: i64) -> ScimResult<ScimUser> {
+    let row = db::query(select_user!("WHERE id = ? AND scim_id IS NOT NULL"))
         .bind(id)
         .fetch_optional(pool)
         .await
@@ -718,9 +717,9 @@ struct UserChanges {
 ///
 /// Désactiver ferme ses sessions. Réactiver ne vaut que pour un compte que SCIM
 /// a lui-même désactivé : celui qu'un administrateur a désactivé le reste.
-async fn set_active(tx: &mut Transaction<'_, Sqlite>, id: i64, active: bool) -> anyhow::Result<()> {
+async fn set_active(tx: &mut db::Tx, id: i64, active: bool) -> anyhow::Result<()> {
     if active {
-        sqlx::query(
+        db::query(
             "UPDATE users SET disabled = 0, disabled_by_scim = 0
              WHERE id = ? AND disabled_by_scim = 1 AND role <> 'admin'",
         )
@@ -732,7 +731,7 @@ async fn set_active(tx: &mut Transaction<'_, Sqlite>, id: i64, active: bool) -> 
     }
     // Un compte actif, ou désactivé seulement par l'annuaire LDAP, passe sous la
     // main de SCIM ; un compte désactivé par un administrateur reste à lui.
-    sqlx::query(
+    db::query(
         "UPDATE users SET disabled = 1,
                 disabled_by_scim = CASE WHEN disabled = 0 OR disabled_by_ldap = 1
                                         THEN 1 ELSE disabled_by_scim END,
@@ -745,7 +744,7 @@ async fn set_active(tx: &mut Transaction<'_, Sqlite>, id: i64, active: bool) -> 
     .context("désactivation d'un compte SCIM")?;
     // Même garde que l'`UPDATE` : un compte promu administrateur entre-temps
     // garde ses sessions.
-    sqlx::query(
+    db::query(
         "DELETE FROM auth_sessions WHERE user_id = ?
          AND EXISTS (SELECT 1 FROM users WHERE id = ? AND role <> 'admin')",
     )
@@ -758,16 +757,12 @@ async fn set_active(tx: &mut Transaction<'_, Sqlite>, id: i64, active: bool) -> 
 }
 
 /// Applique des changements à un compte SCIM non administrateur.
-async fn apply_user_changes(
-    pool: &SqlitePool,
-    user: &ScimUser,
-    changes: &UserChanges,
-) -> ScimResult<()> {
+async fn apply_user_changes(pool: &Db, user: &ScimUser, changes: &UserChanges) -> ScimResult<()> {
     writable(user)?;
     if let Some(username) = &changes.username {
         users::validate_username(username).map_err(ScimError::invalid_value)?;
         let taken: Option<i64> =
-            sqlx::query_scalar("SELECT id FROM users WHERE username = ? AND id <> ?")
+            db::query_scalar("SELECT id FROM users WHERE username = ? AND id <> ?")
                 .bind(username)
                 .bind(user.id)
                 .fetch_optional(pool)
@@ -780,7 +775,7 @@ async fn apply_user_changes(
     let mut tx = pool.begin().await?;
     // Première instruction : une écriture, qui reprend la garde et prend le
     // verrou d'écriture. Personne ne peut promouvoir le compte avant la fin.
-    let guard = sqlx::query(
+    let guard = db::query(
         "UPDATE users SET scim_updated_at = ?
          WHERE id = ? AND scim_id IS NOT NULL AND role <> 'admin'",
     )
@@ -792,28 +787,28 @@ async fn apply_user_changes(
         return Err(ScimError::admin());
     }
     if let Some(username) = &changes.username {
-        sqlx::query("UPDATE users SET username = ? WHERE id = ?")
+        db::query("UPDATE users SET username = ? WHERE id = ?")
             .bind(username)
             .bind(user.id)
             .execute(&mut *tx)
             .await?;
     }
     if let Some(display_name) = &changes.display_name {
-        sqlx::query("UPDATE users SET display_name = ? WHERE id = ?")
+        db::query("UPDATE users SET display_name = ? WHERE id = ?")
             .bind(display_name)
             .bind(user.id)
             .execute(&mut *tx)
             .await?;
     }
     if let Some(external_id) = &changes.external_id {
-        sqlx::query("UPDATE users SET scim_external_id = ? WHERE id = ?")
+        db::query("UPDATE users SET scim_external_id = ? WHERE id = ?")
             .bind(external_id)
             .bind(user.id)
             .execute(&mut *tx)
             .await?;
     }
     if let Some(email) = &changes.email {
-        sqlx::query("UPDATE users SET scim_email = ? WHERE id = ?")
+        db::query("UPDATE users SET scim_email = ? WHERE id = ?")
             .bind(email)
             .bind(user.id)
             .execute(&mut *tx)
@@ -935,7 +930,7 @@ async fn create_user(
     // Le rôle vient du réglage, jamais de la requête : lecteur ou opérateur.
     let role = scim::config(&state.pool).await?.default_role.role();
     let inactive = i64::from(input.active == Some(false));
-    let inserted: Option<i64> = sqlx::query_scalar(
+    let inserted: Option<i64> = db::query_scalar(
         "INSERT INTO users (username, display_name, role, scim_id, scim_external_id, scim_email,
                             disabled, disabled_by_scim, scim_updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -967,9 +962,9 @@ async fn create_user(
 
 /// Rattache le compte existant de même identifiant, s'il n'est pas
 /// administrateur et qu'aucun fournisseur ne le gère encore.
-async fn link_user(pool: &SqlitePool, input: &UserInput) -> ScimResult<i64> {
+async fn link_user(pool: &Db, input: &UserInput) -> ScimResult<i64> {
     let mut tx = pool.begin().await?;
-    let linked: Option<i64> = sqlx::query_scalar(
+    let linked: Option<i64> = db::query_scalar(
         "UPDATE users SET scim_id = ?, scim_external_id = ?, scim_email = ?,
                 display_name = CASE WHEN ? = '' THEN display_name ELSE ? END,
                 scim_updated_at = ?
@@ -1125,7 +1120,7 @@ async fn delete_user(
     let user = load_user(&state.pool, &id).await?;
     writable(&user)?;
     let done =
-        sqlx::query("DELETE FROM users WHERE id = ? AND scim_id IS NOT NULL AND role <> 'admin'")
+        db::query("DELETE FROM users WHERE id = ? AND scim_id IS NOT NULL AND role <> 'admin'")
             .bind(user.id)
             .execute(&state.pool)
             .await
@@ -1171,7 +1166,7 @@ struct ScimMember {
     username: String,
 }
 
-fn read_team(row: &SqliteRow) -> anyhow::Result<ScimTeam> {
+fn read_team(row: &db::Row) -> anyhow::Result<ScimTeam> {
     Ok(ScimTeam {
         id: row.try_get("id")?,
         scim_id: row.try_get("scim_id")?,
@@ -1183,16 +1178,16 @@ fn read_team(row: &SqliteRow) -> anyhow::Result<ScimTeam> {
     })
 }
 
-async fn scim_teams(pool: &SqlitePool) -> anyhow::Result<Vec<ScimTeam>> {
-    let rows = sqlx::query(select_team!("WHERE scim_id IS NOT NULL ORDER BY id"))
+async fn scim_teams(pool: &Db) -> anyhow::Result<Vec<ScimTeam>> {
+    let rows = db::query(select_team!("WHERE scim_id IS NOT NULL ORDER BY id"))
         .fetch_all(pool)
         .await
         .context("liste des équipes SCIM")?;
     rows.iter().map(read_team).collect()
 }
 
-async fn load_team(pool: &SqlitePool, scim_id: &str) -> ScimResult<ScimTeam> {
-    let row = sqlx::query(select_team!("WHERE scim_id = ?"))
+async fn load_team(pool: &Db, scim_id: &str) -> ScimResult<ScimTeam> {
+    let row = db::query(select_team!("WHERE scim_id = ?"))
         .bind(scim_id)
         .fetch_optional(pool)
         .await
@@ -1203,8 +1198,8 @@ async fn load_team(pool: &SqlitePool, scim_id: &str) -> ScimResult<ScimTeam> {
     }
 }
 
-async fn load_team_by_id(pool: &SqlitePool, id: i64) -> ScimResult<ScimTeam> {
-    let row = sqlx::query(select_team!("WHERE id = ? AND scim_id IS NOT NULL"))
+async fn load_team_by_id(pool: &Db, id: i64) -> ScimResult<ScimTeam> {
+    let row = db::query(select_team!("WHERE id = ? AND scim_id IS NOT NULL"))
         .bind(id)
         .fetch_optional(pool)
         .await
@@ -1217,8 +1212,8 @@ async fn load_team_by_id(pool: &SqlitePool, id: i64) -> ScimResult<ScimTeam> {
 
 /// Les membres que le fournisseur connaît : les comptes SCIM de l'équipe,
 /// quelle que soit la source de leur inscription.
-async fn team_members(pool: &SqlitePool, team_id: i64) -> anyhow::Result<Vec<ScimMember>> {
-    let rows = sqlx::query(
+async fn team_members(pool: &Db, team_id: i64) -> anyhow::Result<Vec<ScimMember>> {
+    let rows = db::query(
         "SELECT u.scim_id AS scim_id, u.username AS username
          FROM team_members m JOIN users u ON u.id = m.user_id
          WHERE m.team_id = ? AND u.scim_id IS NOT NULL
@@ -1317,14 +1312,14 @@ fn member_values(value: &Value) -> ScimResult<Vec<String>> {
 /// écarté sans erreur : SCIM ne l'inscrit nulle part. Un identifiant inconnu est
 /// refusé, sauf pour un retrait (`lenient`), où il n'y a rien à faire.
 async fn resolve_members(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     values: &[String],
     lenient: bool,
 ) -> ScimResult<Vec<i64>> {
     let mut out: Vec<i64> = Vec::new();
     for value in values {
         let row: Option<(i64, String)> =
-            sqlx::query_as("SELECT id, role FROM users WHERE scim_id = ?")
+            db::query_as("SELECT id, role FROM users WHERE scim_id = ?")
                 .bind(value)
                 .fetch_optional(&mut **tx)
                 .await
@@ -1350,13 +1345,9 @@ async fn resolve_members(
 
 /// Inscrit des comptes (source `scim`). Une inscription manuelle reste
 /// manuelle ; une inscription par les groupes de connexion passe sous SCIM.
-async fn add_members(
-    tx: &mut Transaction<'_, Sqlite>,
-    team_id: i64,
-    ids: &[i64],
-) -> anyhow::Result<()> {
+async fn add_members(tx: &mut db::Tx, team_id: i64, ids: &[i64]) -> anyhow::Result<()> {
     for id in ids {
-        sqlx::query(
+        db::query(
             "INSERT INTO team_members (team_id, user_id, source) VALUES (?, ?, 'scim')
              ON CONFLICT(team_id, user_id) DO UPDATE SET source = 'scim'
              WHERE team_members.source = 'idp'",
@@ -1371,37 +1362,26 @@ async fn add_members(
 }
 
 /// Retire des comptes inscrits par SCIM ; les autres inscriptions restent.
-async fn remove_members(
-    tx: &mut Transaction<'_, Sqlite>,
-    team_id: i64,
-    ids: &[i64],
-) -> anyhow::Result<()> {
+async fn remove_members(tx: &mut db::Tx, team_id: i64, ids: &[i64]) -> anyhow::Result<()> {
     for id in ids {
-        sqlx::query(
-            "DELETE FROM team_members WHERE team_id = ? AND user_id = ? AND source = 'scim'",
-        )
-        .bind(team_id)
-        .bind(id)
-        .execute(&mut **tx)
-        .await
-        .context("retrait d'un membre SCIM")?;
+        db::query("DELETE FROM team_members WHERE team_id = ? AND user_id = ? AND source = 'scim'")
+            .bind(team_id)
+            .bind(id)
+            .execute(&mut **tx)
+            .await
+            .context("retrait d'un membre SCIM")?;
     }
     Ok(())
 }
 
 /// Remplace les inscriptions SCIM par `ids`.
-async fn replace_members(
-    tx: &mut Transaction<'_, Sqlite>,
-    team_id: i64,
-    ids: &[i64],
-) -> anyhow::Result<()> {
-    let current: Vec<i64> = sqlx::query_scalar(
-        "SELECT user_id FROM team_members WHERE team_id = ? AND source = 'scim'",
-    )
-    .bind(team_id)
-    .fetch_all(&mut **tx)
-    .await
-    .context("membres SCIM d'une équipe")?;
+async fn replace_members(tx: &mut db::Tx, team_id: i64, ids: &[i64]) -> anyhow::Result<()> {
+    let current: Vec<i64> =
+        db::query_scalar("SELECT user_id FROM team_members WHERE team_id = ? AND source = 'scim'")
+            .bind(team_id)
+            .fetch_all(&mut **tx)
+            .await
+            .context("membres SCIM d'une équipe")?;
     let gone: Vec<i64> = current.into_iter().filter(|id| !ids.contains(id)).collect();
     remove_members(tx, team_id, &gone).await?;
     add_members(tx, team_id, ids).await
@@ -1409,8 +1389,8 @@ async fn replace_members(
 
 /// Première écriture de toute modification d'équipe : l'équipe est toujours
 /// gérée par SCIM, et le verrou d'écriture est pris.
-async fn lock_team(tx: &mut Transaction<'_, Sqlite>, team: &ScimTeam) -> ScimResult<()> {
-    let done = sqlx::query(
+async fn lock_team(tx: &mut db::Tx, team: &ScimTeam) -> ScimResult<()> {
+    let done = db::query(
         "UPDATE teams SET scim_updated_at = ?
          WHERE id = ? AND scim_id = ?",
     )
@@ -1428,16 +1408,12 @@ async fn lock_team(tx: &mut Transaction<'_, Sqlite>, team: &ScimTeam) -> ScimRes
 
 /// Renomme une équipe créée par SCIM. Une équipe créée par un administrateur,
 /// puis rattachée, garde le nom qu'il lui a donné.
-async fn rename_team(
-    tx: &mut Transaction<'_, Sqlite>,
-    team: &ScimTeam,
-    name: &str,
-) -> ScimResult<()> {
+async fn rename_team(tx: &mut db::Tx, team: &ScimTeam, name: &str) -> ScimResult<()> {
     let name = teams::validate_name(name).map_err(ScimError::invalid_value)?;
     if !team.created_by_scim || name == team.name {
         return Ok(());
     }
-    let taken: Option<i64> = sqlx::query_scalar("SELECT id FROM teams WHERE name = ? AND id <> ?")
+    let taken: Option<i64> = db::query_scalar("SELECT id FROM teams WHERE name = ? AND id <> ?")
         .bind(&name)
         .bind(team.id)
         .fetch_optional(&mut **tx)
@@ -1445,7 +1421,7 @@ async fn rename_team(
     if taken.is_some() {
         return Err(ScimError::uniqueness("A group with this displayName already exists."));
     }
-    sqlx::query("UPDATE teams SET name = ? WHERE id = ?")
+    db::query("UPDATE teams SET name = ? WHERE id = ?")
         .bind(&name)
         .bind(team.id)
         .execute(&mut **tx)
@@ -1454,11 +1430,11 @@ async fn rename_team(
 }
 
 async fn set_team_external_id(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     team_id: i64,
     external_id: Option<&str>,
 ) -> anyhow::Result<()> {
-    sqlx::query("UPDATE teams SET scim_external_id = ? WHERE id = ?")
+    db::query("UPDATE teams SET scim_external_id = ? WHERE id = ?")
         .bind(external_id)
         .bind(team_id)
         .execute(&mut **tx)
@@ -1560,7 +1536,7 @@ async fn create_group(
 ) -> ScimResult<Response> {
     let input = parse_group(&json_body(&body)?)?;
     let mut tx = state.pool.begin().await?;
-    let inserted: Option<i64> = sqlx::query_scalar(
+    let inserted: Option<i64> = db::query_scalar(
         "INSERT INTO teams (name, scim_id, scim_external_id, scim_created, scim_updated_at)
          VALUES (?, ?, ?, 1, ?)
          ON CONFLICT(name) DO NOTHING
@@ -1576,7 +1552,7 @@ async fn create_group(
     let (team_id, action) = match inserted {
         Some(id) => (id, "scim.group.created"),
         None => {
-            let linked: Option<i64> = sqlx::query_scalar(
+            let linked: Option<i64> = db::query_scalar(
                 "UPDATE teams SET scim_id = ?, scim_external_id = ?, scim_created = 0,
                         scim_updated_at = ?
                  WHERE name = ? AND scim_id IS NULL
@@ -1670,7 +1646,7 @@ async fn patch_group(
 /// Une opération de `PATCH` sur un attribut d'équipe. `id`, `schemas`, `meta`
 /// et ce que DumbMonit ne garde pas sont ignorés.
 async fn patch_group_attr(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     team: &ScimTeam,
     kind: OpKind,
     path: &str,
@@ -1747,7 +1723,7 @@ async fn delete_group(
     let team = load_team(&state.pool, &id).await?;
     let mut tx = state.pool.begin().await?;
     let action = if team.created_by_scim {
-        sqlx::query("DELETE FROM teams WHERE id = ? AND scim_id = ?")
+        db::query("DELETE FROM teams WHERE id = ? AND scim_id = ?")
             .bind(team.id)
             .bind(&team.scim_id)
             .execute(&mut *tx)
@@ -1755,12 +1731,12 @@ async fn delete_group(
             .context("suppression d'une équipe SCIM")?;
         "scim.group.deleted"
     } else {
-        sqlx::query("DELETE FROM team_members WHERE team_id = ? AND source = 'scim'")
+        db::query("DELETE FROM team_members WHERE team_id = ? AND source = 'scim'")
             .bind(team.id)
             .execute(&mut *tx)
             .await
             .context("retrait des membres SCIM")?;
-        sqlx::query(
+        db::query(
             "UPDATE teams SET scim_id = NULL, scim_external_id = NULL, scim_updated_at = NULL
              WHERE id = ?",
         )

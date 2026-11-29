@@ -2,6 +2,8 @@
 
 use super::*;
 
+use crate::db::{self, Db};
+
 /// Durée de la fenêtre ouverte par « Allow re-enrolment », en minutes.
 ///
 /// Assez pour réinstaller un agent sans se presser, trop court pour qu'une
@@ -141,10 +143,10 @@ pub fn is_token_name(name: &str) -> bool {
 
 /// Identifiant opaque qu'aucun jeton ne porte encore (nouveau tirage en cas de
 /// collision).
-pub async fn unused_token_name(pool: &SqlitePool) -> Result<String> {
+pub async fn unused_token_name(pool: &Db) -> Result<String> {
     loop {
         let name = generate_token_name();
-        let taken = sqlx::query("SELECT 1 FROM agent_tokens WHERE name = ?")
+        let taken = db::query("SELECT 1 FROM agent_tokens WHERE name = ?")
             .bind(&name)
             .fetch_optional(pool)
             .await
@@ -156,13 +158,13 @@ pub async fn unused_token_name(pool: &SqlitePool) -> Result<String> {
 }
 
 /// Crée un jeton et renvoie sa forme en clair — la seule et unique fois.
-pub async fn create_token(pool: &SqlitePool, policy: TokenPolicy) -> Result<(TokenRecord, String)> {
+pub async fn create_token(pool: &Db, policy: TokenPolicy) -> Result<(TokenRecord, String)> {
     let name = unused_token_name(pool).await?;
     let clear = token::generate();
     let expires_at = policy.expires_in_days.map(|days| {
         (chrono::Utc::now() + chrono::Duration::days(days)).format("%Y-%m-%dT%H:%M:%SZ").to_string()
     });
-    let row = sqlx::query(
+    let row = db::query(
         "INSERT INTO agent_tokens (name, token_hash, prefix, max_uses, expires_at)
          VALUES (?, ?, ?, ?, ?)
          RETURNING id, name, prefix, created_at, last_used_at, revoked_at,
@@ -180,8 +182,8 @@ pub async fn create_token(pool: &SqlitePool, policy: TokenPolicy) -> Result<(Tok
     Ok((row_to_token(&row)?, clear))
 }
 
-pub async fn list_tokens(pool: &SqlitePool) -> Result<Vec<TokenRecord>> {
-    let rows = sqlx::query(
+pub async fn list_tokens(pool: &Db) -> Result<Vec<TokenRecord>> {
+    let rows = db::query(
         "SELECT id, name, prefix, created_at, last_used_at, revoked_at,
                 max_uses, uses, expires_at, relay, relay_site, ad_domain
          FROM agent_tokens ORDER BY id DESC",
@@ -206,8 +208,8 @@ pub struct TokenMachine {
 
 /// Machines enrôlées par un jeton, la plus récente d'abord : c'est ce que
 /// l'assistant d'ajout surveille pour constater la première connexion.
-pub async fn token_machines(pool: &SqlitePool, token_id: i64) -> Result<Vec<TokenMachine>> {
-    let rows = sqlx::query(
+pub async fn token_machines(pool: &Db, token_id: i64) -> Result<Vec<TokenMachine>> {
+    let rows = db::query(
         "SELECT t.id, t.name, t.via_agent, h.hostname, h.os, h.last_seen_at
          FROM agent_hosts h JOIN targets t ON t.id = h.target_id
          WHERE h.token_id = ?
@@ -234,8 +236,8 @@ pub async fn token_machines(pool: &SqlitePool, token_id: i64) -> Result<Vec<Toke
 
 /// Fait d'un jeton un jeton de relais : la machine qu'il enrôle (ou relie)
 /// devient relais pour `site`, sans rien éditer sur elle.
-pub async fn set_token_relay(pool: &SqlitePool, id: i64, site: Option<&str>) -> Result<()> {
-    sqlx::query("UPDATE agent_tokens SET relay = 1, relay_site = ? WHERE id = ?")
+pub async fn set_token_relay(pool: &Db, id: i64, site: Option<&str>) -> Result<()> {
+    db::query("UPDATE agent_tokens SET relay = 1, relay_site = ? WHERE id = ?")
         .bind(clean_site(site))
         .bind(id)
         .execute(pool)
@@ -284,8 +286,8 @@ pub fn ad_folder(domain: &str) -> String {
 }
 
 /// Limite un jeton à un domaine Active Directory (voir [`clean_ad_domain`]).
-pub async fn set_token_ad_domain(pool: &SqlitePool, id: i64, domain: &str) -> Result<()> {
-    sqlx::query("UPDATE agent_tokens SET ad_domain = ? WHERE id = ?")
+pub async fn set_token_ad_domain(pool: &Db, id: i64, domain: &str) -> Result<()> {
+    db::query("UPDATE agent_tokens SET ad_domain = ? WHERE id = ?")
         .bind(domain)
         .bind(id)
         .execute(pool)
@@ -299,8 +301,8 @@ pub async fn set_token_ad_domain(pool: &SqlitePool, id: i64, domain: &str) -> Re
 /// jeton de flotte une fois le parc déployé — le révoquer, lui, ferait taire
 /// toutes les machines qui l'utilisent. Faux si le jeton est inconnu ou
 /// révoqué.
-pub async fn close_enrolment(pool: &SqlitePool, id: i64) -> Result<bool> {
-    let result = sqlx::query(
+pub async fn close_enrolment(pool: &Db, id: i64) -> Result<bool> {
+    let result = db::query(
         "UPDATE agent_tokens
          SET expires_at = ?
          WHERE id = ? AND revoked_at IS NULL",
@@ -314,8 +316,8 @@ pub async fn close_enrolment(pool: &SqlitePool, id: i64) -> Result<bool> {
 }
 
 /// Domaine Active Directory auquel un jeton est limité, s'il l'est.
-pub(super) async fn token_ad_domain(pool: &SqlitePool, token_id: i64) -> Result<Option<String>> {
-    let row = sqlx::query("SELECT ad_domain FROM agent_tokens WHERE id = ?")
+pub(super) async fn token_ad_domain(pool: &Db, token_id: i64) -> Result<Option<String>> {
+    let row = db::query("SELECT ad_domain FROM agent_tokens WHERE id = ?")
         .bind(token_id)
         .fetch_optional(pool)
         .await
@@ -326,7 +328,7 @@ pub(super) async fn token_ad_domain(pool: &SqlitePool, token_id: i64) -> Result<
 /// Ce jeton peut-il faire entrer *cette* machine ? Ses limites
 /// ([`enrolment_allowed`]), puis son domaine s'il en a un.
 pub(super) async fn enrolment_allowed_for(
-    pool: &SqlitePool,
+    pool: &Db,
     token_id: i64,
     identity: &AgentIdentity,
 ) -> Result<Result<(), EnrolmentDenied>> {
@@ -348,12 +350,8 @@ pub(super) async fn enrolment_allowed_for(
 
 /// Reporte sur la machine le mode relais porté par son jeton d'enrôlement.
 /// Sans effet pour un jeton ordinaire : un réglage fait dans l'interface reste.
-pub(super) async fn apply_token_relay(
-    pool: &SqlitePool,
-    target_id: TargetId,
-    token_id: i64,
-) -> Result<()> {
-    sqlx::query(
+pub(super) async fn apply_token_relay(pool: &Db, target_id: TargetId, token_id: i64) -> Result<()> {
+    db::query(
         "UPDATE agent_hosts
          SET relay_wanted = 1,
              relay_wanted_site = COALESCE(
@@ -373,12 +371,12 @@ pub(super) async fn apply_token_relay(
 /// Règle depuis l'interface le mode relais d'une machine. Faux si aucune
 /// machine à agent ne porte cette cible.
 pub async fn set_relay_wanted(
-    pool: &SqlitePool,
+    pool: &Db,
     target_id: TargetId,
     enabled: bool,
     site: Option<&str>,
 ) -> Result<bool> {
-    let result = sqlx::query(
+    let result = db::query(
         "UPDATE agent_hosts SET relay_wanted = ?, relay_wanted_site = ? WHERE target_id = ?",
     )
     .bind(i64::from(enabled))
@@ -395,8 +393,8 @@ pub async fn set_relay_wanted(
 /// La passerelle d'un relais est ouverte d'office (port par défaut) tant que
 /// personne ne l'a fermée : un relais tout juste installé accepte les agents
 /// de son site dès son premier accusé de réception.
-pub async fn relay_setting(pool: &SqlitePool, target_id: TargetId) -> Result<Option<RelaySetting>> {
-    let row = sqlx::query(
+pub async fn relay_setting(pool: &Db, target_id: TargetId) -> Result<Option<RelaySetting>> {
+    let row = db::query(
         "SELECT relay_local, relay_wanted, relay_wanted_site, relay_gateway_wanted, relay_gateway_host
          FROM agent_hosts WHERE target_id = ?",
     )
@@ -461,12 +459,12 @@ pub fn clean_gateway_host(raw: Option<&str>) -> Result<Option<String>, &'static 
 /// s'ouvre d'office) et adresse par laquelle les machines du site le joignent.
 /// Faux si aucune machine à agent ne porte cette cible.
 pub async fn set_relay_gateway(
-    pool: &SqlitePool,
+    pool: &Db,
     target_id: TargetId,
     port: Option<u16>,
     host: Option<&str>,
 ) -> Result<bool> {
-    let result = sqlx::query(
+    let result = db::query(
         "UPDATE agent_hosts SET relay_gateway_wanted = ?, relay_gateway_host = ?
          WHERE target_id = ?",
     )
@@ -481,8 +479,8 @@ pub async fn set_relay_gateway(
 
 /// Révoque un jeton. Idempotent : révoquer deux fois n'est pas une erreur, mais
 /// seule la première révocation renvoie « vrai ».
-pub async fn revoke_token(pool: &SqlitePool, id: i64) -> Result<bool> {
-    let result = sqlx::query(
+pub async fn revoke_token(pool: &Db, id: i64) -> Result<bool> {
+    let result = db::query(
         "UPDATE agent_tokens
          SET revoked_at = ?
          WHERE id = ? AND revoked_at IS NULL",
@@ -506,22 +504,18 @@ pub async fn revoke_token(pool: &SqlitePool, id: i64) -> Result<bool> {
 /// épuisé, ou dont le terme d'enrôlement est passé, laisse toujours remonter les
 /// mesures de la machine qu'il a fait entrer. C'est [`enrolment_allowed`] qui
 /// décide, séparément, s'il peut en faire entrer une de plus.
-pub async fn find_active_token(pool: &SqlitePool, fingerprint: &str) -> Result<Option<i64>> {
-    let row =
-        sqlx::query("SELECT id FROM agent_tokens WHERE token_hash = ? AND revoked_at IS NULL")
-            .bind(fingerprint)
-            .fetch_optional(pool)
-            .await
-            .context("checking the enrollment token")?;
+pub async fn find_active_token(pool: &Db, fingerprint: &str) -> Result<Option<i64>> {
+    let row = db::query("SELECT id FROM agent_tokens WHERE token_hash = ? AND revoked_at IS NULL")
+        .bind(fingerprint)
+        .fetch_optional(pool)
+        .await
+        .context("checking the enrollment token")?;
     row.map(|row| row.try_get("id")).transpose().context("token id")
 }
 
 /// Ce jeton peut-il faire entrer une machine de plus ?
-pub async fn enrolment_allowed(
-    pool: &SqlitePool,
-    token_id: i64,
-) -> Result<Result<(), EnrolmentDenied>> {
-    let row = sqlx::query(
+pub async fn enrolment_allowed(pool: &Db, token_id: i64) -> Result<Result<(), EnrolmentDenied>> {
+    let row = db::query(
         "SELECT max_uses, uses,
                 (expires_at IS NOT NULL
                  AND expires_at <= ?) AS expired
@@ -547,8 +541,8 @@ pub async fn enrolment_allowed(
 }
 
 /// Décompte un enrôlement servi par ce jeton.
-pub(super) async fn consume_enrolment(pool: &SqlitePool, token_id: i64) -> Result<()> {
-    sqlx::query("UPDATE agent_tokens SET uses = uses + 1 WHERE id = ?")
+pub(super) async fn consume_enrolment(pool: &Db, token_id: i64) -> Result<()> {
+    db::query("UPDATE agent_tokens SET uses = uses + 1 WHERE id = ?")
         .bind(token_id)
         .execute(pool)
         .await
@@ -556,8 +550,8 @@ pub(super) async fn consume_enrolment(pool: &SqlitePool, token_id: i64) -> Resul
     Ok(())
 }
 
-pub async fn touch_token(pool: &SqlitePool, id: i64) -> Result<()> {
-    sqlx::query("UPDATE agent_tokens SET last_used_at = ? WHERE id = ?")
+pub async fn touch_token(pool: &Db, id: i64) -> Result<()> {
+    db::query("UPDATE agent_tokens SET last_used_at = ? WHERE id = ?")
         .bind(db::now_iso_z())
         .bind(id)
         .execute(pool)
@@ -566,7 +560,7 @@ pub async fn touch_token(pool: &SqlitePool, id: i64) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn row_to_token(row: &sqlx::sqlite::SqliteRow) -> Result<TokenRecord> {
+pub(super) fn row_to_token(row: &db::Row) -> Result<TokenRecord> {
     Ok(TokenRecord {
         id: row.try_get("id")?,
         name: row.try_get("name")?,

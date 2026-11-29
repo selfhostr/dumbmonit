@@ -17,9 +17,9 @@ use rcgen::{
 };
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use sha2::{Digest, Sha256};
-use sqlx::{Row, SqlitePool};
 
 use crate::crypto::Cipher;
+use crate::db::{self, Db};
 
 /// Durée de vie d'une autorité, en jours.
 const CA_DAYS: u64 = 3650;
@@ -155,8 +155,8 @@ pub fn check_public_key(raw: &[u8]) -> Result<()> {
 // ------------------------------------------------------------------ autorités
 
 /// Autorités encore utiles : active, suivante, et retirées depuis peu.
-pub async fn authorities(pool: &SqlitePool) -> Result<Vec<Authority>> {
-    let rows = sqlx::query(
+pub async fn authorities(pool: &Db) -> Result<Vec<Authority>> {
+    let rows = db::query(
         "SELECT id, name, cert_der, key_enc, fingerprint, state, created_ms
          FROM agent_ca
          WHERE state != 'retired' OR retired_ms > ?
@@ -182,12 +182,12 @@ pub async fn authorities(pool: &SqlitePool) -> Result<Vec<Authority>> {
 }
 
 /// L'autorité qui signe aujourd'hui.
-pub async fn active(pool: &SqlitePool) -> Result<Option<Authority>> {
+pub async fn active(pool: &Db) -> Result<Option<Authority>> {
     Ok(authorities(pool).await?.into_iter().find(|ca| ca.state == "active"))
 }
 
 /// Crée une autorité dans l'état donné et la range, clé chiffrée.
-async fn create(pool: &SqlitePool, cipher: &Cipher, state: &str) -> Result<Authority> {
+async fn create(pool: &Db, cipher: &Cipher, state: &str) -> Result<Authority> {
     let key = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256)
         .context("generating the agent authority key")?;
     let suffix: [u8; 4] = rand::random();
@@ -200,7 +200,7 @@ async fn create(pool: &SqlitePool, cipher: &Cipher, state: &str) -> Result<Autho
     let key_enc = cipher.encrypt(&key.serialize_der())?;
     let fingerprint = fingerprint(&cert_der);
     let created_ms = now_ms();
-    let id: i64 = sqlx::query_scalar(
+    let id: i64 = db::query_scalar(
         "INSERT INTO agent_ca (name, cert_der, key_enc, fingerprint, state, created_ms)
          VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
     )
@@ -218,7 +218,7 @@ async fn create(pool: &SqlitePool, cipher: &Cipher, state: &str) -> Result<Autho
 
 /// Garantit qu'une autorité active existe ; rend vrai si elle vient d'être
 /// créée (premier démarrage de cette version).
-pub async fn ensure_active(pool: &SqlitePool, cipher: &Cipher) -> Result<bool> {
+pub async fn ensure_active(pool: &Db, cipher: &Cipher) -> Result<bool> {
     if let Some(active) = active(pool).await? {
         // Une clé qui ne se déchiffre plus (secret d'instance changé) se dit
         // ici, au démarrage, plutôt qu'au premier agent refusé.
@@ -231,7 +231,7 @@ pub async fn ensure_active(pool: &SqlitePool, cipher: &Cipher) -> Result<bool> {
 
 /// Début de rotation : une autorité suivante, que les agents épinglent avant
 /// qu'elle ne signe quoi que ce soit.
-pub async fn start_rotation(pool: &SqlitePool, cipher: &Cipher) -> Result<Authority> {
+pub async fn start_rotation(pool: &Db, cipher: &Cipher) -> Result<Authority> {
     if let Some(next) = authorities(pool).await?.into_iter().find(|ca| ca.state == "next") {
         return Ok(next);
     }
@@ -240,17 +240,17 @@ pub async fn start_rotation(pool: &SqlitePool, cipher: &Cipher) -> Result<Author
 
 /// Fin de rotation : la suivante devient active, l'ancienne est retirée (elle
 /// reste reconnue pour les certificats clients qu'elle a signés).
-pub async fn complete_rotation(pool: &SqlitePool) -> Result<bool> {
+pub async fn complete_rotation(pool: &Db) -> Result<bool> {
     let mut tx = pool.begin().await?;
-    let next: Option<i64> = sqlx::query_scalar("SELECT id FROM agent_ca WHERE state = 'next'")
+    let next: Option<i64> = db::query_scalar("SELECT id FROM agent_ca WHERE state = 'next'")
         .fetch_optional(&mut *tx)
         .await?;
     let Some(next) = next else { return Ok(false) };
-    sqlx::query("UPDATE agent_ca SET state = 'retired', retired_ms = ? WHERE state = 'active'")
+    db::query("UPDATE agent_ca SET state = 'retired', retired_ms = ? WHERE state = 'active'")
         .bind(now_ms())
         .execute(&mut *tx)
         .await?;
-    sqlx::query("UPDATE agent_ca SET state = 'active' WHERE id = ?")
+    db::query("UPDATE agent_ca SET state = 'active' WHERE id = ?")
         .bind(next)
         .execute(&mut *tx)
         .await?;
@@ -259,8 +259,8 @@ pub async fn complete_rotation(pool: &SqlitePool) -> Result<bool> {
 }
 
 /// Abandon d'une rotation commencée.
-pub async fn cancel_rotation(pool: &SqlitePool) -> Result<bool> {
-    let done = sqlx::query("DELETE FROM agent_ca WHERE state = 'next'").execute(pool).await?;
+pub async fn cancel_rotation(pool: &Db) -> Result<bool> {
+    let done = db::query("DELETE FROM agent_ca WHERE state = 'next'").execute(pool).await?;
     Ok(done.rows_affected() > 0)
 }
 
@@ -324,7 +324,7 @@ pub struct IssuedClient {
 /// Signe la clé publique d'un agent pour sa cible, et range le certificat.
 /// Les certificats précédents de la machine sont marqués remplacés.
 pub async fn issue_client(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     target_id: TargetId,
     public_key: &[u8],
@@ -347,19 +347,17 @@ pub async fn issue_client(
 
     let now = now_ms();
     let mut tx = pool.begin().await?;
-    sqlx::query("DELETE FROM agent_certs WHERE target_id = ? AND replaced_ms < ?")
+    db::query("DELETE FROM agent_certs WHERE target_id = ? AND replaced_ms < ?")
         .bind(target_id)
         .bind(now - REPLACED_GRACE_MS)
         .execute(&mut *tx)
         .await?;
-    sqlx::query(
-        "UPDATE agent_certs SET replaced_ms = ? WHERE target_id = ? AND replaced_ms IS NULL",
-    )
-    .bind(now)
-    .bind(target_id)
-    .execute(&mut *tx)
-    .await?;
-    sqlx::query(
+    db::query("UPDATE agent_certs SET replaced_ms = ? WHERE target_id = ? AND replaced_ms IS NULL")
+        .bind(now)
+        .bind(target_id)
+        .execute(&mut *tx)
+        .await?;
+    db::query(
         "INSERT INTO agent_certs (fingerprint, target_id, ca_id, issued_ms, not_after_ms)
          VALUES (?, ?, ?, ?, ?)",
     )
@@ -378,9 +376,9 @@ pub async fn issue_client(
 /// Machine à laquelle appartient un certificat client présenté, s'il est
 /// encore accepté : délivré ici, non échu, non remplacé depuis trop
 /// longtemps, et sa machine toujours là (la suppression le révoque).
-pub async fn certificate_owner(pool: &SqlitePool, fingerprint: &str) -> Result<Option<TargetId>> {
+pub async fn certificate_owner(pool: &Db, fingerprint: &str) -> Result<Option<TargetId>> {
     let now = now_ms();
-    let owner: Option<TargetId> = sqlx::query_scalar(
+    let owner: Option<TargetId> = db::query_scalar(
         "SELECT c.target_id FROM agent_certs c
          JOIN agent_hosts h ON h.target_id = c.target_id
          WHERE c.fingerprint = ? AND c.not_after_ms > ?

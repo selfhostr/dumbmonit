@@ -12,11 +12,11 @@ use std::collections::BTreeMap;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sqlx::{Sqlite, SqlitePool, Transaction};
 
 use super::{Kind, MAX_KEEP, Secrets, Settings, clean_secrets, store};
 use crate::backup::import::{RestoreOutcome, SectionReport};
 use crate::crypto::Cipher;
+use crate::db::{self, Db};
 
 pub const SECTION: &str = "backup_destinations";
 
@@ -40,7 +40,7 @@ fn enabled_by_default() -> bool {
 
 /// Les destinations, secrets déchiffrés. Des secrets illisibles partent
 /// vides, signalés dans le journal : la destination reste décrite.
-pub async fn collect(pool: &SqlitePool, cipher: &Cipher) -> Result<Vec<BundleBackupDestination>> {
+pub async fn collect(pool: &Db, cipher: &Cipher) -> Result<Vec<BundleBackupDestination>> {
     let mut out = Vec::new();
     for destination in store::list(pool).await? {
         let secrets = match store::secrets(pool, cipher, destination.id).await {
@@ -87,7 +87,7 @@ fn checked(saved: &BundleBackupDestination) -> Result<(Settings, Secrets), Strin
 type StoredRow = (i64, String, i64, i64, i64, String, Option<Vec<u8>>);
 
 pub async fn restore(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     cipher: &Cipher,
     list: &[BundleBackupDestination],
 ) -> Result<SectionReport> {
@@ -106,7 +106,7 @@ pub async fn restore(
         let what = format!("Destination \"{name}\"");
         let keep = i64::from(saved.keep.clamp(1, MAX_KEEP));
         let raw = settings.to_value().to_string();
-        let existing: Option<StoredRow> = sqlx::query_as(
+        let existing: Option<StoredRow> = db::query_as(
             "SELECT id, kind, enabled, keep, include_key, settings, secrets
              FROM backup_destinations WHERE name = ? COLLATE NOCASE",
         )
@@ -128,7 +128,7 @@ pub async fn restore(
                 continue;
             }
             let (sealed, fields) = store::seal(cipher, &secrets)?;
-            let result = sqlx::query(
+            let result = db::query(
                 "UPDATE backup_destinations
                  SET kind = ?, enabled = ?, keep = ?, include_key = ?, settings = ?, secrets = ?,
                      secret_fields = ?, updated_at = ?
@@ -153,7 +153,7 @@ pub async fn restore(
         }
 
         let (sealed, fields) = store::seal(cipher, &secrets)?;
-        let result = sqlx::query(
+        let result = db::query(
             "INSERT INTO backup_destinations
                  (name, kind, enabled, keep, include_key, settings, secrets, secret_fields)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)",

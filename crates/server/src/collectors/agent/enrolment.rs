@@ -25,11 +25,11 @@ use anyhow::{Context, Result};
 use chrono::{DateTime, TimeDelta, Utc};
 use dumbmonit_proto::AgentIdentity;
 use serde::{Deserialize, Serialize};
-use sqlx::{Row, SqlitePool};
 use tracing::{info, warn};
 
 use super::store::hostname_in_domain;
 use crate::alerting::model::Severity;
+use crate::db::{self, Db};
 use crate::state::AppState;
 
 /// Clé du réglage dans la table `settings`.
@@ -243,14 +243,14 @@ fn bounded(value: &str, max: usize) -> String {
 }
 
 /// Réglages en vigueur (valeurs par défaut s'ils n'ont jamais été écrits).
-pub async fn load_settings(pool: &SqlitePool) -> Result<EnrolmentSettings> {
+pub async fn load_settings(pool: &Db) -> Result<EnrolmentSettings> {
     Ok(crate::auth::settings::get::<EnrolmentSettings>(pool, SETTINGS_KEY)
         .await?
         .unwrap_or_default())
 }
 
 /// Range les réglages (déjà validés).
-pub async fn save_settings(pool: &SqlitePool, settings: &EnrolmentSettings) -> Result<()> {
+pub async fn save_settings(pool: &Db, settings: &EnrolmentSettings) -> Result<()> {
     crate::auth::settings::set(pool, SETTINGS_KEY, settings).await
 }
 
@@ -285,13 +285,13 @@ impl EventKind {
 }
 
 async fn record_event(
-    pool: &SqlitePool,
+    pool: &Db,
     token_id: Option<i64>,
     hostname: &str,
     kind: EventKind,
     now: DateTime<Utc>,
 ) -> Result<()> {
-    sqlx::query(
+    db::query(
         "INSERT INTO agent_enrolment_events (token_id, hostname, kind, at_ms) VALUES (?, ?, ?, ?)",
     )
     .bind(token_id)
@@ -312,8 +312,8 @@ struct TokenInfo {
     activity: Option<DateTime<Utc>>,
 }
 
-async fn token_info(pool: &SqlitePool, token_id: i64) -> Result<Option<TokenInfo>> {
-    let row = sqlx::query(
+async fn token_info(pool: &Db, token_id: i64) -> Result<Option<TokenInfo>> {
+    let row = db::query(
         "SELECT max_uses, ad_domain, dormant_at,
                 COALESCE(enrol_activity_at, created_at) AS activity
          FROM agent_tokens WHERE id = ?",
@@ -336,8 +336,8 @@ async fn token_info(pool: &SqlitePool, token_id: i64) -> Result<Option<TokenInfo
 
 /// Met un jeton en veille. Vrai s'il ne l'était pas : l'événement (donc la
 /// notification) n'est écrit qu'une fois.
-async fn put_to_sleep(pool: &SqlitePool, token_id: i64, now: DateTime<Utc>) -> Result<bool> {
-    let done = sqlx::query(
+async fn put_to_sleep(pool: &Db, token_id: i64, now: DateTime<Utc>) -> Result<bool> {
+    let done = db::query(
         "UPDATE agent_tokens SET dormant_at = ?
          WHERE id = ? AND dormant_at IS NULL AND revoked_at IS NULL",
     )
@@ -358,12 +358,12 @@ async fn put_to_sleep(pool: &SqlitePool, token_id: i64, now: DateTime<Utc>) -> R
 /// Seuls comptent ceux qui pourraient encore enrôler : un jeton révoqué,
 /// échu ou épuisé n'a pas à faire parler de lui. Renvoie ceux qui viennent
 /// d'être mis en veille.
-pub async fn sweep_dormant(pool: &SqlitePool, days: u32, now: DateTime<Utc>) -> Result<Vec<i64>> {
+pub async fn sweep_dormant(pool: &Db, days: u32, now: DateTime<Utc>) -> Result<Vec<i64>> {
     if days == 0 {
         return Ok(Vec::new());
     }
     let cutoff = stamp(now - TimeDelta::days(i64::from(days)));
-    let ids: Vec<i64> = sqlx::query_scalar(
+    let ids: Vec<i64> = db::query_scalar(
         "SELECT id FROM agent_tokens
          WHERE dormant_at IS NULL AND revoked_at IS NULL
            AND (max_uses IS NULL OR max_uses > 1)
@@ -387,8 +387,8 @@ pub async fn sweep_dormant(pool: &SqlitePool, days: u32, now: DateTime<Utc>) -> 
 
 /// Remet en service un jeton en veille : son compteur d'inactivité repart de
 /// maintenant. Faux s'il est inconnu, révoqué ou pas en veille.
-pub async fn reactivate(pool: &SqlitePool, token_id: i64, now: DateTime<Utc>) -> Result<bool> {
-    let done = sqlx::query(
+pub async fn reactivate(pool: &Db, token_id: i64, now: DateTime<Utc>) -> Result<bool> {
+    let done = db::query(
         "UPDATE agent_tokens SET dormant_at = NULL, enrol_activity_at = ?
          WHERE id = ? AND revoked_at IS NULL AND dormant_at IS NOT NULL",
     )
@@ -401,9 +401,9 @@ pub async fn reactivate(pool: &SqlitePool, token_id: i64, now: DateTime<Utc>) ->
 }
 
 /// Jetons en veille, avec le moment de leur mise en veille.
-pub async fn dormant_tokens(pool: &SqlitePool) -> Result<std::collections::HashMap<i64, String>> {
+pub async fn dormant_tokens(pool: &Db) -> Result<std::collections::HashMap<i64, String>> {
     let rows: Vec<(i64, String)> =
-        sqlx::query_as("SELECT id, dormant_at FROM agent_tokens WHERE dormant_at IS NOT NULL")
+        db::query_as("SELECT id, dormant_at FROM agent_tokens WHERE dormant_at IS NOT NULL")
             .fetch_all(pool)
             .await
             .context("listing dormant tokens")?;
@@ -425,8 +425,8 @@ struct RequestRow {
     decided_at: Option<DateTime<Utc>>,
 }
 
-async fn request_by_key(pool: &SqlitePool, key: &str) -> Result<Option<RequestRow>> {
-    let row = sqlx::query(
+async fn request_by_key(pool: &Db, key: &str) -> Result<Option<RequestRow>> {
+    let row = db::query(
         "SELECT id, status, token_id, decided_at FROM agent_enrolment_requests WHERE agent_key = ?",
     )
     .bind(key)
@@ -449,17 +449,17 @@ async fn request_by_key(pool: &SqlitePool, key: &str) -> Result<Option<RequestRo
 }
 
 /// Nombre de machines en attente de validation.
-pub async fn pending_count(pool: &SqlitePool) -> Result<i64> {
-    sqlx::query_scalar("SELECT COUNT(*) FROM agent_enrolment_requests WHERE status = 'pending'")
+pub async fn pending_count(pool: &Db) -> Result<i64> {
+    db::query_scalar("SELECT COUNT(*) FROM agent_enrolment_requests WHERE status = 'pending'")
         .fetch_one(pool)
         .await
         .context("counting pending enrolments")
 }
 
 /// Enrôlements (acceptés ou mis en attente) servis par un jeton dans l'heure.
-async fn recent_enrolments(pool: &SqlitePool, token_id: i64, now: DateTime<Utc>) -> Result<i64> {
+async fn recent_enrolments(pool: &Db, token_id: i64, now: DateTime<Utc>) -> Result<i64> {
     let since = (now - TimeDelta::hours(1)).timestamp_millis();
-    sqlx::query_scalar(
+    db::query_scalar(
         "SELECT COUNT(*) FROM agent_enrolment_events
          WHERE token_id = ? AND kind IN ('enrolled', 'pending') AND at_ms >= ?",
     )
@@ -472,9 +472,9 @@ async fn recent_enrolments(pool: &SqlitePool, token_id: i64, now: DateTime<Utc>)
 
 /// Note un dépassement de débit, une fois par jeton et par heure : c'est ce
 /// qui déclenche l'alerte « enrolment burst ».
-async fn note_burst(pool: &SqlitePool, token_id: i64, now: DateTime<Utc>) -> Result<()> {
+async fn note_burst(pool: &Db, token_id: i64, now: DateTime<Utc>) -> Result<()> {
     let since = (now - TimeDelta::hours(1)).timestamp_millis();
-    let already: Option<i64> = sqlx::query_scalar(
+    let already: Option<i64> = db::query_scalar(
         "SELECT id FROM agent_enrolment_events
          WHERE token_id = ? AND kind = 'burst' AND at_ms >= ? LIMIT 1",
     )
@@ -492,7 +492,7 @@ async fn note_burst(pool: &SqlitePool, token_id: i64, now: DateTime<Utc>) -> Res
 
 /// Range (ou rouvre) la demande d'une machine qui attend sa validation.
 async fn upsert_pending(
-    pool: &SqlitePool,
+    pool: &Db,
     key: &str,
     identity: &AgentIdentity,
     source_ip: Option<String>,
@@ -500,7 +500,7 @@ async fn upsert_pending(
     now: DateTime<Utc>,
 ) -> Result<()> {
     let at = stamp(now);
-    sqlx::query(
+    db::query(
         "INSERT INTO agent_enrolment_requests
              (agent_key, hostname, os, source_ip, token_id, status, requested_at, last_seen_at)
          VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)
@@ -526,14 +526,14 @@ async fn upsert_pending(
 /// Une machine en attente qui réessaie : on garde trace de sa dernière
 /// présentation, pour l'interface et pour la purge des demandes oubliées.
 async fn touch_pending(
-    pool: &SqlitePool,
+    pool: &Db,
     id: i64,
     identity: &AgentIdentity,
     source_ip: Option<String>,
     token_id: i64,
     now: DateTime<Utc>,
 ) -> Result<()> {
-    sqlx::query(
+    db::query(
         "UPDATE agent_enrolment_requests
          SET hostname = ?, os = ?, source_ip = COALESCE(?, source_ip), token_id = ?,
              last_seen_at = ?
@@ -557,7 +557,7 @@ async fn touch_pending(
 /// effacer une fois la machine créée). `Ok(Err(refus))` : elle n'entre pas, et
 /// rien n'a été créé pour elle.
 pub async fn admit(
-    pool: &SqlitePool,
+    pool: &Db,
     token_id: i64,
     identity: &AgentIdentity,
     key: &str,
@@ -625,20 +625,20 @@ pub async fn admit(
 /// Note un enrôlement servi : il compte pour le débit et l'alerte, remet à zéro
 /// l'inactivité du jeton, et efface la demande de la machine s'il y en avait une.
 pub async fn note_enrolled(
-    pool: &SqlitePool,
+    pool: &Db,
     token_id: i64,
     key: &str,
     hostname: &str,
     now: DateTime<Utc>,
 ) -> Result<()> {
     record_event(pool, Some(token_id), hostname, EventKind::Enrolled, now).await?;
-    sqlx::query("UPDATE agent_tokens SET enrol_activity_at = ? WHERE id = ?")
+    db::query("UPDATE agent_tokens SET enrol_activity_at = ? WHERE id = ?")
         .bind(stamp(now))
         .bind(token_id)
         .execute(pool)
         .await
         .context("recording the token activity")?;
-    sqlx::query("DELETE FROM agent_enrolment_requests WHERE agent_key = ?")
+    db::query("DELETE FROM agent_enrolment_requests WHERE agent_key = ?")
         .bind(key)
         .execute(pool)
         .await
@@ -662,8 +662,8 @@ pub struct PendingRequest {
 }
 
 /// Machines en attente, la plus récente d'abord.
-pub async fn list_pending(pool: &SqlitePool) -> Result<Vec<PendingRequest>> {
-    let rows = sqlx::query(
+pub async fn list_pending(pool: &Db) -> Result<Vec<PendingRequest>> {
+    let rows = db::query(
         "SELECT r.id, r.hostname, r.os, r.source_ip, r.token_id, t.name AS token_name,
                 r.requested_at, r.last_seen_at
          FROM agent_enrolment_requests r LEFT JOIN agent_tokens t ON t.id = r.token_id
@@ -694,7 +694,7 @@ pub async fn list_pending(pool: &SqlitePool) -> Result<Vec<PendingRequest>> {
 /// Accepte ou refuse des machines en attente. Renvoie le nombre de demandes
 /// tranchées (une demande déjà tranchée ou inconnue est ignorée).
 pub async fn decide(
-    pool: &SqlitePool,
+    pool: &Db,
     ids: &[i64],
     approve: bool,
     by: &str,
@@ -705,7 +705,7 @@ pub async fn decide(
     let mut tx = pool.begin().await.context("opening the decision transaction")?;
     let mut decided = 0;
     for &id in ids {
-        let done = sqlx::query(
+        let done = db::query(
             "UPDATE agent_enrolment_requests SET status = ?, decided_at = ?, decided_by = ?
              WHERE id = ? AND status = 'pending'",
         )
@@ -724,22 +724,20 @@ pub async fn decide(
 
 /// Purge : événements anciens, refus échus (la machine pourra redemander),
 /// demandes que leur machine ne renouvelle plus, acceptations jamais servies.
-pub async fn purge(pool: &SqlitePool, now: DateTime<Utc>) -> Result<()> {
+pub async fn purge(pool: &Db, now: DateTime<Utc>) -> Result<()> {
     let events = (now - TimeDelta::hours(EVENT_RETENTION_HOURS)).timestamp_millis();
-    sqlx::query("DELETE FROM agent_enrolment_events WHERE at_ms < ? AND notified = 1")
+    db::query("DELETE FROM agent_enrolment_events WHERE at_ms < ? AND notified = 1")
         .bind(events)
         .execute(pool)
         .await
         .context("purging enrolment events")?;
-    sqlx::query(
-        "DELETE FROM agent_enrolment_requests WHERE status = 'rejected' AND decided_at < ?",
-    )
-    .bind(stamp(now - TimeDelta::hours(REJECT_HOLD_HOURS)))
-    .execute(pool)
-    .await
-    .context("purging expired rejections")?;
+    db::query("DELETE FROM agent_enrolment_requests WHERE status = 'rejected' AND decided_at < ?")
+        .bind(stamp(now - TimeDelta::hours(REJECT_HOLD_HOURS)))
+        .execute(pool)
+        .await
+        .context("purging expired rejections")?;
     let stale = stamp(now - TimeDelta::days(STALE_REQUEST_DAYS));
-    sqlx::query(
+    db::query(
         "DELETE FROM agent_enrolment_requests
          WHERE (status = 'pending' AND last_seen_at < ?)
             OR (status = 'approved' AND decided_at < ?)",
@@ -866,9 +864,9 @@ pub fn compose(events: &[Event], dormant_days: u32) -> Vec<Notice> {
 
 /// Événements pas encore annoncés, marqués annoncés dans la foulée : un canal
 /// en panne ne doit pas faire repartir le même message à chaque minute.
-pub async fn take_unnotified(pool: &SqlitePool) -> Result<Vec<Event>> {
+pub async fn take_unnotified(pool: &Db) -> Result<Vec<Event>> {
     let mut tx = pool.begin().await.context("opening the notice transaction")?;
-    let rows = sqlx::query(
+    let rows = db::query(
         "SELECT e.id, e.kind, e.hostname, t.name AS token_name
          FROM agent_enrolment_events e LEFT JOIN agent_tokens t ON t.id = e.token_id
          WHERE e.notified = 0 ORDER BY e.id",
@@ -888,13 +886,11 @@ pub async fn take_unnotified(pool: &SqlitePool) -> Result<Vec<Event>> {
         });
     }
     if let Some(last) = last {
-        sqlx::query(
-            "UPDATE agent_enrolment_events SET notified = 1 WHERE notified = 0 AND id <= ?",
-        )
-        .bind(last)
-        .execute(&mut *tx)
-        .await
-        .context("marking enrolment events as notified")?;
+        db::query("UPDATE agent_enrolment_events SET notified = 1 WHERE notified = 0 AND id <= ?")
+            .bind(last)
+            .execute(&mut *tx)
+            .await
+            .context("marking enrolment events as notified")?;
     }
     tx.commit().await.context("saving the notice state")?;
     Ok(events)
@@ -1132,7 +1128,7 @@ mod tests {
     // --- Avec une base -----------------------------------------------------
 
     struct TestDb {
-        pool: SqlitePool,
+        pool: Db,
         _dir: tempfile::TempDir,
     }
 
@@ -1144,11 +1140,11 @@ mod tests {
 
     /// Jeton inséré directement : la garde ne lit que ses colonnes.
     async fn token(db: &TestDb, max_uses: Option<i64>, ad_domain: Option<&str>) -> i64 {
-        let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM agent_tokens")
+        let n: i64 = db::query_scalar("SELECT COUNT(*) FROM agent_tokens")
             .fetch_one(&db.pool)
             .await
             .unwrap();
-        sqlx::query_scalar(
+        db::query_scalar(
             "INSERT INTO agent_tokens (name, token_hash, prefix, max_uses, ad_domain)
              VALUES (?, ?, 'dmon_test', ?, ?) RETURNING id",
         )
@@ -1210,7 +1206,7 @@ mod tests {
         assert_eq!(pending[0].token_id, Some(fleet));
         assert!(pending[0].token_name.as_deref().is_some_and(|n| n.starts_with("tok_")));
         let targets: i64 =
-            sqlx::query_scalar("SELECT COUNT(*) FROM targets").fetch_one(&db.pool).await.unwrap();
+            db::query_scalar("SELECT COUNT(*) FROM targets").fetch_one(&db.pool).await.unwrap();
         assert_eq!(targets, 0, "aucun équipement tant qu'elle attend");
 
         assert_eq!(decide(&db.pool, &[pending[0].id], true, "admin", Utc::now()).await.unwrap(), 1);
@@ -1331,7 +1327,7 @@ mod tests {
         let fleet = token(&db, None, None).await;
         let single = token(&db, Some(1), None).await;
         let old = stamp(Utc::now() - TimeDelta::days(31));
-        sqlx::query("UPDATE agent_tokens SET enrol_activity_at = ?")
+        db::query("UPDATE agent_tokens SET enrol_activity_at = ?")
             .bind(&old)
             .execute(&db.pool)
             .await
@@ -1359,7 +1355,7 @@ mod tests {
     async fn the_guard_notices_an_idle_token_before_the_hourly_sweep() {
         let db = setup().await;
         let fleet = token(&db, None, None).await;
-        sqlx::query("UPDATE agent_tokens SET enrol_activity_at = ? WHERE id = ?")
+        db::query("UPDATE agent_tokens SET enrol_activity_at = ? WHERE id = ?")
             .bind(stamp(Utc::now() - TimeDelta::days(40)))
             .bind(fleet)
             .execute(&db.pool)
@@ -1378,11 +1374,11 @@ mod tests {
         decide(&db.pool, &[id], false, "admin", Utc::now() - TimeDelta::hours(30)).await.unwrap();
         take_unnotified(&db.pool).await.unwrap();
         purge(&db.pool, Utc::now() + TimeDelta::hours(EVENT_RETENTION_HOURS + 1)).await.unwrap();
-        let requests: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM agent_enrolment_requests")
+        let requests: i64 = db::query_scalar("SELECT COUNT(*) FROM agent_enrolment_requests")
             .fetch_one(&db.pool)
             .await
             .unwrap();
-        let events: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM agent_enrolment_events")
+        let events: i64 = db::query_scalar("SELECT COUNT(*) FROM agent_enrolment_events")
             .fetch_one(&db.pool)
             .await
             .unwrap();

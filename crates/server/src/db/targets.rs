@@ -6,9 +6,9 @@ use std::time::Duration;
 
 use anyhow::{Context, Result};
 use dumbmonit_proto::{Credential, Target, TargetId};
-use sqlx::{Row, SqlitePool, sqlite::SqliteRow};
 
 use crate::crypto::Cipher;
+use crate::db::{self, Db};
 
 /// Champs modifiables d'une cible, à la création comme à la mise à jour.
 #[derive(Debug, Clone)]
@@ -35,8 +35,8 @@ pub struct TargetInput {
     pub group_name: String,
 }
 
-pub async fn list(pool: &SqlitePool, cipher: &Cipher) -> Result<Vec<Target>> {
-    let rows = sqlx::query(
+pub async fn list(pool: &Db, cipher: &Cipher) -> Result<Vec<Target>> {
+    let rows = db::query(
         "SELECT id, name, address, kind, profile_id, parent_id, interval_secs, enabled,
                 tags, credential_enc, group_name, position
          FROM targets ORDER BY position, name",
@@ -48,8 +48,8 @@ pub async fn list(pool: &SqlitePool, cipher: &Cipher) -> Result<Vec<Target>> {
 }
 
 /// Cibles actives, telles que consommées par le planificateur.
-pub async fn list_enabled(pool: &SqlitePool, cipher: &Cipher) -> Result<Vec<Target>> {
-    let rows = sqlx::query(
+pub async fn list_enabled(pool: &Db, cipher: &Cipher) -> Result<Vec<Target>> {
+    let rows = db::query(
         "SELECT id, name, address, kind, profile_id, parent_id, interval_secs, enabled,
                 tags, credential_enc, group_name, position
          FROM targets WHERE enabled = 1",
@@ -60,8 +60,8 @@ pub async fn list_enabled(pool: &SqlitePool, cipher: &Cipher) -> Result<Vec<Targ
     rows.iter().map(|row| row_to_target(row, cipher)).collect()
 }
 
-pub async fn get(pool: &SqlitePool, cipher: &Cipher, id: TargetId) -> Result<Option<Target>> {
-    let row = sqlx::query(
+pub async fn get(pool: &Db, cipher: &Cipher, id: TargetId) -> Result<Option<Target>> {
+    let row = db::query(
         "SELECT id, name, address, kind, profile_id, parent_id, interval_secs, enabled,
                 tags, credential_enc, group_name, position
          FROM targets WHERE id = ?",
@@ -90,7 +90,7 @@ impl std::error::Error for QuotaReached {}
 /// Crée une cible dans le client de son parent ou de son relais, à défaut dans
 /// le client par défaut : un équipement dérivé (module d'agent, moniteur géré
 /// par étiquettes) reste ainsi chez le client de celui dont il dépend.
-pub async fn create(pool: &SqlitePool, cipher: &Cipher, input: &TargetInput) -> Result<TargetId> {
+pub async fn create(pool: &Db, cipher: &Cipher, input: &TargetInput) -> Result<TargetId> {
     let mut client = None;
     for linked in [input.parent_id, input.via_agent].into_iter().flatten() {
         client = crate::auth::clients::target_client(pool, linked).await?;
@@ -105,14 +105,14 @@ pub async fn create(pool: &SqlitePool, cipher: &Cipher, input: &TargetInput) -> 
 /// client a atteint son quota d'équipements : la vérification et l'insertion
 /// sont une seule instruction, deux créations simultanées ne le dépassent pas.
 pub async fn create_in(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     input: &TargetInput,
     client: i64,
 ) -> Result<TargetId> {
     // La position de départ place la nouvelle cible après toutes les autres :
     // un rang déjà trié à la main ne doit jamais recevoir une arrivée au hasard.
-    let row = sqlx::query(
+    let row = db::query(
         "INSERT INTO targets
              (name, address, kind, profile_id, parent_id, via_agent, interval_secs, enabled, tags,
               credential_enc, group_name, position, client_id)
@@ -153,18 +153,13 @@ pub async fn create_in(
     Ok(id)
 }
 
-pub async fn update(
-    pool: &SqlitePool,
-    cipher: &Cipher,
-    id: TargetId,
-    input: &TargetInput,
-) -> Result<bool> {
+pub async fn update(pool: &Db, cipher: &Cipher, id: TargetId, input: &TargetInput) -> Result<bool> {
     // Deux requêtes distinctes plutôt qu'une construite dynamiquement : sqlx refuse
     // le SQL assemblé à la volée, et la colonne du secret doit rester intacte quand
     // l'appelant n'en fournit pas de nouveau.
     let result = match &input.credential {
         Some(credential) => {
-            sqlx::query(
+            db::query(
                 "UPDATE targets SET
                      name = ?, address = ?, kind = ?, profile_id = ?, parent_id = ?,
                      via_agent = ?, interval_secs = ?, enabled = ?, tags = ?, credential_enc = ?,
@@ -188,7 +183,7 @@ pub async fn update(
             .await
         }
         None => {
-            sqlx::query(
+            db::query(
                 "UPDATE targets SET
                      name = ?, address = ?, kind = ?, profile_id = ?, parent_id = ?,
                      via_agent = ?, interval_secs = ?, enabled = ?, tags = ?,
@@ -227,10 +222,10 @@ pub async fn update(
 /// compare jamais deux cibles de dossiers ou d'états différents entre elles,
 /// donc des rangs numériquement identiques entre deux lots distincts sont sans
 /// consequence.
-pub async fn reorder(pool: &SqlitePool, order: &[TargetId]) -> Result<()> {
+pub async fn reorder(pool: &Db, order: &[TargetId]) -> Result<()> {
     let mut tx = pool.begin().await.context("ouverture de la transaction de réordonnancement")?;
     for (position, id) in order.iter().enumerate() {
-        sqlx::query("UPDATE targets SET position = ? WHERE id = ?")
+        db::query("UPDATE targets SET position = ? WHERE id = ?")
             .bind(position as i64)
             .bind(id)
             .execute(&mut *tx)
@@ -245,9 +240,9 @@ pub async fn reorder(pool: &SqlitePool, order: &[TargetId]) -> Result<()> {
 /// transaction, les pages de statut qui l'ont coché (la liaison se fait par
 /// nom). Si une page cochait déjà le nouveau nom, la référence à l'ancien
 /// disparaît au lieu de doubler. Retourne le nombre de cibles déplacées.
-pub async fn rename_folder(pool: &SqlitePool, from: &str, to: &str) -> Result<u64> {
+pub async fn rename_folder(pool: &Db, from: &str, to: &str) -> Result<u64> {
     let mut tx = pool.begin().await.context("ouverture de la transaction de renommage")?;
-    let moved = sqlx::query(
+    let moved = db::query(
         "UPDATE targets SET group_name = ?,
              updated_at = ?
          WHERE group_name = ?",
@@ -261,7 +256,7 @@ pub async fn rename_folder(pool: &SqlitePool, from: &str, to: &str) -> Result<u6
     .rows_affected();
     // Une page qui coche déjà `to` est laissée de côté (la clé primaire
     // `(page_id, group_name)` refuserait le doublon), comme le faisait `UPDATE OR IGNORE`.
-    sqlx::query(
+    db::query(
         "UPDATE status_page_groups SET group_name = ?1
          WHERE group_name = ?2
            AND NOT EXISTS (SELECT 1 FROM status_page_groups AS other
@@ -274,7 +269,7 @@ pub async fn rename_folder(pool: &SqlitePool, from: &str, to: &str) -> Result<u6
     .await
     .context("renommage du dossier dans les pages de statut")?;
     // Les lignes que le conflit a épargnées : la page cochait déjà `to`.
-    sqlx::query("DELETE FROM status_page_groups WHERE group_name = ?")
+    db::query("DELETE FROM status_page_groups WHERE group_name = ?")
         .bind(from)
         .execute(&mut *tx)
         .await
@@ -283,8 +278,8 @@ pub async fn rename_folder(pool: &SqlitePool, from: &str, to: &str) -> Result<u6
     Ok(moved)
 }
 
-pub async fn delete(pool: &SqlitePool, id: TargetId) -> Result<bool> {
-    let result = sqlx::query("DELETE FROM targets WHERE id = ?")
+pub async fn delete(pool: &Db, id: TargetId) -> Result<bool> {
+    let result = db::query("DELETE FROM targets WHERE id = ?")
         .bind(id)
         .execute(pool)
         .await
@@ -341,8 +336,8 @@ pub fn service_failure(samples: &[dumbmonit_proto::Sample]) -> Option<String> {
 }
 
 /// Enregistre l'issue d'une interrogation. `error` à `None` signifie succès.
-pub async fn record_probe(pool: &SqlitePool, id: TargetId, error: Option<&str>) -> Result<()> {
-    sqlx::query("UPDATE targets SET last_probe_at = ?, last_error = ? WHERE id = ?")
+pub async fn record_probe(pool: &Db, id: TargetId, error: Option<&str>) -> Result<()> {
+    db::query("UPDATE targets SET last_probe_at = ?, last_error = ? WHERE id = ?")
         .bind(crate::db::now_iso_z())
         .bind(error)
         .bind(id)
@@ -357,8 +352,8 @@ pub async fn record_probe(pool: &SqlitePool, id: TargetId, error: Option<&str>) 
 /// Le point d'entrée « modifier » exige la cible complète ; ici l'appelant (le
 /// serveur MCP) ne connaît que l'identifiant et le drapeau, et ne doit surtout pas
 /// réécrire le reste.
-pub async fn set_enabled(pool: &SqlitePool, id: TargetId, enabled: bool) -> Result<bool> {
-    let result = sqlx::query(
+pub async fn set_enabled(pool: &Db, id: TargetId, enabled: bool) -> Result<bool> {
+    let result = db::query(
         "UPDATE targets SET enabled = ?, updated_at = ?
          WHERE id = ?",
     )
@@ -375,8 +370,8 @@ pub async fn set_enabled(pool: &SqlitePool, id: TargetId, enabled: bool) -> Resu
 /// Contrôle CVE par équipement : `false` écarte la cible du moteur des failles
 /// connues (voir `crate::vulns`). Tenu hors de [`Target`] : c'est un réglage du
 /// serveur, que les collecteurs et l'agent n'ont pas à connaître.
-pub async fn cve_scan_of(pool: &SqlitePool, id: TargetId) -> Result<bool> {
-    let flag: Option<i64> = sqlx::query_scalar("SELECT cve_scan FROM targets WHERE id = ?")
+pub async fn cve_scan_of(pool: &Db, id: TargetId) -> Result<bool> {
+    let flag: Option<i64> = db::query_scalar("SELECT cve_scan FROM targets WHERE id = ?")
         .bind(id)
         .fetch_optional(pool)
         .await
@@ -385,8 +380,8 @@ pub async fn cve_scan_of(pool: &SqlitePool, id: TargetId) -> Result<bool> {
 }
 
 /// Cibles dont le contrôle CVE est coupé.
-pub async fn cve_scan_off(pool: &SqlitePool) -> Result<std::collections::HashSet<TargetId>> {
-    let ids: Vec<TargetId> = sqlx::query_scalar("SELECT id FROM targets WHERE cve_scan = 0")
+pub async fn cve_scan_off(pool: &Db) -> Result<std::collections::HashSet<TargetId>> {
+    let ids: Vec<TargetId> = db::query_scalar("SELECT id FROM targets WHERE cve_scan = 0")
         .fetch_all(pool)
         .await
         .context("lecture des cibles sans contrôle CVE")?;
@@ -396,11 +391,11 @@ pub async fn cve_scan_off(pool: &SqlitePool) -> Result<std::collections::HashSet
 /// Active ou coupe le contrôle CVE de plusieurs cibles. Rend le nombre de
 /// cibles dont le réglage a réellement changé (les inconnues et celles qui
 /// l'avaient déjà ne comptent pas).
-pub async fn set_cve_scan(pool: &SqlitePool, ids: &[TargetId], enabled: bool) -> Result<u64> {
+pub async fn set_cve_scan(pool: &Db, ids: &[TargetId], enabled: bool) -> Result<u64> {
     let mut tx = pool.begin().await.context("ouverture de la transaction CVE")?;
     let mut changed = 0;
     for id in ids {
-        let done = sqlx::query("UPDATE targets SET cve_scan = ? WHERE id = ? AND cve_scan <> ?")
+        let done = db::query("UPDATE targets SET cve_scan = ? WHERE id = ? AND cve_scan <> ?")
             .bind(i64::from(enabled))
             .bind(id)
             .bind(i64::from(enabled))
@@ -414,8 +409,8 @@ pub async fn set_cve_scan(pool: &SqlitePool, ids: &[TargetId], enabled: bool) ->
 }
 
 /// Associe un profil détecté à une cible.
-pub async fn set_profile(pool: &SqlitePool, id: TargetId, profile_id: &str) -> Result<()> {
-    sqlx::query("UPDATE targets SET profile_id = ?, updated_at = ? WHERE id = ?")
+pub async fn set_profile(pool: &Db, id: TargetId, profile_id: &str) -> Result<()> {
+    db::query("UPDATE targets SET profile_id = ?, updated_at = ? WHERE id = ?")
         .bind(profile_id)
         .bind(crate::db::now_iso_z())
         .bind(id)
@@ -425,7 +420,7 @@ pub async fn set_profile(pool: &SqlitePool, id: TargetId, profile_id: &str) -> R
     Ok(())
 }
 
-fn row_to_target(row: &SqliteRow, cipher: &Cipher) -> Result<Target> {
+fn row_to_target(row: &db::Row, cipher: &Cipher) -> Result<Target> {
     let id: TargetId = row.try_get("id")?;
     let tags_json: String = row.try_get("tags")?;
     let credential_enc: Option<Vec<u8>> = row.try_get("credential_enc")?;
@@ -469,11 +464,11 @@ fn decrypt_credential(cipher: &Cipher, data: Option<&[u8]>) -> Result<Credential
 /// Tenu à part de [`Target`] : le relais est une affaire d'acheminement propre au
 /// serveur, et les collecteurs — qu'ils tournent ici ou sur l'agent — n'ont pas à
 /// le connaître.
-pub async fn relay_map(pool: &SqlitePool) -> Result<HashMap<TargetId, TargetId>> {
+pub async fn relay_map(pool: &Db) -> Result<HashMap<TargetId, TargetId>> {
     // Une machine à agent derrière un relais (`via_agent` rangé par le serveur
     // quand elle se connecte par sa passerelle) pousse ses propres mesures : il
     // n'y a rien à interroger pour elle.
-    let rows = sqlx::query(
+    let rows = db::query(
         "SELECT id, via_agent FROM targets WHERE via_agent IS NOT NULL AND kind <> 'agent'",
     )
     .fetch_all(pool)
@@ -483,8 +478,8 @@ pub async fn relay_map(pool: &SqlitePool) -> Result<HashMap<TargetId, TargetId>>
 }
 
 /// Agent relais d'une cible, s'il y en a un.
-pub async fn relay_of(pool: &SqlitePool, id: TargetId) -> Result<Option<TargetId>> {
-    let row = sqlx::query("SELECT via_agent FROM targets WHERE id = ?")
+pub async fn relay_of(pool: &Db, id: TargetId) -> Result<Option<TargetId>> {
+    let row = db::query("SELECT via_agent FROM targets WHERE id = ?")
         .bind(id)
         .fetch_optional(pool)
         .await
@@ -493,8 +488,8 @@ pub async fn relay_of(pool: &SqlitePool, id: TargetId) -> Result<Option<TargetId
 }
 
 /// Nombre de cibles relayées par chaque agent.
-pub async fn relayed_counts(pool: &SqlitePool) -> Result<HashMap<TargetId, usize>> {
-    let rows = sqlx::query(
+pub async fn relayed_counts(pool: &Db) -> Result<HashMap<TargetId, usize>> {
+    let rows = db::query(
         "SELECT via_agent, COUNT(*) AS n FROM targets WHERE via_agent IS NOT NULL GROUP BY via_agent",
     )
     .fetch_all(pool)
@@ -520,7 +515,7 @@ pub struct Managed {
 /// Valeur de `managed_by` pour les moniteurs nés des étiquettes Docker.
 pub const MANAGED_DOCKER_LABELS: &str = "docker-labels";
 
-fn managed_from_row(row: &SqliteRow) -> Result<Option<Managed>> {
+fn managed_from_row(row: &db::Row) -> Result<Option<Managed>> {
     let by: Option<String> = row.try_get("managed_by")?;
     Ok(by.map(|by| Managed {
         by,
@@ -531,8 +526,8 @@ fn managed_from_row(row: &SqliteRow) -> Result<Option<Managed>> {
 }
 
 /// Les moniteurs gérés d'un agent.
-pub async fn managed_of(pool: &SqlitePool, source: TargetId) -> Result<Vec<(TargetId, Managed)>> {
-    let rows = sqlx::query(
+pub async fn managed_of(pool: &Db, source: TargetId) -> Result<Vec<(TargetId, Managed)>> {
+    let rows = db::query(
         "SELECT id, managed_by, managed_source, managed_key, managed_missing_since
          FROM targets WHERE managed_by IS NOT NULL AND managed_source = ?",
     )
@@ -550,8 +545,8 @@ pub async fn managed_of(pool: &SqlitePool, source: TargetId) -> Result<Vec<(Targ
 }
 
 /// La gestion d'une cible, `None` si elle est libre.
-pub async fn managed_get(pool: &SqlitePool, id: TargetId) -> Result<Option<Managed>> {
-    let row = sqlx::query(
+pub async fn managed_get(pool: &Db, id: TargetId) -> Result<Option<Managed>> {
+    let row = db::query(
         "SELECT managed_by, managed_source, managed_key, managed_missing_since
          FROM targets WHERE id = ?",
     )
@@ -563,13 +558,8 @@ pub async fn managed_get(pool: &SqlitePool, id: TargetId) -> Result<Option<Manag
 }
 
 /// Place une cible sous la gestion des étiquettes d'un agent.
-pub async fn set_managed(
-    pool: &SqlitePool,
-    id: TargetId,
-    source: TargetId,
-    key: &str,
-) -> Result<()> {
-    sqlx::query(
+pub async fn set_managed(pool: &Db, id: TargetId, source: TargetId, key: &str) -> Result<()> {
+    db::query(
         "UPDATE targets SET managed_by = ?, managed_source = ?, managed_key = ?,
              managed_missing_since = NULL WHERE id = ?",
     )
@@ -584,8 +574,8 @@ pub async fn set_managed(
 }
 
 /// Rend une cible à la gestion manuelle. Vrai si elle était gérée.
-pub async fn release_managed(pool: &SqlitePool, id: TargetId) -> Result<bool> {
-    let result = sqlx::query(
+pub async fn release_managed(pool: &Db, id: TargetId) -> Result<bool> {
+    let result = db::query(
         "UPDATE targets SET managed_by = NULL, managed_source = NULL, managed_key = NULL,
              managed_missing_since = NULL WHERE id = ? AND managed_by IS NOT NULL",
     )
@@ -597,15 +587,15 @@ pub async fn release_managed(pool: &SqlitePool, id: TargetId) -> Result<bool> {
 }
 
 /// Archive (désactive et date) ou réactive un moniteur géré.
-pub async fn set_missing(pool: &SqlitePool, id: TargetId, missing: bool) -> Result<()> {
+pub async fn set_missing(pool: &Db, id: TargetId, missing: bool) -> Result<()> {
     let query = if missing {
-        sqlx::query(
+        db::query(
             "UPDATE targets SET enabled = 0, managed_missing_since = ?
              WHERE id = ? AND managed_missing_since IS NULL",
         )
         .bind(crate::db::now_iso_z())
     } else {
-        sqlx::query(
+        db::query(
             "UPDATE targets SET enabled = 1, managed_missing_since = NULL
              WHERE id = ? AND managed_missing_since IS NOT NULL",
         )
@@ -616,11 +606,11 @@ pub async fn set_missing(pool: &SqlitePool, id: TargetId, missing: bool) -> Resu
 
 /// Cible de ce type et de cette adresse, gérée ou non.
 pub async fn find_by_address(
-    pool: &SqlitePool,
+    pool: &Db,
     kind: &str,
     address: &str,
 ) -> Result<Option<(TargetId, Option<String>)>> {
-    let row = sqlx::query("SELECT id, managed_by FROM targets WHERE kind = ? AND address = ?")
+    let row = db::query("SELECT id, managed_by FROM targets WHERE kind = ? AND address = ?")
         .bind(kind)
         .bind(address)
         .fetch_optional(pool)
@@ -644,8 +634,8 @@ pub struct TargetStatus {
 }
 
 /// Enregistre la note libre d'un équipement (vide : l'efface).
-pub async fn set_note(pool: &SqlitePool, id: TargetId, note: &str) -> Result<()> {
-    sqlx::query("UPDATE targets SET note = ? WHERE id = ?")
+pub async fn set_note(pool: &Db, id: TargetId, note: &str) -> Result<()> {
+    db::query("UPDATE targets SET note = ? WHERE id = ?")
         .bind(note)
         .bind(id)
         .execute(pool)
@@ -655,8 +645,8 @@ pub async fn set_note(pool: &SqlitePool, id: TargetId, note: &str) -> Result<()>
 }
 
 /// Statut de toutes les cibles, indexé par identifiant.
-pub async fn statuses(pool: &SqlitePool) -> Result<HashMap<TargetId, TargetStatus>> {
-    let rows = sqlx::query(
+pub async fn statuses(pool: &Db) -> Result<HashMap<TargetId, TargetStatus>> {
+    let rows = db::query(
         "SELECT id, last_probe_at, last_error, via_agent, managed_by, managed_source,
                 managed_key, managed_missing_since, note, created_at FROM targets",
     )

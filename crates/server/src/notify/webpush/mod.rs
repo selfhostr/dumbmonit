@@ -25,11 +25,11 @@ use std::time::Duration;
 use async_trait::async_trait;
 use chrono::Utc;
 use serde_json::json;
-use sqlx::SqlitePool;
 use web_push_native::{Auth, WebPushBuilder, p256};
 
 use crate::alerting::model::Severity;
 use crate::crypto::Cipher;
+use crate::db::Db;
 use crate::notify::channel::ChannelConfig;
 use crate::notify::error::NotifyError;
 use crate::notify::message::Message;
@@ -65,7 +65,7 @@ const MAX_BODY_CHARS: usize = 300;
 /// Ce dont le canal a besoin de la base : les abonnements et la clé VAPID.
 #[derive(Clone, Copy)]
 pub struct Store<'a> {
-    pub pool: &'a SqlitePool,
+    pub pool: &'a Db,
     pub cipher: &'a Cipher,
 }
 
@@ -346,7 +346,7 @@ pub async fn send(
 
 /// Vrai si le compte peut voir l'équipement du message. En cas d'erreur de
 /// lecture, on s'abstient : une notification manquée vaut mieux qu'une fuite.
-async fn may_receive(pool: &sqlx::SqlitePool, user_id: i64, target_id: Option<i64>) -> bool {
+async fn may_receive(pool: &Db, user_id: i64, target_id: Option<i64>) -> bool {
     let user = match crate::auth::users::get(pool, user_id).await {
         Ok(Some(user)) => user,
         _ => return false,
@@ -367,7 +367,7 @@ async fn may_receive(pool: &sqlx::SqlitePool, user_id: i64, target_id: Option<i6
 /// Consigne la réponse du service de push pour un abonnement : dernier succès,
 /// dernière erreur, ou suppression d'un abonnement expiré (404/410) — sans quoi
 /// chaque alerte retenterait indéfiniment un navigateur désinstallé.
-pub async fn record(pool: &SqlitePool, id: i64, delivery: &Delivery, outcome: &mut Outcome) {
+pub async fn record(pool: &Db, id: i64, delivery: &Delivery, outcome: &mut Outcome) {
     let recorded = match delivery {
         Delivery::Delivered => {
             outcome.delivered += 1;
@@ -545,7 +545,7 @@ mod tests {
         let pool = crate::db::open(&dir.path().join("db.sqlite")).await.unwrap();
         let cipher =
             crate::db::init_cipher(&pool, "a-test-secret-that-is-long-enough").await.unwrap();
-        let user_id: i64 = sqlx::query_scalar(
+        let user_id: i64 = crate::db::query_scalar(
             "INSERT INTO users (username, role) VALUES ('alice', 'viewer') RETURNING id",
         )
         .fetch_one(&pool)
@@ -584,7 +584,7 @@ mod tests {
         assert_eq!(recipients.len(), 1);
         assert_eq!(recipients[0].auth, vec![1; 16]);
         assert!(!recipients[0].can_act, "a viewer gets no action buttons");
-        let stored: Vec<u8> = sqlx::query_scalar("SELECT auth_enc FROM webpush_subscriptions")
+        let stored: Vec<u8> = crate::db::query_scalar("SELECT auth_enc FROM webpush_subscriptions")
             .fetch_one(&pool)
             .await
             .unwrap();
@@ -603,50 +603,61 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("db.sqlite");
         let old = crate::db::open_up_to(&path, 41).await.unwrap();
-        sqlx::query("INSERT INTO notification_channels (id, name, kind) VALUES (7, 'Ops', 'ntfy')")
-            .execute(&old)
-            .await
-            .unwrap();
-        sqlx::query(
+        crate::db::query(
+            "INSERT INTO notification_channels (id, name, kind) VALUES (7, 'Ops', 'ntfy')",
+        )
+        .execute(&old)
+        .await
+        .unwrap();
+        crate::db::query(
             "INSERT INTO notify_queue (channel_id, fingerprint, target_name, hold, item, queued_at)
              VALUES (7, 'fp', 'nas', 'batch', '{}', '2026-10-07 10:00:00')",
         )
         .execute(&old)
         .await
         .unwrap();
-        let refused =
-            sqlx::query("INSERT INTO notification_channels (name, kind) VALUES ('M', 'matrix')")
-                .execute(&old)
-                .await;
+        let refused = crate::db::query(
+            "INSERT INTO notification_channels (name, kind) VALUES ('M', 'matrix')",
+        )
+        .execute(&old)
+        .await;
         assert!(refused.is_err(), "the old constraint only knew seven kinds");
         old.close().await;
 
         let pool = crate::db::open(&path).await.unwrap();
         let kind: String =
-            sqlx::query_scalar("SELECT kind FROM notification_channels WHERE id = 7")
+            crate::db::query_scalar("SELECT kind FROM notification_channels WHERE id = 7")
                 .fetch_one(&pool)
                 .await
                 .unwrap();
         assert_eq!(kind, "ntfy");
         let queued: i64 =
-            sqlx::query_scalar("SELECT COUNT(*) FROM notify_queue WHERE channel_id = 7")
+            crate::db::query_scalar("SELECT COUNT(*) FROM notify_queue WHERE channel_id = 7")
                 .fetch_one(&pool)
                 .await
                 .unwrap();
         assert_eq!(queued, 1, "the queue survives the rebuild");
         for kind in ["matrix", KIND] {
-            sqlx::query("INSERT INTO notification_channels (name, kind) VALUES (?, ?)")
+            crate::db::query("INSERT INTO notification_channels (name, kind) VALUES (?, ?)")
                 .bind(format!("channel {kind}"))
                 .bind(kind)
                 .execute(&pool)
                 .await
                 .unwrap();
         }
-        let fk: bool = sqlx::query_scalar("PRAGMA foreign_keys").fetch_one(&pool).await.unwrap();
+        let fk: bool = sqlx::query_scalar("PRAGMA foreign_keys")
+            .fetch_one(pool.sqlite().unwrap())
+            .await
+            .unwrap();
         assert!(fk, "foreign keys are back on");
-        sqlx::query("DELETE FROM notification_channels WHERE id = 7").execute(&pool).await.unwrap();
-        let queued: i64 =
-            sqlx::query_scalar("SELECT COUNT(*) FROM notify_queue").fetch_one(&pool).await.unwrap();
+        crate::db::query("DELETE FROM notification_channels WHERE id = 7")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let queued: i64 = crate::db::query_scalar("SELECT COUNT(*) FROM notify_queue")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
         assert_eq!(queued, 0, "the cascade still points at the rebuilt table");
     }
 

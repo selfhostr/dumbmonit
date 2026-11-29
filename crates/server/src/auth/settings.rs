@@ -7,12 +7,12 @@
 use anyhow::{Context, Result};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use sqlx::{Row, SqlitePool};
 
 use crate::crypto::Cipher;
+use crate::db::{self, Db};
 
-async fn read_raw(pool: &SqlitePool, key: &str) -> Result<Option<Vec<u8>>> {
-    let row = sqlx::query("SELECT value FROM settings WHERE key = ?")
+async fn read_raw(pool: &Db, key: &str) -> Result<Option<Vec<u8>>> {
+    let row = db::query("SELECT value FROM settings WHERE key = ?")
         .bind(key)
         .fetch_optional(pool)
         .await
@@ -20,8 +20,8 @@ async fn read_raw(pool: &SqlitePool, key: &str) -> Result<Option<Vec<u8>>> {
     row.map(|row| row.try_get::<Vec<u8>, _>("value").map_err(Into::into)).transpose()
 }
 
-async fn write_raw(pool: &SqlitePool, key: &str, value: &[u8]) -> Result<()> {
-    sqlx::query(
+async fn write_raw(pool: &Db, key: &str, value: &[u8]) -> Result<()> {
+    db::query(
         "INSERT INTO settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value,
              updated_at = ?",
@@ -36,7 +36,7 @@ async fn write_raw(pool: &SqlitePool, key: &str, value: &[u8]) -> Result<()> {
 }
 
 /// Lit un réglage en clair. `None` s'il n'a jamais été écrit.
-pub async fn get<T: DeserializeOwned>(pool: &SqlitePool, key: &str) -> Result<Option<T>> {
+pub async fn get<T: DeserializeOwned>(pool: &Db, key: &str) -> Result<Option<T>> {
     match read_raw(pool, key).await? {
         Some(bytes) => Ok(Some(
             serde_json::from_slice(&bytes).with_context(|| format!("réglage {key} illisible"))?,
@@ -45,12 +45,12 @@ pub async fn get<T: DeserializeOwned>(pool: &SqlitePool, key: &str) -> Result<Op
     }
 }
 
-pub async fn set<T: Serialize>(pool: &SqlitePool, key: &str, value: &T) -> Result<()> {
+pub async fn set<T: Serialize>(pool: &Db, key: &str, value: &T) -> Result<()> {
     write_raw(pool, key, &serde_json::to_vec(value)?).await
 }
 
 /// Lit un réglage chiffré, déchiffré à la volée.
-pub async fn get_secret(pool: &SqlitePool, cipher: &Cipher, key: &str) -> Result<Option<String>> {
+pub async fn get_secret(pool: &Db, cipher: &Cipher, key: &str) -> Result<Option<String>> {
     match read_raw(pool, key).await? {
         Some(bytes) => {
             let plain = cipher.decrypt(&bytes).with_context(|| format!("réglage {key}"))?;
@@ -60,12 +60,12 @@ pub async fn get_secret(pool: &SqlitePool, cipher: &Cipher, key: &str) -> Result
     }
 }
 
-pub async fn set_secret(pool: &SqlitePool, cipher: &Cipher, key: &str, value: &str) -> Result<()> {
+pub async fn set_secret(pool: &Db, cipher: &Cipher, key: &str, value: &str) -> Result<()> {
     write_raw(pool, key, &cipher.encrypt(value.as_bytes())?).await
 }
 
-pub async fn delete(pool: &SqlitePool, key: &str) -> Result<()> {
-    sqlx::query("DELETE FROM settings WHERE key = ?")
+pub async fn delete(pool: &Db, key: &str) -> Result<()> {
+    db::query("DELETE FROM settings WHERE key = ?")
         .bind(key)
         .execute(pool)
         .await

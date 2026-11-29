@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::auth::teams::folder_covers;
 use crate::db;
+use crate::db::Db;
 
 /// Repères conservés au plus : au-delà, la création est refusée (409).
 pub const MAX_ANNOTATIONS: i64 = 20_000;
@@ -294,7 +295,7 @@ impl AlertChanges {
 /// déclenchement. Un échec de lecture n'enlève rien à la liste d'alertes : on
 /// n'affiche simplement pas de repère.
 pub async fn changes_before_alerts(
-    pool: &sqlx::SqlitePool,
+    pool: &Db,
     alerts: &[crate::alerting::cycle::StoredAlert],
 ) -> AlertChanges {
     let fired: Vec<DateTime<Utc>> = alerts

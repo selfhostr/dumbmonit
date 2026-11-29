@@ -2,6 +2,8 @@
 
 use super::*;
 
+use crate::db;
+
 // --------------------------------------------------------------------------
 // Alertes actives et historique
 // --------------------------------------------------------------------------
@@ -259,7 +261,7 @@ pub async fn history(
          ORDER BY at DESC, id DESC
          LIMIT ?"
     );
-    let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
+    let rows = db::query(sqlx::AssertSqlSafe(sql))
         .bind(since.to_rfc3339_opts(chrono::SecondsFormat::Millis, true))
         .bind(include_dismissed)
         .bind(limit)
@@ -307,13 +309,12 @@ pub async fn dismiss_history_entry(
     ClientIp(ip): ClientIp,
     Path(id): Path<i64>,
 ) -> ApiResult<StatusCode> {
-    let updated = sqlx::query(
-        "UPDATE alert_history SET dismissed = 1 WHERE id = ? AND to_phase = 'resolved'",
-    )
-    .bind(id)
-    .execute(&state.pool)
-    .await
-    .map_err(anyhow::Error::from)?;
+    let updated =
+        db::query("UPDATE alert_history SET dismissed = 1 WHERE id = ? AND to_phase = 'resolved'")
+            .bind(id)
+            .execute(&state.pool)
+            .await
+            .map_err(anyhow::Error::from)?;
     if updated.rows_affected() == 0 {
         return Err(ApiError::NotFound(format!("No resolved history entry {id} to clear.")));
     }
@@ -335,7 +336,7 @@ pub async fn dismiss_resolved_history(
     OperatorIdentity(principal): OperatorIdentity,
     ClientIp(ip): ClientIp,
 ) -> ApiResult<Json<DismissedCount>> {
-    let updated = sqlx::query(
+    let updated = db::query(
         "UPDATE alert_history SET dismissed = 1 WHERE to_phase = 'resolved' AND dismissed = 0",
     )
     .execute(&state.pool)

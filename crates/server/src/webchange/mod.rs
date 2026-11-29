@@ -68,9 +68,9 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use dumbmonit_proto::{Collector, MetricKind, ProbeError, Sample, Target};
 use sha2::{Digest, Sha256};
-use sqlx::SqlitePool;
 use tracing::{debug, info, warn};
 
+use crate::db::Db;
 use crate::state::AppState;
 use options::{Mode, Options};
 
@@ -92,7 +92,7 @@ const NO_LONGER_LINKED: &str = "No longer linked";
 /// Ce dont une vérification a besoin.
 #[derive(Clone)]
 pub struct Context {
-    pub pool: SqlitePool,
+    pub pool: Db,
 }
 
 impl Context {
@@ -516,7 +516,7 @@ async fn run_check(context: &Context, target: &Target) -> anyhow::Result<i64> {
 }
 
 /// Lignes d'un instantané (0 s'il n'y en a pas).
-async fn line_count(pool: &SqlitePool, snapshot: Option<i64>) -> anyhow::Result<i64> {
+async fn line_count(pool: &Db, snapshot: Option<i64>) -> anyhow::Result<i64> {
     let Some(snapshot) = snapshot else { return Ok(0) };
     let content = store::snapshot_content(pool, snapshot).await?.unwrap_or_default();
     Ok(content.lines().count() as i64)

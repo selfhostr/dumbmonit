@@ -18,11 +18,11 @@
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
-use sqlx::SqlitePool;
 
 use crate::auth::session::Via;
 use crate::auth::settings;
 use crate::auth::users::User;
+use crate::db::Db;
 
 /// Clé du réglage dans `settings` (JSON en clair).
 pub const SETTINGS_KEY: &str = "auth.policy";
@@ -38,14 +38,14 @@ pub struct Policy {
     pub require_totp: bool,
 }
 
-pub async fn load(pool: &SqlitePool) -> Result<Policy> {
+pub async fn load(pool: &Db) -> Result<Policy> {
     Ok(settings::get::<Policy>(pool, SETTINGS_KEY)
         .await
         .context("lecture de la politique d'authentification")?
         .unwrap_or_default())
 }
 
-pub async fn save(pool: &SqlitePool, policy: &Policy) -> Result<()> {
+pub async fn save(pool: &Db, policy: &Policy) -> Result<()> {
     settings::set(pool, SETTINGS_KEY, policy).await
 }
 
@@ -62,7 +62,7 @@ pub fn may_apply(user: &User, via: Option<Via>) -> bool {
 }
 
 /// Le compte doit enrôler son second facteur avant toute autre chose.
-pub async fn setup_required(pool: &SqlitePool, user: &User, via: Option<Via>) -> Result<bool> {
+pub async fn setup_required(pool: &Db, user: &User, via: Option<Via>) -> Result<bool> {
     if !may_apply(user, via) {
         return Ok(false);
     }

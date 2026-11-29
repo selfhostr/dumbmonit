@@ -32,11 +32,11 @@ use axum::extract::FromRequestParts;
 use axum::http::Method;
 use axum::http::request::Parts;
 use serde::{Deserialize, Serialize};
-use sqlx::{Row, SqlitePool};
 
 use crate::auth::AuthError;
 use crate::auth::middleware::Principal;
 use crate::auth::users::{self, Role, User};
+use crate::db::{self, Db};
 
 /// Niveau de droit sur un dossier. L'ordre compte : chaque niveau contient le
 /// précédent.
@@ -141,11 +141,11 @@ pub struct TeamSettings {
 
 pub const SETTINGS_KEY: &str = "teams.access";
 
-pub async fn settings(pool: &SqlitePool) -> Result<TeamSettings> {
+pub async fn settings(pool: &Db) -> Result<TeamSettings> {
     Ok(crate::auth::settings::get(pool, SETTINGS_KEY).await?.unwrap_or_default())
 }
 
-pub async fn save_settings(pool: &SqlitePool, value: &TeamSettings) -> Result<()> {
+pub async fn save_settings(pool: &Db, value: &TeamSettings) -> Result<()> {
     crate::auth::settings::set(pool, SETTINGS_KEY, value).await
 }
 
@@ -238,19 +238,15 @@ impl Access {
     }
 
     /// Les équipements visibles, ou `None` quand tout l'est.
-    pub async fn visible_targets(&self, pool: &SqlitePool) -> Result<Option<HashSet<i64>>> {
+    pub async fn visible_targets(&self, pool: &Db) -> Result<Option<HashSet<i64>>> {
         self.targets_at(pool, Level::Read).await
     }
 
     /// Les équipements sur lesquels on a au moins `level`, ou `None` sans
     /// restriction d'équipe.
-    pub async fn targets_at(
-        &self,
-        pool: &SqlitePool,
-        level: Level,
-    ) -> Result<Option<HashSet<i64>>> {
+    pub async fn targets_at(&self, pool: &Db, level: Level) -> Result<Option<HashSet<i64>>> {
         let Self::Scoped(scope) = self else { return Ok(None) };
-        let rows = sqlx::query("SELECT id, group_name, client_id FROM targets")
+        let rows = db::query("SELECT id, group_name, client_id FROM targets")
             .fetch_all(pool)
             .await
             .context("lecture des dossiers des équipements")?;
@@ -267,16 +263,16 @@ impl Access {
     }
 
     /// Vrai si l'équipement `target_id` est visible.
-    pub async fn can_see(&self, pool: &SqlitePool, target_id: i64) -> Result<bool> {
+    pub async fn can_see(&self, pool: &Db, target_id: i64) -> Result<bool> {
         Ok(self.target_level(pool, target_id).await?.is_some())
     }
 
     /// Niveau sur un équipement : `Some(Manage)` sans restriction, `None` s'il
     /// est invisible ou n'existe pas.
-    pub async fn target_level(&self, pool: &SqlitePool, target_id: i64) -> Result<Option<Level>> {
+    pub async fn target_level(&self, pool: &Db, target_id: i64) -> Result<Option<Level>> {
         let Self::Scoped(scope) = self else { return Ok(Some(Level::Manage)) };
         let row: Option<(String, i64)> =
-            sqlx::query_as("SELECT group_name, client_id FROM targets WHERE id = ?")
+            db::query_as("SELECT group_name, client_id FROM targets WHERE id = ?")
                 .bind(target_id)
                 .fetch_optional(pool)
                 .await
@@ -296,7 +292,7 @@ impl Access {
     /// pas son existence), 403 si le niveau est insuffisant.
     pub async fn require_target(
         &self,
-        pool: &SqlitePool,
+        pool: &Db,
         target_id: i64,
         level: Level,
     ) -> Result<(), AuthError> {
@@ -318,17 +314,17 @@ fn insufficient(level: Level) -> AuthError {
 
 /// Droits d'un compte : ceux de ses équipes, puis le niveau client du mode MSP
 /// (voir [`crate::auth::clients::restrict`]).
-pub async fn access_for_user(pool: &SqlitePool, user: &User) -> Result<Access> {
+pub async fn access_for_user(pool: &Db, user: &User) -> Result<Access> {
     let teams = team_access_for_user(pool, user).await?;
     crate::auth::clients::restrict(pool, user, teams).await
 }
 
 /// Droits d'équipe d'un compte, sans le niveau client.
-async fn team_access_for_user(pool: &SqlitePool, user: &User) -> Result<Access> {
+async fn team_access_for_user(pool: &Db, user: &User) -> Result<Access> {
     if user.role.is_admin() {
         return Ok(Access::All);
     }
-    let rows = sqlx::query(
+    let rows = db::query(
         "SELECT t.name AS name, g.folder AS folder, g.level AS level
          FROM team_members m
          JOIN teams t ON t.id = m.team_id
@@ -375,7 +371,7 @@ async fn team_access_for_user(pool: &SqlitePool, user: &User) -> Result<Access> 
 
 /// Droits d'équipe d'une requête, quel qu'en soit le porteur. Un jeton hérite
 /// de ceux de son propriétaire ; un propriétaire disparu ne laisse rien voir.
-pub async fn access_for(pool: &SqlitePool, principal: &Principal) -> Result<Access> {
+pub async fn access_for(pool: &Db, principal: &Principal) -> Result<Access> {
     match principal {
         Principal::User(user) => access_for_user(pool, user).await,
         Principal::Token(token) => {
@@ -565,7 +561,7 @@ pub fn target_in_path(path: &str) -> Option<i64> {
 
 /// Le garde des équipes, appelé par `require_session` après le contrôle de rôle.
 pub async fn guard(
-    pool: &SqlitePool,
+    pool: &Db,
     access: &Access,
     method: &Method,
     path: &str,
@@ -598,7 +594,7 @@ pub async fn guard(
     let segment = |n: usize| path.split('/').nth(n).unwrap_or_default().to_string();
     let target: Option<i64> = match rule {
         RouteRule::Open => return Ok(()),
-        RouteRule::AlertFingerprint => sqlx::query_scalar::<_, Option<i64>>(
+        RouteRule::AlertFingerprint => db::query_scalar::<Option<i64>>(
             "SELECT target_id FROM alert_state WHERE fingerprint = ?",
         )
         .bind(segment(2))
@@ -606,14 +602,14 @@ pub async fn guard(
         .await?
         .flatten(),
         RouteRule::HistoryEntry => {
-            sqlx::query_scalar::<_, Option<i64>>("SELECT target_id FROM alert_history WHERE id = ?")
+            db::query_scalar::<Option<i64>>("SELECT target_id FROM alert_history WHERE id = ?")
                 .bind(segment(3).parse::<i64>().unwrap_or(-1))
                 .fetch_optional(pool)
                 .await?
                 .flatten()
         }
         RouteRule::Silence => {
-            sqlx::query_scalar::<_, Option<i64>>("SELECT target_id FROM silences WHERE id = ?")
+            db::query_scalar::<Option<i64>>("SELECT target_id FROM silences WHERE id = ?")
                 .bind(segment(3).parse::<i64>().unwrap_or(-1))
                 .fetch_optional(pool)
                 .await?
@@ -747,8 +743,8 @@ impl<E: Into<anyhow::Error>> From<E> for TeamError {
     }
 }
 
-pub async fn list(pool: &SqlitePool) -> Result<Vec<Team>> {
-    let rows = sqlx::query(
+pub async fn list(pool: &Db) -> Result<Vec<Team>> {
+    let rows = db::query(
         "SELECT id, name, description, idp_groups, created_at FROM teams
          ORDER BY name COLLATE NOCASE",
     )
@@ -772,12 +768,12 @@ pub async fn list(pool: &SqlitePool) -> Result<Vec<Team>> {
     Ok(teams)
 }
 
-pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<Team>> {
+pub async fn get(pool: &Db, id: i64) -> Result<Option<Team>> {
     Ok(list(pool).await?.into_iter().find(|team| team.id == id))
 }
 
-async fn members(pool: &SqlitePool, team_id: i64) -> Result<Vec<Member>> {
-    let rows = sqlx::query(
+async fn members(pool: &Db, team_id: i64) -> Result<Vec<Member>> {
+    let rows = db::query(
         "SELECT u.id AS id, u.username AS username, u.display_name AS display_name,
                 u.role AS role, m.source AS source
          FROM team_members m JOIN users u ON u.id = m.user_id
@@ -801,14 +797,13 @@ async fn members(pool: &SqlitePool, team_id: i64) -> Result<Vec<Member>> {
         .collect()
 }
 
-async fn grants(pool: &SqlitePool, team_id: i64) -> Result<Vec<Grant>> {
-    let rows = sqlx::query(
-        "SELECT folder, level FROM team_folder_grants WHERE team_id = ? ORDER BY folder",
-    )
-    .bind(team_id)
-    .fetch_all(pool)
-    .await
-    .context("droits d'une équipe")?;
+async fn grants(pool: &Db, team_id: i64) -> Result<Vec<Grant>> {
+    let rows =
+        db::query("SELECT folder, level FROM team_folder_grants WHERE team_id = ? ORDER BY folder")
+            .bind(team_id)
+            .fetch_all(pool)
+            .await
+            .context("droits d'une équipe")?;
     Ok(rows
         .into_iter()
         .filter_map(|row| {
@@ -820,16 +815,15 @@ async fn grants(pool: &SqlitePool, team_id: i64) -> Result<Vec<Grant>> {
 }
 
 /// Crée une équipe. Rend son identifiant.
-pub async fn create(pool: &SqlitePool, input: &TeamInput) -> Result<i64, TeamError> {
+pub async fn create(pool: &Db, input: &TeamInput) -> Result<i64, TeamError> {
     let name =
         validate_name(input.name.as_deref().unwrap_or_default()).map_err(TeamError::Invalid)?;
     let mut tx = pool.begin().await?;
-    let inserted = sqlx::query(
-        "INSERT INTO teams (name) VALUES (?) ON CONFLICT(name) DO NOTHING RETURNING id",
-    )
-    .bind(&name)
-    .fetch_optional(&mut *tx)
-    .await?;
+    let inserted =
+        db::query("INSERT INTO teams (name) VALUES (?) ON CONFLICT(name) DO NOTHING RETURNING id")
+            .bind(&name)
+            .fetch_optional(&mut *tx)
+            .await?;
     let Some(row) = inserted else {
         return Err(TeamError::Conflict(format!("A team named \"{name}\" already exists.")));
     };
@@ -840,9 +834,9 @@ pub async fn create(pool: &SqlitePool, input: &TeamInput) -> Result<i64, TeamErr
 }
 
 /// Modifie une équipe.
-pub async fn update(pool: &SqlitePool, id: i64, input: &TeamInput) -> Result<(), TeamError> {
+pub async fn update(pool: &Db, id: i64, input: &TeamInput) -> Result<(), TeamError> {
     let mut tx = pool.begin().await?;
-    let exists: Option<i64> = sqlx::query_scalar("SELECT id FROM teams WHERE id = ?")
+    let exists: Option<i64> = db::query_scalar("SELECT id FROM teams WHERE id = ?")
         .bind(id)
         .fetch_optional(&mut *tx)
         .await?;
@@ -852,7 +846,7 @@ pub async fn update(pool: &SqlitePool, id: i64, input: &TeamInput) -> Result<(),
     if let Some(name) = &input.name {
         let name = validate_name(name).map_err(TeamError::Invalid)?;
         let taken: Option<i64> =
-            sqlx::query_scalar("SELECT id FROM teams WHERE name = ? COLLATE NOCASE AND id <> ?")
+            db::query_scalar("SELECT id FROM teams WHERE name = ? COLLATE NOCASE AND id <> ?")
                 .bind(&name)
                 .bind(id)
                 .fetch_optional(&mut *tx)
@@ -860,7 +854,7 @@ pub async fn update(pool: &SqlitePool, id: i64, input: &TeamInput) -> Result<(),
         if taken.is_some() {
             return Err(TeamError::Conflict(format!("A team named \"{name}\" already exists.")));
         }
-        sqlx::query("UPDATE teams SET name = ? WHERE id = ?")
+        db::query("UPDATE teams SET name = ? WHERE id = ?")
             .bind(&name)
             .bind(id)
             .execute(&mut *tx)
@@ -871,11 +865,7 @@ pub async fn update(pool: &SqlitePool, id: i64, input: &TeamInput) -> Result<(),
     Ok(())
 }
 
-async fn apply(
-    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
-    id: i64,
-    input: &TeamInput,
-) -> Result<(), TeamError> {
+async fn apply(tx: &mut db::Tx, id: i64, input: &TeamInput) -> Result<(), TeamError> {
     if let Some(description) = &input.description {
         let description = description.trim();
         if description.chars().count() > MAX_DESCRIPTION_CHARS {
@@ -883,7 +873,7 @@ async fn apply(
                 "The description must be {MAX_DESCRIPTION_CHARS} characters or fewer."
             )));
         }
-        sqlx::query("UPDATE teams SET description = ? WHERE id = ?")
+        db::query("UPDATE teams SET description = ? WHERE id = ?")
             .bind(description)
             .bind(id)
             .execute(&mut **tx)
@@ -891,7 +881,7 @@ async fn apply(
     }
     if let Some(groups) = &input.idp_groups {
         let groups = clean_groups(groups).map_err(TeamError::Invalid)?;
-        sqlx::query("UPDATE teams SET idp_groups = ? WHERE id = ?")
+        db::query("UPDATE teams SET idp_groups = ? WHERE id = ?")
             .bind(serde_json::to_string(&groups)?)
             .bind(id)
             .execute(&mut **tx)
@@ -899,12 +889,12 @@ async fn apply(
     }
     if let Some(grants) = &input.grants {
         let grants = clean_grants(grants).map_err(TeamError::Invalid)?;
-        sqlx::query("DELETE FROM team_folder_grants WHERE team_id = ?")
+        db::query("DELETE FROM team_folder_grants WHERE team_id = ?")
             .bind(id)
             .execute(&mut **tx)
             .await?;
         for grant in grants {
-            sqlx::query("INSERT INTO team_folder_grants (team_id, folder, level) VALUES (?, ?, ?)")
+            db::query("INSERT INTO team_folder_grants (team_id, folder, level) VALUES (?, ?, ?)")
                 .bind(id)
                 .bind(&grant.folder)
                 .bind(grant.level.as_str())
@@ -915,7 +905,7 @@ async fn apply(
     if let Some(wanted) = &input.members {
         let wanted: HashSet<i64> = wanted.iter().copied().collect();
         for user_id in &wanted {
-            let known: Option<i64> = sqlx::query_scalar("SELECT id FROM users WHERE id = ?")
+            let known: Option<i64> = db::query_scalar("SELECT id FROM users WHERE id = ?")
                 .bind(user_id)
                 .fetch_optional(&mut **tx)
                 .await?;
@@ -926,13 +916,13 @@ async fn apply(
         // Les inscriptions manuelles suivent la liste ; celles d'un
         // fournisseur ou de SCIM restent (elles se resynchronisent seules).
         let current: Vec<(i64, String)> =
-            sqlx::query_as("SELECT user_id, source FROM team_members WHERE team_id = ?")
+            db::query_as("SELECT user_id, source FROM team_members WHERE team_id = ?")
                 .bind(id)
                 .fetch_all(&mut **tx)
                 .await?;
         for (user_id, source) in &current {
             if source == "manual" && !wanted.contains(user_id) {
-                sqlx::query("DELETE FROM team_members WHERE team_id = ? AND user_id = ?")
+                db::query("DELETE FROM team_members WHERE team_id = ? AND user_id = ?")
                     .bind(id)
                     .bind(user_id)
                     .execute(&mut **tx)
@@ -942,7 +932,7 @@ async fn apply(
         for user_id in wanted {
             // Une inscription manuelle « fige » le membre : la synchronisation
             // ne le retirera plus.
-            sqlx::query(
+            db::query(
                 "INSERT INTO team_members (team_id, user_id, source) VALUES (?, ?, 'manual')
                  ON CONFLICT(team_id, user_id) DO UPDATE SET source = 'manual'",
             )
@@ -955,8 +945,8 @@ async fn apply(
     Ok(())
 }
 
-pub async fn delete(pool: &SqlitePool, id: i64) -> Result<bool> {
-    let done = sqlx::query("DELETE FROM teams WHERE id = ?")
+pub async fn delete(pool: &Db, id: i64) -> Result<bool> {
+    let done = db::query("DELETE FROM teams WHERE id = ?")
         .bind(id)
         .execute(pool)
         .await
@@ -965,9 +955,9 @@ pub async fn delete(pool: &SqlitePool, id: i64) -> Result<bool> {
 }
 
 /// Les dossiers existants, pour la matrice de l'interface.
-pub async fn folders(pool: &SqlitePool) -> Result<Vec<String>> {
+pub async fn folders(pool: &Db) -> Result<Vec<String>> {
     let rows: Vec<String> =
-        sqlx::query_scalar("SELECT DISTINCT group_name FROM targets ORDER BY group_name")
+        db::query_scalar("SELECT DISTINCT group_name FROM targets ORDER BY group_name")
             .fetch_all(pool)
             .await
             .context("liste des dossiers")?;
@@ -1007,8 +997,8 @@ pub fn group_matches(wanted: &str, actual: &str) -> bool {
 /// Seules les équipes qui listent des groupes sont concernées. Un compte y entre
 /// (source `idp`) s'il est dans l'un de leurs groupes, et en sort sinon — sauf
 /// s'il y a été inscrit à la main ou par SCIM.
-pub async fn sync_idp_groups(pool: &SqlitePool, user_id: i64, groups: &[String]) -> Result<()> {
-    let rows = sqlx::query("SELECT id, idp_groups FROM teams WHERE idp_groups <> '[]'")
+pub async fn sync_idp_groups(pool: &Db, user_id: i64, groups: &[String]) -> Result<()> {
+    let rows = db::query("SELECT id, idp_groups FROM teams WHERE idp_groups <> '[]'")
         .fetch_all(pool)
         .await
         .context("équipes associées à des groupes")?;
@@ -1022,7 +1012,7 @@ pub async fn sync_idp_groups(pool: &SqlitePool, user_id: i64, groups: &[String])
         }
         let member = groups.iter().any(|g| wanted.iter().any(|w| group_matches(w, g)));
         if member {
-            sqlx::query(
+            db::query(
                 "INSERT INTO team_members (team_id, user_id, source) VALUES (?, ?, 'idp')
                  ON CONFLICT(team_id, user_id) DO NOTHING",
             )
@@ -1031,7 +1021,7 @@ pub async fn sync_idp_groups(pool: &SqlitePool, user_id: i64, groups: &[String])
             .execute(&mut *tx)
             .await?;
         } else {
-            sqlx::query(
+            db::query(
                 "DELETE FROM team_members WHERE team_id = ? AND user_id = ? AND source = 'idp'",
             )
             .bind(team_id)

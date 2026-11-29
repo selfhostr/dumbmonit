@@ -9,10 +9,10 @@ use std::collections::HashMap;
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
-use sqlx::{Sqlite, SqlitePool, Transaction};
 
 use crate::annotations::{Annotation, Scope, store};
 use crate::backup::import::SectionReport;
+use crate::db::{self, Db};
 
 /// Un repère dans le lot.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -45,10 +45,7 @@ pub enum BundleScope {
 
 /// Les repères, un moniteur supprimé depuis sortant du périmètre ; un
 /// périmètre « moniteurs » qui n'en désigne plus aucun est écarté.
-pub async fn collect(
-    pool: &SqlitePool,
-    refs: &HashMap<i64, String>,
-) -> Result<Vec<BundleAnnotation>> {
+pub async fn collect(pool: &Db, refs: &HashMap<i64, String>) -> Result<Vec<BundleAnnotation>> {
     let all = store::list(pool, None, None, crate::annotations::MAX_ANNOTATIONS).await?;
     Ok(all.into_iter().filter_map(|item| carried(item, refs)).collect())
 }
@@ -82,7 +79,7 @@ fn carried(item: Annotation, refs: &HashMap<i64, String>) -> Option<BundleAnnota
 
 /// Restaure les repères dans la transaction de l'appelant.
 pub(crate) async fn restore(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     items: &[BundleAnnotation],
     refs: &HashMap<String, i64>,
 ) -> Result<SectionReport> {
@@ -110,7 +107,7 @@ pub(crate) async fn restore(
             report.notes.push(format!("Marker \"{}\": unknown source, skipped.", item.title));
             continue;
         }
-        let known: Option<i64> = sqlx::query_scalar(
+        let known: Option<i64> = db::query_scalar(
             "SELECT id FROM annotations WHERE at = ? AND title = ? AND author = ?",
         )
         .bind(&item.at)
@@ -123,7 +120,7 @@ pub(crate) async fn restore(
             report.skipped += 1;
             continue;
         }
-        sqlx::query(
+        db::query(
             "INSERT INTO annotations (at, until, title, text, link, tags, scope, source, author)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )

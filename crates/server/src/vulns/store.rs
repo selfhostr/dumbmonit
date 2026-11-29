@@ -3,8 +3,8 @@
 use std::collections::{HashMap, HashSet};
 
 use dumbmonit_proto::{SoftwareInventory, TargetId};
-use sqlx::{Row, SqlitePool};
 
+use crate::db::Db;
 use crate::db::{self, now};
 
 use super::debian;
@@ -15,7 +15,7 @@ use super::osv;
 
 /// Garde le dernier inventaire d'un agent.
 pub async fn save_agent_inventory(
-    pool: &SqlitePool,
+    pool: &Db,
     target_id: TargetId,
     inventory: &SoftwareInventory,
 ) -> sqlx::Result<()> {
@@ -24,7 +24,7 @@ pub async fn save_agent_inventory(
             .unwrap_or_else(chrono::Utc::now),
     );
     let json = serde_json::to_string(inventory).unwrap_or_default();
-    sqlx::query(
+    db::query(
         "INSERT INTO agent_inventory (target_id, collected_at, received_at, inventory) \
          VALUES (?, ?, ?, ?) ON CONFLICT(target_id) DO UPDATE SET \
          collected_at = excluded.collected_at, received_at = excluded.received_at, \
@@ -39,11 +39,9 @@ pub async fn save_agent_inventory(
     Ok(())
 }
 
-pub async fn agent_inventories(
-    pool: &SqlitePool,
-) -> sqlx::Result<Vec<(TargetId, SoftwareInventory)>> {
+pub async fn agent_inventories(pool: &Db) -> sqlx::Result<Vec<(TargetId, SoftwareInventory)>> {
     let rows =
-        sqlx::query("SELECT target_id, inventory FROM agent_inventory").fetch_all(pool).await?;
+        db::query("SELECT target_id, inventory FROM agent_inventory").fetch_all(pool).await?;
     Ok(rows
         .into_iter()
         .filter_map(|row| {
@@ -65,8 +63,8 @@ pub struct SourceState {
     pub cursor: Option<String>,
 }
 
-pub async fn source(pool: &SqlitePool, name: &str) -> sqlx::Result<SourceState> {
-    let row = sqlx::query(
+pub async fn source(pool: &Db, name: &str) -> sqlx::Result<SourceState> {
+    let row = db::query(
         "SELECT name, last_attempt, last_success, last_error, cursor FROM cve_sources \
          WHERE name = ?",
     )
@@ -87,14 +85,14 @@ pub async fn source(pool: &SqlitePool, name: &str) -> sqlx::Result<SourceState> 
 /// Note un essai : réussi (avec le prochain curseur) ou en échec (l'erreur
 /// est gardée, le dernier succès et le curseur aussi).
 pub async fn record_source(
-    pool: &SqlitePool,
+    pool: &Db,
     name: &str,
     outcome: Result<Option<&str>, &str>,
 ) -> sqlx::Result<()> {
     let now = now();
     match outcome {
         Ok(cursor) => {
-            sqlx::query(
+            db::query(
                 "INSERT INTO cve_sources (name, last_attempt, last_success, last_error, cursor) \
                  VALUES (?, ?, ?, NULL, ?) ON CONFLICT(name) DO UPDATE SET \
                  last_attempt = excluded.last_attempt, last_success = excluded.last_success, \
@@ -108,7 +106,7 @@ pub async fn record_source(
             .await?;
         }
         Err(error) => {
-            sqlx::query(
+            db::query(
                 "INSERT INTO cve_sources (name, last_attempt, last_error) VALUES (?, ?, ?) \
                  ON CONFLICT(name) DO UPDATE SET last_attempt = excluded.last_attempt, \
                  last_error = excluded.last_error",
@@ -124,8 +122,8 @@ pub async fn record_source(
 }
 
 /// Oublie le curseur d'une source : la prochaine lecture sera complète.
-pub async fn reset_cursor(pool: &SqlitePool, name: &str) -> sqlx::Result<()> {
-    sqlx::query("UPDATE cve_sources SET cursor = NULL WHERE name = ?")
+pub async fn reset_cursor(pool: &Db, name: &str) -> sqlx::Result<()> {
+    db::query("UPDATE cve_sources SET cursor = NULL WHERE name = ?")
         .bind(name)
         .execute(pool)
         .await?;
@@ -137,9 +135,9 @@ pub async fn reset_cursor(pool: &SqlitePool, name: &str) -> sqlx::Result<()> {
 /// Enregistre ce qu'une source dit d'une CVE. `scored` : la fiche vient de
 /// la NVD (note officielle) ; sinon le résumé ne remplace qu'un vide et la
 /// note n'est pas touchée.
-pub async fn upsert_info(pool: &SqlitePool, info: &CveInfo, scored: bool) -> sqlx::Result<()> {
+pub async fn upsert_info(pool: &Db, info: &CveInfo, scored: bool) -> sqlx::Result<()> {
     if scored {
-        sqlx::query(
+        db::query(
             "INSERT INTO cve_info (id, summary, cvss, published, scored_at) VALUES (?, ?, ?, ?, ?) \
              ON CONFLICT(id) DO UPDATE SET \
              summary = CASE WHEN excluded.summary <> '' THEN excluded.summary ELSE cve_info.summary END, \
@@ -155,7 +153,7 @@ pub async fn upsert_info(pool: &SqlitePool, info: &CveInfo, scored: bool) -> sql
         .execute(pool)
         .await?;
     } else {
-        sqlx::query(
+        db::query(
             "INSERT INTO cve_info (id, summary, published) VALUES (?, ?, ?) \
              ON CONFLICT(id) DO UPDATE SET \
              summary = CASE WHEN cve_info.summary = '' THEN excluded.summary ELSE cve_info.summary END, \
@@ -173,8 +171,8 @@ pub async fn upsert_info(pool: &SqlitePool, info: &CveInfo, scored: bool) -> sql
 /// Ce qu'on sait de chaque CVE : (résumé, note, publication, notée ?).
 pub type InfoMap = HashMap<String, (String, Option<f64>, Option<String>, bool)>;
 
-pub async fn infos(pool: &SqlitePool) -> sqlx::Result<InfoMap> {
-    let rows = sqlx::query("SELECT id, summary, cvss, published, scored_at FROM cve_info")
+pub async fn infos(pool: &Db) -> sqlx::Result<InfoMap> {
+    let rows = db::query("SELECT id, summary, cvss, published, scored_at FROM cve_info")
         .fetch_all(pool)
         .await?;
     Ok(rows
@@ -190,8 +188,8 @@ pub async fn infos(pool: &SqlitePool) -> sqlx::Result<InfoMap> {
 }
 
 /// Note une fiche NVD introuvable : inutile de la redemander à chaque tour.
-pub async fn mark_scored(pool: &SqlitePool, id: &str) -> sqlx::Result<()> {
-    sqlx::query(
+pub async fn mark_scored(pool: &Db, id: &str) -> sqlx::Result<()> {
+    db::query(
         "INSERT INTO cve_info (id, scored_at) VALUES (?, ?) \
          ON CONFLICT(id) DO UPDATE SET scored_at = excluded.scored_at",
     )
@@ -205,7 +203,7 @@ pub async fn mark_scored(pool: &SqlitePool, id: &str) -> sqlx::Result<()> {
 // --------------------------------------------------------------------- NVD
 
 pub async fn save_nvd(
-    pool: &SqlitePool,
+    pool: &Db,
     product: &str,
     items: &[(CveInfo, Vec<CpeRange>)],
 ) -> sqlx::Result<()> {
@@ -213,14 +211,14 @@ pub async fn save_nvd(
     for (info, ranges) in items {
         if ranges.is_empty() {
             // La CVE ne nomme plus le produit (configuration corrigée).
-            sqlx::query("DELETE FROM cve_nvd_product WHERE product = ? AND cve_id = ?")
+            db::query("DELETE FROM cve_nvd_product WHERE product = ? AND cve_id = ?")
                 .bind(product)
                 .bind(&info.id)
                 .execute(&mut *tx)
                 .await?;
             continue;
         }
-        sqlx::query(
+        db::query(
             "INSERT INTO cve_nvd_product (product, cve_id, ranges) VALUES (?, ?, ?) \
              ON CONFLICT(product, cve_id) DO UPDATE SET ranges = excluded.ranges",
         )
@@ -229,7 +227,7 @@ pub async fn save_nvd(
         .bind(serde_json::to_string(ranges).unwrap_or_default())
         .execute(&mut *tx)
         .await?;
-        sqlx::query(
+        db::query(
             "INSERT INTO cve_info (id, summary, cvss, published, scored_at) VALUES (?, ?, ?, ?, ?) \
              ON CONFLICT(id) DO UPDATE SET summary = excluded.summary, cvss = excluded.cvss, \
              published = excluded.published, scored_at = excluded.scored_at",
@@ -246,11 +244,8 @@ pub async fn save_nvd(
 }
 
 /// CVE NVD d'un produit : (CVE, plages).
-pub async fn nvd_for(
-    pool: &SqlitePool,
-    product: &str,
-) -> sqlx::Result<Vec<(String, Vec<CpeRange>)>> {
-    let rows = sqlx::query("SELECT cve_id, ranges FROM cve_nvd_product WHERE product = ?")
+pub async fn nvd_for(pool: &Db, product: &str) -> sqlx::Result<Vec<(String, Vec<CpeRange>)>> {
+    let rows = db::query("SELECT cve_id, ranges FROM cve_nvd_product WHERE product = ?")
         .bind(product)
         .fetch_all(pool)
         .await?;
@@ -263,9 +258,9 @@ pub async fn nvd_for(
         .collect())
 }
 
-pub async fn count(pool: &SqlitePool, table: &str) -> sqlx::Result<i64> {
+pub async fn count(pool: &Db, table: &str) -> sqlx::Result<i64> {
     // `table` ne vient jamais de l'extérieur (liste fixe de l'appelant).
-    sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
+    db::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
         .fetch_one(pool)
         .await
 }
@@ -274,19 +269,19 @@ pub async fn count(pool: &SqlitePool, table: &str) -> sqlx::Result<i64> {
 
 /// Remplace les entrées des paquets et versions relus.
 pub async fn save_debian(
-    pool: &SqlitePool,
+    pool: &Db,
     releases: &HashSet<String>,
     entries: &[debian::Entry],
 ) -> sqlx::Result<()> {
     let mut tx = pool.begin().await?;
     for release in releases {
-        sqlx::query("DELETE FROM cve_debian WHERE release = ?")
+        db::query("DELETE FROM cve_debian WHERE release = ?")
             .bind(release)
             .execute(&mut *tx)
             .await?;
     }
     for entry in entries {
-        sqlx::query(
+        db::query(
             "INSERT INTO cve_debian \
              (package, release, cve_id, status, fixed_version, urgency, nodsa) \
              VALUES (?, ?, ?, ?, ?, ?, ?) \
@@ -303,7 +298,7 @@ pub async fn save_debian(
         .bind(entry.nodsa)
         .execute(&mut *tx)
         .await?;
-        sqlx::query(
+        db::query(
             "INSERT INTO cve_info (id, summary) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET \
              summary = CASE WHEN cve_info.summary = '' THEN excluded.summary \
              ELSE cve_info.summary END",
@@ -325,14 +320,11 @@ pub struct DebianRow {
 }
 
 /// Entrées Debian rangées par (paquet, version de Debian).
-pub async fn debian_all(
-    pool: &SqlitePool,
-) -> sqlx::Result<HashMap<(String, String), Vec<DebianRow>>> {
-    let rows = sqlx::query(
-        "SELECT package, release, cve_id, status, fixed_version, nodsa FROM cve_debian",
-    )
-    .fetch_all(pool)
-    .await?;
+pub async fn debian_all(pool: &Db) -> sqlx::Result<HashMap<(String, String), Vec<DebianRow>>> {
+    let rows =
+        db::query("SELECT package, release, cve_id, status, fixed_version, nodsa FROM cve_debian")
+            .fetch_all(pool)
+            .await?;
     let mut out: HashMap<(String, String), Vec<DebianRow>> = HashMap::new();
     for row in rows {
         let status: String = row.get("status");
@@ -350,12 +342,12 @@ pub async fn debian_all(
 // --------------------------------------------------------------------- OSV
 
 pub async fn save_osv_query(
-    pool: &SqlitePool,
+    pool: &Db,
     query: &osv::Query,
     vulns: &[osv::VulnRef],
 ) -> sqlx::Result<()> {
     let ids: Vec<&str> = vulns.iter().map(|v| v.id.as_str()).collect();
-    sqlx::query(
+    db::query(
         "INSERT INTO cve_osv_query (ecosystem, package, version, vulns, fetched_at) \
          VALUES (?, ?, ?, ?, ?) \
          ON CONFLICT (ecosystem, package, version) DO UPDATE SET vulns = excluded.vulns, \
@@ -373,9 +365,9 @@ pub async fn save_osv_query(
 
 /// Avis OSV connus pour (écosystème, paquet, version).
 pub async fn osv_queries(
-    pool: &SqlitePool,
+    pool: &Db,
 ) -> sqlx::Result<HashMap<(String, String, String), Vec<String>>> {
-    let rows = sqlx::query("SELECT ecosystem, package, version, vulns FROM cve_osv_query")
+    let rows = db::query("SELECT ecosystem, package, version, vulns FROM cve_osv_query")
         .fetch_all(pool)
         .await?;
     Ok(rows
@@ -392,21 +384,21 @@ pub async fn osv_queries(
 
 /// Oublie les questions OSV d'une version qui n'est plus installée depuis
 /// un mois.
-pub async fn prune_osv(pool: &SqlitePool) -> sqlx::Result<()> {
-    sqlx::query("DELETE FROM cve_osv_query WHERE fetched_at < ?")
+pub async fn prune_osv(pool: &Db) -> sqlx::Result<()> {
+    db::query("DELETE FROM cve_osv_query WHERE fetched_at < ?")
         .bind(db::timestamp(db::shifted(chrono::TimeDelta::days(-30))))
         .execute(pool)
         .await?;
     Ok(())
 }
 
-pub async fn osv_modified(pool: &SqlitePool) -> sqlx::Result<HashMap<String, String>> {
-    let rows = sqlx::query("SELECT id, modified FROM cve_osv_vuln").fetch_all(pool).await?;
+pub async fn osv_modified(pool: &Db) -> sqlx::Result<HashMap<String, String>> {
+    let rows = db::query("SELECT id, modified FROM cve_osv_vuln").fetch_all(pool).await?;
     Ok(rows.into_iter().map(|row| (row.get("id"), row.get("modified"))).collect())
 }
 
-pub async fn save_osv_vuln(pool: &SqlitePool, vuln: &osv::Vuln) -> sqlx::Result<()> {
-    sqlx::query(
+pub async fn save_osv_vuln(pool: &Db, vuln: &osv::Vuln) -> sqlx::Result<()> {
+    db::query(
         "INSERT INTO cve_osv_vuln (id, modified, data) VALUES (?, ?, ?) \
          ON CONFLICT (id) DO UPDATE SET modified = excluded.modified, data = excluded.data",
     )
@@ -431,8 +423,8 @@ pub async fn save_osv_vuln(pool: &SqlitePool, vuln: &osv::Vuln) -> sqlx::Result<
     Ok(())
 }
 
-pub async fn osv_vulns(pool: &SqlitePool) -> sqlx::Result<HashMap<String, osv::Vuln>> {
-    let rows = sqlx::query("SELECT id, data FROM cve_osv_vuln").fetch_all(pool).await?;
+pub async fn osv_vulns(pool: &Db) -> sqlx::Result<HashMap<String, osv::Vuln>> {
+    let rows = db::query("SELECT id, data FROM cve_osv_vuln").fetch_all(pool).await?;
     Ok(rows
         .into_iter()
         .filter_map(|row| {
@@ -450,11 +442,11 @@ pub struct Kev {
     pub ransomware: bool,
 }
 
-pub async fn save_kev(pool: &SqlitePool, entries: &[super::kev::Entry]) -> sqlx::Result<()> {
+pub async fn save_kev(pool: &Db, entries: &[super::kev::Entry]) -> sqlx::Result<()> {
     let mut tx = pool.begin().await?;
-    sqlx::query("DELETE FROM cve_kev").execute(&mut *tx).await?;
+    db::query("DELETE FROM cve_kev").execute(&mut *tx).await?;
     for entry in entries {
-        sqlx::query(
+        db::query(
             "INSERT INTO cve_kev (cve_id, date_added, ransomware, name) \
              VALUES (?, ?, ?, ?) \
              ON CONFLICT (cve_id) DO UPDATE SET date_added = excluded.date_added, \
@@ -470,8 +462,8 @@ pub async fn save_kev(pool: &SqlitePool, entries: &[super::kev::Entry]) -> sqlx:
     tx.commit().await
 }
 
-pub async fn kev_all(pool: &SqlitePool) -> sqlx::Result<HashMap<String, Kev>> {
-    let rows = sqlx::query("SELECT cve_id, ransomware FROM cve_kev").fetch_all(pool).await?;
+pub async fn kev_all(pool: &Db) -> sqlx::Result<HashMap<String, Kev>> {
+    let rows = db::query("SELECT cve_id, ransomware FROM cve_kev").fetch_all(pool).await?;
     Ok(rows
         .into_iter()
         .map(|row| (row.get("cve_id"), Kev { ransomware: row.get::<i64, _>("ransomware") != 0 }))
@@ -504,12 +496,12 @@ pub struct ComponentRow {
 /// Remplace le résultat du calcul ; une CVE déjà vue garde sa date de
 /// première apparition.
 pub async fn replace_results(
-    pool: &SqlitePool,
+    pool: &Db,
     components: &[ComponentRow],
     findings: &[FindingRow],
 ) -> sqlx::Result<()> {
     let first_seen: HashMap<(TargetId, String, String), String> =
-        sqlx::query("SELECT target_id, component, cve_id, first_seen FROM cve_findings")
+        db::query("SELECT target_id, component, cve_id, first_seen FROM cve_findings")
             .fetch_all(pool)
             .await?
             .into_iter()
@@ -521,10 +513,10 @@ pub async fn replace_results(
             })
             .collect();
     let mut tx = pool.begin().await?;
-    sqlx::query("DELETE FROM cve_components").execute(&mut *tx).await?;
-    sqlx::query("DELETE FROM cve_findings").execute(&mut *tx).await?;
+    db::query("DELETE FROM cve_components").execute(&mut *tx).await?;
+    db::query("DELETE FROM cve_findings").execute(&mut *tx).await?;
     for component in components {
-        sqlx::query(
+        db::query(
             "INSERT INTO cve_components (target_id, component, version, origin) \
              VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
         )
@@ -538,7 +530,7 @@ pub async fn replace_results(
     for finding in findings {
         let key = (finding.target_id, finding.component.clone(), finding.cve_id.clone());
         let seen = first_seen.get(&key).cloned().unwrap_or_else(|| finding.first_seen.clone());
-        sqlx::query(
+        db::query(
             "INSERT INTO cve_findings (target_id, component, cve_id, installed_version, \
              fixed_version, state, reason, source, first_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) \
              ON CONFLICT DO NOTHING",
@@ -558,8 +550,8 @@ pub async fn replace_results(
     tx.commit().await
 }
 
-pub async fn findings(pool: &SqlitePool) -> sqlx::Result<Vec<FindingRow>> {
-    let rows = sqlx::query(
+pub async fn findings(pool: &Db) -> sqlx::Result<Vec<FindingRow>> {
+    let rows = db::query(
         "SELECT f.target_id, f.component, f.cve_id, f.installed_version, f.fixed_version, \
          f.state, f.reason, f.source, f.first_seen FROM cve_findings f \
          JOIN targets t ON t.id = f.target_id WHERE t.cve_scan = 1",
@@ -582,8 +574,8 @@ pub async fn findings(pool: &SqlitePool) -> sqlx::Result<Vec<FindingRow>> {
         .collect())
 }
 
-pub async fn components(pool: &SqlitePool) -> sqlx::Result<Vec<ComponentRow>> {
-    let rows = sqlx::query(
+pub async fn components(pool: &Db) -> sqlx::Result<Vec<ComponentRow>> {
+    let rows = db::query(
         "SELECT c.target_id, c.component, c.version, c.origin FROM cve_components c \
          JOIN targets t ON t.id = c.target_id WHERE t.cve_scan = 1",
     )
@@ -609,11 +601,10 @@ pub struct Ignore {
     pub created_at: String,
 }
 
-pub async fn ignores(pool: &SqlitePool) -> sqlx::Result<HashMap<(TargetId, String), Ignore>> {
-    let rows =
-        sqlx::query("SELECT target_id, cve_id, note, created_by, created_at FROM cve_ignores")
-            .fetch_all(pool)
-            .await?;
+pub async fn ignores(pool: &Db) -> sqlx::Result<HashMap<(TargetId, String), Ignore>> {
+    let rows = db::query("SELECT target_id, cve_id, note, created_by, created_at FROM cve_ignores")
+        .fetch_all(pool)
+        .await?;
     Ok(rows
         .into_iter()
         .map(|row| {
@@ -630,13 +621,13 @@ pub async fn ignores(pool: &SqlitePool) -> sqlx::Result<HashMap<(TargetId, Strin
 }
 
 pub async fn add_ignore(
-    pool: &SqlitePool,
+    pool: &Db,
     target_id: TargetId,
     cve_id: &str,
     note: &str,
     created_by: &str,
 ) -> sqlx::Result<()> {
-    sqlx::query(
+    db::query(
         "INSERT INTO cve_ignores (target_id, cve_id, note, created_by, created_at) \
          VALUES (?, ?, ?, ?, ?) ON CONFLICT(target_id, cve_id) DO UPDATE SET \
          note = excluded.note, created_by = excluded.created_by, created_at = excluded.created_at",
@@ -651,12 +642,8 @@ pub async fn add_ignore(
     Ok(())
 }
 
-pub async fn remove_ignore(
-    pool: &SqlitePool,
-    target_id: TargetId,
-    cve_id: &str,
-) -> sqlx::Result<bool> {
-    let done = sqlx::query("DELETE FROM cve_ignores WHERE target_id = ? AND cve_id = ?")
+pub async fn remove_ignore(pool: &Db, target_id: TargetId, cve_id: &str) -> sqlx::Result<bool> {
+    let done = db::query("DELETE FROM cve_ignores WHERE target_id = ? AND cve_id = ?")
         .bind(target_id)
         .bind(cve_id)
         .execute(pool)

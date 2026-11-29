@@ -50,9 +50,9 @@ use async_trait::async_trait;
 use dumbmonit_collectors::uptime::guard;
 use dumbmonit_proto::{Collector, Credential, Measures, ProbeError, Sample, Target};
 use reqwest::Url;
-use sqlx::SqlitePool;
 use tracing::warn;
 
+use crate::db::Db;
 use crate::state::AppState;
 pub use client::Settings;
 use client::{Network, RunRequest, Viewport};
@@ -77,7 +77,7 @@ const VET_TIMEOUT: Duration = Duration::from_secs(5);
 /// Ce dont un passage a besoin.
 #[derive(Clone)]
 pub struct Context {
-    pub pool: SqlitePool,
+    pub pool: Db,
     pub settings: Settings,
 }
 
@@ -379,7 +379,7 @@ mod tests {
     #[tokio::test]
     async fn une_page_sur_la_boucle_locale_est_refusee_avant_tout_envoi() {
         let context = Context {
-            pool: SqlitePool::connect_lazy("sqlite::memory:").unwrap(),
+            pool: Db::from(sqlx::SqlitePool::connect_lazy("sqlite::memory:").unwrap()),
             settings: Settings::default(),
         };
         let steps = r#"[{"action":"goto","url":"http://127.0.0.1:8428/api/v1/admin"}]"#;

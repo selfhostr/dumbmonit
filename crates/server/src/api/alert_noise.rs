@@ -22,6 +22,7 @@ use crate::alerting::replay;
 use crate::api::{ApiError, ApiResult};
 use crate::auth::middleware::{Identity, Principal};
 use crate::auth::teams::{self, Access, Team, TeamAccess};
+use crate::db::Db;
 use crate::db::{self, alert_insights};
 use crate::state::AppState;
 
@@ -189,13 +190,13 @@ pub async fn noise(
 /// toutes pour un compte sans restriction, les siennes seulement sinon, et
 /// jamais au-delà des équipements visibles.
 async fn team_targets(
-    pool: &sqlx::SqlitePool,
+    pool: &Db,
     access: &Access,
     visible: Option<&HashSet<TargetId>>,
 ) -> ApiResult<Vec<TeamTargets>> {
     let own: Option<&[String]> =
         access.scope().filter(|_| access.is_scoped()).map(|scope| scope.teams.as_slice());
-    let folders: Vec<(TargetId, String)> = sqlx::query_as("SELECT id, group_name FROM targets")
+    let folders: Vec<(TargetId, String)> = db::query_as("SELECT id, group_name FROM targets")
         .fetch_all(pool)
         .await
         .map_err(anyhow::Error::from)?;

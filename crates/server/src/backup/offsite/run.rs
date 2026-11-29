@@ -7,13 +7,13 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
-use sqlx::SqlitePool;
 
 use super::store::{self, Destination, LastResult};
 use super::transfer::Failure;
 use super::{Secrets, Settings, TEST_CONTENT, is_key_name, key_name, s3, sftp, webdav};
 use crate::backup::local::{self, RunRecord};
 use crate::crypto::Cipher;
+use crate::db::Db;
 
 /// Envois lancés et pas encore terminés : l'interface rafraîchit tant qu'il y
 /// en a.
@@ -101,7 +101,7 @@ pub async fn after_local_backup(
 /// destination active, élague, et consigne chaque résultat. Rend les
 /// résultats par nom de destination.
 pub async fn push_all(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     directory: &Path,
     record: &RunRecord,
@@ -141,7 +141,7 @@ pub async fn push_all(
 }
 
 async fn push_one(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     destination: &Destination,
     directory: &Path,
@@ -175,7 +175,7 @@ async fn push_one(
 /// Envoie la base (et sa clé si demandé), puis élague. Rend les octets
 /// envoyés et, si l'élagage a échoué, une remarque.
 async fn upload(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     destination: &Destination,
     directory: &Path,

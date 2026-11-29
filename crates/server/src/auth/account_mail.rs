@@ -3,10 +3,9 @@
 //! (`notify::mail_server`), en texte brut, en anglais comme les autres
 //! courriels du serveur.
 
-use sqlx::SqlitePool;
-
 use crate::auth::users::Role;
 use crate::crypto::Cipher;
+use crate::db::Db;
 use crate::notify::smtp::Smtp;
 
 /// Un courriel prêt à partir.
@@ -16,18 +15,13 @@ pub struct Letter {
 }
 
 /// Vrai quand le serveur de courriel de l'instance est réglé.
-pub async fn ready(pool: &SqlitePool, cipher: &Cipher) -> bool {
+pub async fn ready(pool: &Db, cipher: &Cipher) -> bool {
     crate::notify::mail_server::channel(pool, cipher).await.is_some()
 }
 
 /// Envoie un courriel par le serveur de l'instance. L'erreur, déjà expurgée
 /// de tout identifiant SMTP, est rendue lisible pour l'administrateur.
-pub async fn send(
-    pool: &SqlitePool,
-    cipher: &Cipher,
-    to: &str,
-    letter: Letter,
-) -> Result<(), String> {
+pub async fn send(pool: &Db, cipher: &Cipher, to: &str, letter: Letter) -> Result<(), String> {
     let Some(channel) = crate::notify::mail_server::channel(pool, cipher).await else {
         return Err("No email server is configured.".to_string());
     };
@@ -36,7 +30,7 @@ pub async fn send(
 }
 
 /// Nom de l'instance, tel qu'il figure dans les courriels.
-pub async fn instance_name(pool: &SqlitePool) -> String {
+pub async fn instance_name(pool: &Db) -> String {
     plain(&crate::instance::load(pool).await.name).unwrap_or_else(|| "DumbMonit".to_string())
 }
 

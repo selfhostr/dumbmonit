@@ -19,10 +19,10 @@ use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
 use serde::{Deserialize, Serialize};
-use sqlx::SqlitePool;
 use tracing::{info, warn};
 
 use crate::auth::settings;
+use crate::db::Db;
 
 pub const SOURCE: &str = "DB-IP";
 pub const SOURCE_URL: &str = "https://db-ip.com";
@@ -242,11 +242,11 @@ struct Setting {
     enabled: bool,
 }
 
-pub async fn enabled(pool: &SqlitePool) -> bool {
+pub async fn enabled(pool: &Db) -> bool {
     settings::get::<Setting>(pool, SETTING).await.ok().flatten().is_none_or(|s| s.enabled)
 }
 
-pub async fn set_enabled(pool: &SqlitePool, on: bool) -> anyhow::Result<()> {
+pub async fn set_enabled(pool: &Db, on: bool) -> anyhow::Result<()> {
     settings::set(pool, SETTING, &Setting { enabled: on }).await?;
     if !on && let Ok(mut inner) = GEO.lock() {
         inner.db = None;
@@ -265,7 +265,7 @@ pub fn current() -> Option<Arc<GeoDb>> {
     GEO.lock().ok().and_then(|inner| inner.db.clone())
 }
 
-pub async fn status(pool: &SqlitePool) -> GeoStatus {
+pub async fn status(pool: &Db) -> GeoStatus {
     let on = enabled(pool).await;
     let inner = GEO
         .lock()
@@ -291,7 +291,7 @@ pub async fn status(pool: &SqlitePool) -> GeoStatus {
 
 /// Charge la base depuis le disque, ou la télécharge si elle manque ou date
 /// de plus d'un mois — en arrière-plan, une seule fois à la fois.
-pub async fn ensure(pool: &SqlitePool, data_dir: &Path) {
+pub async fn ensure(pool: &Db, data_dir: &Path) {
     if !enabled(pool).await {
         return;
     }

@@ -577,7 +577,7 @@ mod tests {
 
     /// Le primaire « a », actif : sa base (une ligne témoin), son bail, sa
     /// première réplique.
-    async fn start_primary(root: &Path) -> (Active, sqlx::SqlitePool) {
+    async fn start_primary(root: &Path) -> (Active, crate::db::Db) {
         let config = test_ha(&root.join("shared"), "a", Role::Primary);
         let shared = Shared::open(&config).await.unwrap();
         let lease = Lease::new("a", "process-a", 1);
@@ -587,7 +587,7 @@ mod tests {
         let database = work.join(crate::db::DATABASE_FILE);
         let pool = crate::db::open_with(&database, 2).await.unwrap();
         crate::db::init_cipher(&pool, TEST_SECRET).await.unwrap();
-        sqlx::query("INSERT INTO settings (key, value) VALUES ('ha-test', 'from-a')")
+        crate::db::query("INSERT INTO settings (key, value) VALUES ('ha-test', 'from-a')")
             .execute(&pool)
             .await
             .unwrap();
@@ -664,11 +664,12 @@ mod tests {
         // La base installée est la réplique de « a », que le secret déchiffre.
         assert!(standby::verify(&config.database_path(), TEST_SECRET).await.is_ok());
         let pool = crate::db::open_with(&config.database_path(), 2).await.unwrap();
-        let value: String =
-            sqlx::query_scalar("SELECT CAST(value AS TEXT) FROM settings WHERE key = 'ha-test'")
-                .fetch_one(&pool)
-                .await
-                .unwrap();
+        let value: String = crate::db::query_scalar(
+            "SELECT CAST(value AS TEXT) FROM settings WHERE key = 'ha-test'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
         assert_eq!(value, "from-a");
         let lease = Shared::at(&root.path().join("shared"), "x").read_lease().await.unwrap();
         let lease = lease.expect("bail");

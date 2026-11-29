@@ -18,12 +18,12 @@ use anyhow::{Context, Result};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use serde_json::Value;
-use sqlx::{Row, SqlitePool};
 
 use crate::api::topology_edits;
 use crate::backup::bundle::*;
 use crate::backup::monitor_templates;
 use crate::crypto::Cipher;
+use crate::db::{self, Db};
 
 /// Ce que l'opérateur choisit d'emporter.
 #[derive(Debug, Clone, Copy, Default)]
@@ -47,7 +47,7 @@ pub struct ExportOptions {
 }
 
 /// Construit le lot complet à partir de la base.
-pub async fn collect(pool: &SqlitePool, cipher: &Cipher, options: ExportOptions) -> Result<Bundle> {
+pub async fn collect(pool: &Db, cipher: &Cipher, options: ExportOptions) -> Result<Bundle> {
     let refs = target_refs(pool).await?;
     let channel_names = channel_names(pool).await?;
 
@@ -141,7 +141,7 @@ pub async fn collect(pool: &SqlitePool, cipher: &Cipher, options: ExportOptions)
 
 /// Les SLO ; un moniteur supprimé depuis n'a pas de référence et sort du
 /// périmètre.
-async fn slos(pool: &SqlitePool, refs: &HashMap<i64, String>) -> Result<Vec<BundleSlo>> {
+async fn slos(pool: &Db, refs: &HashMap<i64, String>) -> Result<Vec<BundleSlo>> {
     Ok(crate::slo::store::list(pool)
         .await?
         .into_iter()
@@ -164,7 +164,7 @@ async fn slos(pool: &SqlitePool, refs: &HashMap<i64, String>) -> Result<Vec<Bund
 
 /// Serveur de courriel enregistré, mot de passe déchiffré : il repart chiffré
 /// par la phrase de passe. Un mot de passe illisible part vide, signalé.
-async fn mail_server(pool: &SqlitePool, cipher: &Cipher) -> Result<Option<BundleMailServer>> {
+async fn mail_server(pool: &Db, cipher: &Cipher) -> Result<Option<BundleMailServer>> {
     use crate::notify::mail_server;
     let Some(server) = mail_server::load_stored(pool).await? else { return Ok(None) };
     let password = match mail_server::load_password(pool, cipher).await {
@@ -178,7 +178,7 @@ async fn mail_server(pool: &SqlitePool, cipher: &Cipher) -> Result<Option<Bundle
 }
 
 /// Changements de configuration fermés.
-async fn upgrade_notes_closed(pool: &SqlitePool) -> Result<Vec<BundleUpgradeNote>> {
+async fn upgrade_notes_closed(pool: &Db) -> Result<Vec<BundleUpgradeNote>> {
     Ok(crate::upgrade_notes::closed_rows(pool)
         .await?
         .into_iter()
@@ -193,7 +193,7 @@ async fn upgrade_notes_closed(pool: &SqlitePool) -> Result<Vec<BundleUpgradeNote
 
 /// Scans planifiés et leurs appareils connus ou ignorés.
 async fn netscan_schedules(
-    pool: &SqlitePool,
+    pool: &Db,
     refs: &HashMap<i64, String>,
 ) -> Result<Vec<BundleNetscanSchedule>> {
     use crate::netinventory::store;
@@ -237,7 +237,7 @@ async fn netscan_schedules(
 }
 
 /// Liens de LUN dont les deux équipements existent encore.
-async fn lun_links(pool: &SqlitePool, refs: &HashMap<i64, String>) -> Result<Vec<BundleLunLink>> {
+async fn lun_links(pool: &Db, refs: &HashMap<i64, String>) -> Result<Vec<BundleLunLink>> {
     let links = crate::db::lun_links::list_all(pool).await?;
     Ok(links
         .into_iter()
@@ -254,7 +254,7 @@ async fn lun_links(pool: &SqlitePool, refs: &HashMap<i64, String>) -> Result<Vec
         .collect())
 }
 
-async fn clients(pool: &SqlitePool) -> Result<Vec<BundleClient>> {
+async fn clients(pool: &Db) -> Result<Vec<BundleClient>> {
     let mut out = Vec::new();
     for client in crate::auth::clients::list(pool).await? {
         let logo = crate::auth::clients::logo(pool, client.id).await?;
@@ -282,11 +282,11 @@ async fn clients(pool: &SqlitePool) -> Result<Vec<BundleClient>> {
 /// Le client de chaque objet qui en a un (et pas le client par défaut pour
 /// les objets qui y tombent d'office), par clé naturelle.
 async fn client_assignments(
-    pool: &SqlitePool,
+    pool: &Db,
     refs: &HashMap<i64, String>,
 ) -> Result<Vec<BundleAssignment>> {
     use crate::auth::clients::Kind;
-    let names: Vec<(i64, String)> = sqlx::query_as("SELECT id, name FROM clients")
+    let names: Vec<(i64, String)> = db::query_as("SELECT id, name FROM clients")
         .fetch_all(pool)
         .await
         .context("lecture des clients")?;
@@ -303,21 +303,20 @@ async fn client_assignments(
         }
     }
     let pages: Vec<(String, i64)> =
-        sqlx::query_as("SELECT slug, client_id FROM status_pages WHERE client_id IS NOT NULL")
+        db::query_as("SELECT slug, client_id FROM status_pages WHERE client_id IS NOT NULL")
             .fetch_all(pool)
             .await?;
     for (slug, client) in pages {
         push(Kind::StatusPage, slug, client);
     }
-    let tokens: Vec<(String, i64)> = sqlx::query_as(
-        "SELECT token_hash, client_id FROM agent_tokens WHERE client_id IS NOT NULL",
-    )
-    .fetch_all(pool)
-    .await?;
+    let tokens: Vec<(String, i64)> =
+        db::query_as("SELECT token_hash, client_id FROM agent_tokens WHERE client_id IS NOT NULL")
+            .fetch_all(pool)
+            .await?;
     for (hash, client) in tokens {
         push(Kind::AgentToken, hash, client);
     }
-    let channels: Vec<(String, i64)> = sqlx::query_as(
+    let channels: Vec<(String, i64)> = db::query_as(
         "SELECT name, client_id FROM notification_channels WHERE client_id IS NOT NULL",
     )
     .fetch_all(pool)
@@ -326,24 +325,23 @@ async fn client_assignments(
         push(Kind::Channel, name, client);
     }
     let rules: Vec<(String, i64)> =
-        sqlx::query_as("SELECT uid, client_id FROM alert_rules WHERE client_id IS NOT NULL")
+        db::query_as("SELECT uid, client_id FROM alert_rules WHERE client_id IS NOT NULL")
             .fetch_all(pool)
             .await?;
     for (uid, client) in rules {
         push(Kind::Rule, uid, client);
     }
     let reports: Vec<(String, i64)> =
-        sqlx::query_as("SELECT name, client_id FROM report_schedules WHERE client_id IS NOT NULL")
+        db::query_as("SELECT name, client_id FROM report_schedules WHERE client_id IS NOT NULL")
             .fetch_all(pool)
             .await?;
     for (name, client) in reports {
         push(Kind::Report, name, client);
     }
-    let silences: Vec<(String, Option<i64>, i64)> = sqlx::query_as(
-        "SELECT name, target_id, client_id FROM silences WHERE client_id IS NOT NULL",
-    )
-    .fetch_all(pool)
-    .await?;
+    let silences: Vec<(String, Option<i64>, i64)> =
+        db::query_as("SELECT name, target_id, client_id FROM silences WHERE client_id IS NOT NULL")
+            .fetch_all(pool)
+            .await?;
     for (name, target, client) in silences {
         let target = target.and_then(|id| refs.get(&id)).cloned().unwrap_or_default();
         push(Kind::Silence, format!("{name}\n{target}"), client);
@@ -364,7 +362,7 @@ async fn client_assignments(
             "SELECT name, client_id FROM remediation_actions WHERE client_id IS NOT NULL",
         ),
     ] {
-        let rows: Vec<(String, i64)> = sqlx::query_as(sql).fetch_all(pool).await?;
+        let rows: Vec<(String, i64)> = db::query_as(sql).fetch_all(pool).await?;
         for (name, client) in rows {
             push(kind, name, client);
         }
@@ -372,17 +370,16 @@ async fn client_assignments(
     Ok(out)
 }
 
-async fn teams(pool: &SqlitePool) -> Result<Vec<BundleTeam>> {
+async fn teams(pool: &Db) -> Result<Vec<BundleTeam>> {
     let teams = crate::auth::teams::list(pool).await?;
     let mut out = Vec::with_capacity(teams.len());
     for team in teams {
-        let scim: Option<(Option<String>, Option<String>, i64)> = sqlx::query_as(
-            "SELECT scim_id, scim_external_id, scim_created FROM teams WHERE id = ?",
-        )
-        .bind(team.id)
-        .fetch_optional(pool)
-        .await
-        .context("rattachement SCIM d'une équipe")?;
+        let scim: Option<(Option<String>, Option<String>, i64)> =
+            db::query_as("SELECT scim_id, scim_external_id, scim_created FROM teams WHERE id = ?")
+                .bind(team.id)
+                .fetch_optional(pool)
+                .await
+                .context("rattachement SCIM d'une équipe")?;
         let (scim_id, scim_external_id, scim_created) = scim.unwrap_or_default();
         out.push(BundleTeam {
             name: team.name,
@@ -403,7 +400,7 @@ async fn teams(pool: &SqlitePool) -> Result<Vec<BundleTeam>> {
 }
 
 async fn netconfig_host_keys(
-    pool: &SqlitePool,
+    pool: &Db,
     refs: &HashMap<i64, String>,
 ) -> Result<Vec<BundleNetconfigHostKey>> {
     Ok(crate::netconfig::store::pinned_keys(pool)
@@ -416,11 +413,11 @@ async fn netconfig_host_keys(
 }
 
 async fn netconfig_versions(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     refs: &HashMap<i64, String>,
 ) -> Result<Vec<BundleNetconfigVersion>> {
-    let rows = sqlx::query(
+    let rows = db::query(
         "SELECT target_id, fetched_at, last_seen_at, profile, added, removed, content_enc
          FROM netconfig_versions ORDER BY target_id, id",
     )
@@ -460,7 +457,7 @@ fn bundle_node(id: &str, refs: &HashMap<i64, String>) -> Option<BundleNode> {
 }
 
 async fn topology_corrections(
-    pool: &SqlitePool,
+    pool: &Db,
     refs: &HashMap<i64, String>,
 ) -> Result<Vec<BundleTopologyCorrection>> {
     let corrections =
@@ -487,10 +484,7 @@ async fn topology_corrections(
         .collect())
 }
 
-async fn topology_rules(
-    pool: &SqlitePool,
-    refs: &HashMap<i64, String>,
-) -> Result<Vec<BundleTopologyRule>> {
+async fn topology_rules(pool: &Db, refs: &HashMap<i64, String>) -> Result<Vec<BundleTopologyRule>> {
     let rules = topology_edits::load_rules(pool).await.context("lecture des règles de carte")?;
     Ok(rules
         .into_iter()
@@ -515,8 +509,8 @@ async fn topology_rules(
         .collect())
 }
 
-async fn locations(pool: &SqlitePool) -> Result<Vec<BundleLocation>> {
-    let rows = sqlx::query(
+async fn locations(pool: &Db) -> Result<Vec<BundleLocation>> {
+    let rows = db::query(
         "SELECT name, address, latitude, longitude, site, code FROM locations ORDER BY id",
     )
     .fetch_all(pool)
@@ -536,7 +530,7 @@ async fn locations(pool: &SqlitePool) -> Result<Vec<BundleLocation>> {
         .collect()
 }
 
-async fn packs(pool: &SqlitePool) -> Result<Vec<BundlePack>> {
+async fn packs(pool: &Db) -> Result<Vec<BundlePack>> {
     Ok(crate::packs::list(pool)
         .await?
         .into_iter()
@@ -550,8 +544,8 @@ async fn packs(pool: &SqlitePool) -> Result<Vec<BundlePack>> {
 }
 
 /// Identifiant d'équipement → référence portable (`kind|address`).
-async fn target_refs(pool: &SqlitePool) -> Result<HashMap<i64, String>> {
-    let rows = sqlx::query("SELECT id, kind, address FROM targets")
+async fn target_refs(pool: &Db) -> Result<HashMap<i64, String>> {
+    let rows = db::query("SELECT id, kind, address FROM targets")
         .fetch_all(pool)
         .await
         .context("lecture des équipements")?;
@@ -564,8 +558,8 @@ async fn target_refs(pool: &SqlitePool) -> Result<HashMap<i64, String>> {
         .collect()
 }
 
-async fn channel_names(pool: &SqlitePool) -> Result<HashMap<i64, String>> {
-    let rows = sqlx::query("SELECT id, name FROM notification_channels")
+async fn channel_names(pool: &Db) -> Result<HashMap<i64, String>> {
+    let rows = db::query("SELECT id, name FROM notification_channels")
         .fetch_all(pool)
         .await
         .context("lecture des canaux")?;
@@ -573,11 +567,11 @@ async fn channel_names(pool: &SqlitePool) -> Result<HashMap<i64, String>> {
 }
 
 async fn targets(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     refs: &HashMap<i64, String>,
 ) -> Result<Vec<BundleTarget>> {
-    let rows = sqlx::query(
+    let rows = db::query(
         "SELECT id, name, address, kind, profile_id, parent_id, via_agent, interval_secs,
                 enabled, cve_scan, tags, credential_enc, group_name, note, position,
                 (SELECT l.name FROM locations l WHERE l.id = targets.location_id) AS location
@@ -588,7 +582,7 @@ async fn targets(
     .context("lecture des équipements")?;
     let mut multisite = crate::db::multisite::all(pool).await?;
     let mut policies: HashMap<i64, Vec<BundleContainerPolicy>> = HashMap::new();
-    for row in sqlx::query(
+    for row in db::query(
         "SELECT target_id, container, auto_restart, auto_update, prune_old_image,
                 only_in_maintenance
          FROM container_policies ORDER BY target_id, container",
@@ -671,11 +665,11 @@ fn selector_to_bundle(raw: &str, refs: &HashMap<i64, String>) -> Value {
 }
 
 async fn rules(
-    pool: &SqlitePool,
+    pool: &Db,
     refs: &HashMap<i64, String>,
     channels: &HashMap<i64, String>,
 ) -> Result<Vec<BundleRule>> {
-    let rows = sqlx::query(
+    let rows = db::query(
         "SELECT uid, name, description, kind, query, operator, threshold, clear_threshold,
                 for_secs, severity, selector, channels, params, unit, repeat_secs,
                 escalate_after_secs, enabled, builtin
@@ -715,8 +709,8 @@ async fn rules(
         .collect()
 }
 
-async fn overrides(pool: &SqlitePool, refs: &HashMap<i64, String>) -> Result<Vec<BundleOverride>> {
-    let rows = sqlx::query(
+async fn overrides(pool: &Db, refs: &HashMap<i64, String>) -> Result<Vec<BundleOverride>> {
+    let rows = db::query(
         "SELECT rule_uid, target_id, threshold, clear_threshold, enabled
          FROM rule_overrides ORDER BY rule_uid, target_id",
     )
@@ -740,8 +734,8 @@ async fn overrides(pool: &SqlitePool, refs: &HashMap<i64, String>) -> Result<Vec
     Ok(out)
 }
 
-async fn channels(pool: &SqlitePool, cipher: &Cipher) -> Result<Vec<BundleChannel>> {
-    let rows = sqlx::query(
+async fn channels(pool: &Db, cipher: &Cipher) -> Result<Vec<BundleChannel>> {
+    let rows = db::query(
         "SELECT name, kind, enabled, settings, secret_enc, policy
          FROM notification_channels ORDER BY name",
     )
@@ -777,8 +771,8 @@ async fn channels(pool: &SqlitePool, cipher: &Cipher) -> Result<Vec<BundleChanne
     Ok(out)
 }
 
-async fn silences(pool: &SqlitePool, refs: &HashMap<i64, String>) -> Result<Vec<BundleSilence>> {
-    let rows = sqlx::query(
+async fn silences(pool: &Db, refs: &HashMap<i64, String>) -> Result<Vec<BundleSilence>> {
+    let rows = db::query(
         "SELECT name, comment, target_id, matchers, schedule, enabled FROM silences ORDER BY id",
     )
     .fetch_all(pool)
@@ -804,12 +798,12 @@ async fn silences(pool: &SqlitePool, refs: &HashMap<i64, String>) -> Result<Vec<
 }
 
 async fn report_schedules(
-    pool: &SqlitePool,
+    pool: &Db,
     channel_names: &HashMap<i64, String>,
     refs: &HashMap<i64, String>,
 ) -> Result<Vec<BundleReportSchedule>> {
     let slugs: HashMap<i64, String> =
-        sqlx::query_as::<_, (i64, String)>("SELECT id, slug FROM status_pages")
+        db::query_as::<(i64, String)>("SELECT id, slug FROM status_pages")
             .fetch_all(pool)
             .await
             .context("lecture des pages de statut")?
@@ -847,11 +841,11 @@ async fn report_schedules(
 }
 
 async fn status_pages(
-    pool: &SqlitePool,
+    pool: &Db,
     refs: &HashMap<i64, String>,
     channel_names: &HashMap<i64, String>,
 ) -> Result<Vec<BundleStatusPage>> {
-    let rows = sqlx::query(
+    let rows = db::query(
         "SELECT id, slug, title, description, published, theme, show_uptime_days,
              accent, scenes, scene_rotation, simple, footer_text, homepage_url, domain, seo,
              access_mode, access_password_hash, subscribe_channel_id,
@@ -866,7 +860,7 @@ async fn status_pages(
     let mut out = Vec::with_capacity(rows.len());
     for row in &rows {
         let id: i64 = row.try_get("id")?;
-        let items = sqlx::query(
+        let items = db::query(
             "SELECT target_id, label, group_name, position FROM status_page_items
              WHERE page_id = ? ORDER BY position, id",
         )
@@ -887,7 +881,7 @@ async fn status_pages(
             });
         }
 
-        let groups: Vec<(String,)> = sqlx::query_as(
+        let groups: Vec<(String,)> = db::query_as(
             "SELECT group_name FROM status_page_groups WHERE page_id = ?
              ORDER BY position, group_name",
         )
@@ -895,7 +889,7 @@ async fn status_pages(
         .fetch_all(pool)
         .await
         .context("lecture des groupes d'une page de statut")?;
-        let labels = sqlx::query(
+        let labels = db::query(
             "SELECT target_id, label FROM status_page_group_labels
              WHERE page_id = ? ORDER BY target_id",
         )
@@ -952,8 +946,8 @@ async fn status_pages(
     Ok(out)
 }
 
-async fn incidents(pool: &SqlitePool) -> Result<Vec<BundleIncident>> {
-    let slugs: HashMap<i64, String> = sqlx::query("SELECT id, slug FROM status_pages")
+async fn incidents(pool: &Db) -> Result<Vec<BundleIncident>> {
+    let slugs: HashMap<i64, String> = db::query("SELECT id, slug FROM status_pages")
         .fetch_all(pool)
         .await
         .context("lecture des pages de statut")?
@@ -961,7 +955,7 @@ async fn incidents(pool: &SqlitePool) -> Result<Vec<BundleIncident>> {
         .map(|row| Ok((row.try_get("id")?, row.try_get("slug")?)))
         .collect::<Result<_>>()?;
 
-    let rows = sqlx::query(
+    let rows = db::query(
         "SELECT id, page_id, title, kind, status, severity, starts_at, ends_at
          FROM incidents ORDER BY id",
     )
@@ -972,7 +966,7 @@ async fn incidents(pool: &SqlitePool) -> Result<Vec<BundleIncident>> {
     let mut out = Vec::with_capacity(rows.len());
     for row in &rows {
         let id: i64 = row.try_get("id")?;
-        let updates = sqlx::query(
+        let updates = db::query(
             "SELECT status, body, created_at FROM incident_updates
              WHERE incident_id = ? ORDER BY id",
         )
@@ -1018,12 +1012,8 @@ fn bundle_postmortem(p: crate::db::status_pages::Postmortem) -> BundlePostmortem
     }
 }
 
-async fn users(
-    pool: &SqlitePool,
-    cipher: &Cipher,
-    options: ExportOptions,
-) -> Result<Vec<BundleUser>> {
-    let rows = sqlx::query(
+async fn users(pool: &Db, cipher: &Cipher, options: ExportOptions) -> Result<Vec<BundleUser>> {
+    let rows = db::query(
         "SELECT id, username, display_name, role, password_hash, oidc_subject, oidc_issuer,
                 saml_subject, saml_issuer, created_at, disabled, totp_secret, totp_enabled,
                 scim_id, scim_external_id, scim_email, disabled_by_scim, email
@@ -1065,7 +1055,7 @@ async fn users(
             {
                 user.totp_secret = Some(BASE64.encode(plain));
             }
-            let codes = sqlx::query(
+            let codes = db::query(
                 "SELECT code_hash FROM totp_recovery_codes WHERE user_id = ? AND used_at IS NULL",
             )
             .bind(id)
@@ -1082,8 +1072,8 @@ async fn users(
     Ok(out)
 }
 
-async fn agent_tokens(pool: &SqlitePool) -> Result<Vec<BundleAgentToken>> {
-    let rows = sqlx::query(
+async fn agent_tokens(pool: &Db) -> Result<Vec<BundleAgentToken>> {
+    let rows = db::query(
         "SELECT name, token_hash, prefix, created_at, revoked_at FROM agent_tokens ORDER BY id",
     )
     .fetch_all(pool)
@@ -1103,8 +1093,8 @@ async fn agent_tokens(pool: &SqlitePool) -> Result<Vec<BundleAgentToken>> {
         .collect()
 }
 
-async fn api_tokens(pool: &SqlitePool) -> Result<Vec<BundleApiToken>> {
-    let rows = sqlx::query(
+async fn api_tokens(pool: &Db) -> Result<Vec<BundleApiToken>> {
+    let rows = db::query(
         "SELECT t.name, t.prefix, t.token_hash, t.scope, t.created_at, t.revoked_at,
                 u.username AS owner
          FROM api_tokens t LEFT JOIN users u ON u.id = t.user_id ORDER BY t.id",
@@ -1130,15 +1120,14 @@ async fn api_tokens(pool: &SqlitePool) -> Result<Vec<BundleApiToken>> {
 
 /// Réglages sentinelle, désignés par l'agent (type + adresse).
 async fn agent_sentinels(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     refs: &HashMap<i64, String>,
 ) -> Result<Vec<BundleSentinel>> {
-    let ids: Vec<i64> =
-        sqlx::query_scalar("SELECT target_id FROM agent_sentinel ORDER BY target_id")
-            .fetch_all(pool)
-            .await
-            .context("lecture des sentinelles")?;
+    let ids: Vec<i64> = db::query_scalar("SELECT target_id FROM agent_sentinel ORDER BY target_id")
+        .fetch_all(pool)
+        .await
+        .context("lecture des sentinelles")?;
     let mut out = Vec::new();
     for id in ids {
         let Some(agent) = refs.get(&id).cloned() else { continue };
@@ -1159,11 +1148,11 @@ async fn agent_sentinels(
 }
 
 async fn push_monitors(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     refs: &HashMap<i64, String>,
 ) -> Result<Vec<BundlePushMonitor>> {
-    let rows = sqlx::query("SELECT target_id, token_enc FROM push_monitors ORDER BY target_id")
+    let rows = db::query("SELECT target_id, token_enc FROM push_monitors ORDER BY target_id")
         .fetch_all(pool)
         .await
         .context("lecture des moniteurs en poussée")?;
@@ -1240,7 +1229,7 @@ pub fn sections() -> BTreeMap<&'static str, &'static str> {
     ])
 }
 
-async fn runbooks(pool: &SqlitePool) -> Result<Vec<BundleRunbook>> {
+async fn runbooks(pool: &Db) -> Result<Vec<BundleRunbook>> {
     let list = crate::remediation::runbooks::list(pool).await.context("lecture des procédures")?;
     Ok(list
         .into_iter()
@@ -1253,7 +1242,7 @@ async fn runbooks(pool: &SqlitePool) -> Result<Vec<BundleRunbook>> {
 }
 
 async fn remediation_actions(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     refs: &HashMap<i64, String>,
 ) -> Result<Vec<BundleRemediationAction>> {
@@ -1273,7 +1262,7 @@ async fn remediation_actions(
 }
 
 async fn remediation_policies(
-    pool: &SqlitePool,
+    pool: &Db,
     refs: &HashMap<i64, String>,
 ) -> Result<Vec<BundleRemediationPolicy>> {
     let list =

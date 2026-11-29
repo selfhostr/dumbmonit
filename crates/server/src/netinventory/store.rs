@@ -3,9 +3,10 @@
 use anyhow::{Context, Result};
 use dumbmonit_proto::{DiscoveredHost, ScanDepth, TargetId};
 use serde::Serialize;
-use sqlx::{Row, SqlitePool};
 
 use super::diff::{self, KnownDevice};
+
+use crate::db::{self, Db};
 
 /// Un scan planifié.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,7 +52,7 @@ fn parse_depth(raw: &str) -> ScanDepth {
 const SCHEDULE_COLUMNS: &str = "id, name, cidr, agent_id, interval_secs, depth, enabled, \
      initialized, last_run_at, last_status, last_error";
 
-fn schedule_from_row(row: &sqlx::sqlite::SqliteRow) -> Result<Schedule> {
+fn schedule_from_row(row: &db::Row) -> Result<Schedule> {
     Ok(Schedule {
         id: row.try_get("id")?,
         name: row.try_get("name")?,
@@ -67,18 +68,18 @@ fn schedule_from_row(row: &sqlx::sqlite::SqliteRow) -> Result<Schedule> {
     })
 }
 
-pub async fn list_schedules(pool: &SqlitePool) -> Result<Vec<Schedule>> {
+pub async fn list_schedules(pool: &Db) -> Result<Vec<Schedule>> {
     let sql = format!("SELECT {SCHEDULE_COLUMNS} FROM netscan_schedules ORDER BY id");
-    let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
+    let rows = db::query(sqlx::AssertSqlSafe(sql))
         .fetch_all(pool)
         .await
         .context("lecture des scans planifiés")?;
     rows.iter().map(schedule_from_row).collect()
 }
 
-pub async fn get_schedule(pool: &SqlitePool, id: i64) -> Result<Option<Schedule>> {
+pub async fn get_schedule(pool: &Db, id: i64) -> Result<Option<Schedule>> {
     let sql = format!("SELECT {SCHEDULE_COLUMNS} FROM netscan_schedules WHERE id = ?");
-    let row = sqlx::query(sqlx::AssertSqlSafe(sql))
+    let row = db::query(sqlx::AssertSqlSafe(sql))
         .bind(id)
         .fetch_optional(pool)
         .await
@@ -86,12 +87,12 @@ pub async fn get_schedule(pool: &SqlitePool, id: i64) -> Result<Option<Schedule>
     row.as_ref().map(schedule_from_row).transpose()
 }
 
-pub async fn count_schedules(pool: &SqlitePool) -> Result<i64> {
-    Ok(sqlx::query_scalar("SELECT COUNT(*) FROM netscan_schedules").fetch_one(pool).await?)
+pub async fn count_schedules(pool: &Db) -> Result<i64> {
+    Ok(db::query_scalar("SELECT COUNT(*) FROM netscan_schedules").fetch_one(pool).await?)
 }
 
-pub async fn insert_schedule(pool: &SqlitePool, input: &ScheduleInput) -> Result<i64, sqlx::Error> {
-    sqlx::query_scalar(
+pub async fn insert_schedule(pool: &Db, input: &ScheduleInput) -> Result<i64, sqlx::Error> {
+    db::query_scalar(
         "INSERT INTO netscan_schedules (name, cidr, agent_id, interval_secs, depth, enabled)
          VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
     )
@@ -109,25 +110,25 @@ pub async fn insert_schedule(pool: &SqlitePool, input: &ScheduleInput) -> Result
 /// inventaire vide (c'est un autre périmètre) ; les autres réglages le gardent.
 /// Rend `false` si le scan n'existe pas.
 pub async fn update_schedule(
-    pool: &SqlitePool,
+    pool: &Db,
     id: i64,
     input: &ScheduleInput,
 ) -> Result<bool, sqlx::Error> {
     let mut tx = pool.begin().await?;
     let before: Option<(String, Option<i64>)> =
-        sqlx::query_as("SELECT cidr, agent_id FROM netscan_schedules WHERE id = ?")
+        db::query_as("SELECT cidr, agent_id FROM netscan_schedules WHERE id = ?")
             .bind(id)
             .fetch_optional(&mut *tx)
             .await?;
     let Some((cidr, agent_id)) = before else { return Ok(false) };
     let moved = cidr != input.cidr || agent_id != input.agent_id;
     if moved {
-        sqlx::query("DELETE FROM netscan_devices WHERE schedule_id = ?")
+        db::query("DELETE FROM netscan_devices WHERE schedule_id = ?")
             .bind(id)
             .execute(&mut *tx)
             .await?;
     }
-    sqlx::query(
+    db::query(
         "UPDATE netscan_schedules SET name = ?, cidr = ?, agent_id = ?, interval_secs = ?,
              depth = ?, enabled = ?, initialized = CASE WHEN ? THEN 0 ELSE initialized END
          WHERE id = ?",
@@ -146,15 +147,15 @@ pub async fn update_schedule(
     Ok(true)
 }
 
-pub async fn delete_schedule(pool: &SqlitePool, id: i64) -> Result<bool> {
+pub async fn delete_schedule(pool: &Db, id: i64) -> Result<bool> {
     let done =
-        sqlx::query("DELETE FROM netscan_schedules WHERE id = ?").bind(id).execute(pool).await?;
+        db::query("DELETE FROM netscan_schedules WHERE id = ?").bind(id).execute(pool).await?;
     Ok(done.rows_affected() > 0)
 }
 
 /// Marque le début d'un balayage.
-pub async fn record_run_start(pool: &SqlitePool, id: i64) -> Result<()> {
-    sqlx::query(
+pub async fn record_run_start(pool: &Db, id: i64) -> Result<()> {
+    db::query(
         "UPDATE netscan_schedules SET last_run_at = ?, last_status = 'running',
              last_error = NULL WHERE id = ?",
     )
@@ -166,8 +167,8 @@ pub async fn record_run_start(pool: &SqlitePool, id: i64) -> Result<()> {
 }
 
 /// Au démarrage : un balayage resté « en cours » ne l'est plus.
-pub async fn reset_interrupted(pool: &SqlitePool) -> Result<()> {
-    sqlx::query(
+pub async fn reset_interrupted(pool: &Db) -> Result<()> {
+    db::query(
         "UPDATE netscan_schedules SET last_status = 'failed',
              last_error = 'interrupted by a server restart' WHERE last_status = 'running'",
     )
@@ -177,13 +178,8 @@ pub async fn reset_interrupted(pool: &SqlitePool) -> Result<()> {
 }
 
 /// Marque la fin d'un balayage (`done`, `failed` ou `cancelled`).
-pub async fn record_run_end(
-    pool: &SqlitePool,
-    id: i64,
-    status: &str,
-    error: Option<&str>,
-) -> Result<()> {
-    sqlx::query("UPDATE netscan_schedules SET last_status = ?, last_error = ? WHERE id = ?")
+pub async fn record_run_end(pool: &Db, id: i64, status: &str, error: Option<&str>) -> Result<()> {
+    db::query("UPDATE netscan_schedules SET last_status = ?, last_error = ? WHERE id = ?")
         .bind(status)
         .bind(error)
         .bind(id)
@@ -194,8 +190,8 @@ pub async fn record_run_end(
 
 /// Demande un balayage au prochain tour : l'échéance est remise à zéro, sauf si
 /// un balayage est en cours. Rend `false` si le scan n'existe pas.
-pub async fn request_run(pool: &SqlitePool, id: i64) -> Result<bool> {
-    let done = sqlx::query(
+pub async fn request_run(pool: &Db, id: i64) -> Result<bool> {
+    let done = db::query(
         "UPDATE netscan_schedules SET last_run_at = NULL
          WHERE id = ? AND COALESCE(last_status, '') != 'running'",
     )
@@ -205,7 +201,7 @@ pub async fn request_run(pool: &SqlitePool, id: i64) -> Result<bool> {
     if done.rows_affected() > 0 {
         return Ok(true);
     }
-    let exists: Option<i64> = sqlx::query_scalar("SELECT id FROM netscan_schedules WHERE id = ?")
+    let exists: Option<i64> = db::query_scalar("SELECT id FROM netscan_schedules WHERE id = ?")
         .bind(id)
         .fetch_optional(pool)
         .await?;
@@ -231,10 +227,10 @@ pub struct Applied {
 /// y entre « connu ». Ensuite, un appareil ou un port absent y entre
 /// « inconnu » et sera signalé. Rien n'est jamais retiré : un appareil éteint
 /// reste dans l'inventaire.
-pub async fn apply_scan(pool: &SqlitePool, id: i64, hosts: &[DiscoveredHost]) -> Result<Applied> {
+pub async fn apply_scan(pool: &Db, id: i64, hosts: &[DiscoveredHost]) -> Result<Applied> {
     let mut tx = pool.begin().await?;
     let initialized: i64 =
-        sqlx::query_scalar("SELECT initialized FROM netscan_schedules WHERE id = ?")
+        db::query_scalar("SELECT initialized FROM netscan_schedules WHERE id = ?")
             .bind(id)
             .fetch_optional(&mut *tx)
             .await?
@@ -242,12 +238,11 @@ pub async fn apply_scan(pool: &SqlitePool, id: i64, hosts: &[DiscoveredHost]) ->
     let first_scan = initialized == 0;
     let known_flag = i64::from(first_scan);
 
-    let device_rows =
-        sqlx::query("SELECT id, ident, ip FROM netscan_devices WHERE schedule_id = ?")
-            .bind(id)
-            .fetch_all(&mut *tx)
-            .await?;
-    let port_rows = sqlx::query(
+    let device_rows = db::query("SELECT id, ident, ip FROM netscan_devices WHERE schedule_id = ?")
+        .bind(id)
+        .fetch_all(&mut *tx)
+        .await?;
+    let port_rows = db::query(
         "SELECT p.device_id, p.port, p.protocol FROM netscan_ports p
          JOIN netscan_devices d ON d.id = p.device_id WHERE d.schedule_id = ?",
     )
@@ -276,7 +271,7 @@ pub async fn apply_scan(pool: &SqlitePool, id: i64, hosts: &[DiscoveredHost]) ->
     for planned in diff::plan(&known, hosts) {
         let device_id = match planned.existing_id {
             Some(device_id) => {
-                sqlx::query(
+                db::query(
                     "UPDATE netscan_devices SET ident = ?, mac = COALESCE(?, mac), ip = ?,
                          hostname = COALESCE(?, hostname), vendor = COALESCE(?, vendor),
                          last_seen = ?
@@ -298,7 +293,7 @@ pub async fn apply_scan(pool: &SqlitePool, id: i64, hosts: &[DiscoveredHost]) ->
                 // Au premier balayage tout est connu : aucun changement à signaler.
                 let mac_change_from = planned.replaced_mac.as_deref().filter(|_| !first_scan);
                 applied.mac_changes += usize::from(mac_change_from.is_some());
-                sqlx::query_scalar(
+                db::query_scalar(
                     "INSERT INTO netscan_devices
                          (schedule_id, ident, mac, ip, hostname, vendor, known, mac_change_from,
                           first_seen, last_seen)
@@ -323,7 +318,7 @@ pub async fn apply_scan(pool: &SqlitePool, id: i64, hosts: &[DiscoveredHost]) ->
                 // Les ports d'un appareil nouveau ne sont pas comptés à part :
                 // l'alerte de l'appareil les couvre.
                 applied.new_ports += usize::from(!first_scan && !planned.is_new);
-                sqlx::query(
+                db::query(
                     "INSERT INTO netscan_ports
                          (device_id, port, protocol, product, kind, prefill, known, first_seen,
                           last_seen)
@@ -343,7 +338,7 @@ pub async fn apply_scan(pool: &SqlitePool, id: i64, hosts: &[DiscoveredHost]) ->
                 .execute(&mut *tx)
                 .await?;
             } else {
-                sqlx::query(
+                db::query(
                     "UPDATE netscan_ports SET last_seen = ?, product = ?,
                          kind = COALESCE(?, kind), prefill = COALESCE(?, prefill)
                      WHERE device_id = ? AND port = ? AND protocol = ?",
@@ -364,7 +359,7 @@ pub async fn apply_scan(pool: &SqlitePool, id: i64, hosts: &[DiscoveredHost]) ->
     // Un balayage qui ne trouve rien n'initialise rien : un relais coupé du
     // réseau ne doit pas faire alerter sur tout le sous-réseau à son retour.
     if first_scan && !hosts.is_empty() {
-        sqlx::query("UPDATE netscan_schedules SET initialized = 1 WHERE id = ?")
+        db::query("UPDATE netscan_schedules SET initialized = 1 WHERE id = ?")
             .bind(id)
             .execute(&mut *tx)
             .await?;
@@ -414,8 +409,8 @@ pub struct DeviceView {
 }
 
 /// L'inventaire (d'un scan, ou de tous), les éléments inconnus d'abord.
-pub async fn inventory(pool: &SqlitePool, schedule_id: Option<i64>) -> Result<Vec<DeviceView>> {
-    let rows = sqlx::query(
+pub async fn inventory(pool: &Db, schedule_id: Option<i64>) -> Result<Vec<DeviceView>> {
+    let rows = db::query(
         "SELECT id, ident, schedule_id, ip, mac, hostname, vendor, known, ignored, mac_change_from,
                 first_seen, last_seen
          FROM netscan_devices WHERE (?1 IS NULL OR schedule_id = ?1)
@@ -442,7 +437,7 @@ pub async fn inventory(pool: &SqlitePool, schedule_id: Option<i64>) -> Result<Ve
             ports: Vec::new(),
         });
     }
-    let ports = sqlx::query(
+    let ports = db::query(
         "SELECT p.id, p.device_id, p.port, p.protocol, p.product, p.kind, p.prefill, p.known,
                 p.first_seen, p.last_seen
          FROM netscan_ports p JOIN netscan_devices d ON d.id = p.device_id
@@ -481,9 +476,9 @@ pub struct Counts {
     pub unknown_ports: i64,
 }
 
-pub async fn counts(pool: &SqlitePool) -> Result<std::collections::HashMap<i64, Counts>> {
+pub async fn counts(pool: &Db) -> Result<std::collections::HashMap<i64, Counts>> {
     let mut out: std::collections::HashMap<i64, Counts> = std::collections::HashMap::new();
-    let devices = sqlx::query(
+    let devices = db::query(
         "SELECT schedule_id, COUNT(*) AS total,
                 CAST(COALESCE(SUM(CASE WHEN known = 0 THEN 1 ELSE 0 END), 0) AS INTEGER)
                     AS unknown,
@@ -502,7 +497,7 @@ pub async fn counts(pool: &SqlitePool) -> Result<std::collections::HashMap<i64, 
         entry.ignored_devices = row.try_get("ignored")?;
         entry.mac_changes = row.try_get("mac_changes")?;
     }
-    let ports = sqlx::query(
+    let ports = db::query(
         "SELECT d.schedule_id, COUNT(*) AS unknown FROM netscan_ports p
          JOIN netscan_devices d ON d.id = p.device_id
          WHERE p.known = 0 AND d.known = 1 AND d.ignored = 0 GROUP BY d.schedule_id",
@@ -518,26 +513,26 @@ pub async fn counts(pool: &SqlitePool) -> Result<std::collections::HashMap<i64, 
 
 /// Marque un appareil, et ses ports, comme connus : il cesse d'être ignoré, et
 /// son éventuel changement de MAC est acquitté. `false` : introuvable.
-pub async fn mark_device_known(pool: &SqlitePool, id: i64) -> Result<bool> {
+pub async fn mark_device_known(pool: &Db, id: i64) -> Result<bool> {
     set_device_state(pool, id, false).await
 }
 
 /// Ignore un appareil : connu pour tout le reste, plus aucune alerte (appareil,
 /// changement de MAC, ports nouveaux). `false` : introuvable.
-pub async fn mark_device_ignored(pool: &SqlitePool, id: i64) -> Result<bool> {
+pub async fn mark_device_ignored(pool: &Db, id: i64) -> Result<bool> {
     set_device_state(pool, id, true).await
 }
 
-async fn set_device_state(pool: &SqlitePool, id: i64, ignored: bool) -> Result<bool> {
+async fn set_device_state(pool: &Db, id: i64, ignored: bool) -> Result<bool> {
     let mut tx = pool.begin().await?;
-    let done = sqlx::query(
+    let done = db::query(
         "UPDATE netscan_devices SET known = 1, ignored = ?, mac_change_from = NULL WHERE id = ?",
     )
     .bind(ignored)
     .bind(id)
     .execute(&mut *tx)
     .await?;
-    sqlx::query("UPDATE netscan_ports SET known = 1 WHERE device_id = ?")
+    db::query("UPDATE netscan_ports SET known = 1 WHERE device_id = ?")
         .bind(id)
         .execute(&mut *tx)
         .await?;
@@ -546,26 +541,24 @@ async fn set_device_state(pool: &SqlitePool, id: i64, ignored: bool) -> Result<b
 }
 
 /// Marque un port comme connu. `false` : introuvable.
-pub async fn mark_port_known(pool: &SqlitePool, id: i64) -> Result<bool> {
-    let done = sqlx::query("UPDATE netscan_ports SET known = 1 WHERE id = ?")
-        .bind(id)
-        .execute(pool)
-        .await?;
+pub async fn mark_port_known(pool: &Db, id: i64) -> Result<bool> {
+    let done =
+        db::query("UPDATE netscan_ports SET known = 1 WHERE id = ?").bind(id).execute(pool).await?;
     Ok(done.rows_affected() > 0)
 }
 
 /// Marque tout comme connu (d'un scan, ou de tous). Rend le nombre d'éléments
 /// (appareils et ports) qui étaient inconnus.
-pub async fn mark_all_known(pool: &SqlitePool, schedule_id: Option<i64>) -> Result<u64> {
+pub async fn mark_all_known(pool: &Db, schedule_id: Option<i64>) -> Result<u64> {
     let mut tx = pool.begin().await?;
-    let ports = sqlx::query(
+    let ports = db::query(
         "UPDATE netscan_ports SET known = 1 WHERE known = 0 AND device_id IN
              (SELECT id FROM netscan_devices WHERE (?1 IS NULL OR schedule_id = ?1))",
     )
     .bind(schedule_id)
     .execute(&mut *tx)
     .await?;
-    let devices = sqlx::query(
+    let devices = db::query(
         "UPDATE netscan_devices SET known = 1, mac_change_from = NULL
          WHERE known = 0 AND (?1 IS NULL OR schedule_id = ?1)",
     )
@@ -602,9 +595,9 @@ pub enum Unknown {
 
 /// Appareils inconnus, et ports inconnus des appareils déjà connus (ceux d'un
 /// appareil inconnu sont couverts par l'alerte de l'appareil).
-pub async fn unknown_items(pool: &SqlitePool) -> Result<Vec<Unknown>> {
+pub async fn unknown_items(pool: &Db) -> Result<Vec<Unknown>> {
     let mut out = Vec::new();
-    let devices = sqlx::query(
+    let devices = db::query(
         "SELECT d.schedule_id, s.cidr, d.ident FROM netscan_devices d
          JOIN netscan_schedules s ON s.id = d.schedule_id WHERE d.known = 0",
     )
@@ -617,7 +610,7 @@ pub async fn unknown_items(pool: &SqlitePool) -> Result<Vec<Unknown>> {
             ident: row.try_get("ident")?,
         });
     }
-    let ports = sqlx::query(
+    let ports = db::query(
         "SELECT d.schedule_id, s.cidr, d.ident, p.port, p.protocol FROM netscan_ports p
          JOIN netscan_devices d ON d.id = p.device_id
          JOIN netscan_schedules s ON s.id = d.schedule_id
@@ -634,7 +627,7 @@ pub async fn unknown_items(pool: &SqlitePool) -> Result<Vec<Unknown>> {
             protocol: row.try_get("protocol")?,
         });
     }
-    let changes = sqlx::query(
+    let changes = db::query(
         "SELECT d.schedule_id, s.cidr, d.ident, d.mac_change_from FROM netscan_devices d
          JOIN netscan_schedules s ON s.id = d.schedule_id
          WHERE d.known = 0 AND d.mac_change_from IS NOT NULL",
@@ -655,13 +648,13 @@ pub async fn unknown_items(pool: &SqlitePool) -> Result<Vec<Unknown>> {
 /// Remet un appareil dans la file « à examiner » (défait un « ignorer » ou un
 /// « connu »). Il redevient inconnu : l'alerte d'appareil nouveau reprend.
 /// `false` : introuvable.
-pub async fn mark_device_review(pool: &SqlitePool, id: i64) -> Result<bool> {
+pub async fn mark_device_review(pool: &Db, id: i64) -> Result<bool> {
     let mut tx = pool.begin().await?;
-    let done = sqlx::query("UPDATE netscan_devices SET known = 0, ignored = 0 WHERE id = ?")
+    let done = db::query("UPDATE netscan_devices SET known = 0, ignored = 0 WHERE id = ?")
         .bind(id)
         .execute(&mut *tx)
         .await?;
-    sqlx::query("UPDATE netscan_ports SET known = 0 WHERE device_id = ?")
+    db::query("UPDATE netscan_ports SET known = 0 WHERE device_id = ?")
         .bind(id)
         .execute(&mut *tx)
         .await?;
@@ -686,8 +679,8 @@ pub struct ReviewBatch {
     pub unseen: bool,
 }
 
-async fn setting_i64(pool: &SqlitePool, key: &str) -> Result<i64> {
-    let raw: Option<String> = sqlx::query_scalar("SELECT value FROM app_settings WHERE key = ?")
+async fn setting_i64(pool: &Db, key: &str) -> Result<i64> {
+    let raw: Option<String> = db::query_scalar("SELECT value FROM app_settings WHERE key = ?")
         .bind(key)
         .fetch_optional(pool)
         .await
@@ -695,8 +688,8 @@ async fn setting_i64(pool: &SqlitePool, key: &str) -> Result<i64> {
     Ok(raw.and_then(|v| v.parse().ok()).unwrap_or(0))
 }
 
-async fn put_setting_i64(pool: &SqlitePool, key: &str, value: i64) -> Result<()> {
-    sqlx::query(
+async fn put_setting_i64(pool: &Db, key: &str, value: i64) -> Result<()> {
+    db::query(
         "INSERT INTO app_settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value",
     )
@@ -713,7 +706,7 @@ async fn put_setting_i64(pool: &SqlitePool, key: &str, value: i64) -> Result<()>
 /// n'est « nouveau » qu'à son entrée dans l'inventaire). Tant qu'un lot n'est
 /// pas vu, le suivant s'y ajoute : un seul avis, pas un par balayage.
 /// `count` à 0 : rien à annoncer.
-pub async fn open_batch(pool: &SqlitePool, count: usize) -> Result<()> {
+pub async fn open_batch(pool: &Db, count: usize) -> Result<()> {
     if count == 0 {
         return Ok(());
     }
@@ -724,7 +717,7 @@ pub async fn open_batch(pool: &SqlitePool, count: usize) -> Result<()> {
     put_setting_i64(pool, KEY_BATCH_COUNT, total).await
 }
 
-pub async fn review_batch(pool: &SqlitePool) -> Result<ReviewBatch> {
+pub async fn review_batch(pool: &Db) -> Result<ReviewBatch> {
     let batch = setting_i64(pool, KEY_BATCH).await?;
     let seen = setting_i64(pool, KEY_BATCH_SEEN).await?;
     let count = setting_i64(pool, KEY_BATCH_COUNT).await?;
@@ -732,7 +725,7 @@ pub async fn review_batch(pool: &SqlitePool) -> Result<ReviewBatch> {
 }
 
 /// L'administrateur a vu le lot courant : l'avis ne revient pas.
-pub async fn mark_batch_seen(pool: &SqlitePool) -> Result<()> {
+pub async fn mark_batch_seen(pool: &Db) -> Result<()> {
     let batch = setting_i64(pool, KEY_BATCH).await?;
     put_setting_i64(pool, KEY_BATCH_SEEN, batch).await
 }

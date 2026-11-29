@@ -2,6 +2,8 @@
 
 use super::*;
 
+use crate::db;
+
 /// Un nœud du lot, avec les identifiants d'ici ; `None` : son équipement
 /// n'est pas là.
 fn local_node(node: &BundleNode, refs: &HashMap<String, i64>) -> Option<(String, i64)> {
@@ -13,7 +15,7 @@ fn local_node(node: &BundleNode, refs: &HashMap<String, i64>) -> Option<(String,
 /// Le parent d'alerte d'un rattachement voyage déjà avec l'équipement
 /// (`parent`) : rien n'est réécrit dans `targets`.
 pub(super) async fn restore_topology_corrections(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     bundle: &Bundle,
     refs: &HashMap<String, i64>,
 ) -> Result<SectionReport> {
@@ -45,7 +47,7 @@ pub(super) async fn restore_topology_corrections(
             },
             None => (None, None),
         };
-        let same: Option<i64> = sqlx::query_scalar(
+        let same: Option<i64> = db::query_scalar(
             "SELECT id FROM topology_corrections
              WHERE kind = ? AND from_node IS ? AND to_node = ? AND source IS ? AND value IS ?",
         )
@@ -62,7 +64,7 @@ pub(super) async fn restore_topology_corrections(
             continue;
         }
         let previous = entry.previous_parent.as_ref().and_then(|r| refs.get(r).copied());
-        let result = sqlx::query(
+        let result = db::query(
             "INSERT INTO topology_corrections (kind, from_node, to_node, from_target, to_target,
                  source, value, use_for_alerts, previous_parent, author, created_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(NULLIF(?, ''), ?))",
@@ -91,7 +93,7 @@ pub(super) async fn restore_topology_corrections(
 
 /// Liens de LUN, par (NAS, LUN) : identique, laissé ; différent, mis à jour.
 pub(super) async fn restore_lun_links(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     bundle: &Bundle,
     refs: &HashMap<String, i64>,
 ) -> Result<SectionReport> {
@@ -107,7 +109,7 @@ pub(super) async fn restore_lun_links(
             ));
             continue;
         };
-        let existing: Option<(i64, String, String)> = sqlx::query_as(
+        let existing: Option<(i64, String, String)> = db::query_as(
             "SELECT consumer_target_id, family, entity FROM lun_links
              WHERE target_id = ? AND lun = ?",
         )
@@ -125,7 +127,7 @@ pub(super) async fn restore_lun_links(
             Some(_) => RestoreOutcome::Updated,
             None => RestoreOutcome::Created,
         };
-        let result = sqlx::query(
+        let result = db::query(
             "INSERT INTO lun_links (target_id, lun, consumer_target_id, family, entity, author)
              VALUES (?, ?, ?, ?, ?, ?)
              ON CONFLICT (target_id, lun) DO UPDATE SET
@@ -153,7 +155,7 @@ pub(super) async fn restore_lun_links(
 /// Changements de configuration fermés, par (version, identifiant) : déjà
 /// fermé, laissé tel quel — la date d'origine est conservée.
 pub(super) async fn restore_upgrade_notes(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     bundle: &Bundle,
 ) -> Result<SectionReport> {
     let mut report = SectionReport::new("upgrade_notes_closed");
@@ -166,7 +168,7 @@ pub(super) async fn restore_upgrade_notes(
         }
         // Une date absente devient « maintenant ».
         let closed_at = (!entry.closed_at.trim().is_empty()).then_some(entry.closed_at.as_str());
-        let result = sqlx::query(
+        let result = db::query(
             "INSERT INTO upgrade_notes_closed (version, note_id, closed_at, closed_by)
              VALUES (?, ?, COALESCE(?, ?), ?)
              ON CONFLICT (version, note_id) DO NOTHING",
@@ -192,7 +194,7 @@ pub(super) async fn restore_upgrade_notes(
 
 /// Règles de la carte, par leur clé : même état, laissée ; autre état, mise à jour.
 pub(super) async fn restore_topology_rules(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     bundle: &Bundle,
     refs: &HashMap<String, i64>,
 ) -> Result<SectionReport> {
@@ -229,7 +231,7 @@ pub(super) async fn restore_topology_rules(
         };
         let key = spec.key();
         let existing: Option<String> =
-            sqlx::query_scalar("SELECT status FROM topology_rules WHERE key = ?")
+            db::query_scalar("SELECT status FROM topology_rules WHERE key = ?")
                 .bind(&key)
                 .fetch_optional(&mut **tx)
                 .await
@@ -238,7 +240,7 @@ pub(super) async fn restore_topology_rules(
             report.skipped += 1;
             continue;
         }
-        let result = sqlx::query(
+        let result = db::query(
             "INSERT INTO topology_rules (key, kind, status, subnet, address, target_kind, source,
                  parent_node, parent_target, evidence, author, created_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(NULLIF(?, ''), ?))

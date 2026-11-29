@@ -10,13 +10,13 @@
 use std::net::IpAddr;
 
 use anyhow::Context;
-use sqlx::{Row, Sqlite, Transaction};
 
 use super::plan::{self, Plan};
 use super::{ConfigDoc, MANAGED_BY_FILE, refs};
 use crate::auth::audit;
 use crate::backup::bundle::{Bundle, VERSION, target_ref};
 use crate::backup::import;
+use crate::db;
 use crate::state::AppState;
 
 /// Un seul `apply` à la fois : l'API et le dossier surveillé peuvent se croiser.
@@ -135,10 +135,7 @@ pub async fn apply(
 
 /// Supprime ce que le plan retire. Rend les identifiants des équipements
 /// supprimés, dont il faut encore oublier alertes, captures et séries.
-async fn prune_managed(
-    tx: &mut Transaction<'_, Sqlite>,
-    plan: &Plan,
-) -> Result<Vec<i64>, ApplyError> {
+async fn prune_managed(tx: &mut db::Tx, plan: &Plan) -> Result<Vec<i64>, ApplyError> {
     fn keys<'a>(plan: &'a Plan, section: &str) -> Vec<&'a str> {
         plan.changes
             .iter()
@@ -149,14 +146,11 @@ async fn prune_managed(
     let mut targets_gone = Vec::new();
 
     for slug in keys(plan, "status_pages") {
-        sqlx::query("DELETE FROM status_pages WHERE slug = ?")
-            .bind(slug)
-            .execute(&mut **tx)
-            .await?;
+        db::query("DELETE FROM status_pages WHERE slug = ?").bind(slug).execute(&mut **tx).await?;
         forget_managed(tx, "status_page", slug).await?;
     }
     for key in keys(plan, "silences") {
-        sqlx::query(
+        db::query(
             "DELETE FROM silences WHERE id IN (
                  SELECT s.id FROM silences s WHERE CASE WHEN s.target_id IS NULL THEN s.name
                  ELSE s.name || '|' || (SELECT t.kind || '|' || t.address FROM targets t
@@ -169,7 +163,7 @@ async fn prune_managed(
     }
     for key in keys(plan, "rule_overrides") {
         if let Some((uid, reference)) = key.split_once('|') {
-            sqlx::query(
+            db::query(
                 "DELETE FROM rule_overrides WHERE rule_uid = ?
                  AND target_id = (SELECT id FROM targets WHERE kind || '|' || address = ?)",
             )
@@ -181,26 +175,26 @@ async fn prune_managed(
         forget_managed(tx, "override", key).await?;
     }
     for uid in keys(plan, "rules") {
-        sqlx::query("DELETE FROM alert_rules WHERE uid = ? AND builtin = 0")
+        db::query("DELETE FROM alert_rules WHERE uid = ? AND builtin = 0")
             .bind(uid)
             .execute(&mut **tx)
             .await?;
         crate::db::alerts::forget_rule_states(tx, uid, None).await?;
-        sqlx::query("DELETE FROM rule_overrides WHERE rule_uid = ?")
+        db::query("DELETE FROM rule_overrides WHERE rule_uid = ?")
             .bind(uid)
             .execute(&mut **tx)
             .await?;
         forget_managed(tx, "rule", uid).await?;
     }
     for name in keys(plan, "channels") {
-        let id: Option<i64> = sqlx::query("SELECT id FROM notification_channels WHERE name = ?")
+        let id: Option<i64> = db::query("SELECT id FROM notification_channels WHERE name = ?")
             .bind(name)
             .fetch_optional(&mut **tx)
             .await?
             .map(|row| row.try_get("id"))
             .transpose()?;
         let Some(id) = id else { continue };
-        let users = sqlx::query("SELECT name, channels FROM alert_rules")
+        let users = db::query("SELECT name, channels FROM alert_rules")
             .fetch_all(&mut **tx)
             .await?
             .iter()
@@ -220,35 +214,30 @@ async fn prune_managed(
                 users.join(", ")
             )));
         }
-        sqlx::query("DELETE FROM notification_channels WHERE id = ?")
+        db::query("DELETE FROM notification_channels WHERE id = ?")
             .bind(id)
             .execute(&mut **tx)
             .await?;
         forget_managed(tx, "channel", name).await?;
     }
     for reference in keys(plan, "targets") {
-        let id: Option<i64> = sqlx::query(
-            "SELECT id FROM targets WHERE kind || '|' || address = ? AND managed_by = ?",
-        )
-        .bind(reference)
-        .bind(MANAGED_BY_FILE)
-        .fetch_optional(&mut **tx)
-        .await?
-        .map(|row| row.try_get("id"))
-        .transpose()?;
+        let id: Option<i64> =
+            db::query("SELECT id FROM targets WHERE kind || '|' || address = ? AND managed_by = ?")
+                .bind(reference)
+                .bind(MANAGED_BY_FILE)
+                .fetch_optional(&mut **tx)
+                .await?
+                .map(|row| row.try_get("id"))
+                .transpose()?;
         let Some(id) = id else { continue };
-        sqlx::query("DELETE FROM targets WHERE id = ?").bind(id).execute(&mut **tx).await?;
+        db::query("DELETE FROM targets WHERE id = ?").bind(id).execute(&mut **tx).await?;
         targets_gone.push(id);
     }
     Ok(targets_gone)
 }
 
-async fn forget_managed(
-    tx: &mut Transaction<'_, Sqlite>,
-    kind: &str,
-    key: &str,
-) -> Result<(), ApplyError> {
-    sqlx::query("DELETE FROM config_managed WHERE kind = ? AND key = ?")
+async fn forget_managed(tx: &mut db::Tx, kind: &str, key: &str) -> Result<(), ApplyError> {
+    db::query("DELETE FROM config_managed WHERE kind = ? AND key = ?")
         .bind(kind)
         .bind(key)
         .execute(&mut **tx)
@@ -257,13 +246,10 @@ async fn forget_managed(
 }
 
 /// Inscrit tout ce que le document déclare comme géré par fichier.
-async fn mark_managed(
-    tx: &mut Transaction<'_, Sqlite>,
-    desired: &ConfigDoc,
-) -> Result<(), ApplyError> {
+async fn mark_managed(tx: &mut db::Tx, desired: &ConfigDoc) -> Result<(), ApplyError> {
     for target in &desired.targets {
         let reference = target_ref(&target.kind, &target.address);
-        sqlx::query(
+        db::query(
             "UPDATE targets SET managed_by = ?, managed_source = NULL, managed_key = ?,
                  managed_missing_since = NULL
              WHERE kind = ? AND address = ? AND (managed_by IS NULL OR managed_by = ?)",
@@ -290,7 +276,7 @@ async fn mark_managed(
     );
     entries.extend(desired.status_pages.iter().map(|p| ("status_page", p.slug.clone())));
     for (kind, key) in entries {
-        sqlx::query("INSERT INTO config_managed (kind, key) VALUES (?, ?) ON CONFLICT DO NOTHING")
+        db::query("INSERT INTO config_managed (kind, key) VALUES (?, ?) ON CONFLICT DO NOTHING")
             .bind(kind)
             .bind(key)
             .execute(&mut **tx)
@@ -303,8 +289,8 @@ async fn mark_managed(
 pub async fn release_all(state: &AppState) -> anyhow::Result<u64> {
     let _guard = LOCK.lock().await;
     let mut tx = state.pool.begin().await?;
-    let tables = sqlx::query("DELETE FROM config_managed").execute(&mut *tx).await?.rows_affected();
-    let targets = sqlx::query(
+    let tables = db::query("DELETE FROM config_managed").execute(&mut *tx).await?.rows_affected();
+    let targets = db::query(
         "UPDATE targets SET managed_by = NULL, managed_key = NULL, managed_missing_since = NULL
          WHERE managed_by = ?",
     )
@@ -321,13 +307,13 @@ pub async fn managed_counts(
     state: &AppState,
 ) -> anyhow::Result<std::collections::BTreeMap<String, i64>> {
     let mut counts = std::collections::BTreeMap::new();
-    for row in sqlx::query("SELECT kind, COUNT(*) AS n FROM config_managed GROUP BY kind")
+    for row in db::query("SELECT kind, COUNT(*) AS n FROM config_managed GROUP BY kind")
         .fetch_all(&state.pool)
         .await?
     {
         counts.insert(row.try_get::<String, _>("kind")?, row.try_get::<i64, _>("n")?);
     }
-    let targets: i64 = sqlx::query("SELECT COUNT(*) AS n FROM targets WHERE managed_by = ?")
+    let targets: i64 = db::query("SELECT COUNT(*) AS n FROM targets WHERE managed_by = ?")
         .bind(MANAGED_BY_FILE)
         .fetch_one(&state.pool)
         .await?
@@ -344,7 +330,7 @@ pub async fn managed_keys(
     state: &AppState,
 ) -> anyhow::Result<std::collections::BTreeMap<String, Vec<String>>> {
     let mut keys: std::collections::BTreeMap<String, Vec<String>> = Default::default();
-    for row in sqlx::query("SELECT kind, key FROM config_managed ORDER BY kind, key")
+    for row in db::query("SELECT kind, key FROM config_managed ORDER BY kind, key")
         .fetch_all(&state.pool)
         .await?
     {

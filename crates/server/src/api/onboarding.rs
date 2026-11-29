@@ -26,11 +26,11 @@
 use axum::Json;
 use axum::extract::State;
 use serde::{Deserialize, Serialize};
-use sqlx::{Row, SqlitePool};
 
 use crate::api::{ApiError, ApiResult};
 use crate::auth::middleware::AdminIdentity;
 use crate::auth::settings;
+use crate::db::{self, Db};
 use crate::first_run;
 use crate::state::AppState;
 
@@ -180,21 +180,21 @@ struct Facts {
     notification_confirmed: bool,
 }
 
-async fn load(pool: &SqlitePool) -> ApiResult<Stored> {
+async fn load(pool: &Db) -> ApiResult<Stored> {
     // Un réglage illisible (écrit à la main, ou par une version future) ne doit
     // pas rendre l'accueil inaccessible : on repart des valeurs par défaut.
     Ok(settings::get::<Stored>(pool, KEY).await.unwrap_or_default().unwrap_or_default())
 }
 
-async fn read_facts(pool: &SqlitePool) -> ApiResult<Facts> {
+async fn read_facts(pool: &Db) -> ApiResult<Facts> {
     // `EXISTS` rend un entier sous SQLite et un booléen sous PostgreSQL : le
     // `CAST` donne un entier sur les deux moteurs.
-    let has_target: i64 = sqlx::query("SELECT CAST(EXISTS(SELECT 1 FROM targets) AS INTEGER)")
+    let has_target: i64 = db::query("SELECT CAST(EXISTS(SELECT 1 FROM targets) AS INTEGER)")
         .fetch_one(pool)
         .await?
         .try_get(0)?;
 
-    let row = sqlx::query(
+    let row = db::query(
         "SELECT CAST(EXISTS(SELECT 1 FROM notification_channels WHERE enabled = 1) AS INTEGER)
                     AS has_channel,
                 CAST(EXISTS(SELECT 1 FROM notification_channels WHERE last_sent_at IS NOT NULL)

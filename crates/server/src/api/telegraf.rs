@@ -35,6 +35,7 @@ use crate::auth::audit;
 use crate::auth::client_ip::ClientIp;
 use crate::auth::middleware::AdminIdentity;
 use crate::collectors::telegraf as activity;
+use crate::db;
 use crate::state::AppState;
 use crate::telegraf::line::{Precision, parse_line};
 use crate::telegraf::tokens::{self, IngestToken};
@@ -413,7 +414,7 @@ async fn put_hosts(
 ) -> ApiResult<Json<HostsView>> {
     let settings = payload.normalized().map_err(ApiError::BadRequest)?;
     for mapping in &settings.hosts {
-        let exists: Option<i64> = sqlx::query_scalar("SELECT id FROM targets WHERE id = ?")
+        let exists: Option<i64> = db::query_scalar("SELECT id FROM targets WHERE id = ?")
             .bind(mapping.target_id)
             .fetch_optional(&state.pool)
             .await
