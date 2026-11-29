@@ -5,16 +5,13 @@
 //! Aucun service de push réel n'est joint : les adresses acceptées sont sous
 //! `.invalid`, un domaine qui ne se résout jamais (RFC 2606).
 
-#[path = "it/common/mod.rs"]
-mod common;
-
 use axum::http::StatusCode;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use p256::elliptic_curve::sec1::ToEncodedPoint;
 use serde_json::{Value, json};
 
-use common::TestApp;
+use crate::common::{self, TestApp};
 
 /// Abonnement plausible : une vraie clé P-256 et un secret de 16 octets.
 fn subscription(endpoint: &str) -> Value {
