@@ -19,7 +19,8 @@ crates/server    the binary
   db/            SQLite and PostgreSQL access; numbered migrations in crates/migrations
   alerting/      rules, state machine (Phase/EffectivePhase), suppression by parent, silences, seasonal baseline
   notify/        22 notification channels, described to the UI by notify/catalog.rs
-  crypto.rs      AES-256-GCM for credentials/tokens, key derived from /data/secret.key or DUMBMONIT_SECRET
+crates/core      leaf modules re-exported by the server: crypto.rs (AES-256-GCM for credentials/tokens,
+                 key derived from /data/secret.key or DUMBMONIT_SECRET), stats.rs, untrusted.rs, timestamps.rs
 crates/migrations  SQLite (sqlite/) and PostgreSQL (postgres/) migrations, embedded by sqlx::migrate!
 crates/web-assets  web/build embedded in the binary (rust_embed)
 crates/agent     Linux/macOS/FreeBSD/Windows agent; install/ holds install.sh/.ps1 served by the server

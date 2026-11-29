@@ -2,7 +2,7 @@
 //!
 //! Les boucles du produit — planificateur, tampon d'écriture, moteur d'alerting,
 //! notifications — déposent ici le peu de chiffres qu'elles produisent déjà dans
-//! leurs journaux. `GET /metrics` ([`crate::api`]) les relit et les met au format
+//! leurs journaux. `GET /metrics` (`api` du serveur) les relit et les met au format
 //! d'exposition Prometheus. Rien n'est recalculé : ce module ne fait que retenir.
 //!
 //! Le registre est global au processus, comme le limiteur de jetons : une
