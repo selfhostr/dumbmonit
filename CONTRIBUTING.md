@@ -30,8 +30,8 @@ docker build -t dumbmonit-devenv --target builder .
 alias devenv='docker run --rm -v "$PWD:/build" -w /build dumbmonit-devenv'
 
 devenv cargo nextest run --all-features                      # whole workspace (CI and the build VPS use cargo-nextest)
-devenv cargo nextest run -p dumbmonit-server alerts_api::     # one integration test module
-devenv cargo nextest run -p dumbmonit-server name_of_the_test # one test by name
+devenv cargo nextest run -p dumbmonit-api alerts_api::        # one integration test module
+devenv cargo nextest run -p dumbmonit-server name_of_the_test # one test by name (server library)
 devenv cargo test --doc                                      # doctests (not run by nextest)
 devenv cargo clippy --all-targets --all-features -- -D warnings
 devenv cargo fmt --all --check
@@ -108,7 +108,7 @@ every pull request.
   without automated tests for it in the same pull request. A change without
   tests that should have had some is sent back, not merged.
 - New behaviour comes with automated tests in the same pull request: unit tests
-  next to the code, Rust integration tests under `crates/server/tests/` for
+  next to the code, Rust integration tests under `crates/api/tests/` for
   anything with an API surface, `web/tests/*.test.mjs` for logic in the web UI.
 - Every bug fix SHOULD add a regression test that fails without the fix. If a
   fix cannot reasonably be tested, say why in the pull request.
@@ -168,7 +168,9 @@ release notes list every fixed vulnerability with its CVE or GHSA identifier.
 
 ```
 crates/proto     shared types: Sample, Target, Credential, trait Collector (+ ProbeError)
-crates/server    the binary — api/, auth/, collectors/, scheduler.rs, tsdb/, db/, alerting/, notify/
+crates/server    the server library — auth/, collectors/, scheduler.rs, tsdb/, db/, alerting/, notify/
+crates/api       the HTTP API (axum handlers, router), compiled apart from the server library
+crates/dumbmonit the binary — sub-commands, startup, wiring of the API and the server
 crates/alerting-model  rule types, threshold units, capacity families (re-exported as alerting::model…)
 crates/alert-rules     built-in alert rules (re-exported as alerting::rules)
 crates/agent     Linux/Windows agent; install/ holds install.sh and install.ps1
@@ -191,17 +193,17 @@ dummy sources before the real ones.
 2. Return `ProbeError` carefully: `ProbeError::means_down()` decides whether a
    failure counts as "monitor unreachable" (an alert) or a configuration error
    (shown in the UI, never notified).
-3. Describe the kind for the UI in `crates/server/src/api/collectors/`
+3. Describe the kind for the UI in `crates/api/src/api/collectors/`
    (`CollectorView`): label, examples, accepted credential types, the setup
    notice, and typed `options` (stored as `Target.tags[key]`). This is what
    `GET /api/collectors` returns; the "Add a monitor" form is generated from it,
    so no UI change is needed.
-4. Register it in `crates/server/src/main.rs` (`registry.register(...)`). The
+4. Register it in `collectors::builtin` (`crates/server/src/collectors/mod.rs`). The
    scheduler and the API never know concrete types.
 5. Emit metrics named `dumbmonit_<kind>_*` with a `target` label; add default
    alert rules in `crates/alert-rules/` if the kind has obvious failure modes.
 6. Add tests: unit tests next to the parser, and an integration test under
-   `crates/server/tests/` if there is an API surface.
+   `crates/api/tests/` if there is an API surface.
 
 For an SNMP device that only needs a new profile, add a YAML file under
 `profiles/` with its `sysObjectID` prefix: no Rust needed.
@@ -287,7 +289,7 @@ discussions are in English.
 motion per page, `prefers-reduced-motion` respected.
 
 **Keep types in sync**: `web/src/lib/api/types.ts` mirrors the Rust structs in
-`crates/server/src/api/*.rs` exactly and is not validated at runtime.
+`crates/api/src/api/*.rs` exactly and is not validated at runtime.
 
 ## Releasing
 

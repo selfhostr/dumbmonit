@@ -1,6 +1,6 @@
 /**
  * Proxmox Backup Server: the device page's calendar, failures, jobs and
- * health. Mirrors `crates/server/src/api/pbs.rs`. Everything but the task log
+ * health. Mirrors `crates/api/src/api/pbs.rs`. Everything but the task log
  * and the SMART detail is read from what the probe stored — opening the page
  * never queries PBS itself.
  */

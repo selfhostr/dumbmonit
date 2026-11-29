@@ -1,6 +1,6 @@
 /**
  * Backup and restore of the whole instance. Mirrors
- * `crates/server/src/api/backup.rs`.
+ * `crates/api/src/api/backup.rs`.
  *
  * The export is a `POST` even though it changes nothing: the passphrase travels
  * in the body, never in a URL that a proxy log or the browser history would

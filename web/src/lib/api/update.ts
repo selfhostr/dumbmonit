@@ -1,6 +1,6 @@
 /**
  * Guided update: the latest published release, read by the server from the
- * public GitHub API at most once a day. Mirrors `crates/server/src/api/update.rs`.
+ * public GitHub API at most once a day. Mirrors `crates/api/src/api/update.rs`.
  */
 import { request } from './client';
 import type { UpdateInfo } from './types';

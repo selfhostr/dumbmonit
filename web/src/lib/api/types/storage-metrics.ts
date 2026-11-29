@@ -140,7 +140,7 @@ export interface LogInputs {
 }
 
 // --- Metrics explorer -----------------------------------------------------
-// Mirrors `crates/server/src/api/metrics.rs` (catalog).
+// Mirrors `crates/api/src/api/metrics.rs` (catalog).
 
 export interface CatalogLabel {
 	name: string;

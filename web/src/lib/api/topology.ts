@@ -1,7 +1,7 @@
 /**
  * Topology map: nodes and links the server derives from what it already
  * knows, then the corrections made by hand and the rules learned from them.
- * Mirrors `crates/server/src/api/topology.rs` and `topology_edits.rs`.
+ * Mirrors `crates/api/src/api/topology.rs` and `topology_edits.rs`.
  */
 import { request } from './client';
 import type {

@@ -1,6 +1,6 @@
 /**
  * Off-site destinations of the scheduled local backups (S3-compatible,
- * WebDAV, SFTP). Mirrors `crates/server/src/api/backup_destinations.rs` and
+ * WebDAV, SFTP). Mirrors `crates/api/src/api/backup_destinations.rs` and
  * `crates/server/src/backup/offsite/`.
  *
  * Secrets never come back: `has_secret` and `saved_secrets` (field names

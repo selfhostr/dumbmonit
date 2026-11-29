@@ -1,6 +1,6 @@
 /**
  * Data & retention (administrators) and the log search over the embedded
- * log store. Mirrors `crates/server/src/api/storage.rs` and `api/logs.rs`.
+ * log store. Mirrors `crates/api/src/api/storage.rs` and `api/logs.rs`.
  */
 import { request } from './client';
 import type {

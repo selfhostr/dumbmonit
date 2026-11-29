@@ -1,5 +1,5 @@
 /**
- * Telegraf ingestion management. Mirrors `crates/server/src/api/telegraf.rs`.
+ * Telegraf ingestion management. Mirrors `crates/api/src/api/telegraf.rs`.
  * Administrators only; the ingestion itself (`/api/telegraf/write`) is called
  * by Telegraf, never by the interface.
  */

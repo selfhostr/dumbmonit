@@ -1,5 +1,5 @@
 // --- Browser scenarios (`browser`) -------------------------------------------
-// Mirrors `BrowserRun` and `BrowserLastRun` in `crates/server/src/api/openapi.yaml`.
+// Mirrors `BrowserRun` and `BrowserLastRun` in `crates/api/src/api/openapi.yaml`.
 
 import type { Credential, TargetId } from './targets.js';
 

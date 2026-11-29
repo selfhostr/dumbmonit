@@ -1,7 +1,7 @@
 /**
  * The wall's weather: the place and unit chosen in Settings, and the
  * temperature outside. The server asks Open-Meteo, never the browser. Mirrors
- * `crates/server/src/api/wall_weather.rs`.
+ * `crates/api/src/api/wall_weather.rs`.
  */
 import { request } from './client';
 import type { WallWeather, WallWeatherPlace } from './types';

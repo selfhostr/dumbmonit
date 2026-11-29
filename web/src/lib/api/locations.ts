@@ -1,6 +1,6 @@
 /**
  * World map locations and the map background. Mirrors
- * `crates/server/src/api/locations.rs`; types live in `types.ts`.
+ * `crates/api/src/api/locations.rs`; types live in `types.ts`.
  */
 import { request } from './client';
 import type { Basemap, LocationId, LocationPayload, Locations, MapLocation, TargetId, WallPlace } from './types';

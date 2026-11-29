@@ -1,5 +1,5 @@
 /**
- * Deadlines across the instance. Mirrors `crates/server/src/api/deadlines.rs`:
+ * Deadlines across the instance. Mirrors `crates/api/src/api/deadlines.rs`:
  * read from the last point of each collected expiry series, nothing is probed.
  */
 import { request } from './client';
