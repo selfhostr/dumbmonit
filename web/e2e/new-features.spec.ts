@@ -102,7 +102,7 @@ test('1. browser scenario: edit the steps, validation, sidecar unavailable', asy
 test('2. Telegraf: create an ingestion token, see it once, revoke it', async ({ page }) => {
 	await page.goto('/settings/monitoring');
 	const section = page.locator('#telegraf');
-	await expect(section.getByRole('heading', { name: 'Telegraf' })).toBeVisible();
+	await expect(section.getByRole('heading', { name: 'Telegraf', exact: true })).toBeVisible();
 	await expect(section.getByText('No ingestion token yet.')).toBeVisible();
 	await expectNoHorizontalOverflow(page);
 
