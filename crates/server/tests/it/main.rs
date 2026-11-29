@@ -39,6 +39,8 @@ mod backup_status_languages;
 mod backup_status_listed;
 mod backup_status_seo;
 mod backup_status_subscriptions;
+mod browser_api;
+mod browser_backup;
 mod chat_actions_api;
 mod collectors_catalog;
 mod compression_api;

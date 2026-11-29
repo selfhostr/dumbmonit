@@ -10,6 +10,7 @@ pub mod annotations;
 pub mod api;
 pub mod auth;
 pub mod backup;
+pub mod browser;
 pub mod collectors;
 pub mod config;
 pub mod crypto;

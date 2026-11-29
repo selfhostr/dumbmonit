@@ -2939,6 +2939,279 @@
     ]
   },
   {
+    "kind": "browser",
+    "label": "Browser scenario",
+    "summary": "Drives a real browser through a short journey: open a page, log in, click, wait for a text and check the final URL. Catches what an HTTP check cannot, such as a login form or a JavaScript application that no longer works.",
+    "examples": [
+      "Login form then dashboard",
+      "Single page application",
+      "Checkout or search journey",
+      "Login with two-factor code"
+    ],
+    "credential_types": [
+      "none",
+      "web_login",
+      "api_token"
+    ],
+    "credentials": [
+      {
+        "kind": "none",
+        "label": "No authentication",
+        "help": "Nothing is sent: the monitor answers without credentials.",
+        "fields": []
+      },
+      {
+        "kind": "web_login",
+        "label": "Web login",
+        "help": "Typed where a fill step says {{secret.username}}, {{secret.password}} or {{secret.totp}}. The TOTP code is computed by the server from the seed, which never leaves it.",
+        "fields": [
+          {
+            "key": "username",
+            "label": "User name",
+            "help": "",
+            "placeholder": "",
+            "input": "text",
+            "choices": [],
+            "required": true
+          },
+          {
+            "key": "password",
+            "label": "Password",
+            "help": "Stored encrypted, never shown again.",
+            "placeholder": "",
+            "input": "password",
+            "choices": [],
+            "required": true
+          },
+          {
+            "key": "totp_secret",
+            "label": "TOTP seed",
+            "help": "Only for an account with two-factor authentication: the base32 seed shown when the authenticator app was set up. Empty: none, or the saved one.",
+            "placeholder": "JBSWY3DPEHPK3PXP",
+            "input": "password",
+            "choices": [],
+            "required": false
+          }
+        ]
+      },
+      {
+        "kind": "api_token",
+        "label": "Token",
+        "help": "Typed where a fill step says {{secret.token}}, for example in an API key field.",
+        "fields": [
+          {
+            "key": "token",
+            "label": "Token",
+            "help": "Stored encrypted, never shown again.",
+            "placeholder": "",
+            "input": "password",
+            "choices": [],
+            "required": true
+          }
+        ]
+      }
+    ],
+    "address_hint": "https://app.example.com",
+    "default_port": 443,
+    "setup": {
+      "title": "Monitor a journey in a browser",
+      "steps": [
+        "Start the browser sidecar (Compose profile \"browser\") and set DUMBMONIT_BROWSER_URL and DUMBMONIT_BROWSER_TOKEN on the server.",
+        "In the address, paste the URL of the application: a goto step can then use a path such as /login.",
+        "Add the steps in order, starting with a goto, then fill, click, wait_for and assert_text or assert_url.",
+        "If a step logs in, choose a web login and write {{secret.username}}, {{secret.password}} or {{secret.totp}} in the value of the fill step."
+      ],
+      "ports": [
+        {
+          "port": 443,
+          "protocol": "tcp",
+          "direction": "to_device",
+          "purpose": "Web pages over HTTPS, from the browser sidecar (default port)",
+          "optional": false
+        },
+        {
+          "port": 80,
+          "protocol": "tcp",
+          "direction": "to_device",
+          "purpose": "Only with http:// URLs (default port)",
+          "optional": true
+        }
+      ],
+      "permissions": [
+        "A test account on the application\nOnly if a step logs in: give it the fewest rights possible"
+      ],
+      "warning": "Never write a password in the steps themselves: use the credential and its {{secret.…}} placeholders, which are stored encrypted and masked in results and screenshots.",
+      "doc_url": "https://dumbmonit.selfhostr.io/docs/monitors/browser/"
+    },
+    "options": [
+      {
+        "key": "steps",
+        "label": "Steps",
+        "help": "The browser actions played in order, from 1 to 30, starting with a goto: goto, click, fill, press, select, wait_for, assert_text, assert_url and sleep. Selectors are Playwright locators (CSS, text=…, role=…). The first failing step stops the run and the following ones are not played.",
+        "placeholder": "",
+        "default": "",
+        "required": true,
+        "input": "browser_steps",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "timeout_seconds",
+        "label": "Timeout (seconds)",
+        "help": "Time allowed for the whole scenario. Between 1 and 120.",
+        "placeholder": "60",
+        "default": "60",
+        "required": false,
+        "input": "number",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "step_timeout_seconds",
+        "label": "Step timeout (seconds)",
+        "help": "Time allowed for one step, such as waiting for a text or an element. Between 1 and 30.",
+        "placeholder": "15",
+        "default": "15",
+        "required": false,
+        "input": "number",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "viewport",
+        "label": "Window size",
+        "help": "Width and height of the browser window, in pixels: WIDTHxHEIGHT, from 200x200 to 3840x2160.",
+        "placeholder": "1280x800",
+        "default": "1280x800",
+        "required": false,
+        "input": "text",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "user_agent",
+        "label": "User-Agent",
+        "help": "Sent instead of the browser's own. Empty: the Chromium User-Agent.",
+        "placeholder": "",
+        "default": "",
+        "required": false,
+        "input": "text",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "insecure_tls",
+        "label": "Accept an unverifiable certificate",
+        "help": "The pages no longer fail on a self-signed certificate or one issued by a private authority.",
+        "placeholder": "",
+        "default": "false",
+        "required": false,
+        "input": "boolean",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "allow_private_targets",
+        "label": "Allow loopback and link-local targets",
+        "help": "By default the browser refuses pages and requests to addresses only the DumbMonit host itself can reach (127.0.0.1, ::1, 169.254.x.x, the DumbMonit server). Enable this only for a scenario you wrote yourself that tests a service on the DumbMonit host.",
+        "placeholder": "",
+        "default": "false",
+        "required": false,
+        "input": "boolean",
+        "choices": [],
+        "group": ""
+      }
+    ],
+    "metrics": [
+      {
+        "name": "probe_success",
+        "label": "Up",
+        "unit": "bool",
+        "kind": "gauge"
+      },
+      {
+        "name": "probe_duration_seconds",
+        "label": "Scenario duration",
+        "unit": "s",
+        "kind": "gauge",
+        "better": "lower"
+      },
+      {
+        "name": "probe_failure_info",
+        "label": "Failure reason",
+        "kind": "info"
+      },
+      {
+        "name": "browser_duration_seconds",
+        "label": "Browser run duration",
+        "unit": "s",
+        "kind": "gauge",
+        "better": "lower"
+      },
+      {
+        "name": "browser_step_duration_seconds",
+        "label": "Step duration",
+        "unit": "s",
+        "kind": "gauge",
+        "better": "lower",
+        "entity": "step"
+      },
+      {
+        "name": "browser_step_success",
+        "label": "Step result",
+        "kind": "state",
+        "entity": "step",
+        "states": [
+          {
+            "value": 1.0,
+            "label": "Passed",
+            "tone": "ok"
+          },
+          {
+            "value": 0.0,
+            "label": "Failed",
+            "tone": "critical"
+          },
+          {
+            "value": 2.0,
+            "label": "Not run",
+            "tone": "neutral"
+          }
+        ]
+      },
+      {
+        "name": "browser_failed_step",
+        "label": "Failed step",
+        "kind": "gauge",
+        "better": "lower"
+      },
+      {
+        "name": "browser_blocked_requests",
+        "label": "Blocked requests",
+        "kind": "gauge",
+        "better": "lower"
+      }
+    ],
+    "views": [
+      {
+        "view": "stat",
+        "title": "Current values",
+        "metrics": [
+          "browser_failed_step",
+          "browser_blocked_requests"
+        ]
+      },
+      {
+        "view": "timeseries",
+        "title": "Scenario duration",
+        "metrics": [
+          "browser_duration_seconds",
+          "browser_step_duration_seconds"
+        ]
+      }
+    ]
+  },
+  {
     "kind": "caddy",
     "label": "Caddy",
     "summary": "The web server and reverse proxy: upstreams failing their health checks, a configuration reload that failed, handler errors and the share of 5xx answers.",
