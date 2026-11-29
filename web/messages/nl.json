@@ -8302,7 +8302,7 @@
 	"settings_telegraf_save": "Koppelingen opslaan",
 	"settings_telegraf_saved": "Opgeslagen",
 	"settings_telegraf_snippet": "Output voor telegraf.conf",
-	"settings_telegraf_snippet_help": "Voeg deze sectie toe aan telegraf.conf en herstart Telegraf. Elke host komt terecht op het apparaat waarvan het adres of de naam overeenkomt met zijn host-tag. Alleen apparaten van het type Telegraf-host en agent worden automatisch gekoppeld; koppel elk ander type in de hostkoppelingen.",
+	"settings_telegraf_snippet_help": "Voeg deze sectie toe aan telegraf.conf en herstart Telegraf. Elke host komt terecht op het apparaat waarvan het adres of de naam overeenkomt met zijn host-tag. Alleen apparaten van het type Telegraf-host worden automatisch gekoppeld; koppel elk ander type in de hostkoppelingen.",
 	"settings_telegraf_title": "Telegraf",
 	"settings_telegraf_token_created": "aangemaakt op {date} door {user}",
 	"settings_telegraf_token_name": "Naam van het token",

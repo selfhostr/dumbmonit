@@ -8218,7 +8218,7 @@
 	"settings_telegraf_save": "保存映射",
 	"settings_telegraf_saved": "已保存",
 	"settings_telegraf_snippet": "telegraf.conf 的输出",
-	"settings_telegraf_snippet_help": "将此段添加到 telegraf.conf 并重启 Telegraf。每台主机会落到地址或名称与其 host 标签匹配的设备上。 只有 Telegraf 主机和代理类型的设备会被自动匹配；其他类型的设备请在主机映射中指定。",
+	"settings_telegraf_snippet_help": "将此段添加到 telegraf.conf 并重启 Telegraf。每台主机会落到地址或名称与其 host 标签匹配的设备上。 只有 Telegraf 主机类型的设备会被自动匹配；其他类型的设备请在主机映射中指定。",
 	"settings_telegraf_title": "Telegraf",
 	"settings_telegraf_token_created": "由 {user} 于 {date} 创建",
 	"settings_telegraf_token_name": "令牌名称",

@@ -8302,7 +8302,7 @@
 	"settings_telegraf_save": "Zuordnungen speichern",
 	"settings_telegraf_saved": "Gespeichert",
 	"settings_telegraf_snippet": "Ausgabe für telegraf.conf",
-	"settings_telegraf_snippet_help": "Fügen Sie diesen Abschnitt in telegraf.conf ein und starten Sie Telegraf neu. Jeder Host landet auf dem Gerät, dessen Adresse oder Name zu seinem host-Tag passt. Nur Geräte vom Typ Telegraf-Host und Agent werden automatisch zugeordnet; ordnen Sie jeden anderen Gerätetyp in den Host-Zuordnungen zu.",
+	"settings_telegraf_snippet_help": "Fügen Sie diesen Abschnitt in telegraf.conf ein und starten Sie Telegraf neu. Jeder Host landet auf dem Gerät, dessen Adresse oder Name zu seinem host-Tag passt. Nur Geräte vom Typ Telegraf-Host werden automatisch zugeordnet; ordnen Sie jeden anderen Gerätetyp in den Host-Zuordnungen zu.",
 	"settings_telegraf_title": "Telegraf",
 	"settings_telegraf_token_created": "erstellt am {date} von {user}",
 	"settings_telegraf_token_name": "Name des Tokens",

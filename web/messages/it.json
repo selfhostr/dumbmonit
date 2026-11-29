@@ -8302,7 +8302,7 @@
 	"settings_telegraf_save": "Salva le associazioni",
 	"settings_telegraf_saved": "Salvato",
 	"settings_telegraf_snippet": "Output per telegraf.conf",
-	"settings_telegraf_snippet_help": "Aggiungi questa sezione a telegraf.conf e riavvia Telegraf. Ogni host arriva sul dispositivo il cui indirizzo o nome corrisponde al suo tag host. Solo i dispositivi di tipo host Telegraf e agent vengono associati automaticamente; associa qualsiasi altro tipo nelle associazioni host.",
+	"settings_telegraf_snippet_help": "Aggiungi questa sezione a telegraf.conf e riavvia Telegraf. Ogni host arriva sul dispositivo il cui indirizzo o nome corrisponde al suo tag host. Solo i dispositivi di tipo host Telegraf vengono associati automaticamente; associa qualsiasi altro tipo nelle associazioni host.",
 	"settings_telegraf_title": "Telegraf",
 	"settings_telegraf_token_created": "creato il {date} da {user}",
 	"settings_telegraf_token_name": "Nome del token",

@@ -8472,7 +8472,7 @@
 	"settings_telegraf_save": "Zapisz przypisania",
 	"settings_telegraf_saved": "Zapisano",
 	"settings_telegraf_snippet": "Wyjście dla telegraf.conf",
-	"settings_telegraf_snippet_help": "Dodaj tę sekcję do telegraf.conf i uruchom ponownie Telegrafa. Każdy host trafia na urządzenie, którego adres lub nazwa pasuje do jego tagu host. Automatycznie dopasowywane są tylko urządzenia typu host Telegraf i agent; urządzenia innych typów przypisz w mapowaniach hostów.",
+	"settings_telegraf_snippet_help": "Dodaj tę sekcję do telegraf.conf i uruchom ponownie Telegrafa. Każdy host trafia na urządzenie, którego adres lub nazwa pasuje do jego tagu host. Automatycznie dopasowywane są tylko urządzenia typu host Telegraf; urządzenia innych typów przypisz w mapowaniach hostów.",
 	"settings_telegraf_title": "Telegraf",
 	"settings_telegraf_token_created": "utworzony {date} przez {user}",
 	"settings_telegraf_token_name": "Nazwa tokenu",

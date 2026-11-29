@@ -43,8 +43,8 @@ All notable changes to this project are documented here. The format follows
   `outputs.influxdb_v2` send the InfluxDB line protocol to `/api/telegraf` under a dedicated
   ingestion token (Settings, Monitoring, Telegraf: created there, shown once, revoked there).
   Each line goes to the device chosen in the host mappings (any device type) or, failing that,
-  to the **Telegraf host** or agent device whose address or name equals its `host` tag (other
-  device types need an explicit mapping); numeric fields become `telegraf_<measurement>_<field>` series. Limits: 1 MiB per
+  to the **Telegraf host** device whose address or name equals its `host` tag (every other
+  device type, agents included, needs an explicit mapping); numeric fields become `telegraf_<measurement>_<field>` series. Limits: 1 MiB per
   request (gzip accepted, 8 MiB decompressed), 10,000 lines, 600 requests per minute per token.
   New **Telegraf host** device type, which reports when its host goes quiet.
 - Add monitor, Import: **Telegraf** reads a `telegraf.conf` and turns `ping`, `http_response`,

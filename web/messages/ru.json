@@ -8456,7 +8456,7 @@
 	"settings_telegraf_save": "Сохранить сопоставления",
 	"settings_telegraf_saved": "Сохранено",
 	"settings_telegraf_snippet": "Вывод для telegraf.conf",
-	"settings_telegraf_snippet_help": "Добавьте этот раздел в telegraf.conf и перезапустите Telegraf. Каждый хост попадает на устройство, адрес или имя которого совпадает с его тегом host. Автоматически сопоставляются только устройства типов «Хост Telegraf» и «агент»; устройства других типов сопоставляйте в таблице соответствий хостов.",
+	"settings_telegraf_snippet_help": "Добавьте этот раздел в telegraf.conf и перезапустите Telegraf. Каждый хост попадает на устройство, адрес или имя которого совпадает с его тегом host. Автоматически сопоставляются только устройства типа «Хост Telegraf»; устройства других типов сопоставляйте в таблице соответствий хостов.",
 	"settings_telegraf_title": "Telegraf",
 	"settings_telegraf_token_created": "создан {date}, автор {user}",
 	"settings_telegraf_token_name": "Название токена",
