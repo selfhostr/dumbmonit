@@ -9,10 +9,13 @@ import { ADMIN, expect, expectNoHorizontalOverflow, test } from './fixtures';
  */
 test.describe.configure({ mode: 'serial' });
 
-/** The fresh container has no account when the first journeys did not run. */
+/**
+ * The last journey signs out, which ends the session kept by the first one: sign in
+ * again (or create the account when the first journeys did not run).
+ */
 test('0. an administrator session is available', async ({ page, context, env }) => {
-	if (env.storageState) return;
 	await page.goto('/');
+	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 	if (/\/setup$/.test(page.url())) {
 		await page.getByLabel('Setup code', { exact: true }).fill(env.setupCode);
 		await page.getByLabel('Username', { exact: true }).fill(ADMIN.username);
@@ -20,11 +23,12 @@ test('0. an administrator session is available', async ({ page, context, env }) 
 		await page.getByLabel('Confirm password', { exact: true }).fill(ADMIN.password);
 		await page.getByRole('button', { name: 'Create account and continue' }).click();
 		await expect(page).toHaveURL(/\/welcome/);
-	} else {
+	} else if (await page.getByRole('button', { name: 'Sign in', exact: true }).isVisible()) {
 		await page.getByRole('textbox', { name: 'Username', exact: true }).fill(ADMIN.username);
 		await page.getByLabel('Password', { exact: true }).fill(ADMIN.password);
 		await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-		await expect.poll(() => new URL(page.url()).pathname).not.toMatch(/login/);
+		await expect(page.locator('main#main')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toHaveCount(0);
 	}
 	env.storageState = await context.storageState();
 });
