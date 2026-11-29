@@ -19,9 +19,12 @@
 //! # Places
 //!
 //! Les passages demandés depuis l'interface ([`Priority::Manual`] : « lancer »,
-//! essai du formulaire) ne prennent jamais la dernière place : avec une borne
-//! de 2 ou plus, un passage planifié en trouve toujours une que les essais ne
-//! peuvent pas occuper. Le conteneur applique la même règle (`priority`).
+//! essai du formulaire) ne sont admis que s'il reste une place libre après eux
+//! (places prises < borne - 1) : avec une borne de 2 ou plus, un passage
+//! planifié en trouve toujours une, même quand un planifié occupe déjà l'autre.
+//! Avec une borne de 1, aucune réserve n'est possible : un essai attend que la
+//! place soit vide (côté conteneur : `429`). Le conteneur applique la même
+//! règle (`priority`).
 //!
 //! # Budget
 //!
@@ -31,7 +34,7 @@
 //! [`SHOT_RESERVE`] pour la capture et répond avant de fermer le contexte, et
 //! la réponse est attendue au plus [`RESPONSE_MARGIN`] au-delà.
 
-use std::sync::{Arc, OnceLock};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use anyhow::Context as _;
@@ -39,7 +42,7 @@ use dumbmonit_proto::ProbeError;
 use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+use tokio::sync::Notify;
 
 /// Passages simultanés par défaut, comme le conteneur.
 pub const DEFAULT_CONCURRENCY: usize = 2;
@@ -259,12 +262,27 @@ fn http() -> &'static reqwest::Client {
     })
 }
 
-/// Les places : toutes (`total`), et celles que les passages manuels peuvent
-/// prendre (`manual`, une de moins dès qu'il y en a deux). Créées au premier
-/// passage avec la borne d'instance.
+/// Les places : `total` passages en même temps au plus. Un passage manuel n'est
+/// admis que si, une fois pris, il reste une place libre pour un planifié
+/// (`occupées < total - 1`, soit `total >= 2`) ; avec `total == 1` il attend
+/// que la place soit vide (aucune réserve n'est alors possible). Créées au
+/// premier passage avec la borne d'instance. Le conteneur applique la même règle.
 struct Slots {
-    total: Arc<Semaphore>,
-    manual: Arc<Semaphore>,
+    total: usize,
+    busy: Mutex<usize>,
+    freed: Notify,
+}
+
+/// Une place prise : rendue (et les attentes réveillées) à la fin du passage.
+struct Slot {
+    slots: &'static Slots,
+}
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        *self.slots.busy.lock().unwrap_or_else(|e| e.into_inner()) -= 1;
+        self.slots.freed.notify_waiters();
+    }
 }
 
 fn slots(concurrency: usize) -> &'static Slots {
@@ -274,29 +292,44 @@ fn slots(concurrency: usize) -> &'static Slots {
 
 impl Slots {
     fn new(concurrency: usize) -> Self {
-        let total = concurrency.max(1);
-        Self {
-            total: Arc::new(Semaphore::new(total)),
-            manual: Arc::new(Semaphore::new(total.saturating_sub(1).max(1))),
+        Self { total: concurrency.max(1), busy: Mutex::new(0), freed: Notify::new() }
+    }
+
+    /// Vrai si un passage de cette priorité est admis avec `busy` places prises.
+    fn admits(&self, priority: Priority, busy: usize) -> bool {
+        match priority {
+            Priority::Scheduled => busy < self.total,
+            Priority::Manual if self.total == 1 => busy == 0,
+            Priority::Manual => busy < self.total - 1,
         }
+    }
+
+    /// Essaie de prendre une place tout de suite.
+    fn try_take(&'static self, priority: Priority) -> Option<Slot> {
+        let mut busy = self.busy.lock().unwrap_or_else(|e| e.into_inner());
+        if !self.admits(priority, *busy) {
+            return None;
+        }
+        *busy += 1;
+        Some(Slot { slots: self })
     }
 
     /// Prend une place pour `priority`, en attendant au plus `wait`. `None` :
     /// pas de place à temps.
-    async fn acquire(
-        &self,
-        priority: Priority,
-        wait: Duration,
-    ) -> Option<(Option<OwnedSemaphorePermit>, OwnedSemaphorePermit)> {
+    async fn acquire(&'static self, priority: Priority, wait: Duration) -> Option<Slot> {
         let take = async {
-            let manual = match priority {
-                Priority::Manual => Some(self.manual.clone().acquire_owned().await.ok()?),
-                Priority::Scheduled => None,
-            };
-            let total = self.total.clone().acquire_owned().await.ok()?;
-            Some((manual, total))
+            loop {
+                // L'abonnement précède le test, pour ne manquer aucune libération.
+                let notified = self.freed.notified();
+                tokio::pin!(notified);
+                notified.as_mut().enable();
+                if let Some(slot) = self.try_take(priority) {
+                    return slot;
+                }
+                notified.await;
+            }
         };
-        tokio::time::timeout(wait, take).await.ok().flatten()
+        tokio::time::timeout(wait, take).await.ok()
     }
 }
 
@@ -455,12 +488,17 @@ mod tests {
         assert!(!is_skipped(&error));
     }
 
+    /// Des places qui vivent assez longtemps (`'static`), comme en production.
+    fn leaked(total: usize) -> &'static Slots {
+        Box::leak(Box::new(Slots::new(total)))
+    }
+
     #[tokio::test]
     async fn les_passages_manuels_laissent_une_place_aux_planifies() {
-        let slots = Slots::new(2);
+        let slots = leaked(2);
         let wait = Duration::from_millis(20);
         let manual = slots.acquire(Priority::Manual, wait).await.expect("une place manuelle");
-        // La seconde place est gardée : un autre essai attend, un planifié passe.
+        // Il reste une seule place libre : gardée, un autre essai attend.
         assert!(slots.acquire(Priority::Manual, wait).await.is_none());
         let scheduled = slots.acquire(Priority::Scheduled, wait).await.expect("place gardée");
         assert!(slots.acquire(Priority::Scheduled, wait).await.is_none());
@@ -470,11 +508,36 @@ mod tests {
         let a = slots.acquire(Priority::Scheduled, wait).await;
         let b = slots.acquire(Priority::Scheduled, wait).await;
         assert!(a.is_some() && b.is_some());
-        // Avec une seule place, un essai ne passe qu'à vide.
-        let single = Slots::new(1);
-        let held = single.acquire(Priority::Manual, wait).await.expect("à vide");
-        assert!(single.acquire(Priority::Scheduled, wait).await.is_none());
+    }
+
+    #[tokio::test]
+    async fn un_planifie_en_cours_ferme_la_porte_aux_essais() {
+        // Un planifié occupe une place sur deux : un essai ne doit pas prendre la dernière.
+        let slots = leaked(2);
+        let wait = Duration::from_millis(20);
+        let scheduled = slots.acquire(Priority::Scheduled, wait).await.expect("planifié");
+        assert!(slots.acquire(Priority::Manual, wait).await.is_none());
+        assert!(slots.acquire(Priority::Scheduled, wait).await.is_some());
+        drop(scheduled);
+        // Avec trois places, deux essais passent et la troisième reste gardée.
+        let three = leaked(3);
+        let m1 = three.acquire(Priority::Manual, wait).await;
+        let m2 = three.acquire(Priority::Manual, wait).await;
+        assert!(m1.is_some() && m2.is_some());
+        assert!(three.acquire(Priority::Manual, wait).await.is_none());
+        assert!(three.acquire(Priority::Scheduled, wait).await.is_some());
+    }
+
+    #[tokio::test]
+    async fn avec_une_seule_place_un_essai_attend_le_vide() {
+        let single = leaked(1);
+        let wait = Duration::from_millis(20);
+        let held = single.acquire(Priority::Scheduled, wait).await.expect("à vide");
+        assert!(single.acquire(Priority::Manual, wait).await.is_none());
+        let waiting = tokio::spawn(single.acquire(Priority::Manual, Duration::from_secs(2)));
+        tokio::time::sleep(Duration::from_millis(30)).await;
         drop(held);
+        assert!(waiting.await.expect("tâche").is_some());
     }
 
     #[test]
