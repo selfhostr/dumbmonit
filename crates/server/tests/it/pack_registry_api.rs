@@ -1,10 +1,10 @@
 //! Registre communautaire de paquets, contre un faux registre local. Le garde
 //! des envois sortants est global au processus : nextest isole chaque test.
 
+use crate::common::{self, TestApp};
 use axum::Router;
 use axum::http::StatusCode;
 use axum::routing::get;
-use crate::common::{self, TestApp};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
