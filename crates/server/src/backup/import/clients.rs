@@ -40,7 +40,7 @@ pub(super) async fn restore_clients(tx: &mut db::Tx, bundle: &Bundle) -> Result<
                 .ok()
                 .filter(|bytes| bytes.len() <= crate::auth::clients::MAX_LOGO_BYTES)
                 .and_then(|bytes| {
-                    crate::api::status_pages::branding::sniff(&bytes).map(|kind| (kind, bytes))
+                    crate::web::status_pages::sniff(&bytes).map(|kind| (kind, bytes))
                 }),
             _ => None,
         };

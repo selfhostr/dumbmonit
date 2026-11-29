@@ -19,11 +19,11 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use serde_json::Value;
 
-use crate::api::topology_edits;
 use crate::backup::bundle::*;
 use crate::backup::monitor_templates;
 use crate::crypto::Cipher;
 use crate::db::{self, Db};
+use crate::web::topology_edits;
 
 /// Ce que l'opérateur choisit d'emporter.
 #[derive(Debug, Clone, Copy, Default)]

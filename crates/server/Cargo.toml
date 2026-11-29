@@ -1,6 +1,6 @@
 [package]
 name = "dumbmonit-server"
-description = "Serveur DumbMonit : collecte, stockage, alerting et interface web."
+description = "Bibliothèque du serveur DumbMonit : collecte, stockage, alerting, notifications (tout sauf l'API HTTP)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,13 +9,11 @@ repository.workspace = true
 # Distribué par image Docker, jamais sur crates.io.
 publish = false
 
+# Bibliothèque seule : l'API HTTP est dans `dumbmonit-api`, le binaire
+# `dumbmonit` dans le paquet du même nom.
 [lib]
 name = "dumbmonit_server"
 path = "src/lib.rs"
-
-[[bin]]
-name = "dumbmonit"
-path = "src/main.rs"
 
 [dependencies]
 dumbmonit-proto = { path = "../proto" }
@@ -44,85 +42,46 @@ thiserror.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "time", "sync", "signal", "fs", "process", "io-util"] }
 tracing.workspace = true
 
-# `http2` : sur le canal des agents, un agent à jour négocie `h2` et y fait
-# passer toutes ses requêtes (long-poll compris) sur une seule connexion.
-axum = { version = "0.8", features = ["http2"] }
-tower-http = { version = "0.7", features = ["trace", "compression-gzip", "compression-br"] }
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+axum.workspace = true
+tracing-subscriber.workspace = true
 
 # Fonctions communes (moteurs, TLS) déclarées dans le manifeste du workspace.
 sqlx.workspace = true
 
-# Les racines TLS sont lues dans le magasin système. L'image finale embarque le
-# bundle Mozilla ; le monter en volume suffit alors à faire accepter une autorité
-# privée, cas courant sur un webhook interne ou un serveur SMTP d'entreprise.
-reqwest = { version = "0.13", default-features = false, features = [
-    "json", "query", "form", "rustls", "gzip",
-] }
+reqwest.workspace = true
 
-# Les collecteurs réseau (SNMP, sondes de disponibilité, clients Proxmox/PBS/DSM)
-# vivent dans `dumbmonit-collectors`, avec leurs dépendances.
-ipnet = "2"
-# Base IP → pays de DB-IP, livrée gzippée (`geoip.rs`).
-flate2 = "1.1"
+ipnet.workspace = true
+flate2.workspace = true
 # Écriture du YAML de configuration (la lecture passe par `dumbmonit-collectors`).
 serde-saphyr = { version = "2", default-features = false, features = ["serialize"] }
 # Messages OTLP (réception OpenTelemetry) : seul le codec protobuf, sans le SDK ni
 # tonic. Apache-2.0.
 prost = "0.14"
-futures = "0.3"
+futures.workspace = true
 
-mime_guess = "2"
+lettre.workspace = true
 
-# Mêmes choix que reqwest : rustls + ring, et racines TLS embarquées.
-lettre = { version = "0.11.24", default-features = false, features = [
-    "smtp-transport", "tokio1-rustls", "ring", "rustls-native-certs", "builder", "hostname",
-] }
-
-tokio-util = { version = "0.7", features = ["io", "compat"] }
-# Connexion multiplexée des relais : un flux par connexion d'agent du site.
-yamux = "0.14"
-# Expédition des journaux vers un syslog TLS ou une entrée GELF TCP/TLS : le
-# même connecteur que les collecteurs (déjà dans le verrou de dépendances).
-tokio-rustls = "0.26"
+tokio-util.workspace = true
+yamux.workspace = true
+tokio-rustls.workspace = true
 # Tunnels des agents relais : mise à niveau HTTP (`hyper::upgrade`) sur le port
 # des agents, et son adaptateur tokio. Déjà compilés pour axum.
 hyper = { version = "1.12", features = ["http1", "server"] }
 hyper-util = { version = "0.1.21", features = ["tokio"] }
-# Canal des agents par WebSocket, à l'adresse de l'interface (Cloudflare
-# Tunnel, mandataire inverse) : le flux d'octets de la session TLS de l'agent
-# dans des messages binaires (`agent_tls::websocket`). Sans pile TLS ni client
-# de la crate : la mise à niveau passe par hyper (serveur) et reqwest (essai du
-# canal) ; seuls le cadrage et `handshake` (clés de la mise à niveau) servent.
-tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
-# Canal chiffré des agents (`agent_tls`) : TLS 1.3 seulement, échange de clés
-# hybride post-quantique X25519MLKEM768, certificats clients. Le moteur
-# aws-lc-rs est celui que rustls compile déjà (via reqwest) ; `rcgen` fabrique
-# l'autorité interne et les certificats avec ce même moteur.
-# `tls12` : l'interface web (`web_tls`) accepte aussi TLS 1.2, suites AEAD
-# seulement ; le canal des agents reste en TLS 1.3 seul.
-rustls = { version = "0.23", default-features = false, features = ["std", "aws_lc_rs", "tls12"] }
-rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs"] }
+tokio-tungstenite.workspace = true
+rustls.workspace = true
+rcgen.workspace = true
 
 aes-gcm = "0.11"
 argon2 = "0.6"
-rand = "0.10"
-hex = "0.4"
-# Empreinte des jetons de session : rapide, contrairement à Argon2id qui est
-# volontairement lent et serait payé à chaque requête authentifiée.
-sha2 = "0.11"
-# Second facteur TOTP (RFC 6238) : HMAC-SHA1, le seul algorithme que lisent
-# toutes les applications d'authentification.
-hmac = "0.13"
+rand.workspace = true
+hex.workspace = true
+sha2.workspace = true
+hmac.workspace = true
 sha1 = "0.11"
-# Comparaison en temps constant du secret de session.
-subtle = "2.6"
-# Validation des jetons d'identité OpenID Connect (signature RS256/ES256 via le
-# JWKS du fournisseur). `aws_lc_rs` : le moteur que rustls compile déjà ; `rust_crypto`
-# tirerait la crate `rsa`, sujette à RUSTSEC-2023-0071 (Marvin) sans correctif amont.
-jsonwebtoken = { version = "11", default-features = false, features = ["use_pem", "aws_lc_rs"] }
-# Encodage base64url du défi PKCE.
-base64 = "0.23"
+subtle.workspace = true
+jsonwebtoken.workspace = true
+base64.workspace = true
 # Connexion SAML 2.0 (`auth::saml`), DumbMonit fournisseur de service. Rust pur,
 # sans libxml2 ni xmlsec1 : XML-DSig, canonicalisation exclusive et défenses
 # contre l'enveloppement de signature (XSW) par `bergshamra`, parseur borné qui
@@ -133,27 +92,13 @@ base64 = "0.23"
 # pour la production par ses auteurs), une vérification XML-DSig maison
 # (canonicalisation et XSW sont précisément ce qu'il ne faut pas réécrire).
 saml-rs = { version = "0.6", default-features = false, features = ["crypto-aws-lc"] }
-# Connexion des utilisateurs par un annuaire LDAP / Active Directory
-# (`auth::ldap`). Le même client que la sonde Active Directory (MIT/Apache-2.0,
-# Rust pur), TLS par rustls avec `ring` : configuration TLS construite par
-# `dumbmonit-collectors`, aucune bibliothèque C.
-ldap3 = { version = "0.12", default-features = false, features = ["tls-rustls-ring"] }
+ldap3.workspace = true
 
-# Surveillance des changements de sites (`webchange`) : expressions d'exclusion
-# saisies par l'utilisateur et plans de site XML. Les deux sont déjà dans le
-# verrou de dépendances (agent et paquets, collecteurs).
-regex = "1"
+regex.workspace = true
 roxmltree = "0.20"
 
-# Notifications Web Push (RFC 8030/8291/8188) : chiffrement `aes128gcm` du
-# message pour le navigateur, en RustCrypto pur (pas d'OpenSSL, compatible musl),
-# et requête `http` 1.x que reqwest envoie telle quelle. Les fonctions par défaut
-# (`vapid`, `serialization`) sont écartées : la signature VAPID (RFC 8292) est
-# faite ici avec `p256`, sans tirer `jwt-simple` et sa pile cryptographique.
-# `p256` reste en 0.13 tant que `web-push-native` expose ses clés dans cette
-# version : une 0.14 donnerait des types que son constructeur refuse.
-web-push-native = { version = "0.5", default-features = false }
-p256 = { version = "0.13", features = ["ecdsa"] }
+web-push-native.workspace = true
+p256.workspace = true
 
 # Copies hors site des sauvegardes (`backup::offsite`). SFTP : la même crate
 # et les mêmes fonctions que la sauvegarde des configurations réseau
@@ -165,7 +110,7 @@ p256 = { version = "0.13", features = ["ecdsa"] }
 # `stream` de reqwest.
 russh = { version = "0.65.1", default-features = false, features = ["flate2", "ring", "rsa"] }
 http-body = "1"
-http-body-util = "0.1"
+http-body-util.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 # SIGTERM vers le VictoriaMetrics embarqué : tokio ne sait envoyer que SIGKILL.
@@ -176,6 +121,4 @@ rustix = { version = "1.1.5", features = ["fs"] }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
-# `oneshot` permet d'appeler le routeur sans ouvrir de socket.
-tower = { version = "0.5", features = ["util"] }
-tempfile = "3"
+tempfile.workspace = true
