@@ -60,6 +60,9 @@ pub fn generate() -> String {
     format!("{TOKEN_PREFIX}{}", hex::encode(bytes))
 }
 
+/// Empreinte stockée : SHA-256 du jeton complet. Pas Argon2 : c'est un aléa de
+/// 128 bits tiré par le serveur, pas un mot de passe humain, et l'empreinte est
+/// recalculée à chaque requête de Telegraf.
 pub fn fingerprint(token: &str) -> Vec<u8> {
     Sha256::digest(token.as_bytes()).to_vec()
 }
@@ -144,8 +147,8 @@ pub fn presented(headers: &HeaderMap) -> Option<String> {
     } else if scheme.eq_ignore_ascii_case("basic") {
         let decoded = BASE64.decode(rest).ok()?;
         let decoded = String::from_utf8(decoded).ok()?;
-        let (user, password) = decoded.split_once(':').unwrap_or((decoded.as_str(), ""));
-        if password.is_empty() { user.to_string() } else { password.to_string() }
+        let (first, second) = decoded.split_once(':').unwrap_or((decoded.as_str(), ""));
+        if second.is_empty() { first.to_string() } else { second.to_string() }
     } else {
         return None;
     };
