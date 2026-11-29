@@ -4,16 +4,16 @@
 use dumbmonit_server::backup::{Bundle, ExportOptions, collect, restore};
 use dumbmonit_server::crypto::Cipher;
 use dumbmonit_server::db;
-use sqlx::SqlitePool;
+use dumbmonit_server::db::Db;
 
-async fn instance(dir: &tempfile::TempDir) -> (SqlitePool, Cipher) {
+async fn instance(dir: &tempfile::TempDir) -> (Db, Cipher) {
     let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("clé");
     (pool, cipher)
 }
 
-async fn texto(pool: &SqlitePool) {
-    sqlx::query(
+async fn texto(pool: &Db) {
+    db::query(
         "INSERT INTO notification_channels (name, kind, enabled, settings, secret_enc)
          VALUES ('Texto', 'vonage', 1, '{\"api_key\":\"k\",\"from\":\"D\",\"to\":[\"+33600000000\"]}', NULL)",
     )
@@ -27,7 +27,7 @@ async fn subscription_channels_are_backed_up_and_restored() {
     let source_dir = tempfile::tempdir().unwrap();
     let (source, cipher) = instance(&source_dir).await;
     texto(&source).await;
-    sqlx::query(
+    db::query(
         "INSERT INTO status_pages (slug, title, published, subscribe_sms_channel_id,
              subscribe_webhook, subscribe_slack)
          VALUES ('acme', 'Acme', 1, (SELECT id FROM notification_channels), 1, 1)",
@@ -35,7 +35,7 @@ async fn subscription_channels_are_backed_up_and_restored() {
     .execute(&source)
     .await
     .unwrap();
-    sqlx::query(
+    db::query(
         "INSERT INTO status_subscribers (page_id, email, token, kind, confirmed_at)
          VALUES (1, '+33612345678', 'tok', 'sms', '2026-01-01T00:00:00Z')",
     )
@@ -54,7 +54,7 @@ async fn subscription_channels_are_backed_up_and_restored() {
     let target_dir = tempfile::tempdir().unwrap();
     let (pool, cipher) = instance(&target_dir).await;
     restore(&pool, &cipher, &lot, true).await.expect("restauration");
-    let (sms, webhook, slack, name): (Option<i64>, i64, i64, Option<String>) = sqlx::query_as(
+    let (sms, webhook, slack, name): (Option<i64>, i64, i64, Option<String>) = db::query_as(
         "SELECT p.subscribe_sms_channel_id, p.subscribe_webhook, p.subscribe_slack, c.name
          FROM status_pages p LEFT JOIN notification_channels c ON c.id = p.subscribe_sms_channel_id
          WHERE p.slug = 'acme'",
@@ -64,9 +64,7 @@ async fn subscription_channels_are_backed_up_and_restored() {
     .unwrap();
     assert!(sms.is_some());
     assert_eq!((webhook, slack, name.as_deref()), (1, 1, Some("Texto")));
-    let subscribers: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM status_subscribers")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
+    let subscribers: i64 =
+        db::query_scalar("SELECT COUNT(*) FROM status_subscribers").fetch_one(&pool).await.unwrap();
     assert_eq!(subscribers, 0);
 }

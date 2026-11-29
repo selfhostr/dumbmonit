@@ -9,6 +9,8 @@ use common::{NEW_PASSWORD, PASSWORD, SETUP_CODE, TestApp, VIEWER_PASSWORD, setup
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
+use dumbmonit_server::db;
+
 #[tokio::test]
 async fn a_fresh_instance_announces_itself_as_unconfigured() {
     let app = setup().await;
@@ -687,12 +689,12 @@ async fn a_legacy_instance_password_becomes_the_admin_account() {
             .await
             .expect("base ancienne");
         let hash = password::hash(PASSWORD.to_string()).await.unwrap();
-        sqlx::query("INSERT INTO auth_password (id, password_hash) VALUES (1, ?)")
+        db::query("INSERT INTO auth_password (id, password_hash) VALUES (1, ?)")
             .bind(&hash)
             .execute(&old)
             .await
             .unwrap();
-        sqlx::query(
+        db::query(
             "INSERT INTO auth_sessions (id, token_hash, created_at, expires_at)
              VALUES ('legacy', ?, '2026-01-01T00:00:00Z', '2999-01-01T00:00:00Z')",
         )

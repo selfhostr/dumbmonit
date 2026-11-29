@@ -21,6 +21,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use dumbmonit_proto::Collector;
 use dumbmonit_server::browser::{BrowserCollector, Context, Settings};
+use dumbmonit_server::db::Db;
 use dumbmonit_server::{collectors, db};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
@@ -101,7 +102,7 @@ fn steps() -> Value {
 
 struct Lab {
     app: TestApp,
-    pool: sqlx::SqlitePool,
+    pool: Db,
     settings: Settings,
     admin: String,
     target: i64,
@@ -176,7 +177,7 @@ async fn without_sidecar_a_run_is_a_configuration_error() {
     assert!(last.body.is_null(), "nothing played, nothing stored: {}", last.body);
 }
 
-async fn db_cipher(pool: &sqlx::SqlitePool) -> dumbmonit_server::crypto::Cipher {
+async fn db_cipher(pool: &Db) -> dumbmonit_server::crypto::Cipher {
     db::init_cipher(pool, "secret-de-test-suffisamment-long").await.expect("clé")
 }
 
@@ -267,7 +268,7 @@ async fn a_failed_assertion_writes_probe_success_zero_and_keeps_secrets_out() {
     assert_eq!(last.body["error_kind"], "assertion");
     assert!(!last.body.to_string().contains(PASSWORD), "{}", last.body);
     let stored: String =
-        sqlx::query_scalar("SELECT steps_json FROM browser_runs WHERE target_id = ?")
+        db::query_scalar("SELECT steps_json FROM browser_runs WHERE target_id = ?")
             .bind(lab.target)
             .fetch_one(&lab.pool)
             .await
@@ -302,7 +303,7 @@ async fn the_screenshot_is_stored_replaced_and_kept_after_a_success() {
     lab.app.post(&uri, json!({}), Some(&lab.admin)).await;
     let (_, _, bytes) = raw(&lab.app, &shot, &lab.admin).await;
     assert_eq!(bytes, [0xFF, 0xD8, 2]);
-    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM browser_screenshots")
+    let count: i64 = db::query_scalar("SELECT COUNT(*) FROM browser_screenshots")
         .fetch_one(&lab.pool)
         .await
         .unwrap();

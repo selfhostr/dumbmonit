@@ -5,8 +5,9 @@
 use dumbmonit_server::backup::local::{self, ScheduleOverride};
 use dumbmonit_server::backup::{ExportOptions, collect, restore};
 use dumbmonit_server::db;
+use dumbmonit_server::db::Db;
 
-async fn open(dir: &tempfile::TempDir) -> (sqlx::SqlitePool, dumbmonit_server::crypto::Cipher) {
+async fn open(dir: &tempfile::TempDir) -> (Db, dumbmonit_server::crypto::Cipher) {
     let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("clé");
     (pool, cipher)

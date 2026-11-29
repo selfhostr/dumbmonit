@@ -32,8 +32,9 @@ async fn seeded() -> (TestApp, SqlitePool, PathBuf) {
     let dir = tempfile::tempdir().unwrap();
     let config = common::base_config(dir.path());
     let path = config.database_path();
-    let pool = db::open(&path).await.unwrap();
-    let app = common::build(dir, config, pool.clone()).await;
+    let db = db::open(&path).await.unwrap();
+    let pool = db.sqlite().expect("base SQLite").clone();
+    let app = common::build(dir, config, db).await;
     app.create_admin().await;
     let admin = app.admin_cookie().await;
     app.viewer_cookie(&admin).await;

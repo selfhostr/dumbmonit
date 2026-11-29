@@ -9,13 +9,13 @@ async fn upgraded(with_schedule: bool, instance_row: Option<&str>) -> instance::
     let path = dir.path().join(db::DATABASE_FILE);
     let old = db::open_up_to(&path, 244).await.expect("base ancienne");
     if with_schedule {
-        sqlx::query("INSERT INTO oncall_schedules (name) VALUES ('Weekly')")
+        db::query("INSERT INTO oncall_schedules (name) VALUES ('Weekly')")
             .execute(&old)
             .await
             .expect("planning");
     }
     if let Some(json) = instance_row {
-        sqlx::query("INSERT INTO settings (key, value) VALUES ('instance', ?)")
+        db::query("INSERT INTO settings (key, value) VALUES ('instance', ?)")
             .bind(json.as_bytes())
             .execute(&old)
             .await

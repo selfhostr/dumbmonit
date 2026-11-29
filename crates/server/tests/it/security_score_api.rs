@@ -14,6 +14,7 @@ use axum::extract::Query;
 use axum::http::StatusCode;
 use axum::routing::get;
 use dumbmonit_server::db;
+use dumbmonit_server::db::Db;
 use serde_json::{Value, json};
 
 use common::TestApp;
@@ -60,7 +61,7 @@ async fn fake_victoria() -> String {
 }
 
 async fn create(
-    pool: &sqlx::SqlitePool,
+    pool: &Db,
     cipher: &dumbmonit_server::crypto::Cipher,
     name: &str,
     kind: &str,
