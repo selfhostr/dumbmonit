@@ -71,6 +71,8 @@ const MONITORS_MANAGE: &[(&str, &str)] = &[
     ("PUT", "/targets/*"),
     ("DELETE", "/targets/*"),
     ("POST", "/targets/*/probe"),
+    ("POST", "/targets/*/browser/run"),
+    ("POST", "/browser/test"),
     ("POST", "/targets/*/discover"),
     ("POST", "/targets/*/release"),
     ("POST", "/monitor-templates"),

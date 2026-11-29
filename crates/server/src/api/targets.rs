@@ -361,6 +361,14 @@ impl TargetPayload {
                 "Website checks run on the server itself: they cannot go through a relay.".into(),
             ));
         }
+        // Le scénario de navigateur passe par le conteneur du serveur.
+        if via_agent.is_some() && self.kind == crate::browser::KIND {
+            return Err(ApiError::BadRequest(
+                "Browser scenarios run on the browser sidecar of the server: they cannot go \
+                 through a relay."
+                    .into(),
+            ));
+        }
 
         let (credential, reused_secret) = match self.credential {
             Some(credential) => {
@@ -567,11 +575,16 @@ fn reader_steps(value: &str) -> String {
         .iter()
         .map(|step| {
             let field = |key: &str| step.get(key).and_then(|v| v.as_str()).unwrap_or_default();
-            serde_json::json!({
+            let mut shown = serde_json::json!({
                 "name": field("name"),
                 "method": field("method"),
                 "url": redact_userinfo(field("url")),
-            })
+            });
+            // Scénario de navigateur : l'action, sans valeur ni sélecteur.
+            if !field("action").is_empty() {
+                shown["action"] = field("action").into();
+            }
+            shown
         })
         .collect();
     serde_json::Value::Array(shown).to_string()
@@ -811,8 +824,8 @@ async fn check_client_links(
 }
 
 /// Étiquettes qui changent l'endroit (ou la manière) dont le secret est envoyé.
-/// `steps` : les étapes d'un scénario HTTP disent elles-mêmes où partent les
-/// secrets qu'elles citent (`{{secret.…}}`).
+/// `steps` : les étapes d'un scénario HTTP ou de navigateur disent elles-mêmes
+/// où partent les secrets qu'elles citent (`{{secret.…}}`).
 const DESTINATION_TAGS: &[&str] =
     &["scheme", "port", "insecure_tls", "tls", "path", "base_path", "url", "host", "steps"];
 

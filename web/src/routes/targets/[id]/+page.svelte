@@ -53,6 +53,7 @@
 		type UptimeSummary
 	} from '#lib/metrics.js';
 	import { lastRun, parseSteps } from '#lib/components/device-form/scenario-steps.js';
+	import LastBrowserRun from '#lib/components/browser/LastRun.svelte';
 	import type { ChartEvent, Serie } from '#lib/components/Chart.svelte';
 	import AnnotationsPanel from '#lib/components/annotations/AnnotationsPanel.svelte';
 	import { eventsFromHistory, eventsFromRestarts, thresholdsFor } from '#lib/chart-context.js';
@@ -727,6 +728,11 @@
 	<!-- What this kind of device has to show beyond charts (guests, backup calendar, disks…) -->
 	{#if hasKindPanel(target.kind) && !idle}
 		<KindPanelSection {target} />
+	{/if}
+
+	<!-- A browser scenario: the steps of its latest run and the screenshot of its last failure -->
+	{#if target.kind === 'browser'}
+		<LastBrowserRun targetId={target.id} refreshKey={target.last_probe_at} />
 	{/if}
 
 	<!-- Instruments: a website-change watcher already says everything in its own panel -->
