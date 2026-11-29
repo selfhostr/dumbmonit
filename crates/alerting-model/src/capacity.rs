@@ -300,9 +300,8 @@ const ENTITY_PRIORITY: &[&str] = &[
 /// sinon toutes les étiquettes restantes, sinon chaîne vide (l'équipement
 /// lui-même).
 pub fn entity(labels: &BTreeMap<String, String>) -> String {
-    let describes = |key: &str| {
-        !NOT_ENTITY.contains(&key) && !key.starts_with(crate::model::TAG_LABEL_PREFIX)
-    };
+    let describes =
+        |key: &str| !NOT_ENTITY.contains(&key) && !key.starts_with(crate::model::TAG_LABEL_PREFIX);
     for key in ENTITY_PRIORITY {
         if let Some(value) = labels.get(*key).filter(|v| !v.is_empty()) {
             // Un invité Proxmox : le point de montage seul ne dit pas de quelle VM.

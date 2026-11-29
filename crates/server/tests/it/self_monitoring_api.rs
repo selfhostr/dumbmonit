@@ -12,7 +12,7 @@ use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
-use crate::common::{self, TestApp};
+use crate::common::TestApp;
 
 const SECRET_URL: &str = "https://hc-ping.com/0d3c1a2b-secret-uuid";
 

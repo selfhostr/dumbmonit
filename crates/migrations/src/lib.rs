@@ -7,9 +7,9 @@
 use sqlx::migrate::Migrator;
 
 /// Historique SQLite, `sqlite/NNNN_nom.sql`.
-pub static SQLITE: Migrator = sqlx::migrate!("sqlite");
+pub static SQLITE: Migrator = sqlx::migrate!("./sqlite");
 
 /// Migrations PostgreSQL : un schéma de référence au numéro de la dernière
 /// migration SQLite de l'époque, puis chaque nouvelle migration écrite une
 /// seconde fois, même numéro et même nom, dans `postgres/`.
-pub static POSTGRES: Migrator = sqlx::migrate!("postgres");
+pub static POSTGRES: Migrator = sqlx::migrate!("./postgres");

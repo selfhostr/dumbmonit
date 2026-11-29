@@ -4,7 +4,7 @@
 //! La variable d'environnement est globale au processus : nextest lance chaque
 //! test dans son propre processus.
 
-use crate::common::{self, TestApp};
+use crate::common::TestApp;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use serde_json::json;

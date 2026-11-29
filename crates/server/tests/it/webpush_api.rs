@@ -11,7 +11,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use p256::elliptic_curve::sec1::ToEncodedPoint;
 use serde_json::{Value, json};
 
-use crate::common::{self, TestApp};
+use crate::common::TestApp;
 
 /// Abonnement plausible : une vraie clé P-256 et un secret de 16 octets.
 fn subscription(endpoint: &str) -> Value {
