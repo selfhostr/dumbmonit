@@ -150,7 +150,7 @@ impl MonitorRef {
     /// Une sonde (HTTP, ping…) se mesure par ses réussites ; un équipement par
     /// sa présence.
     pub fn is_probe(&self) -> bool {
-        crate::api::status_pages::PROBE_KINDS.contains(&self.kind.as_str())
+        crate::web::status_pages::PROBE_KINDS.contains(&self.kind.as_str())
     }
 }
 

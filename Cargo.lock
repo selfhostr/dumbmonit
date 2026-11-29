@@ -1310,6 +1310,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1aaf95b3e5c8f23aa320147307562d361db0ae0d51242340f558153b4eb2439b"
 
 [[package]]
+name = "dumbmonit"
+version = "0.23.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "dumbmonit-api",
+ "dumbmonit-collectors",
+ "dumbmonit-pack",
+ "dumbmonit-server",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "dumbmonit-agent"
 version = "0.23.0"
 dependencies = [
@@ -1357,6 +1372,55 @@ version = "0.23.0"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "dumbmonit-api"
+version = "0.23.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "axum",
+ "base64 0.23.1",
+ "chrono",
+ "chrono-tz",
+ "dumbmonit-collectors",
+ "dumbmonit-pack",
+ "dumbmonit-proto",
+ "dumbmonit-server",
+ "dumbmonit-web-assets",
+ "flate2",
+ "futures",
+ "hex",
+ "hmac 0.13.0",
+ "http-body-util",
+ "ipnet",
+ "jsonwebtoken",
+ "ldap3",
+ "lettre",
+ "mime_guess",
+ "p256 0.13.2",
+ "rand 0.10.3",
+ "rcgen",
+ "regex",
+ "reqwest",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "sqlx",
+ "subtle",
+ "tempfile",
+ "tokio",
+ "tokio-rustls",
+ "tokio-tungstenite 0.30.0",
+ "tokio-util",
+ "tower",
+ "tower-http 0.7.1",
+ "tracing",
+ "tracing-subscriber",
+ "web-push-native",
+ "yamux",
 ]
 
 [[package]]
@@ -1507,7 +1571,6 @@ dependencies = [
  "ldap3",
  "lettre",
  "libc",
- "mime_guess",
  "p256 0.13.2",
  "prost",
  "rand 0.10.3",
@@ -1532,8 +1595,6 @@ dependencies = [
  "tokio-rustls",
  "tokio-tungstenite 0.30.0",
  "tokio-util",
- "tower",
- "tower-http 0.7.1",
  "tracing",
  "tracing-subscriber",
  "web-push-native",

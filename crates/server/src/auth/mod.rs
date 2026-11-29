@@ -235,7 +235,7 @@ impl AuthState {
 
 /// Erreur d'authentification.
 ///
-/// [`crate::api::ApiError`] ne couvre ni 401 ni 429, et il est hors du périmètre de
+/// [`crate::web::ApiError`] ne couvre ni 401 ni 429, et il est hors du périmètre de
 /// ce module ; ce type produit exactement la même forme de corps — `{"error": …}` —
 /// pour que l'interface n'ait qu'un seul cas à traiter.
 pub enum AuthError {

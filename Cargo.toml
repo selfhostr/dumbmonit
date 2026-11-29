@@ -4,9 +4,11 @@ members = [
     "crates/agent",
     "crates/alert-rules",
     "crates/alerting-model",
+    "crates/api",
     "crates/cli",
     "crates/collectors",
     "crates/core",
+    "crates/dumbmonit",
     "crates/migrations",
     "crates/pack",
     "crates/proto",
@@ -41,6 +43,88 @@ sqlx = { version = "0.9.1", default-features = false, features = [
 thiserror = "2.0"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "signal"] }
 tracing = "0.1"
+
+# Partagées par le serveur (`dumbmonit-server`), l'API (`dumbmonit-api`) et le
+# binaire (`dumbmonit`) : mêmes versions, mêmes fonctions des trois côtés.
+# `http2` : sur le canal des agents, un agent à jour négocie `h2` et y fait
+# passer toutes ses requêtes (long-poll compris) sur une seule connexion.
+axum = { version = "0.8", features = ["http2"] }
+# Encodage base64url du défi PKCE.
+base64 = "0.23"
+# Base IP → pays de DB-IP, livrée gzippée (`geoip.rs`).
+flate2 = "1.1"
+futures = "0.3"
+hex = "0.4"
+# Second facteur TOTP (RFC 6238) : HMAC-SHA1, le seul algorithme que lisent
+# toutes les applications d'authentification.
+hmac = "0.13"
+http-body-util = "0.1"
+# Adresses et sous-réseaux : listes d'adresses internes, découverte du réseau.
+ipnet = "2"
+# Validation des jetons d'identité OpenID Connect (signature RS256/ES256 via le
+# JWKS du fournisseur). `aws_lc_rs` : le moteur que rustls compile déjà ; `rust_crypto`
+# tirerait la crate `rsa`, sujette à RUSTSEC-2023-0071 (Marvin) sans correctif amont.
+jsonwebtoken = { version = "11", default-features = false, features = ["use_pem", "aws_lc_rs"] }
+# Connexion des utilisateurs par un annuaire LDAP / Active Directory
+# (`auth::ldap`). Le même client que la sonde Active Directory (MIT/Apache-2.0,
+# Rust pur), TLS par rustls avec `ring` : configuration TLS construite par
+# `dumbmonit-collectors`, aucune bibliothèque C.
+ldap3 = { version = "0.12", default-features = false, features = ["tls-rustls-ring"] }
+# Mêmes choix que reqwest : rustls + ring, et racines TLS embarquées.
+lettre = { version = "0.11.24", default-features = false, features = [
+    "smtp-transport", "tokio1-rustls", "ring", "rustls-native-certs", "builder", "hostname",
+] }
+mime_guess = "2"
+p256 = { version = "0.13", features = ["ecdsa"] }
+rand = "0.10"
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs"] }
+# Surveillance des changements de sites (`webchange`) : expressions d'exclusion
+# saisies par l'utilisateur et plans de site XML. Les deux sont déjà dans le
+# verrou de dépendances (agent et paquets, collecteurs).
+regex = "1"
+# Les racines TLS sont lues dans le magasin système. L'image finale embarque le
+# bundle Mozilla ; le monter en volume suffit alors à faire accepter une autorité
+# privée, cas courant sur un webhook interne ou un serveur SMTP d'entreprise.
+reqwest = { version = "0.13", default-features = false, features = [
+    "json", "query", "form", "rustls", "gzip",
+] }
+# Canal chiffré des agents (`agent_tls`) : TLS 1.3 seulement, échange de clés
+# hybride post-quantique X25519MLKEM768, certificats clients. Le moteur
+# aws-lc-rs est celui que rustls compile déjà (via reqwest) ; `rcgen` fabrique
+# l'autorité interne et les certificats avec ce même moteur.
+# `tls12` : l'interface web (`web_tls`) accepte aussi TLS 1.2, suites AEAD
+# seulement ; le canal des agents reste en TLS 1.3 seul.
+rustls = { version = "0.23", default-features = false, features = ["std", "aws_lc_rs", "tls12"] }
+# Empreinte des jetons de session : rapide, contrairement à Argon2id qui est
+# volontairement lent et serait payé à chaque requête authentifiée.
+sha2 = "0.11"
+# Comparaison en temps constant du secret de session.
+subtle = "2.6"
+tempfile = "3"
+# Expédition des journaux vers un syslog TLS ou une entrée GELF TCP/TLS : le
+# même connecteur que les collecteurs (déjà dans le verrou de dépendances).
+tokio-rustls = "0.26"
+# Canal des agents par WebSocket, à l'adresse de l'interface (Cloudflare
+# Tunnel, mandataire inverse) : le flux d'octets de la session TLS de l'agent
+# dans des messages binaires (`agent_tls::websocket`). Sans pile TLS ni client
+# de la crate : la mise à niveau passe par hyper (serveur) et reqwest (essai du
+# canal) ; seuls le cadrage et `handshake` (clés de la mise à niveau) servent.
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+tokio-util = { version = "0.7", features = ["io", "compat"] }
+# `oneshot` permet d'appeler le routeur sans ouvrir de socket.
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.7", features = ["trace", "compression-gzip", "compression-br"] }
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+# Notifications Web Push (RFC 8030/8291/8188) : chiffrement `aes128gcm` du
+# message pour le navigateur, en RustCrypto pur (pas d'OpenSSL, compatible musl),
+# et requête `http` 1.x que reqwest envoie telle quelle. Les fonctions par défaut
+# (`vapid`, `serialization`) sont écartées : la signature VAPID (RFC 8292) est
+# faite ici avec `p256`, sans tirer `jwt-simple` et sa pile cryptographique.
+# `p256` reste en 0.13 tant que `web-push-native` expose ses clés dans cette
+# version : une 0.14 donnerait des types que son constructeur refuse.
+web-push-native = { version = "0.5", default-features = false }
+# Connexion multiplexée des relais : un flux par connexion d'agent du site.
+yamux = "0.14"
 
 # Profils de développement : informations de débogage réduites aux numéros de ligne
 # (liens plus rapides, rétrotraces conservées) et dépendances optimisées une fois pour

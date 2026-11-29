@@ -181,7 +181,7 @@ pub fn builtin(
 /// Clé par type : remplacer un collecteur (démonstration) garde ses options.
 fn declare_options(registry: &mut Registry) {
     for kind in registry.kinds() {
-        let keys = crate::api::collector_option_keys(&kind);
+        let keys = crate::web::collector_options::option_keys(&kind);
         if !keys.is_empty() {
             registry.set_options(&kind, keys);
         }

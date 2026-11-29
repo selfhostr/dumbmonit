@@ -1,7 +1,7 @@
 //! Scans de découverte planifiés et inventaire du réseau.
 //!
 //! Un scan planifié balaie un sous-réseau à intervalle fixe, avec le moteur de
-//! découverte existant ([`crate::api::discovery::start_scan`] : serveur ou agent
+//! découverte existant ([`crate::web::discovery::start_scan`] : serveur ou agent
 //! relais, mêmes garde-fous de taille). Le résultat est rapproché de
 //! l'inventaire ([`diff`]) et rangé ([`store`]) :
 //!
@@ -38,9 +38,9 @@ use dumbmonit_proto::{MetricKind, Sample};
 use tokio::time::{MissedTickBehavior, interval};
 use tracing::{debug, info, warn};
 
-use crate::api::ApiError;
 use crate::collectors::discovery::JobStatus;
 use crate::state::AppState;
+use crate::web::ApiError;
 use store::{Schedule, Unknown};
 
 /// Granularité de la boucle : lancement des balayages échus, rangement des
@@ -93,7 +93,7 @@ async fn tick(state: &AppState, runs: &mut HashMap<i64, String>) -> anyhow::Resu
     let schedules = store::list_schedules(&state.pool).await?;
     let running: HashSet<i64> = runs.keys().copied().collect();
     for schedule in due_schedules(&schedules, &running, now) {
-        let started = crate::api::discovery::start_scan(
+        let started = crate::web::discovery::start_scan(
             state,
             &schedule.cidr,
             schedule.agent_id,
@@ -243,7 +243,7 @@ pub fn unknown_samples(items: &[Unknown], ts_ms: i64) -> Vec<Sample> {
 /// Vérifie un sous-réseau et le rend sous sa forme canonique (adresse de
 /// réseau), ou le message d'erreur à renvoyer.
 pub fn canonical_cidr(raw: &str) -> Result<String, ApiError> {
-    crate::api::discovery::check_network(raw)?;
+    crate::web::discovery::check_network(raw)?;
     let network: ipnet::IpNet = raw
         .trim()
         .parse()

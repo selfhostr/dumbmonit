@@ -119,7 +119,7 @@ pub async fn guard(State(state): State<AppState>, request: Request, next: Next) 
     if let Some(enabled) = enabled
         && !enabled(&load(&state.pool).await)
     {
-        return crate::api::ApiError::NotFound("This module is off.".into()).into_response();
+        return crate::web::ApiError::NotFound("This module is off.".into()).into_response();
     }
     next.run(request).await
 }

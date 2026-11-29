@@ -1,13 +1,14 @@
 //! Serveur DumbMonit.
 //!
-//! Le code vit dans une bibliothèque plutôt que directement dans le binaire, afin
-//! que les tests d'intégration puissent monter l'application complète — routeur,
-//! base et collecteurs — et l'exercer comme le ferait un client.
+//! Tout sauf l'API HTTP : base, collecteurs, alerting, notifications, stockage.
+//! Les gestionnaires axum vivent dans `dumbmonit-api`, le point d'entrée dans le
+//! paquet `dumbmonit` : une retouche de l'API ne recompile pas cette bibliothèque.
+//! Ce dont le reste du serveur a besoin du côté de l'API est descendu dans
+//! [`web`].
 
 pub mod agent_tls;
 pub mod alerting;
 pub mod annotations;
-pub mod api;
 pub mod auth;
 pub mod backup;
 pub mod browser;
@@ -51,6 +52,7 @@ pub mod update;
 pub mod upgrade_notes;
 pub mod vulns;
 pub mod weather;
+pub mod web;
 pub mod web_tls;
 pub mod webchange;
 pub mod website;

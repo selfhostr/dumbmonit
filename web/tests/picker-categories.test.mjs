@@ -14,7 +14,7 @@ import {
 const choice = (o = {}) => ({ category: 'network', beta: false, pack: false, noLogin: false, ...o });
 
 test('every kind of the catalogue snapshot has a category, except the ones made for tests', () => {
-	const snapshot = JSON.parse(readFileSync(new URL('../../crates/server/tests/fixtures/collectors_catalog.json', import.meta.url), 'utf8'));
+	const snapshot = JSON.parse(readFileSync(new URL('../../crates/api/tests/fixtures/collectors_catalog.json', import.meta.url), 'utf8'));
 	const unplaced = snapshot.map((k) => k.kind).filter((kind) => !Object.values(CATEGORY_KINDS).flat().includes(kind) && !kind.startsWith('pack.'));
 	assert.deepEqual(unplaced.sort(), ['agent_service', 'dummy', 'zz-inconnu']);
 });
