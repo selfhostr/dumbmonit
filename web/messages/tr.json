@@ -8281,6 +8281,7 @@
 	"settings_tplimport_errors_hint": "Şablonu veya paket kimliğini değiştirip yeniden önizleyin.",
 	"settings_tplimport_errors_title": "Bu paket henüz kurulamıyor",
 	"settings_tplimport_exists": "Kurulu paketi günceller",
+	"settings_tplimport_file_help": "Bir LibreNMS tanımını içe aktarmak için OS dosyasını ve keşif dosyasını birlikte seçin (Ctrl veya Shift ile tıklayın).",
 	"settings_tplimport_file_label": "Şablon dosyası",
 	"settings_tplimport_file_too_big": "Bu dosya 2 MiB'den büyük.",
 	"settings_tplimport_file_unreadable": "Bu dosya okunamadı.",
@@ -8289,6 +8290,7 @@
 	"settings_tplimport_filter_ignored": "Yok sayılan ({count})",
 	"settings_tplimport_filter_partial": "Kısmen dönüştürülen ({count})",
 	"settings_tplimport_format_generator": "snmp_exporter generator.yml",
+	"settings_tplimport_format_librenms": "LibreNMS tanımı",
 	"settings_tplimport_format_snmp": "snmp_exporter snmp.yml",
 	"settings_tplimport_format_zabbix_xml": "Zabbix XML",
 	"settings_tplimport_format_zabbix_yaml": "Zabbix YAML",
@@ -8298,6 +8300,7 @@
 	"settings_tplimport_label_help": "İsteğe bağlı. İzleyici türleri listesinde gösterilir.",
 	"settings_tplimport_label_label": "Ad",
 	"settings_tplimport_loaded": "{name} yüklendi",
+	"settings_tplimport_loaded_many": "{count} dosya yüklendi",
 	"settings_tplimport_outcome_converted": "Dönüştürüldü",
 	"settings_tplimport_outcome_ignored": "Yok sayıldı",
 	"settings_tplimport_outcome_partial": "Kısmen dönüştürüldü",
@@ -11214,8 +11217,5 @@
 	"worldmap_verdict_idle": "Yoklanmadı",
 	"worldmap_verdict_ok": "Tümü açık",
 	"worldmap_verdict_warn": "Göz atılmalı",
-	"worldmap_view_world": "Dünya",
-	"settings_tplimport_format_librenms": "LibreNMS tanımı",
-	"settings_tplimport_loaded_many": "{count} dosya yüklendi",
-	"settings_tplimport_file_help": "Bir LibreNMS tanımını içe aktarmak için OS dosyasını ve keşif dosyasını birlikte seçin (Ctrl veya Shift ile tıklayın)."
+	"worldmap_view_world": "Dünya"
 }

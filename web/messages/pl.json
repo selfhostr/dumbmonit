@@ -8451,6 +8451,7 @@
 	"settings_tplimport_errors_hint": "Zmień szablon lub identyfikator pakietu, a następnie ponów podgląd.",
 	"settings_tplimport_errors_title": "Tego pakietu nie można jeszcze zainstalować",
 	"settings_tplimport_exists": "Aktualizuje zainstalowany pakiet",
+	"settings_tplimport_file_help": "Aby zaimportować definicję LibreNMS, zaznacz razem jej plik OS i plik wykrywania (kliknięcie z Ctrl lub Shift).",
 	"settings_tplimport_file_label": "Plik szablonu",
 	"settings_tplimport_file_too_big": "Ten plik jest większy niż 2 MiB.",
 	"settings_tplimport_file_unreadable": "Nie udało się odczytać tego pliku.",
@@ -8459,6 +8460,7 @@
 	"settings_tplimport_filter_ignored": "Pominięte ({count})",
 	"settings_tplimport_filter_partial": "Częściowo przekonwertowane ({count})",
 	"settings_tplimport_format_generator": "snmp_exporter generator.yml",
+	"settings_tplimport_format_librenms": "Definicja LibreNMS",
 	"settings_tplimport_format_snmp": "snmp_exporter snmp.yml",
 	"settings_tplimport_format_zabbix_xml": "Zabbix XML",
 	"settings_tplimport_format_zabbix_yaml": "Zabbix YAML",
@@ -8468,6 +8470,7 @@
 	"settings_tplimport_label_help": "Opcjonalnie. Widoczna na liście typów monitorów.",
 	"settings_tplimport_label_label": "Nazwa",
 	"settings_tplimport_loaded": "Wczytano {name}",
+	"settings_tplimport_loaded_many": "Wczytano plików: {count}",
 	"settings_tplimport_outcome_converted": "Przekonwertowano",
 	"settings_tplimport_outcome_ignored": "Pominięto",
 	"settings_tplimport_outcome_partial": "Częściowo przekonwertowano",
@@ -11474,8 +11477,5 @@
 	"worldmap_verdict_idle": "Niesondowany",
 	"worldmap_verdict_ok": "Wszystko działa",
 	"worldmap_verdict_warn": "Wymaga uwagi",
-	"worldmap_view_world": "Świat",
-	"settings_tplimport_format_librenms": "Definicja LibreNMS",
-	"settings_tplimport_loaded_many": "Wczytano plików: {count}",
-	"settings_tplimport_file_help": "Aby zaimportować definicję LibreNMS, zaznacz razem jej plik OS i plik wykrywania (kliknięcie z Ctrl lub Shift)."
+	"worldmap_view_world": "Świat"
 }

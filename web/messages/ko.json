@@ -8196,6 +8196,7 @@
 	"settings_tplimport_errors_hint": "템플릿이나 팩 ID를 바꾼 뒤 다시 미리 보세요.",
 	"settings_tplimport_errors_title": "이 팩은 아직 설치할 수 없습니다",
 	"settings_tplimport_exists": "설치된 팩을 업데이트합니다",
+	"settings_tplimport_file_help": "LibreNMS 정의를 가져오려면 OS 파일과 디스커버리 파일을 함께 선택하세요 (Ctrl 또는 Shift 클릭).",
 	"settings_tplimport_file_label": "템플릿 파일",
 	"settings_tplimport_file_too_big": "이 파일은 2 MiB보다 큽니다.",
 	"settings_tplimport_file_unreadable": "이 파일을 읽을 수 없습니다.",
@@ -8204,6 +8205,7 @@
 	"settings_tplimport_filter_ignored": "무시됨 ({count})",
 	"settings_tplimport_filter_partial": "일부 변환됨 ({count})",
 	"settings_tplimport_format_generator": "snmp_exporter generator.yml",
+	"settings_tplimport_format_librenms": "LibreNMS 정의",
 	"settings_tplimport_format_snmp": "snmp_exporter snmp.yml",
 	"settings_tplimport_format_zabbix_xml": "Zabbix XML",
 	"settings_tplimport_format_zabbix_yaml": "Zabbix YAML",
@@ -8213,6 +8215,7 @@
 	"settings_tplimport_label_help": "선택 사항. 모니터 유형 목록에 표시됩니다.",
 	"settings_tplimport_label_label": "이름",
 	"settings_tplimport_loaded": "{name} 불러옴",
+	"settings_tplimport_loaded_many": "파일 {count}개를 불러왔습니다",
 	"settings_tplimport_outcome_converted": "변환됨",
 	"settings_tplimport_outcome_ignored": "무시됨",
 	"settings_tplimport_outcome_partial": "일부 변환됨",
@@ -11084,8 +11087,5 @@
 	"worldmap_verdict_idle": "프로브 안 됨",
 	"worldmap_verdict_ok": "모두 정상",
 	"worldmap_verdict_warn": "확인 필요",
-	"worldmap_view_world": "세계",
-	"settings_tplimport_format_librenms": "LibreNMS 정의",
-	"settings_tplimport_loaded_many": "파일 {count}개를 불러왔습니다",
-	"settings_tplimport_file_help": "LibreNMS 정의를 가져오려면 OS 파일과 디스커버리 파일을 함께 선택하세요 (Ctrl 또는 Shift 클릭)."
+	"worldmap_view_world": "세계"
 }

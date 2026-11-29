@@ -8281,6 +8281,7 @@
 	"settings_tplimport_errors_hint": "Modifica il modello o l'ID del pacchetto, poi rifai l'anteprima.",
 	"settings_tplimport_errors_title": "Questo pacchetto non può ancora essere installato",
 	"settings_tplimport_exists": "Aggiorna il pacchetto installato",
+	"settings_tplimport_file_help": "Per importare una definizione LibreNMS, selezionate insieme il file OS e il file di discovery (clic con Ctrl o Maiusc).",
 	"settings_tplimport_file_label": "File del modello",
 	"settings_tplimport_file_too_big": "Questo file supera 2 MiB.",
 	"settings_tplimport_file_unreadable": "Impossibile leggere questo file.",
@@ -8289,6 +8290,7 @@
 	"settings_tplimport_filter_ignored": "Ignorati ({count})",
 	"settings_tplimport_filter_partial": "Convertiti in parte ({count})",
 	"settings_tplimport_format_generator": "snmp_exporter generator.yml",
+	"settings_tplimport_format_librenms": "Definizione LibreNMS",
 	"settings_tplimport_format_snmp": "snmp_exporter snmp.yml",
 	"settings_tplimport_format_zabbix_xml": "Zabbix XML",
 	"settings_tplimport_format_zabbix_yaml": "Zabbix YAML",
@@ -8298,6 +8300,7 @@
 	"settings_tplimport_label_help": "Facoltativo. Mostrato nell'elenco dei tipi di monitor.",
 	"settings_tplimport_label_label": "Nome",
 	"settings_tplimport_loaded": "{name} caricato",
+	"settings_tplimport_loaded_many": "{count} file caricati",
 	"settings_tplimport_outcome_converted": "Convertito",
 	"settings_tplimport_outcome_ignored": "Ignorato",
 	"settings_tplimport_outcome_partial": "Convertito in parte",
@@ -11214,8 +11217,5 @@
 	"worldmap_verdict_idle": "Non interrogato",
 	"worldmap_verdict_ok": "Tutto attivo",
 	"worldmap_verdict_warn": "Da controllare",
-	"worldmap_view_world": "Mondo",
-	"settings_tplimport_format_librenms": "Definizione LibreNMS",
-	"settings_tplimport_loaded_many": "{count} file caricati",
-	"settings_tplimport_file_help": "Per importare una definizione LibreNMS, selezionate insieme il file OS e il file di discovery (clic con Ctrl o Maiusc)."
+	"worldmap_view_world": "Mondo"
 }

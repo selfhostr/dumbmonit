@@ -8281,6 +8281,7 @@
 	"settings_tplimport_errors_hint": "Ändern Sie die Vorlage oder die Paket-ID und prüfen Sie erneut.",
 	"settings_tplimport_errors_title": "Dieses Paket kann noch nicht installiert werden",
 	"settings_tplimport_exists": "Aktualisiert das installierte Paket",
+	"settings_tplimport_file_help": "Um eine LibreNMS-Definition zu importieren, wählen Sie ihre OS-Datei und ihre Discovery-Datei gemeinsam aus (Strg- oder Umschalt-Klick).",
 	"settings_tplimport_file_label": "Vorlagendatei",
 	"settings_tplimport_file_too_big": "Diese Datei ist größer als 2 MiB.",
 	"settings_tplimport_file_unreadable": "Diese Datei konnte nicht gelesen werden.",
@@ -8289,6 +8290,7 @@
 	"settings_tplimport_filter_ignored": "Ignoriert ({count})",
 	"settings_tplimport_filter_partial": "Teilweise umgewandelt ({count})",
 	"settings_tplimport_format_generator": "snmp_exporter generator.yml",
+	"settings_tplimport_format_librenms": "LibreNMS-Definition",
 	"settings_tplimport_format_snmp": "snmp_exporter snmp.yml",
 	"settings_tplimport_format_zabbix_xml": "Zabbix XML",
 	"settings_tplimport_format_zabbix_yaml": "Zabbix YAML",
@@ -8298,6 +8300,7 @@
 	"settings_tplimport_label_help": "Optional. Wird in der Liste der Monitortypen angezeigt.",
 	"settings_tplimport_label_label": "Name",
 	"settings_tplimport_loaded": "{name} geladen",
+	"settings_tplimport_loaded_many": "{count} Dateien geladen",
 	"settings_tplimport_outcome_converted": "Umgewandelt",
 	"settings_tplimport_outcome_ignored": "Ignoriert",
 	"settings_tplimport_outcome_partial": "Teilweise umgewandelt",
@@ -11214,8 +11217,5 @@
 	"worldmap_verdict_idle": "Nicht abgefragt",
 	"worldmap_verdict_ok": "Alles in Ordnung",
 	"worldmap_verdict_warn": "Prüfen",
-	"worldmap_view_world": "Welt",
-	"settings_tplimport_format_librenms": "LibreNMS-Definition",
-	"settings_tplimport_loaded_many": "{count} Dateien geladen",
-	"settings_tplimport_file_help": "Um eine LibreNMS-Definition zu importieren, wählen Sie ihre OS-Datei und ihre Discovery-Datei gemeinsam aus (Strg- oder Umschalt-Klick)."
+	"worldmap_view_world": "Welt"
 }
