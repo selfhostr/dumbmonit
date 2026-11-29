@@ -36,6 +36,7 @@ All notable changes to this project are documented here. The format follows
 - Japanese interface translation completed and reviewed.
 - Korean interface translation completed and reviewed.
 - Turkish interface translation completed and reviewed.
+- Korean: wall mode is now called 벽면 모드 throughout the interface.
 
 ### Internal
 
@@ -43,12 +44,12 @@ All notable changes to this project are documented here. The format follows
   inserted ids: times are computed in the server, `INSERT OR IGNORE/REPLACE` became
   `ON CONFLICT`, `last_insert_rowid()` became `RETURNING id`. First step towards PostgreSQL
   support; stored values are unchanged.
-
-### Internal
-
+- PostgreSQL schema baseline (`src/db/migrations_pg`): every new migration is written for both
+  engines with the same number and name, and tests check that the two schemas match.
 - `dumbmonit db copy --to postgres://...` copies a stopped server's SQLite database into a new,
   empty PostgreSQL database and checks the result (preparation for PostgreSQL support; the server
   itself still runs on SQLite only, see docs/install/postgresql.md).
+- End-to-end tests turn on status pages and the wall through the setup wizard's Modules step.
 
 ## 0.22.1 — 2026-11-28
 
