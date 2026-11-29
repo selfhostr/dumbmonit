@@ -8281,6 +8281,7 @@
 	"settings_tplimport_errors_hint": "Altere o modelo ou o identificador do pacote e pré-visualize de novo.",
 	"settings_tplimport_errors_title": "Este pacote ainda não pode ser instalado",
 	"settings_tplimport_exists": "Atualiza o pacote instalado",
+	"settings_tplimport_file_help": "Para importar uma definição do LibreNMS, selecione em conjunto o ficheiro de OS e o ficheiro de descoberta (clique com Ctrl ou Shift).",
 	"settings_tplimport_file_label": "Ficheiro do modelo",
 	"settings_tplimport_file_too_big": "Este ficheiro excede 2 MiB.",
 	"settings_tplimport_file_unreadable": "Não foi possível ler este ficheiro.",
@@ -8289,6 +8290,7 @@
 	"settings_tplimport_filter_ignored": "Ignorados ({count})",
 	"settings_tplimport_filter_partial": "Convertidos em parte ({count})",
 	"settings_tplimport_format_generator": "snmp_exporter generator.yml",
+	"settings_tplimport_format_librenms": "Definição do LibreNMS",
 	"settings_tplimport_format_snmp": "snmp_exporter snmp.yml",
 	"settings_tplimport_format_zabbix_xml": "Zabbix XML",
 	"settings_tplimport_format_zabbix_yaml": "Zabbix YAML",
@@ -8298,6 +8300,7 @@
 	"settings_tplimport_label_help": "Opcional. Mostrado na lista de tipos de monitor.",
 	"settings_tplimport_label_label": "Nome",
 	"settings_tplimport_loaded": "{name} carregado",
+	"settings_tplimport_loaded_many": "{count} ficheiros carregados",
 	"settings_tplimport_outcome_converted": "Convertido",
 	"settings_tplimport_outcome_ignored": "Ignorado",
 	"settings_tplimport_outcome_partial": "Convertido em parte",
@@ -11214,8 +11217,5 @@
 	"worldmap_verdict_idle": "Não sondado",
 	"worldmap_verdict_ok": "Tudo a funcionar",
 	"worldmap_verdict_warn": "A verificar",
-	"worldmap_view_world": "Mundo",
-	"settings_tplimport_format_librenms": "Definição do LibreNMS",
-	"settings_tplimport_loaded_many": "{count} ficheiros carregados",
-	"settings_tplimport_file_help": "Para importar uma definição do LibreNMS, selecione em conjunto o ficheiro de OS e o ficheiro de descoberta (clique com Ctrl ou Shift)."
+	"worldmap_view_world": "Mundo"
 }

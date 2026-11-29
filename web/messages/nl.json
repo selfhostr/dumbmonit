@@ -8281,6 +8281,7 @@
 	"settings_tplimport_errors_hint": "Pas het sjabloon of de pakket-id aan en bekijk opnieuw.",
 	"settings_tplimport_errors_title": "Dit pakket kan nog niet worden geïnstalleerd",
 	"settings_tplimport_exists": "Werkt het geïnstalleerde pakket bij",
+	"settings_tplimport_file_help": "Om een LibreNMS-definitie te importeren, selecteert u het OS-bestand en het discoverybestand samen (Ctrl- of Shift-klik).",
 	"settings_tplimport_file_label": "Sjabloonbestand",
 	"settings_tplimport_file_too_big": "Dit bestand is groter dan 2 MiB.",
 	"settings_tplimport_file_unreadable": "Dit bestand kon niet worden gelezen.",
@@ -8289,6 +8290,7 @@
 	"settings_tplimport_filter_ignored": "Genegeerd ({count})",
 	"settings_tplimport_filter_partial": "Deels omgezet ({count})",
 	"settings_tplimport_format_generator": "snmp_exporter generator.yml",
+	"settings_tplimport_format_librenms": "LibreNMS-definitie",
 	"settings_tplimport_format_snmp": "snmp_exporter snmp.yml",
 	"settings_tplimport_format_zabbix_xml": "Zabbix XML",
 	"settings_tplimport_format_zabbix_yaml": "Zabbix YAML",
@@ -8298,6 +8300,7 @@
 	"settings_tplimport_label_help": "Optioneel. Getoond in de lijst met monitortypen.",
 	"settings_tplimport_label_label": "Naam",
 	"settings_tplimport_loaded": "{name} geladen",
+	"settings_tplimport_loaded_many": "{count} bestanden geladen",
 	"settings_tplimport_outcome_converted": "Omgezet",
 	"settings_tplimport_outcome_ignored": "Genegeerd",
 	"settings_tplimport_outcome_partial": "Deels omgezet",
@@ -11214,8 +11217,5 @@
 	"worldmap_verdict_idle": "Niet geprobeerd",
 	"worldmap_verdict_ok": "Allemaal online",
 	"worldmap_verdict_warn": "Vraagt aandacht",
-	"worldmap_view_world": "Wereld",
-	"settings_tplimport_format_librenms": "LibreNMS-definitie",
-	"settings_tplimport_loaded_many": "{count} bestanden geladen",
-	"settings_tplimport_file_help": "Om een LibreNMS-definitie te importeren, selecteert u het OS-bestand en het discoverybestand samen (Ctrl- of Shift-klik)."
+	"worldmap_view_world": "Wereld"
 }

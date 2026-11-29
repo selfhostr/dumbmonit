@@ -8197,6 +8197,7 @@
 	"settings_tplimport_errors_hint": "请修改模板或扩展包 ID，然后重新预览。",
 	"settings_tplimport_errors_title": "此扩展包暂时无法安装",
 	"settings_tplimport_exists": "将更新已安装的扩展包",
+	"settings_tplimport_file_help": "要导入 LibreNMS 定义，请同时选择其 OS 文件和发现文件（按住 Ctrl 或 Shift 点击）。",
 	"settings_tplimport_file_label": "模板文件",
 	"settings_tplimport_file_too_big": "此文件超过 2 MiB。",
 	"settings_tplimport_file_unreadable": "无法读取此文件。",
@@ -8205,6 +8206,7 @@
 	"settings_tplimport_filter_ignored": "已忽略（{count}）",
 	"settings_tplimport_filter_partial": "部分转换（{count}）",
 	"settings_tplimport_format_generator": "snmp_exporter generator.yml",
+	"settings_tplimport_format_librenms": "LibreNMS 定义",
 	"settings_tplimport_format_snmp": "snmp_exporter snmp.yml",
 	"settings_tplimport_format_zabbix_xml": "Zabbix XML",
 	"settings_tplimport_format_zabbix_yaml": "Zabbix YAML",
@@ -8214,6 +8216,7 @@
 	"settings_tplimport_label_help": "可选。显示在监控类型列表中。",
 	"settings_tplimport_label_label": "名称",
 	"settings_tplimport_loaded": "已加载 {name}",
+	"settings_tplimport_loaded_many": "已加载 {count} 个文件",
 	"settings_tplimport_outcome_converted": "已转换",
 	"settings_tplimport_outcome_ignored": "已忽略",
 	"settings_tplimport_outcome_partial": "部分转换",
@@ -11086,8 +11089,5 @@
 	"worldmap_verdict_idle": "未探测",
 	"worldmap_verdict_ok": "全部正常",
 	"worldmap_verdict_warn": "需要检查",
-	"worldmap_view_world": "世界",
-	"settings_tplimport_format_librenms": "LibreNMS 定义",
-	"settings_tplimport_loaded_many": "已加载 {count} 个文件",
-	"settings_tplimport_file_help": "要导入 LibreNMS 定义，请同时选择其 OS 文件和发现文件（按住 Ctrl 或 Shift 点击）。"
+	"worldmap_view_world": "世界"
 }

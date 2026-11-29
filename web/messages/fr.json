@@ -8281,6 +8281,7 @@
 	"settings_tplimport_errors_hint": "Modifiez le modèle ou l’identifiant du pack, puis prévisualisez à nouveau.",
 	"settings_tplimport_errors_title": "Ce pack ne peut pas encore être installé",
 	"settings_tplimport_exists": "Met à jour le pack installé",
+	"settings_tplimport_file_help": "Pour importer une définition LibreNMS, sélectionnez ensemble son fichier OS et son fichier de découverte (clic avec Ctrl ou Maj).",
 	"settings_tplimport_file_label": "Fichier du modèle",
 	"settings_tplimport_file_too_big": "Ce fichier dépasse 2 Mio.",
 	"settings_tplimport_file_unreadable": "Ce fichier n’a pas pu être lu.",
@@ -8289,6 +8290,7 @@
 	"settings_tplimport_filter_ignored": "Ignorés ({count})",
 	"settings_tplimport_filter_partial": "Convertis en partie ({count})",
 	"settings_tplimport_format_generator": "snmp_exporter generator.yml",
+	"settings_tplimport_format_librenms": "Définition LibreNMS",
 	"settings_tplimport_format_snmp": "snmp_exporter snmp.yml",
 	"settings_tplimport_format_zabbix_xml": "Zabbix XML",
 	"settings_tplimport_format_zabbix_yaml": "Zabbix YAML",
@@ -8298,6 +8300,7 @@
 	"settings_tplimport_label_help": "Facultatif. Affiché dans la liste des types de moniteur.",
 	"settings_tplimport_label_label": "Nom",
 	"settings_tplimport_loaded": "{name} chargé",
+	"settings_tplimport_loaded_many": "{count} fichiers chargés",
 	"settings_tplimport_outcome_converted": "Converti",
 	"settings_tplimport_outcome_ignored": "Ignoré",
 	"settings_tplimport_outcome_partial": "Converti en partie",
@@ -11214,8 +11217,5 @@
 	"worldmap_verdict_idle": "Non sondé",
 	"worldmap_verdict_ok": "Tout fonctionne",
 	"worldmap_verdict_warn": "À vérifier",
-	"worldmap_view_world": "Monde",
-	"settings_tplimport_format_librenms": "Définition LibreNMS",
-	"settings_tplimport_loaded_many": "{count} fichiers chargés",
-	"settings_tplimport_file_help": "Pour importer une définition LibreNMS, sélectionnez ensemble son fichier OS et son fichier de découverte (clic avec Ctrl ou Maj)."
+	"worldmap_view_world": "Monde"
 }

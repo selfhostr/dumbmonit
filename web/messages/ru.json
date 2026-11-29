@@ -8435,6 +8435,7 @@
 	"settings_tplimport_errors_hint": "Измените шаблон или идентификатор пакета и снова запустите просмотр.",
 	"settings_tplimport_errors_title": "Этот пакет пока нельзя установить",
 	"settings_tplimport_exists": "Обновит установленный пакет",
+	"settings_tplimport_file_help": "Чтобы импортировать определение LibreNMS, выберите вместе файл OS и файл обнаружения (щелчок с Ctrl или Shift).",
 	"settings_tplimport_file_label": "Файл шаблона",
 	"settings_tplimport_file_too_big": "Файл больше 2 МиБ.",
 	"settings_tplimport_file_unreadable": "Не удалось прочитать этот файл.",
@@ -8443,6 +8444,7 @@
 	"settings_tplimport_filter_ignored": "Пропущено ({count})",
 	"settings_tplimport_filter_partial": "Частично преобразовано ({count})",
 	"settings_tplimport_format_generator": "snmp_exporter generator.yml",
+	"settings_tplimport_format_librenms": "Определение LibreNMS",
 	"settings_tplimport_format_snmp": "snmp_exporter snmp.yml",
 	"settings_tplimport_format_zabbix_xml": "Zabbix XML",
 	"settings_tplimport_format_zabbix_yaml": "Zabbix YAML",
@@ -8452,6 +8454,7 @@
 	"settings_tplimport_label_help": "Необязательно. Показывается в списке типов мониторов.",
 	"settings_tplimport_label_label": "Название",
 	"settings_tplimport_loaded": "{name} загружен",
+	"settings_tplimport_loaded_many": "Загружено файлов: {count}",
 	"settings_tplimport_outcome_converted": "Преобразовано",
 	"settings_tplimport_outcome_ignored": "Пропущено",
 	"settings_tplimport_outcome_partial": "Частично преобразовано",
@@ -11458,8 +11461,5 @@
 	"worldmap_verdict_idle": "Не опрошено",
 	"worldmap_verdict_ok": "Всё работает",
 	"worldmap_verdict_warn": "Требует внимания",
-	"worldmap_view_world": "Мир",
-	"settings_tplimport_format_librenms": "Определение LibreNMS",
-	"settings_tplimport_loaded_many": "Загружено файлов: {count}",
-	"settings_tplimport_file_help": "Чтобы импортировать определение LibreNMS, выберите вместе файл OS и файл обнаружения (щелчок с Ctrl или Shift)."
+	"worldmap_view_world": "Мир"
 }

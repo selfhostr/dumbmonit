@@ -8196,6 +8196,7 @@
 	"settings_tplimport_errors_hint": "テンプレートまたはパック ID を変更して、もう一度プレビューしてください。",
 	"settings_tplimport_errors_title": "このパックはまだインストールできません",
 	"settings_tplimport_exists": "インストール済みのパックを更新します",
+	"settings_tplimport_file_help": "LibreNMS 定義をインポートするには、OS ファイルとディスカバリファイルを一緒に選択します (Ctrl または Shift を押しながらクリック)。",
 	"settings_tplimport_file_label": "テンプレートファイル",
 	"settings_tplimport_file_too_big": "このファイルは 2 MiB を超えています。",
 	"settings_tplimport_file_unreadable": "このファイルを読み込めませんでした。",
@@ -8204,6 +8205,7 @@
 	"settings_tplimport_filter_ignored": "無視（{count}）",
 	"settings_tplimport_filter_partial": "一部変換（{count}）",
 	"settings_tplimport_format_generator": "snmp_exporter generator.yml",
+	"settings_tplimport_format_librenms": "LibreNMS 定義",
 	"settings_tplimport_format_snmp": "snmp_exporter snmp.yml",
 	"settings_tplimport_format_zabbix_xml": "Zabbix XML",
 	"settings_tplimport_format_zabbix_yaml": "Zabbix YAML",
@@ -8213,6 +8215,7 @@
 	"settings_tplimport_label_help": "任意。モニタータイプの一覧に表示されます。",
 	"settings_tplimport_label_label": "名前",
 	"settings_tplimport_loaded": "{name} を読み込みました",
+	"settings_tplimport_loaded_many": "{count} 個のファイルを読み込みました",
 	"settings_tplimport_outcome_converted": "変換済み",
 	"settings_tplimport_outcome_ignored": "無視",
 	"settings_tplimport_outcome_partial": "一部変換",
@@ -11084,8 +11087,5 @@
 	"worldmap_verdict_idle": "未プローブ",
 	"worldmap_verdict_ok": "すべて稼働中",
 	"worldmap_verdict_warn": "要確認",
-	"worldmap_view_world": "世界",
-	"settings_tplimport_format_librenms": "LibreNMS 定義",
-	"settings_tplimport_loaded_many": "{count} 個のファイルを読み込みました",
-	"settings_tplimport_file_help": "LibreNMS 定義をインポートするには、OS ファイルとディスカバリファイルを一緒に選択します (Ctrl または Shift を押しながらクリック)。"
+	"worldmap_view_world": "世界"
 }
