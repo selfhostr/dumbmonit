@@ -22,6 +22,8 @@ dumbmonit-proto = { path = "../proto" }
 dumbmonit-collectors = { path = "../collectors" }
 # Paquets d'intégration : format, vérification, collecteur et commandes `pack`.
 dumbmonit-pack = { path = "../pack" }
+# Build de l'interface incorporé (`rust-embed`), recompilé seulement quand il change.
+dumbmonit-web-assets = { path = "../web-assets" }
 
 anyhow.workspace = true
 async-trait.workspace = true
@@ -66,10 +68,6 @@ serde-saphyr = { version = "2", default-features = false, features = ["serialize
 prost = "0.14"
 futures = "0.3"
 
-# `deterministic-timestamps` : sans lui, rust_embed inscrit dans le binaire la date
-# de modification de chaque fichier de `web/build`, et deux constructions du même
-# commit diffèrent (voir docs/development/reproducible-builds.md).
-rust-embed = { version = "8", features = ["mime-guess", "deterministic-timestamps"] }
 mime_guess = "2"
 
 # Mêmes choix que reqwest : rustls + ring, et racines TLS embarquées.
