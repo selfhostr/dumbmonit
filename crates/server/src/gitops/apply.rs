@@ -290,7 +290,7 @@ async fn mark_managed(
     );
     entries.extend(desired.status_pages.iter().map(|p| ("status_page", p.slug.clone())));
     for (kind, key) in entries {
-        sqlx::query("INSERT OR IGNORE INTO config_managed (kind, key) VALUES (?, ?)")
+        sqlx::query("INSERT INTO config_managed (kind, key) VALUES (?, ?) ON CONFLICT DO NOTHING")
             .bind(kind)
             .bind(key)
             .execute(&mut **tx)

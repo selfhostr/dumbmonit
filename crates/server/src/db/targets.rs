@@ -168,7 +168,7 @@ pub async fn update(
                 "UPDATE targets SET
                      name = ?, address = ?, kind = ?, profile_id = ?, parent_id = ?,
                      via_agent = ?, interval_secs = ?, enabled = ?, tags = ?, credential_enc = ?,
-                     group_name = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+                     group_name = ?, updated_at = ?
                  WHERE id = ?",
             )
             .bind(&input.name)
@@ -182,6 +182,7 @@ pub async fn update(
             .bind(serde_json::to_string(&input.tags)?)
             .bind(encrypt_credential(cipher, credential)?)
             .bind(&input.group_name)
+            .bind(crate::db::now_iso_z())
             .bind(id)
             .execute(pool)
             .await
@@ -191,7 +192,7 @@ pub async fn update(
                 "UPDATE targets SET
                      name = ?, address = ?, kind = ?, profile_id = ?, parent_id = ?,
                      via_agent = ?, interval_secs = ?, enabled = ?, tags = ?,
-                     group_name = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+                     group_name = ?, updated_at = ?
                  WHERE id = ?",
             )
             .bind(&input.name)
@@ -204,6 +205,7 @@ pub async fn update(
             .bind(i64::from(input.enabled))
             .bind(serde_json::to_string(&input.tags)?)
             .bind(&input.group_name)
+            .bind(crate::db::now_iso_z())
             .bind(id)
             .execute(pool)
             .await
@@ -247,21 +249,30 @@ pub async fn rename_folder(pool: &SqlitePool, from: &str, to: &str) -> Result<u6
     let mut tx = pool.begin().await.context("ouverture de la transaction de renommage")?;
     let moved = sqlx::query(
         "UPDATE targets SET group_name = ?,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+             updated_at = ?
          WHERE group_name = ?",
     )
     .bind(to)
+    .bind(crate::db::now_iso_z())
     .bind(from)
     .execute(&mut *tx)
     .await
     .context("renommage du dossier des cibles")?
     .rows_affected();
-    sqlx::query("UPDATE OR IGNORE status_page_groups SET group_name = ? WHERE group_name = ?")
-        .bind(to)
-        .bind(from)
-        .execute(&mut *tx)
-        .await
-        .context("renommage du dossier dans les pages de statut")?;
+    // Une page qui coche déjà `to` est laissée de côté (la clé primaire
+    // `(page_id, group_name)` refuserait le doublon), comme le faisait `UPDATE OR IGNORE`.
+    sqlx::query(
+        "UPDATE status_page_groups SET group_name = ?1
+         WHERE group_name = ?2
+           AND NOT EXISTS (SELECT 1 FROM status_page_groups AS other
+                           WHERE other.page_id = status_page_groups.page_id
+                             AND other.group_name = ?1)",
+    )
+    .bind(to)
+    .bind(from)
+    .execute(&mut *tx)
+    .await
+    .context("renommage du dossier dans les pages de statut")?;
     // Les lignes que le conflit a épargnées : la page cochait déjà `to`.
     sqlx::query("DELETE FROM status_page_groups WHERE group_name = ?")
         .bind(from)
@@ -331,14 +342,13 @@ pub fn service_failure(samples: &[dumbmonit_proto::Sample]) -> Option<String> {
 
 /// Enregistre l'issue d'une interrogation. `error` à `None` signifie succès.
 pub async fn record_probe(pool: &SqlitePool, id: TargetId, error: Option<&str>) -> Result<()> {
-    sqlx::query(
-        "UPDATE targets SET last_probe_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), last_error = ? WHERE id = ?",
-    )
-    .bind(error)
-    .bind(id)
-    .execute(pool)
-    .await
-    .context("enregistrement du résultat d'interrogation")?;
+    sqlx::query("UPDATE targets SET last_probe_at = ?, last_error = ? WHERE id = ?")
+        .bind(crate::db::now_iso_z())
+        .bind(error)
+        .bind(id)
+        .execute(pool)
+        .await
+        .context("enregistrement du résultat d'interrogation")?;
     Ok(())
 }
 
@@ -349,10 +359,11 @@ pub async fn record_probe(pool: &SqlitePool, id: TargetId, error: Option<&str>) 
 /// réécrire le reste.
 pub async fn set_enabled(pool: &SqlitePool, id: TargetId, enabled: bool) -> Result<bool> {
     let result = sqlx::query(
-        "UPDATE targets SET enabled = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+        "UPDATE targets SET enabled = ?, updated_at = ?
          WHERE id = ?",
     )
     .bind(i64::from(enabled))
+    .bind(crate::db::now_iso_z())
     .bind(id)
     .execute(pool)
     .await
@@ -404,8 +415,9 @@ pub async fn set_cve_scan(pool: &SqlitePool, ids: &[TargetId], enabled: bool) ->
 
 /// Associe un profil détecté à une cible.
 pub async fn set_profile(pool: &SqlitePool, id: TargetId, profile_id: &str) -> Result<()> {
-    sqlx::query("UPDATE targets SET profile_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?")
+    sqlx::query("UPDATE targets SET profile_id = ?, updated_at = ? WHERE id = ?")
         .bind(profile_id)
+        .bind(crate::db::now_iso_z())
         .bind(id)
         .execute(pool)
         .await
@@ -586,15 +598,19 @@ pub async fn release_managed(pool: &SqlitePool, id: TargetId) -> Result<bool> {
 
 /// Archive (désactive et date) ou réactive un moniteur géré.
 pub async fn set_missing(pool: &SqlitePool, id: TargetId, missing: bool) -> Result<()> {
-    let sql = if missing {
-        "UPDATE targets SET enabled = 0,
-             managed_missing_since = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-         WHERE id = ? AND managed_missing_since IS NULL"
+    let query = if missing {
+        sqlx::query(
+            "UPDATE targets SET enabled = 0, managed_missing_since = ?
+             WHERE id = ? AND managed_missing_since IS NULL",
+        )
+        .bind(crate::db::now_iso_z())
     } else {
-        "UPDATE targets SET enabled = 1, managed_missing_since = NULL
-         WHERE id = ? AND managed_missing_since IS NOT NULL"
+        sqlx::query(
+            "UPDATE targets SET enabled = 1, managed_missing_since = NULL
+             WHERE id = ? AND managed_missing_since IS NOT NULL",
+        )
     };
-    sqlx::query(sql).bind(id).execute(pool).await.context("archivage d'un moniteur géré")?;
+    query.bind(id).execute(pool).await.context("archivage d'un moniteur géré")?;
     Ok(())
 }
 

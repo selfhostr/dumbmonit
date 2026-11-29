@@ -92,6 +92,7 @@ mod passkeys_api;
 mod pbs_api;
 mod pdm_api;
 mod pmg_api;
+mod portable_sql;
 mod postmortem_api;
 mod push_api;
 mod relay_api;

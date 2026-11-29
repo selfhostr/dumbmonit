@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::{Row, SqlitePool};
 
 use crate::alerting::model::Severity;
+use crate::db;
 
 /// Fenêtre de la jauge : une alerte se résout quinze minutes après le dernier
 /// événement.
@@ -303,7 +304,7 @@ pub async fn update(
     let changed = sqlx::query(
         "UPDATE agent_event_rules
          SET name = ?, channel = ?, provider = ?, event_ids = ?, levels = ?, pattern = ?,
-             pattern_regex = ?, severity = ?, enabled = ?, updated_at = datetime('now')
+             pattern_regex = ?, severity = ?, enabled = ?, updated_at = ?
          WHERE target_id = ? AND id = ?",
     )
     .bind(&clean.name)
@@ -315,6 +316,7 @@ pub async fn update(
     .bind(i64::from(clean.pattern_regex))
     .bind(clean.severity.as_str())
     .bind(i64::from(clean.enabled))
+    .bind(db::now())
     .bind(host)
     .bind(id)
     .execute(pool)

@@ -112,9 +112,10 @@ async fn restore_postmortem(
         None
     };
     let done = sqlx::query(
-        "INSERT OR IGNORE INTO incident_postmortems
+        "INSERT INTO incident_postmortems
              (incident_id, summary, impact, root_cause, timeline, actions, published, published_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT DO NOTHING",
     )
     .bind(incident_id)
     .bind(&postmortem.summary)
@@ -196,7 +197,7 @@ pub(super) async fn restore_slos(
                 }
                 sqlx::query(
                     "UPDATE slos SET description = ?, objective = ?, window_days = ?, scope = ?,
-                         enabled = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+                         enabled = ?, updated_at = ?
                      WHERE id = ?",
                 )
                 .bind(&input.description)
@@ -204,6 +205,7 @@ pub(super) async fn restore_slos(
                 .bind(i64::from(input.window_days))
                 .bind(&scope_json)
                 .bind(input.enabled)
+                .bind(crate::db::now_iso_z())
                 .bind(row.try_get::<i64, _>("id")?)
                 .execute(&mut **tx)
                 .await

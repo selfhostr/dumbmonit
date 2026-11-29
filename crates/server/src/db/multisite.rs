@@ -107,7 +107,8 @@ pub async fn set(pool: &SqlitePool, id: TargetId, config: Option<&MultisiteConfi
         .context("enregistrement de la sonde multi-emplacements")?;
         for agent in &config.agents {
             sqlx::query(
-                "INSERT OR IGNORE INTO target_multisite_agents (target_id, agent_id) VALUES (?, ?)",
+                "INSERT INTO target_multisite_agents (target_id, agent_id) VALUES (?, ?)
+                 ON CONFLICT DO NOTHING",
             )
             .bind(id)
             .bind(agent)

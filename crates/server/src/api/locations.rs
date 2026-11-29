@@ -381,7 +381,12 @@ fn validate(payload: LocationPayload) -> ApiResult<LocationInput> {
 }
 
 fn name_conflict(error: sqlx::Error) -> ApiError {
-    if error.to_string().contains("UNIQUE constraint failed: locations.name") {
+    // Seul l'index unique du nom nous intéresse : SQLite nomme la colonne
+    // (`locations.name`), PostgreSQL la contrainte (`locations_name_key`).
+    let on_name = error
+        .as_database_error()
+        .is_some_and(|d| d.is_unique_violation() && d.message().contains("name"));
+    if on_name {
         ApiError::Conflict("A location with this name already exists.".into())
     } else {
         ApiError::Internal(error.into())

@@ -177,20 +177,18 @@ pub async fn create(pool: &SqlitePool, role: &Checked) -> Result<Result<i64, Wri
     }
     // Le conflit de nom est laissé à la contrainte d'unicité : c'est la seule
     // façon de fermer la fenêtre entre « vérifier » et « écrire ».
-    let result = sqlx::query(
+    let inserted: Option<i64> = sqlx::query_scalar(
         "INSERT INTO custom_roles (name, description, permissions) VALUES (?, ?, ?)
-         ON CONFLICT(name) DO NOTHING",
+         ON CONFLICT(name) DO NOTHING
+         RETURNING id",
     )
     .bind(&role.name)
     .bind(&role.description)
     .bind(stored(&role.permissions))
-    .execute(pool)
+    .fetch_optional(pool)
     .await
     .context("création d'un rôle personnalisé")?;
-    if result.rows_affected() == 0 {
-        return Ok(Err(WriteError::NameTaken));
-    }
-    Ok(Ok(result.last_insert_rowid()))
+    Ok(inserted.ok_or(WriteError::NameTaken))
 }
 
 /// Remplace le nom, la description et les permissions d'un rôle.
@@ -207,12 +205,13 @@ pub async fn update(pool: &SqlitePool, id: i64, role: &Checked) -> Result<Result
     }
     let result = sqlx::query(
         "UPDATE custom_roles SET name = ?, description = ?, permissions = ?,
-                updated_at = strftime('%Y-%m-%d %H:%M:%S', 'now')
+                updated_at = ?
          WHERE id = ?",
     )
     .bind(&role.name)
     .bind(&role.description)
     .bind(stored(&role.permissions))
+    .bind(crate::db::now())
     .bind(id)
     .execute(pool)
     .await

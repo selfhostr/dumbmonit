@@ -16,7 +16,7 @@
 //! `settings` et ne se lisent que par `GET /api/onboarding`, affichés dans
 //! Réglages → À propos.
 //!
-//! Une ligne par étape (`first_run.<étape>`), écrite par `INSERT OR IGNORE` :
+//! Une ligne par étape (`first_run.<étape>`), écrite par `ON CONFLICT DO NOTHING` :
 //! la première valeur gagne, sans verrou ni relecture, même si deux requêtes
 //! arrivent ensemble. Les étapes 3 à 6 ne sont notées que si la création du
 //! compte l'a été : sur une instance mise à jour depuis une version qui ne
@@ -113,8 +113,9 @@ async fn try_record(pool: &SqlitePool, milestone: Milestone, at: &str) -> sqlx::
     let value = serde_json::to_vec(at).unwrap_or_default();
     if milestone.needs_setup() {
         sqlx::query(
-            "INSERT OR IGNORE INTO settings (key, value)
-             SELECT ?, ? WHERE EXISTS (SELECT 1 FROM settings WHERE key = ?)",
+            "INSERT INTO settings (key, value)
+             SELECT ?, ? WHERE EXISTS (SELECT 1 FROM settings WHERE key = ?)
+             ON CONFLICT DO NOTHING",
         )
         .bind(milestone.key())
         .bind(value)
@@ -122,7 +123,7 @@ async fn try_record(pool: &SqlitePool, milestone: Milestone, at: &str) -> sqlx::
         .execute(pool)
         .await?;
     } else {
-        sqlx::query("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)")
+        sqlx::query("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT DO NOTHING")
             .bind(milestone.key())
             .bind(value)
             .execute(pool)

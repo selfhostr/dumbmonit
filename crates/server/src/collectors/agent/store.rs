@@ -329,10 +329,10 @@ async fn same_client(
 async fn find_host(pool: &SqlitePool, key: &str) -> Result<Option<HostRow>> {
     let row = sqlx::query(
         "SELECT target_id, secret_hash, token_id,
-                (rebind_until IS NOT NULL
-                 AND rebind_until > strftime('%Y-%m-%dT%H:%M:%SZ', 'now')) AS rebind_open
+                CAST(rebind_until IS NOT NULL AND rebind_until > ? AS INTEGER) AS rebind_open
          FROM agent_hosts WHERE agent_key = ?",
     )
+    .bind(crate::db::now_iso_z())
     .bind(key)
     .fetch_optional(pool)
     .await
@@ -359,11 +359,12 @@ async fn bind_host(
     sqlx::query(
         "UPDATE agent_hosts
          SET secret_hash = ?, binding_supported = 1, rebind_until = NULL, token_id = ?,
-             bound_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+             bound_at = ?
          WHERE target_id = ?",
     )
     .bind(token::fingerprint(secret))
     .bind(token_id)
+    .bind(crate::db::now_iso_z())
     .bind(target_id)
     .execute(pool)
     .await
@@ -456,7 +457,7 @@ async fn insert_host(
               token_id, secret_hash, binding_supported, bound_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                  CASE WHEN ? IS NULL THEN NULL
-                      ELSE strftime('%Y-%m-%dT%H:%M:%SZ', 'now') END)",
+                      ELSE ? END)",
     )
     .bind(target_id)
     .bind(key)
@@ -475,6 +476,7 @@ async fn insert_host(
     .bind(secret.map(token::fingerprint))
     .bind(i64::from(identity.binding_supported))
     .bind(secret)
+    .bind(crate::db::now_iso_z())
     .execute(pool)
     .await
     .context("registering the machine")?;
@@ -614,11 +616,12 @@ pub async fn record_batch(
     sqlx::query(
         "UPDATE agent_hosts
          SET last_seen_ms = ?,
-             last_seen_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
+             last_seen_at = ?,
              last_samples = ?
          WHERE target_id = ?",
     )
     .bind(received_at_ms)
+    .bind(crate::db::now_iso_z())
     .bind(samples as i64)
     .bind(target_id)
     .execute(pool)

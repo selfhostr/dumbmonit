@@ -981,12 +981,11 @@ async fn apply(
             .await?;
         }
     }
-    sqlx::query(
-        "UPDATE clients SET updated_at = strftime('%Y-%m-%d %H:%M:%S', 'now') WHERE id = ?",
-    )
-    .bind(id)
-    .execute(&mut **tx)
-    .await?;
+    sqlx::query("UPDATE clients SET updated_at = ? WHERE id = ?")
+        .bind(crate::db::now())
+        .bind(id)
+        .execute(&mut **tx)
+        .await?;
     Ok(())
 }
 
@@ -1038,11 +1037,12 @@ pub async fn set_logo(pool: &SqlitePool, id: i64, logo: Option<(&str, &[u8])>) -
     };
     let done = sqlx::query(
         "UPDATE clients SET logo_type = ?, logo = ?,
-                updated_at = strftime('%Y-%m-%d %H:%M:%S', 'now')
+                updated_at = ?
          WHERE id = ?",
     )
     .bind(kind)
     .bind(bytes)
+    .bind(crate::db::now())
     .bind(id)
     .execute(pool)
     .await

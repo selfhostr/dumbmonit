@@ -31,13 +31,14 @@ pub(super) async fn restore_netconfig_host_keys(
         }
         let outcome = sqlx::query(
             "INSERT INTO netconfig_state (target_id, host_key, host_key_pinned_at)
-             VALUES (?, ?, datetime('now'))
+             VALUES (?, ?, ?)
              ON CONFLICT (target_id) DO UPDATE
              SET host_key = excluded.host_key, host_key_pinned_at = excluded.host_key_pinned_at,
                  host_key_seen = NULL, host_key_seen_at = NULL",
         )
         .bind(target_id)
         .bind(&entry.host_key)
+        .bind(crate::db::now())
         .execute(&mut **tx)
         .await
         .map(|_| match existing {
@@ -89,7 +90,7 @@ pub(super) async fn restore_netscan_schedules(
 
         let existing: Option<i64> = sqlx::query_scalar(
             "SELECT id FROM netscan_schedules
-             WHERE cidr = ?1 AND IFNULL(agent_id, 0) = IFNULL(?2, 0)",
+             WHERE cidr = ?1 AND COALESCE(agent_id, 0) = COALESCE(?2, 0)",
         )
         .bind(&cidr)
         .bind(agent_id)

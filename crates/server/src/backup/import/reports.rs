@@ -38,10 +38,11 @@ pub(super) async fn restore_report_logo(
     sqlx::query(
         "INSERT INTO report_logo (id, logo_type, logo) VALUES (1, ?, ?)
          ON CONFLICT(id) DO UPDATE SET logo_type = excluded.logo_type, logo = excluded.logo,
-             updated_at = strftime('%Y-%m-%d %H:%M:%S', 'now')",
+             updated_at = ?",
     )
     .bind(kind)
     .bind(bytes.as_slice())
+    .bind(crate::db::now())
     .execute(&mut **tx)
     .await
     .context("écriture du logo des rapports")?;
@@ -169,7 +170,7 @@ pub(super) async fn restore_report_schedules(
                      SET enabled = ?, frequency = ?, weekday = ?, day_of_month = ?, hour = ?,
                          timezone = ?, recipients = ?, channel_id = ?, kind = ?, attach_pdf = ?,
                          attach_csv = ?, page_id = ?, objective = ?, layout = ?, scope = ?,
-                         armed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+                         armed_at = ?
                      WHERE id = ?",
                 )
                 .bind(i64::from(enabled))
@@ -187,6 +188,7 @@ pub(super) async fn restore_report_schedules(
                 .bind(item.objective)
                 .bind(&layout_json)
                 .bind(&scope_json)
+                .bind(crate::db::now_iso_millis_z())
                 .bind(row.try_get::<i64, _>("id")?)
                 .execute(&mut **tx)
                 .await
@@ -199,8 +201,7 @@ pub(super) async fn restore_report_schedules(
                          (name, enabled, frequency, weekday, day_of_month, hour, timezone,
                           recipients, channel_id, kind, attach_pdf, attach_csv, page_id,
                           objective, layout, scope, armed_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                             strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 )
                 .bind(name)
                 .bind(i64::from(enabled))
@@ -218,6 +219,7 @@ pub(super) async fn restore_report_schedules(
                 .bind(item.objective)
                 .bind(&layout_json)
                 .bind(&scope_json)
+                .bind(crate::db::now_iso_millis_z())
                 .execute(&mut **tx)
                 .await
                 .context("création du rapport planifié")?;

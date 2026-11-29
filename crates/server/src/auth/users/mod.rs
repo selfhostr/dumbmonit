@@ -262,20 +262,20 @@ pub async fn insert_saml(
     identity: Option<(&str, &str)>,
 ) -> Result<Option<i64>> {
     let (issuer, subject) = identity.unzip();
-    let result = sqlx::query(
+    sqlx::query_scalar(
         "INSERT INTO users (username, display_name, role, saml_issuer, saml_subject)
          VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT(username) DO NOTHING",
+         ON CONFLICT(username) DO NOTHING
+         RETURNING id",
     )
     .bind(username)
     .bind(display_name)
     .bind(role.as_str())
     .bind(issuer)
     .bind(subject)
-    .execute(pool)
+    .fetch_optional(pool)
     .await
-    .context("création du compte SAML")?;
-    Ok((result.rows_affected() == 1).then(|| result.last_insert_rowid()))
+    .context("création du compte SAML")
 }
 
 pub async fn by_ldap(pool: &SqlitePool, ldap_id: &str) -> Result<Option<User>> {
@@ -374,10 +374,11 @@ pub async fn insert(pool: &SqlitePool, user: NewUser<'_>) -> Result<Option<i64>>
         Some((issuer, subject)) => (Some(issuer), Some(subject)),
         None => (None, None),
     };
-    let result = sqlx::query(
+    sqlx::query_scalar(
         "INSERT INTO users (username, display_name, role, password_hash, oidc_issuer, oidc_subject)
          VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT(username) DO NOTHING",
+         ON CONFLICT(username) DO NOTHING
+         RETURNING id",
     )
     .bind(user.username)
     .bind(user.display_name)
@@ -385,11 +386,9 @@ pub async fn insert(pool: &SqlitePool, user: NewUser<'_>) -> Result<Option<i64>>
     .bind(user.password_hash)
     .bind(issuer)
     .bind(subject)
-    .execute(pool)
+    .fetch_optional(pool)
     .await
-    .context("création du compte")?;
-
-    Ok((result.rows_affected() == 1).then(|| result.last_insert_rowid()))
+    .context("création du compte")
 }
 
 /// Crée le tout premier compte, seulement si la table est vide.
@@ -516,13 +515,14 @@ pub async fn replace_recovery_codes(pool: &SqlitePool, id: i64, hashes: &[Vec<u8
 pub async fn consume_recovery_code(pool: &SqlitePool, id: i64, hash: &[u8]) -> Result<bool> {
     let result = sqlx::query(
         "UPDATE totp_recovery_codes
-         SET used_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+         SET used_at = ?
          WHERE id = (
              SELECT id FROM totp_recovery_codes
              WHERE user_id = ? AND code_hash = ? AND used_at IS NULL
              LIMIT 1
          )",
     )
+    .bind(crate::db::now_iso_z())
     .bind(id)
     .bind(hash)
     .execute(pool)
@@ -544,13 +544,12 @@ pub async fn recovery_codes_left(pool: &SqlitePool, id: i64) -> Result<i64> {
 }
 
 pub async fn touch_login(pool: &SqlitePool, id: i64) -> Result<()> {
-    sqlx::query(
-        "UPDATE users SET last_login_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?",
-    )
-    .bind(id)
-    .execute(pool)
-    .await
-    .context("horodatage de la connexion")?;
+    sqlx::query("UPDATE users SET last_login_at = ? WHERE id = ?")
+        .bind(crate::db::now_iso_z())
+        .bind(id)
+        .execute(pool)
+        .await
+        .context("horodatage de la connexion")?;
     Ok(())
 }
 

@@ -50,10 +50,11 @@ pub(super) async fn restore_runbooks(
                     continue;
                 }
                 sqlx::query(
-                    "UPDATE runbooks SET body = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%S', 'now')
+                    "UPDATE runbooks SET body = ?, updated_at = ?
                      WHERE id = ?",
                 )
                 .bind(&draft.body)
+                .bind(crate::db::now_iso())
                 .bind(id)
                 .execute(&mut **tx)
                 .await
@@ -152,13 +153,14 @@ pub(super) async fn restore_remediation_actions(
             Some((id, ..)) => {
                 sqlx::query(
                     "UPDATE remediation_actions SET kind = ?, params = ?, secrets = ?, target_id = ?,
-                         updated_at = strftime('%Y-%m-%dT%H:%M:%S', 'now')
+                         updated_at = ?
                      WHERE id = ?",
                 )
                 .bind(spec.kind())
                 .bind(&params)
                 .bind(&secrets)
                 .bind(target)
+                .bind(crate::db::now_iso())
                 .bind(id)
                 .execute(&mut **tx)
                 .await

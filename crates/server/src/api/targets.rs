@@ -1558,8 +1558,7 @@ fn duplicate_address_to_conflict(error: anyhow::Error) -> ApiError {
             "This client has reached its target quota: ask your MSP administrator.".into(),
         );
     }
-    let text = format!("{error:#}");
-    if text.contains("UNIQUE constraint failed") {
+    if db::is_unique_violation(&error) {
         ApiError::Conflict("A monitor with this type and address already exists.".into())
     } else {
         ApiError::Internal(error)

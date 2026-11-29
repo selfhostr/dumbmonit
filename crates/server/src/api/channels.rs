@@ -678,7 +678,7 @@ fn not_found(id: i64) -> ApiError {
 
 /// `name` est unique en base : le doublon vient de l'utilisateur, pas d'une panne.
 fn duplicate_name_to_conflict(error: anyhow::Error) -> ApiError {
-    if format!("{error:#}").contains("UNIQUE constraint failed") {
+    if db::is_unique_violation(&error) {
         ApiError::Conflict("A channel with this name already exists.".into())
     } else {
         ApiError::Internal(error)

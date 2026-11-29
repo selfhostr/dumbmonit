@@ -80,7 +80,7 @@ fn not_found(id: i64) -> ApiError {
 
 /// Un nom déjà pris est une erreur de saisie, pas une panne.
 fn name_conflict(error: anyhow::Error) -> ApiError {
-    if format!("{error:#}").contains("UNIQUE constraint failed") {
+    if db::is_unique_violation(&error) {
         ApiError::Conflict("A template with this name already exists.".into())
     } else {
         ApiError::Internal(error)

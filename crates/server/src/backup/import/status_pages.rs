@@ -102,7 +102,7 @@ pub(super) async fn restore_status_pages(
                         "UPDATE status_pages SET title = ?, description = ?, published = ?,
                              theme = ?, show_uptime_days = ?, accent = ?, scenes = ?,
                              scene_rotation = ?, footer_text = ?, homepage_url = ?,
-                             domain = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+                             domain = ?, updated_at = ?
                          WHERE id = ?",
                     )
                     .bind(&page.title)
@@ -116,6 +116,7 @@ pub(super) async fn restore_status_pages(
                     .bind(&page.footer_text)
                     .bind(&homepage_url)
                     .bind(&domain)
+                    .bind(crate::db::now_iso_z())
                     .bind(id)
                     .execute(&mut **tx)
                     .await

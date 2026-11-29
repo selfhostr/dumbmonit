@@ -319,7 +319,7 @@ async fn upsert_target(
     sqlx::query(
         "UPDATE targets SET name = ?, profile_id = ?, interval_secs = ?, enabled = ?,
              cve_scan = ?, tags = ?, credential_enc = ?, group_name = ?, note = ?, position = ?,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+             updated_at = ?
          WHERE id = ?",
     )
     .bind(&target.name)
@@ -332,6 +332,7 @@ async fn upsert_target(
     .bind(&target.group_name)
     .bind(&target.note)
     .bind(target.position)
+    .bind(crate::db::now_iso_z())
     .bind(id)
     .execute(&mut **tx)
     .await
@@ -385,13 +386,14 @@ pub(super) async fn restore_packs(
             "INSERT INTO packs (id, version, yaml, sha256, enabled) VALUES (?, ?, ?, ?, ?)
              ON CONFLICT(id) DO UPDATE SET version = excluded.version, yaml = excluded.yaml,
                  sha256 = excluded.sha256, enabled = excluded.enabled,
-                 installed_at = datetime('now')",
+                 installed_at = ?",
         )
         .bind(pack.id())
         .bind(pack.version())
         .bind(pack.yaml())
         .bind(pack.sha256())
         .bind(i64::from(entry.enabled))
+        .bind(crate::db::now())
         .execute(&mut **tx)
         .await;
         match result {

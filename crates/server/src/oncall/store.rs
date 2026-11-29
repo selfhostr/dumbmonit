@@ -92,26 +92,27 @@ pub async fn save_schedule(
     let raw = serde_json::to_string(definition)?;
     match id {
         None => {
-            let result = sqlx::query(
-                "INSERT INTO oncall_schedules (name, description, definition) VALUES (?, ?, ?)",
+            let id: i64 = sqlx::query_scalar(
+                "INSERT INTO oncall_schedules (name, description, definition) VALUES (?, ?, ?) RETURNING id",
             )
             .bind(name)
             .bind(description)
             .bind(&raw)
-            .execute(pool)
+            .fetch_one(pool)
             .await
             .context("création d'un planning d'astreinte")?;
-            Ok(result.last_insert_rowid())
+            Ok(id)
         }
         Some(id) => {
             sqlx::query(
                 "UPDATE oncall_schedules SET name = ?, description = ?, definition = ?,
-                     updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+                     updated_at = ?
                  WHERE id = ?",
             )
             .bind(name)
             .bind(description)
             .bind(&raw)
+            .bind(crate::db::now_iso_z())
             .bind(id)
             .execute(pool)
             .await
@@ -211,10 +212,10 @@ pub struct NewOverride<'a> {
 }
 
 pub async fn insert_override(pool: &SqlitePool, new: &NewOverride<'_>) -> Result<i64> {
-    let result = sqlx::query(
+    let id: i64 = sqlx::query_scalar(
         "INSERT INTO oncall_overrides
              (schedule_id, user_id, replaces_user_id, starts_at, ends_at, note, created_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?)",
+         VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
     )
     .bind(new.schedule_id)
     .bind(new.user_id)
@@ -223,10 +224,10 @@ pub async fn insert_override(pool: &SqlitePool, new: &NewOverride<'_>) -> Result
     .bind(to_sql(new.ends_at))
     .bind(new.note)
     .bind(new.created_by)
-    .execute(pool)
+    .fetch_one(pool)
     .await
     .context("création d'un remplacement d'astreinte")?;
-    Ok(result.last_insert_rowid())
+    Ok(id)
 }
 
 pub async fn delete_override(pool: &SqlitePool, schedule_id: i64, id: i64) -> Result<bool> {
@@ -331,26 +332,27 @@ pub async fn save_policy(
     let raw = serde_json::to_string(definition)?;
     match id {
         None => {
-            let result = sqlx::query(
-                "INSERT INTO oncall_policies (name, description, definition) VALUES (?, ?, ?)",
+            let id: i64 = sqlx::query_scalar(
+                "INSERT INTO oncall_policies (name, description, definition) VALUES (?, ?, ?) RETURNING id",
             )
             .bind(name)
             .bind(description)
             .bind(&raw)
-            .execute(pool)
+            .fetch_one(pool)
             .await
             .context("création d'une politique d'escalade")?;
-            Ok(result.last_insert_rowid())
+            Ok(id)
         }
         Some(id) => {
             sqlx::query(
                 "UPDATE oncall_policies SET name = ?, description = ?, definition = ?,
-                     updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+                     updated_at = ?
                  WHERE id = ?",
             )
             .bind(name)
             .bind(description)
             .bind(&raw)
+            .bind(crate::db::now_iso_z())
             .bind(id)
             .execute(pool)
             .await
@@ -495,12 +497,12 @@ pub async fn save_contact(pool: &SqlitePool, cipher: &Cipher, draft: &ContactDra
     };
     match draft.id {
         None => {
-            let result = sqlx::query(
+            let id: i64 = sqlx::query_scalar(
                 "INSERT INTO oncall_contacts
                      (user_id, label, kind, via_channel_id, address, settings, secret_enc, enabled,
                       min_severity, position)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?,
-                         (SELECT COALESCE(MAX(position), 0) + 1 FROM oncall_contacts WHERE user_id = ?))",
+                         (SELECT COALESCE(MAX(position), 0) + 1 FROM oncall_contacts WHERE user_id = ?)) RETURNING id",
             )
             .bind(draft.user_id)
             .bind(&draft.label)
@@ -512,10 +514,10 @@ pub async fn save_contact(pool: &SqlitePool, cipher: &Cipher, draft: &ContactDra
             .bind(i64::from(draft.enabled))
             .bind(draft.min_severity.as_str())
             .bind(draft.user_id)
-            .execute(pool)
+            .fetch_one(pool)
             .await
             .context("création d'un contact d'astreinte")?;
-            Ok(result.last_insert_rowid())
+            Ok(id)
         }
         Some(id) => {
             let keep = draft.secrets.is_none();
@@ -634,11 +636,12 @@ pub async fn save_prefs(
         "INSERT INTO oncall_user_prefs (user_id, timezone, quiet_hours) VALUES (?, ?, ?)
          ON CONFLICT(user_id) DO UPDATE SET timezone = excluded.timezone,
              quiet_hours = excluded.quiet_hours,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
+             updated_at = ?",
     )
     .bind(user_id)
     .bind(timezone)
     .bind(quiet)
+    .bind(crate::db::now_iso_z())
     .execute(pool)
     .await
     .context("enregistrement des préférences d'astreinte")?;
@@ -649,10 +652,11 @@ pub async fn set_calendar_hash(pool: &SqlitePool, user_id: i64, hash: Option<&st
     sqlx::query(
         "INSERT INTO oncall_user_prefs (user_id, ical_token_hash) VALUES (?, ?)
          ON CONFLICT(user_id) DO UPDATE SET ical_token_hash = excluded.ical_token_hash,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
+             updated_at = ?",
     )
     .bind(user_id)
     .bind(hash)
+    .bind(crate::db::now_iso_z())
     .execute(pool)
     .await
     .context("enregistrement du lien de calendrier")?;
@@ -755,11 +759,11 @@ pub struct NewEscalation<'a> {
 
 pub async fn insert_escalation(pool: &SqlitePool, new: &NewEscalation<'_>) -> Result<i64> {
     let at = to_sql(new.now);
-    let result = sqlx::query(
+    let id: i64 = sqlx::query_scalar(
         "INSERT INTO oncall_escalations
              (policy_id, channel_id, fingerprint, episode, target_id, target_name, rule_name,
               severity, item, status, next_step, round, next_at, started_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', 0, 0, ?, ?)",
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', 0, 0, ?, ?) RETURNING id",
     )
     .bind(new.policy_id)
     .bind(new.channel_id)
@@ -772,10 +776,10 @@ pub async fn insert_escalation(pool: &SqlitePool, new: &NewEscalation<'_>) -> Re
     .bind(new.item)
     .bind(&at)
     .bind(&at)
-    .execute(pool)
+    .fetch_one(pool)
     .await
     .context("création d'une escalade")?;
-    Ok(result.last_insert_rowid())
+    Ok(id)
 }
 
 pub async fn active_escalations(pool: &SqlitePool) -> Result<Vec<EscalationRow>> {

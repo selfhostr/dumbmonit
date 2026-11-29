@@ -75,15 +75,15 @@ pub async fn changed_checks(
 
 /// Âge de la dernière vérification, en secondes ; `None` s'il n'y en a pas eu.
 pub async fn last_check_age(pool: &SqlitePool, target: TargetId) -> Result<Option<i64>> {
-    let age: Option<Option<i64>> = sqlx::query_scalar(
-        "SELECT CAST(strftime('%s', 'now') - strftime('%s', last_check_at) AS INTEGER)
+    let last: Option<Option<String>> = sqlx::query_scalar(
+        "SELECT last_check_at
          FROM webchange_state WHERE target_id = ? AND last_check_at IS NOT NULL",
     )
     .bind(target)
     .fetch_optional(pool)
     .await
     .context("âge de la dernière vérification")?;
-    Ok(age.flatten())
+    Ok(crate::db::seconds_since(last.flatten().as_deref()))
 }
 
 /// Prend le verrou de vérification ; faux si une autre la tient déjà.
@@ -94,12 +94,13 @@ pub async fn try_lock(pool: &SqlitePool, target: TargetId) -> Result<bool> {
         .await
         .context("création de l'état de la surveillance")?;
     let taken = sqlx::query(
-        "UPDATE webchange_state SET running_since = datetime('now')
+        "UPDATE webchange_state SET running_since = ?
          WHERE target_id = ?
-           AND (running_since IS NULL OR running_since < datetime('now', ?))",
+           AND (running_since IS NULL OR running_since < ?)",
     )
+    .bind(crate::db::now())
     .bind(target)
-    .bind(format!("-{STALE_LOCK_MINUTES} minutes"))
+    .bind(crate::db::timestamp(crate::db::shifted(chrono::TimeDelta::minutes(-STALE_LOCK_MINUTES))))
     .execute(pool)
     .await
     .context("verrou de vérification")?;
@@ -137,11 +138,12 @@ pub async fn finish_ok(
 ) -> Result<()> {
     sqlx::query(
         "UPDATE webchange_state
-         SET fingerprint = ?, last_check_at = datetime('now'), last_check_changes = ?,
+         SET fingerprint = ?, last_check_at = ?, last_check_changes = ?,
              last_check_summary = ?, last_check_found = ?, last_error = ?, last_error_kind = ?
          WHERE target_id = ?",
     )
     .bind(fingerprint)
+    .bind(crate::db::now())
     .bind(changes)
     .bind(summary)
     .bind(found)
@@ -167,10 +169,11 @@ pub async fn finish_failed(
 ) -> Result<()> {
     sqlx::query(
         "UPDATE webchange_state
-         SET last_check_at = datetime('now'), last_check_changes = 0, last_check_summary = NULL,
+         SET last_check_at = ?, last_check_changes = 0, last_check_summary = NULL,
              last_check_found = NULL, last_error = ?, last_error_kind = ?
          WHERE target_id = ?",
     )
+    .bind(crate::db::now())
     .bind(message)
     .bind(kind)
     .bind(target)
@@ -215,7 +218,8 @@ pub async fn pages(pool: &SqlitePool, target: TargetId) -> Result<Vec<PageRow>> 
 /// Pages suivies (non disparues) et, parmi elles, celles en erreur.
 pub async fn page_counts(pool: &SqlitePool, target: TargetId) -> Result<(i64, i64)> {
     sqlx::query_as(
-        "SELECT COUNT(*), COALESCE(SUM(error IS NOT NULL), 0)
+        "SELECT COUNT(*),
+                CAST(COALESCE(SUM(CASE WHEN error IS NOT NULL THEN 1 ELSE 0 END), 0) AS INTEGER)
          FROM webchange_pages WHERE target_id = ? AND removed = 0",
     )
     .bind(target)
@@ -240,11 +244,12 @@ pub struct PageUpdate<'a> {
 }
 
 pub async fn save_page(pool: &SqlitePool, target: TargetId, page: &PageUpdate<'_>) -> Result<()> {
+    let now = crate::db::now();
     sqlx::query(
         "INSERT INTO webchange_pages
             (target_id, url, title, status, error, hash, last_checked, last_changed, removed,
              latest_snapshot)
-         VALUES (?, ?, ?, ?, ?, ?, datetime('now'), CASE WHEN ? THEN datetime('now') END, ?, ?)
+         VALUES (?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN ? END, ?, ?)
          ON CONFLICT (target_id, url) DO UPDATE SET
             title = COALESCE(excluded.title, webchange_pages.title),
             status = excluded.status,
@@ -261,7 +266,9 @@ pub async fn save_page(pool: &SqlitePool, target: TargetId, page: &PageUpdate<'_
     .bind(page.status)
     .bind(page.error)
     .bind(page.hash)
+    .bind(&now)
     .bind(page.changed)
+    .bind(&now)
     .bind(page.removed)
     .bind(page.snapshot)
     .execute(pool)
