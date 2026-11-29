@@ -29,6 +29,12 @@ All notable changes to this project are documented here. The format follows
   `ON CONFLICT`, `last_insert_rowid()` became `RETURNING id`. First step towards PostgreSQL
   support; stored values are unchanged.
 
+### Internal
+
+- `dumbmonit db copy --to postgres://...` copies a stopped server's SQLite database into a new,
+  empty PostgreSQL database and checks the result (preparation for PostgreSQL support; the server
+  itself still runs on SQLite only, see docs/install/postgresql.md).
+
 ## 0.22.1 — 2026-11-28
 
 ### Fixed

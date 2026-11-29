@@ -310,6 +310,10 @@ postgres://…`, run with the server stopped:
 The same tool in the other direction (`--from postgres://… --to sqlite`) is
 cheap once the first exists and gives a way out; propose it as a follow-up.
 
+Status: done in `crates/server/src/db/copy/`, user procedure in
+`docs/install/postgresql.md`. The connection has no TLS yet (sqlx is built
+without a TLS feature); to add with the runtime support.
+
 **Phase 7: deploy and docs (2-3 days).** A `docker-compose.postgres.yml`
 overlay example; Helm values `database.url` / `database.existingSecret` (the
 "one replica" rule stays, see below); `docs/install/postgresql.md`, the
