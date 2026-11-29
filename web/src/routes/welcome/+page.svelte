@@ -87,10 +87,14 @@
 	$effect(() => {
 		const controller = new AbortController();
 		getFeatures(controller.signal)
-			.then((saved) => (features = { ...features, ...saved }))
-			.catch(() => {})
-			.finally(() => {
-				if (!controller.signal.aborted) featuresRead = true;
+			.then((saved) => {
+				if (controller.signal.aborted) return;
+				features = { ...features, ...saved };
+				featuresRead = true;
+			})
+			.catch((cause) => {
+				// The switches stay locked: saving defaults would turn every module off.
+				if (!controller.signal.aborted) error = cause;
 			});
 		return () => controller.abort();
 	});
