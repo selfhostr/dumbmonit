@@ -8294,7 +8294,7 @@
 	"settings_tplimport_format_zabbix_yaml": "Zabbix YAML",
 	"settings_tplimport_id_help": "İsteğe bağlı. Küçük harf, rakam ve tire; boşsa şablon adından alınır.",
 	"settings_tplimport_id_label": "Paket kimliği",
-	"settings_tplimport_intro": "Bir Zabbix şablon dışa aktarımını (YAML veya XML) ya da snmp_exporter generator.yml veya snmp.yml dosyasını pakete dönüştürün. SNMP öğeleri, HTTP agent öğeleri ve basit tetikleyiciler dönüştürülür; geri kalan her şey nedeniyle birlikte listelenir.",
+	"settings_tplimport_intro": "Bir Zabbix şablon dışa aktarımını (YAML veya XML), snmp_exporter'ın generator.yml veya snmp.yml dosyasını ya da bir LibreNMS tanımını (OS ve keşif) pakete dönüştürün. SNMP öğeleri, HTTP aracı öğeleri ve basit tetikleyiciler dönüştürülür; geri kalan her şey nedeniyle birlikte listelenir.",
 	"settings_tplimport_label_help": "İsteğe bağlı. İzleyici türleri listesinde gösterilir.",
 	"settings_tplimport_label_label": "Ad",
 	"settings_tplimport_loaded": "{name} yüklendi",
@@ -11214,5 +11214,8 @@
 	"worldmap_verdict_idle": "Yoklanmadı",
 	"worldmap_verdict_ok": "Tümü açık",
 	"worldmap_verdict_warn": "Göz atılmalı",
-	"worldmap_view_world": "Dünya"
+	"worldmap_view_world": "Dünya",
+	"settings_tplimport_format_librenms": "LibreNMS tanımı",
+	"settings_tplimport_loaded_many": "{count} dosya yüklendi",
+	"settings_tplimport_file_help": "Bir LibreNMS tanımını içe aktarmak için OS dosyasını ve keşif dosyasını birlikte seçin (Ctrl veya Shift ile tıklayın)."
 }
