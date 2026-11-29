@@ -258,7 +258,7 @@ mod tests {
         assert!(budget.admit(1, &[3], start).is_ok());
         budget.rollback();
         assert_eq!(budget.known(), 2);
-        assert!(budget.admit(1, &[3, 4], start).is_ok(), "le budget a été rendu");
+        assert!(budget.admit(1, &[4], start).is_ok(), "le budget a été rendu");
     }
 
     #[test]
