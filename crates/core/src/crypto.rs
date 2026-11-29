@@ -44,7 +44,7 @@ impl Cipher {
 
     /// Construit un chiffreur à partir d'une clé de 32 octets déjà dérivée.
     ///
-    /// Sert aux sauvegardes exportables ([`crate::backup`]), qui dérivent leur
+    /// Sert aux sauvegardes exportables (`backup` du serveur), qui dérivent leur
     /// clé d'une phrase de passe saisie par l'opérateur avec des paramètres
     /// Argon2id qui leur sont propres et inscrits dans le lot — et non du secret
     /// d'instance, qui n'existe pas encore sur la machine de destination.

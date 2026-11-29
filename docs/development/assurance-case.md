@@ -48,7 +48,7 @@ File paths below are relative to the repository root.
 | Server to notification channels | Webhook and SMTP requests | Same redirect policy plus a guard that refuses the server's own addresses, checked before sending, on each redirect and at DNS resolution | `crates/server/src/notify/guard.rs`; test `notify_guard_api.rs` |
 | Server to VictoriaMetrics | Writes and read queries | Embedded child listens on `127.0.0.1:8428` by default; the Prometheus-compatible proxy relays only the read routes (query, query_range, series, labels) | `crates/server/src/config.rs` (`DUMBMONIT_VM_LISTEN`), `crates/server/src/api/prometheus.rs` (`readable_segments`) |
 | Server to SQLite | Configuration and state | Bound parameters through `sqlx` | `crates/server/src/db/` |
-| Server to `/data` | Database, secret key | Secrets encrypted with AES-256-GCM; the container user owns `/data` only | `crates/server/src/crypto.rs`, `Dockerfile` |
+| Server to `/data` | Database, secret key | Secrets encrypted with AES-256-GCM; the container user owns `/data` only | `crates/core/src/crypto.rs`, `Dockerfile` |
 
 ## Secure design argument
 

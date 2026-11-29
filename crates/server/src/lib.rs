@@ -13,7 +13,6 @@ pub mod backup;
 pub mod browser;
 pub mod collectors;
 pub mod config;
-pub mod crypto;
 pub mod db;
 pub mod demo;
 pub mod features;
@@ -43,13 +42,11 @@ pub mod selfmon;
 pub mod single_port;
 pub mod slo;
 pub mod state;
-pub mod stats;
 pub mod status_host;
 pub mod status_seo;
 pub mod storage;
 pub mod telegraf;
 pub mod tsdb;
-pub mod untrusted;
 pub mod update;
 pub mod upgrade_notes;
 pub mod vulns;
@@ -57,3 +54,6 @@ pub mod weather;
 pub mod web_tls;
 pub mod webchange;
 pub mod website;
+
+// Modules feuilles extraits dans `dumbmonit-core`, gardés à leurs anciens chemins.
+pub use dumbmonit_core::{crypto, stats, untrusted};

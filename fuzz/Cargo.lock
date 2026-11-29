@@ -1359,12 +1359,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "dumbmonit-core"
+version = "0.23.0"
+dependencies = [
+ "aes-gcm 0.11.1",
+ "anyhow",
+ "argon2",
+ "chrono",
+ "hex",
+ "hmac 0.13.0",
+ "rand 0.10.3",
+ "serde",
+ "serde_json",
+ "sha2 0.11.0",
+]
+
+[[package]]
 name = "dumbmonit-fuzz"
 version = "0.0.0"
 dependencies = [
  "dumbmonit-collectors",
  "dumbmonit-server",
  "libfuzzer-sys",
+]
+
+[[package]]
+name = "dumbmonit-migrations"
+version = "0.23.0"
+dependencies = [
+ "sqlx",
 ]
 
 [[package]]
@@ -1413,8 +1436,11 @@ dependencies = [
  "chrono",
  "chrono-tz",
  "dumbmonit-collectors",
+ "dumbmonit-core",
+ "dumbmonit-migrations",
  "dumbmonit-pack",
  "dumbmonit-proto",
+ "dumbmonit-web-assets",
  "flate2",
  "futures",
  "hex",
@@ -1437,7 +1463,6 @@ dependencies = [
  "reqwest",
  "roxmltree",
  "russh",
- "rust-embed",
  "rustix",
  "rustls",
  "saml-rs",
@@ -1458,6 +1483,13 @@ dependencies = [
  "tracing-subscriber",
  "web-push-native",
  "yamux",
+]
+
+[[package]]
+name = "dumbmonit-web-assets"
+version = "0.23.0"
+dependencies = [
+ "rust-embed",
 ]
 
 [[package]]

@@ -7,19 +7,14 @@ use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::http::{HeaderValue, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
-use rust_embed::Embed;
 
 use crate::state::AppState;
 use crate::status_seo::{self, Head};
 
-#[derive(Embed)]
-#[folder = "../../web/build/"]
-struct Assets;
-
 /// Vrai si `path` (sans `/` initial) est une ressource du build, hors pages
 /// HTML : ce qu'un domaine de page de statut peut servir à sa racine.
 pub fn is_build_asset(path: &str) -> bool {
-    !path.ends_with(".html") && Assets::get(path).is_some()
+    !path.ends_with(".html") && dumbmonit_web_assets::get(path).is_some()
 }
 
 /// Nonce de la politique de contenu, posé par `security_headers` sur la requête.
@@ -118,7 +113,7 @@ fn seo_route(path: &str, host_slug: Option<&str>) -> Option<SeoRoute> {
 
 fn respond_with(path: &str, html: &Html<'_>) -> Option<Response> {
     let path = if path.is_empty() { "index.html" } else { path };
-    let asset = Assets::get(path)?;
+    let asset = dumbmonit_web_assets::get(path)?;
 
     let mime = mime_guess::from_path(path).first_or_octet_stream();
     let mut response = Response::builder()
@@ -207,7 +202,7 @@ mod tests {
 
     /// Le build réel est embarqué : s'il change de forme, le test le voit.
     fn index() -> Vec<u8> {
-        Assets::get("index.html").expect("interface construite").data.into_owned()
+        dumbmonit_web_assets::get("index.html").expect("interface construite").data.into_owned()
     }
 
     #[test]
