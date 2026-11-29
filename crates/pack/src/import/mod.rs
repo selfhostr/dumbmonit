@@ -1,6 +1,7 @@
 //! Import, à l'exécution, de modèles fournis par l'utilisateur : exports de
 //! templates Zabbix (YAML 6.0/7.0, ou XML) et fichiers de snmp_exporter
-//! (`generator.yml`, ou `snmp.yml` généré, préféré : ses OID sont numériques).
+//! (`generator.yml`, ou `snmp.yml` généré, préféré : ses OID sont numériques),
+//! et `telegraf.conf` (module [`telegraf`] : des moniteurs natifs, pas un paquet).
 //!
 //! Rien n'est embarqué : l'utilisateur apporte son fichier, on le convertit en
 //! un paquet d'intégration ordinaire (profils SNMP, sources HTTP, règles), puis
@@ -11,6 +12,7 @@
 
 mod out;
 mod snmp_exporter;
+pub mod telegraf;
 mod zabbix;
 
 use serde::Serialize;

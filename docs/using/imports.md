@@ -15,6 +15,7 @@ headers and request bodies. Set those up again in DumbMonit.
 | UptimeRobot | read-only API key, or CSV export | `http`, `ping`, `tcp`, heartbeat |
 | Gatus | `config.yaml` | `http`, `tcp`, `ping`, `dns`, heartbeat |
 | Healthchecks.io | API key (healthchecks.io or self-hosted) | heartbeat (push) |
+| Telegraf | `telegraf.conf` | `ping`, `http`, `tcp`, `udp`, `dns`, `tls`, `snmp`, Telegraf host (see [Telegraf](../integrations/telegraf.md)) |
 
 ## UptimeRobot
 
