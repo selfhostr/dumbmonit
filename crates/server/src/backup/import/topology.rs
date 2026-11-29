@@ -64,6 +64,7 @@ pub(super) async fn restore_topology_corrections(
             continue;
         }
         let previous = entry.previous_parent.as_ref().and_then(|r| refs.get(r).copied());
+        tx.savepoint().await?;
         let result = db::query(
             "INSERT INTO topology_corrections (kind, from_node, to_node, from_target, to_target,
                  source, value, use_for_alerts, previous_parent, author, created_at)
@@ -83,7 +84,7 @@ pub(super) async fn restore_topology_corrections(
         .bind(crate::db::now())
         .execute(&mut **tx)
         .await;
-        match result {
+        match tx.settle(result).await? {
             Ok(_) => report.count(RestoreOutcome::Created),
             Err(error) => report.refused(&format!("map correction on \"{to}\""), &error.into()),
         }
@@ -127,6 +128,7 @@ pub(super) async fn restore_lun_links(
             Some(_) => RestoreOutcome::Updated,
             None => RestoreOutcome::Created,
         };
+        tx.savepoint().await?;
         let result = db::query(
             "INSERT INTO lun_links (target_id, lun, consumer_target_id, family, entity, author)
              VALUES (?, ?, ?, ?, ?, ?)
@@ -144,7 +146,7 @@ pub(super) async fn restore_lun_links(
         .bind(&entry.author)
         .execute(&mut **tx)
         .await;
-        match result {
+        match tx.settle(result).await? {
             Ok(_) => report.count(outcome),
             Err(error) => report.refused(&format!("LUN link \"{}\"", entry.lun), &error.into()),
         }
@@ -168,6 +170,7 @@ pub(super) async fn restore_upgrade_notes(
         }
         // Une date absente devient « maintenant ».
         let closed_at = (!entry.closed_at.trim().is_empty()).then_some(entry.closed_at.as_str());
+        tx.savepoint().await?;
         let result = db::query(
             "INSERT INTO upgrade_notes_closed (version, note_id, closed_at, closed_by)
              VALUES (?, ?, COALESCE(?, ?), ?)
@@ -180,7 +183,7 @@ pub(super) async fn restore_upgrade_notes(
         .bind(&entry.closed_by)
         .execute(&mut **tx)
         .await;
-        match result {
+        match tx.settle(result).await? {
             Ok(done) if done.rows_affected() > 0 => report.count(RestoreOutcome::Created),
             Ok(_) => report.count(RestoreOutcome::Skipped),
             Err(error) => {
@@ -240,6 +243,7 @@ pub(super) async fn restore_topology_rules(
             report.skipped += 1;
             continue;
         }
+        tx.savepoint().await?;
         let result = db::query(
             "INSERT INTO topology_rules (key, kind, status, subnet, address, target_kind, source,
                  parent_node, parent_target, evidence, author, created_at)
@@ -261,7 +265,7 @@ pub(super) async fn restore_topology_rules(
         .bind(crate::db::now())
         .execute(&mut **tx)
         .await;
-        match result {
+        match tx.settle(result).await? {
             Ok(_) if existing.is_some() => report.count(RestoreOutcome::Updated),
             Ok(_) => report.count(RestoreOutcome::Created),
             Err(error) => report.refused("map rule", &error.into()),

@@ -94,6 +94,8 @@ mod passkeys_api;
 mod pbs_api;
 mod pdm_api;
 mod pg_copy;
+mod pg_ha_lock;
+mod pg_restore;
 mod pg_runtime;
 mod pg_schema_compare;
 mod pg_schema_versions;
