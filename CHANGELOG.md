@@ -3,7 +3,7 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## 0.23.0 - 2026-11-29
+## 0.23.0 — 2026-11-29
 
 ### Added
 
@@ -63,6 +63,16 @@ All notable changes to this project are documented here. The format follows
 - Korean interface translation completed and reviewed.
 - Turkish interface translation completed and reviewed.
 - Korean: wall mode is now called 벽면 모드 throughout the interface.
+- Browser scenarios: the sidecar answer is read in pieces and dropped as soon as it passes 4 MiB,
+  instead of being read in full first.
+
+### Security
+
+- Turning on **Allow private targets** on a monitor with a stored secret (a browser scenario's
+  password or TOTP seed, for example) now asks for the secret again, like other destination
+  changes.
+- Zabbix XML import refuses entity declarations (`<!ENTITY`, DOCTYPE internal subset), which could
+  hide nested elements from the depth check.
 
 ### Internal
 

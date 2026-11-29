@@ -364,8 +364,12 @@ pub(in crate::import) fn xml_to_value(text: &str) -> Result<Value, ImportError> 
 const MAX_XML_DEPTH: usize = 64;
 
 /// Refuse un XML trop imbriqué avant de l'analyser (la pile déborderait). Un
-/// simple parcours : commentaires, CDATA, instructions et DOCTYPE sont sautés,
-/// les `>` entre guillemets d'un attribut ne comptent pas.
+/// simple parcours : commentaires, CDATA et instructions sont sautés, les `>`
+/// entre guillemets d'un attribut ne comptent pas.
+///
+/// Un DOCTYPE avec sous-ensemble interne (`[...]`, donc des `<!ENTITY`) est
+/// refusé : une entité interne peut cacher des éléments imbriqués que ce
+/// parcours ne voit pas, et un export Zabbix n'en déclare jamais.
 fn check_xml_depth(text: &str) -> Result<(), ImportError> {
     let bytes = text.as_bytes();
     let mut depth = 0usize;
@@ -383,7 +387,15 @@ fn check_xml_depth(text: &str) -> Result<(), ImportError> {
         } else if rest.starts_with(b"<?") {
             i = skip_past(bytes, i + 2, b"?>");
         } else if rest.starts_with(b"<!") {
-            i = skip_markup(bytes, i + 2, true).0;
+            let end = skip_markup(bytes, i + 2, true).0;
+            if declares_entities(&bytes[i..end]) {
+                return Err(ImportError(
+                    "invalid XML: entity declarations (<!ENTITY or a DOCTYPE internal subset) \
+                     are not accepted in a Zabbix export"
+                        .into(),
+                ));
+            }
+            i = end;
         } else if rest.starts_with(b"</") {
             depth = depth.saturating_sub(1);
             i = skip_markup(bytes, i + 2, false).0;
@@ -401,6 +413,27 @@ fn check_xml_depth(text: &str) -> Result<(), ImportError> {
         }
     }
     Ok(())
+}
+
+/// Vrai si une déclaration `<!…>` déclare des entités : `<!ENTITY` ou un
+/// sous-ensemble interne `[` hors guillemets.
+fn declares_entities(markup: &[u8]) -> bool {
+    if markup.windows(8).any(|window| window == b"<!ENTITY") {
+        return true;
+    }
+    let mut quote = 0u8;
+    for &byte in markup {
+        if quote != 0 {
+            if byte == quote {
+                quote = 0;
+            }
+        } else if byte == b'"' || byte == b'\'' {
+            quote = byte;
+        } else if byte == b'[' {
+            return true;
+        }
+    }
+    false
 }
 
 /// Position après la première occurrence de `end` (fin du texte sinon).
@@ -466,4 +499,41 @@ fn element(node: roxmltree::Node<'_, '_>, depth: usize) -> Value {
         map.insert(c.tag_name().name().to_string(), element(*c, depth + 1));
     }
     Value::Object(map)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn une_entite_interne_est_refusee() {
+        // Les éléments imbriqués se cachent dans l'entité, hors de vue du parcours.
+        let nested = format!("{}{}", "<a>".repeat(200), "</a>".repeat(200));
+        let text = format!(
+            "<?xml version=\"1.0\"?>\n<!DOCTYPE zabbix_export [<!ENTITY deep \"{nested}\">]>\n\
+             <zabbix_export>&deep;</zabbix_export>"
+        );
+        let error = xml_to_value(&text).unwrap_err();
+        assert!(error.0.contains("entity declarations"), "{error}");
+        // Sous-ensemble interne sans entité, ou `<!ENTITY` hors DOCTYPE : refusés aussi.
+        let subset = "<!DOCTYPE zabbix_export []><zabbix_export/>";
+        assert!(xml_to_value(subset).unwrap_err().0.contains("entity declarations"));
+        let bare = "<!ENTITY deep \"x\"><zabbix_export/>";
+        assert!(xml_to_value(bare).unwrap_err().0.contains("entity declarations"));
+    }
+
+    #[test]
+    fn un_doctype_sans_sous_ensemble_reste_accepte() {
+        let text = "<!DOCTYPE zabbix_export SYSTEM \"zabbix[1].dtd\"><zabbix_export>\
+                    <version>7.0</version></zabbix_export>";
+        let value = xml_to_value(text).expect("export lisible");
+        assert_eq!(value["zabbix_export"]["version"], "7.0");
+    }
+
+    #[test]
+    fn un_xml_trop_imbrique_est_refuse() {
+        let nested = format!("{}{}", "<a>".repeat(100), "</a>".repeat(100));
+        let text = format!("<zabbix_export>{nested}</zabbix_export>");
+        assert!(xml_to_value(&text).unwrap_err().0.contains("nested more than"));
+    }
 }

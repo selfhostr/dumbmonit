@@ -394,16 +394,7 @@ pub async fn run(
         }
     })?;
     let status = response.status();
-    let body = response.bytes().await.map_err(|error| {
-        if error.is_timeout() {
-            ProbeError::Timeout(budget)
-        } else {
-            unavailable(format!("incomplete answer ({})", error_kind(&error)))
-        }
-    })?;
-    if body.len() > MAX_RESPONSE_BYTES {
-        return Err(unavailable("answer too large"));
-    }
+    let body = read_capped(response, budget).await?;
     match status {
         StatusCode::OK => serde_json::from_slice(&body)
             .map_err(|error| unavailable(format!("unreadable answer ({error})"))),
@@ -429,6 +420,34 @@ pub async fn run(
             Err(unavailable(format!("HTTP {}{detail}", other.as_u16())))
         }
     }
+}
+
+/// Lit le corps de la réponse morceau par morceau, et abandonne dès qu'il
+/// dépasse [`MAX_RESPONSE_BYTES`] : un conteneur fautif ne fait jamais tenir
+/// plus que la borne en mémoire.
+async fn read_capped(
+    mut response: reqwest::Response,
+    budget: Duration,
+) -> Result<Vec<u8>, ProbeError> {
+    let too_large = || unavailable("answer too large");
+    if response.content_length().is_some_and(|length| length > MAX_RESPONSE_BYTES as u64) {
+        return Err(too_large());
+    }
+    let broken = |error: reqwest::Error| {
+        if error.is_timeout() {
+            ProbeError::Timeout(budget)
+        } else {
+            unavailable(format!("incomplete answer ({})", error_kind(&error)))
+        }
+    };
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(broken)? {
+        if body.len() + chunk.len() > MAX_RESPONSE_BYTES {
+            return Err(too_large());
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(body)
 }
 
 /// Nature d'une erreur de transport, sans l'URL ni la chaîne des causes.
@@ -460,9 +479,8 @@ mod tests {
         assert!(shown.contains("dumbmonit-browser"));
     }
 
-    #[tokio::test]
-    async fn sans_url_le_conteneur_est_indisponible() {
-        let request = RunRequest {
+    fn request() -> RunRequest {
+        RunRequest {
             run_id: "t".into(),
             priority: "scheduled",
             timeout_ms: 1000,
@@ -478,14 +496,41 @@ mod tests {
                 block_service_workers: true,
             },
             steps: Vec::new(),
-        };
-        let error = run(&Settings::default(), request, Duration::from_secs(1), Priority::Scheduled)
-            .await
-            .unwrap_err();
+        }
+    }
+
+    #[tokio::test]
+    async fn sans_url_le_conteneur_est_indisponible() {
+        let budget = Duration::from_secs(1);
+        let error =
+            run(&Settings::default(), request(), budget, Priority::Scheduled).await.unwrap_err();
         assert!(matches!(error, ProbeError::Config(_)), "{error:?}");
         assert!(error.to_string().contains(UNAVAILABLE));
         assert!(!error.means_down());
         assert!(!is_skipped(&error));
+    }
+
+    /// Conteneur fautif qui répond 5 Mio en morceaux, sans longueur annoncée :
+    /// la lecture s'arrête à la borne, avec l'erreur habituelle.
+    #[tokio::test]
+    async fn une_reponse_trop_grosse_est_coupee_en_cours_de_lecture() {
+        use axum::body::Body;
+        let chunks = (0..80).map(|_| Ok::<_, std::io::Error>(vec![b' '; 64 * 1024]));
+        let app = axum::Router::new().route(
+            "/v1/run",
+            axum::routing::post(move || {
+                let chunks = chunks.clone();
+                async move { Body::from_stream(futures::stream::iter(chunks)) }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("écoute");
+        let url = format!("http://{}", listener.local_addr().expect("adresse"));
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        let settings = Settings { url: Some(url), token: None, concurrency: 2 };
+        let budget = Duration::from_secs(10);
+        let error = run(&settings, request(), budget, Priority::Scheduled).await.unwrap_err();
+        assert!(error.to_string().contains("answer too large"), "{error}");
+        assert!(error.to_string().contains(UNAVAILABLE), "{error}");
     }
 
     /// Des places qui vivent assez longtemps (`'static`), comme en production.
