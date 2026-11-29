@@ -253,7 +253,7 @@
 			<span class="sr-only">{row.plate}:</span>
 			<span class="min-w-0 flex-1">
 				<span class="flex min-w-0 items-center gap-2">
-					<span class={`min-w-0 font-semibold max-sm:line-clamp-2 sm:truncate ${quiet ? 'text-ink-2' : 'text-ink'}`}>{title}</span>
+					<span class={`min-w-0 font-semibold max-sm:line-clamp-2 sm:truncate ${quiet ? 'text-ink-2' : 'text-ink'}`} dir="auto">{title}</span>
 					{#if showPlate && row.kind === 'alert'}
 						<Plate tone={row.tone} label={row.plate} bare class="shrink-0 max-sm:hidden" />
 					{/if}
@@ -264,10 +264,10 @@
 					{/if}
 				</span>
 				<span class="mt-0.5 flex min-w-0 items-baseline gap-1.5 text-[0.8125rem] text-ink-2">
-					<span class={`min-w-0 truncate font-medium ${why ? 'max-w-[55%] shrink-0' : ''}`}>{where}</span>
+					<span class={`min-w-0 truncate font-medium ${why ? 'max-w-[55%] shrink-0' : ''}`} dir="auto">{where}</span>
 					{#if why}
 						<span class="text-ink-3" aria-hidden="true">·</span>
-						<span class={`min-w-0 truncate ${row.kind === 'device' && row.state !== 'misconfigured' ? 'text-warning-ink' : ''}`}>{why}</span>
+						<span class={`min-w-0 truncate ${row.kind === 'device' && row.state !== 'misconfigured' ? 'text-warning-ink' : ''}`} dir="auto">{why}</span>
 					{/if}
 				</span>
 			</span>
