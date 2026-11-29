@@ -48,6 +48,8 @@ COPY crates/proto/Cargo.toml crates/proto/
 COPY crates/collectors/Cargo.toml crates/collectors/
 COPY crates/pack/Cargo.toml crates/pack/
 COPY crates/server/Cargo.toml crates/server/
+COPY crates/api/Cargo.toml crates/api/
+COPY crates/dumbmonit/Cargo.toml crates/dumbmonit/
 COPY crates/core/Cargo.toml crates/core/
 COPY crates/alerting-model/Cargo.toml crates/alerting-model/
 COPY crates/alert-rules/Cargo.toml crates/alert-rules/
@@ -60,22 +62,25 @@ COPY crates/cli/Cargo.toml crates/cli/
 # L'agent n'est pas compilé ici (il l'est dans l'étape `agent`, pour trois
 # plateformes), mais son manifeste doit exister pour que le workspace se charge.
 RUN mkdir -p crates/proto/src crates/collectors/src crates/pack/src crates/server/src \
+      crates/api/src crates/dumbmonit/src \
       crates/core/src crates/alerting-model/src crates/alert-rules/src \
       crates/migrations/src crates/web-assets/src crates/agent/src crates/cli/src \
  && echo '' > crates/proto/src/lib.rs \
  && echo '' > crates/collectors/src/lib.rs \
  && echo '' > crates/pack/src/lib.rs \
  && echo '' > crates/server/src/lib.rs \
+ && echo '' > crates/api/src/lib.rs \
  && echo '' > crates/core/src/lib.rs \
  && echo '' > crates/alerting-model/src/lib.rs \
  && echo '' > crates/alert-rules/src/lib.rs \
  && echo '' > crates/migrations/src/lib.rs \
  && echo '' > crates/web-assets/src/lib.rs \
- && echo 'fn main() {}' > crates/server/src/main.rs \
+ && echo 'fn main() {}' > crates/dumbmonit/src/main.rs \
  && echo 'fn main() {}' > crates/agent/src/main.rs \
  && echo 'fn main() {}' > crates/cli/src/main.rs \
- && cargo build --release --locked -p dumbmonit-server \
+ && cargo build --release --locked -p dumbmonit \
  && rm -rf crates/proto/src crates/collectors/src crates/pack/src crates/server/src \
+      crates/api/src crates/dumbmonit/src \
       crates/core/src crates/alerting-model/src crates/alert-rules/src \
       crates/migrations/src crates/web-assets/src
 
@@ -87,6 +92,8 @@ COPY crates/proto crates/proto
 COPY crates/collectors crates/collectors
 COPY crates/pack crates/pack
 COPY crates/server crates/server
+COPY crates/api crates/api
+COPY crates/dumbmonit crates/dumbmonit
 COPY crates/core crates/core
 COPY crates/alerting-model crates/alerting-model
 COPY crates/alert-rules crates/alert-rules
@@ -94,7 +101,7 @@ COPY crates/migrations crates/migrations
 COPY crates/web-assets crates/web-assets
 COPY crates/agent/install crates/agent/install
 COPY profiles profiles
-# Fichiers du bandeau pour sites tiers, incorporés au binaire (`api/integrations.rs`).
+# Fichiers du bandeau pour sites tiers, incorporés au binaire (`crates/api/src/api/integrations.rs`).
 COPY integrations integrations
 # L'interface est incorporée au binaire à la compilation : elle doit être présente
 # avant `cargo build`, sinon `rust_embed` produit un serveur sans interface.
@@ -107,13 +114,14 @@ ARG DUMBMONIT_BUILD=""
 # Sans cela, cargo réutiliserait les artefacts des sources factices.
 RUN touch crates/proto/src/lib.rs crates/collectors/src/lib.rs crates/pack/src/lib.rs \
       crates/server/src/lib.rs \
+      crates/api/src/lib.rs \
       crates/core/src/lib.rs \
       crates/alerting-model/src/lib.rs \
       crates/alert-rules/src/lib.rs \
       crates/migrations/src/lib.rs \
       crates/web-assets/src/lib.rs \
-      crates/server/src/main.rs \
- && cargo build --release --locked -p dumbmonit-server \
+      crates/dumbmonit/src/main.rs \
+ && cargo build --release --locked -p dumbmonit \
  && strip target/release/dumbmonit
 
 # Répertoires vides recopiés dans l'image finale avec le bon propriétaire : une
@@ -127,7 +135,7 @@ COPY --from=builder /build/target/release/dumbmonit /dumbmonit
 
 # ---------------------------------------------------------------------------
 # Compilation croisée de l'agent, pour les quatre plateformes que le serveur sait
-# livrer sur /download/… (voir crates/server/src/api/agent_files.rs).
+# livrer sur /download/… (voir crates/server/src/web/agent_files.rs).
 #
 # Toujours exécutée sur la plateforme de construction : zig fait office d'éditeur
 # de liens pour chaque cible, il n'y a donc rien à émuler, et l'image multi-arch
@@ -198,6 +206,8 @@ COPY crates/proto/Cargo.toml crates/proto/
 COPY crates/collectors/Cargo.toml crates/collectors/
 COPY crates/pack/Cargo.toml crates/pack/
 COPY crates/server/Cargo.toml crates/server/
+COPY crates/api/Cargo.toml crates/api/
+COPY crates/dumbmonit/Cargo.toml crates/dumbmonit/
 COPY crates/core/Cargo.toml crates/core/
 COPY crates/alerting-model/Cargo.toml crates/alerting-model/
 COPY crates/alert-rules/Cargo.toml crates/alert-rules/
@@ -206,18 +216,20 @@ COPY crates/web-assets/Cargo.toml crates/web-assets/
 COPY crates/agent/Cargo.toml crates/agent/
 COPY crates/cli/Cargo.toml crates/cli/
 RUN mkdir -p crates/proto/src crates/collectors/src crates/pack/src crates/server/src \
+      crates/api/src crates/dumbmonit/src \
       crates/core/src crates/alerting-model/src crates/alert-rules/src \
       crates/migrations/src crates/web-assets/src crates/agent/src crates/cli/src \
  && echo '' > crates/proto/src/lib.rs \
  && echo '' > crates/collectors/src/lib.rs \
  && echo '' > crates/pack/src/lib.rs \
  && echo '' > crates/server/src/lib.rs \
+ && echo '' > crates/api/src/lib.rs \
  && echo '' > crates/core/src/lib.rs \
  && echo '' > crates/alerting-model/src/lib.rs \
  && echo '' > crates/alert-rules/src/lib.rs \
  && echo '' > crates/migrations/src/lib.rs \
  && echo '' > crates/web-assets/src/lib.rs \
- && echo 'fn main() {}' > crates/server/src/main.rs \
+ && echo 'fn main() {}' > crates/dumbmonit/src/main.rs \
  && echo 'fn main() {}' > crates/agent/src/main.rs \
  && echo 'fn main() {}' > crates/cli/src/main.rs \
  && cargo zigbuild --release --locked -p dumbmonit-agent \
