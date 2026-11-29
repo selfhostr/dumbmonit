@@ -2,15 +2,14 @@
 
 use anyhow::{Context, Result};
 use chrono::{DateTime, TimeDelta, Utc};
-use sqlx::sqlite::SqliteRow;
-use sqlx::{Row, SqlitePool};
 
 use super::{Annotation, Draft, RETENTION_DAYS, Scope, TargetInfo};
 use crate::db;
+use crate::db::Db;
 
 const COLUMNS: &str = "id, at, until, title, text, link, tags, scope, source, author, created_at";
 
-fn read(row: &SqliteRow) -> Result<Annotation> {
+fn read(row: &db::Row) -> Result<Annotation> {
     let tags: String = row.try_get("tags")?;
     let scope: String = row.try_get("scope")?;
     Ok(Annotation {
@@ -30,15 +29,15 @@ fn read(row: &SqliteRow) -> Result<Annotation> {
     })
 }
 
-pub async fn count(pool: &SqlitePool) -> Result<i64> {
-    sqlx::query_scalar("SELECT COUNT(*) FROM annotations")
+pub async fn count(pool: &Db) -> Result<i64> {
+    db::query_scalar("SELECT COUNT(*) FROM annotations")
         .fetch_one(pool)
         .await
         .context("comptage des repères")
 }
 
-pub async fn insert(pool: &SqlitePool, draft: &Draft, author: &str) -> Result<i64> {
-    sqlx::query_scalar(
+pub async fn insert(pool: &Db, draft: &Draft, author: &str) -> Result<i64> {
+    db::query_scalar(
         "INSERT INTO annotations (at, until, title, text, link, tags, scope, source, author)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
     )
@@ -56,9 +55,9 @@ pub async fn insert(pool: &SqlitePool, draft: &Draft, author: &str) -> Result<i6
     .context("création d'un repère")
 }
 
-pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<Annotation>> {
+pub async fn get(pool: &Db, id: i64) -> Result<Option<Annotation>> {
     let row =
-        sqlx::query(sqlx::AssertSqlSafe(format!("SELECT {COLUMNS} FROM annotations WHERE id = ?")))
+        db::query(sqlx::AssertSqlSafe(format!("SELECT {COLUMNS} FROM annotations WHERE id = ?")))
             .bind(id)
             .fetch_optional(pool)
             .await
@@ -70,12 +69,12 @@ pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<Annotation>> {
 /// qui la recoupe), du plus ancien au plus récent ; les `limit` plus récents
 /// quand il y en a davantage. Bornes absentes : ouvertes.
 pub async fn list(
-    pool: &SqlitePool,
+    pool: &Db,
     from: Option<DateTime<Utc>>,
     to: Option<DateTime<Utc>>,
     limit: i64,
 ) -> Result<Vec<Annotation>> {
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let rows = db::query(sqlx::AssertSqlSafe(format!(
         "SELECT {COLUMNS} FROM annotations
          WHERE (?1 IS NULL OR COALESCE(until, at) >= ?1) AND (?2 IS NULL OR at <= ?2)
          ORDER BY at DESC, id DESC LIMIT ?3"
@@ -91,8 +90,8 @@ pub async fn list(
     Ok(found)
 }
 
-pub async fn update(pool: &SqlitePool, id: i64, draft: &Draft) -> Result<bool> {
-    let done = sqlx::query(
+pub async fn update(pool: &Db, id: i64, draft: &Draft) -> Result<bool> {
+    let done = db::query(
         "UPDATE annotations SET at = ?, until = ?, title = ?, text = ?, link = ?, tags = ?,
              scope = ?, source = ? WHERE id = ?",
     )
@@ -111,8 +110,8 @@ pub async fn update(pool: &SqlitePool, id: i64, draft: &Draft) -> Result<bool> {
     Ok(done.rows_affected() > 0)
 }
 
-pub async fn delete(pool: &SqlitePool, id: i64) -> Result<bool> {
-    let done = sqlx::query("DELETE FROM annotations WHERE id = ?")
+pub async fn delete(pool: &Db, id: i64) -> Result<bool> {
+    let done = db::query("DELETE FROM annotations WHERE id = ?")
         .bind(id)
         .execute(pool)
         .await
@@ -121,9 +120,9 @@ pub async fn delete(pool: &SqlitePool, id: i64) -> Result<bool> {
 }
 
 /// Supprime les repères terminés depuis plus de [`RETENTION_DAYS`] jours.
-pub async fn purge(pool: &SqlitePool, now: DateTime<Utc>) -> Result<u64> {
+pub async fn purge(pool: &Db, now: DateTime<Utc>) -> Result<u64> {
     let cutoff = db::timestamp(now - TimeDelta::days(RETENTION_DAYS));
-    let done = sqlx::query("DELETE FROM annotations WHERE COALESCE(until, at) < ?")
+    let done = db::query("DELETE FROM annotations WHERE COALESCE(until, at) < ?")
         .bind(cutoff)
         .execute(pool)
         .await
@@ -132,8 +131,8 @@ pub async fn purge(pool: &SqlitePool, now: DateTime<Utc>) -> Result<u64> {
 }
 
 /// Dossier et étiquettes de chaque moniteur, pour résoudre les périmètres.
-pub async fn target_infos(pool: &SqlitePool) -> Result<Vec<TargetInfo>> {
-    let rows = sqlx::query("SELECT id, group_name, tags FROM targets")
+pub async fn target_infos(pool: &Db) -> Result<Vec<TargetInfo>> {
+    let rows = db::query("SELECT id, group_name, tags FROM targets")
         .fetch_all(pool)
         .await
         .context("lecture des moniteurs pour les repères")?;

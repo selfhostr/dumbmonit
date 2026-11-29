@@ -31,13 +31,13 @@ use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use dumbmonit_proto::TargetId;
 use serde::{Deserialize, Serialize};
-use sqlx::{Row, SqlitePool};
 use tracing::warn;
 
 use crate::api::{ApiError, ApiResult};
 use crate::auth::middleware::AdminIdentity;
 use crate::auth::settings;
 use crate::auth::teams::TeamAccess;
+use crate::db::{self, Db};
 use crate::state::AppState;
 
 pub fn routes() -> Router<AppState> {
@@ -110,8 +110,8 @@ pub struct LocationsView {
     pub unplaced: Vec<TargetId>,
 }
 
-pub async fn load(pool: &SqlitePool) -> ApiResult<Vec<LocationRow>> {
-    let rows = sqlx::query(
+pub async fn load(pool: &Db) -> ApiResult<Vec<LocationRow>> {
+    let rows = db::query(
         "SELECT id, name, address, latitude, longitude, site, code FROM locations
          ORDER BY name COLLATE NOCASE, id",
     )
@@ -140,8 +140,8 @@ pub async fn load(pool: &SqlitePool) -> ApiResult<Vec<LocationRow>> {
 }
 
 /// Affectations explicites : cible → emplacement.
-pub async fn assignments(pool: &SqlitePool) -> anyhow::Result<HashMap<TargetId, LocationId>> {
-    let rows = sqlx::query("SELECT id, location_id FROM targets WHERE location_id IS NOT NULL")
+pub async fn assignments(pool: &Db) -> anyhow::Result<HashMap<TargetId, LocationId>> {
+    let rows = db::query("SELECT id, location_id FROM targets WHERE location_id IS NOT NULL")
         .fetch_all(pool)
         .await?;
     let mut out = HashMap::with_capacity(rows.len());
@@ -154,9 +154,9 @@ pub async fn assignments(pool: &SqlitePool) -> anyhow::Result<HashMap<TargetId, 
 }
 
 /// L'emplacement affecté à une cible, s'il y en a un.
-pub async fn location_of(pool: &SqlitePool, id: TargetId) -> anyhow::Result<Option<LocationId>> {
+pub async fn location_of(pool: &Db, id: TargetId) -> anyhow::Result<Option<LocationId>> {
     let found: Option<Option<LocationId>> =
-        sqlx::query_scalar("SELECT location_id FROM targets WHERE id = ?")
+        db::query_scalar("SELECT location_id FROM targets WHERE id = ?")
             .bind(id)
             .fetch_optional(pool)
             .await?;
@@ -395,15 +395,11 @@ fn name_conflict(error: sqlx::Error) -> ApiError {
 
 /// Écrit l'emplacement (nouveau si `id` est `None`). La colonne `main_site`
 /// reste en base, inerte : plus rien ne la lit ni ne l'écrit.
-async fn save(
-    pool: &SqlitePool,
-    id: Option<LocationId>,
-    input: &LocationInput,
-) -> ApiResult<LocationId> {
+async fn save(pool: &Db, id: Option<LocationId>, input: &LocationInput) -> ApiResult<LocationId> {
     let mut tx = pool.begin().await.map_err(anyhow::Error::from)?;
     let id = match id {
         Some(id) => {
-            let done = sqlx::query(
+            let done = db::query(
                 "UPDATE locations SET name = ?, address = ?, latitude = ?, longitude = ?,
                      site = ?, code = ? WHERE id = ?",
             )
@@ -422,7 +418,7 @@ async fn save(
             }
             id
         }
-        None => sqlx::query_scalar::<_, LocationId>(
+        None => db::query_scalar::<LocationId>(
             "INSERT INTO locations (name, address, latitude, longitude, site, code)
              VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
         )
@@ -440,7 +436,7 @@ async fn save(
     Ok(id)
 }
 
-async fn view(pool: &SqlitePool, id: LocationId) -> ApiResult<LocationView> {
+async fn view(pool: &Db, id: LocationId) -> ApiResult<LocationView> {
     let row = load(pool)
         .await?
         .into_iter()
@@ -464,7 +460,7 @@ async fn create(
     Json(payload): Json<LocationPayload>,
 ) -> ApiResult<(StatusCode, Json<LocationView>)> {
     let input = validate(payload)?;
-    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM locations")
+    let count: i64 = db::query_scalar("SELECT COUNT(*) FROM locations")
         .fetch_one(&state.pool)
         .await
         .map_err(anyhow::Error::from)?;
@@ -493,12 +489,12 @@ async fn remove(
 ) -> ApiResult<StatusCode> {
     let mut tx = state.pool.begin().await.map_err(anyhow::Error::from)?;
     // La clé étrangère le ferait seule ; l'écrire évite d'en dépendre.
-    sqlx::query("UPDATE targets SET location_id = NULL WHERE location_id = ?")
+    db::query("UPDATE targets SET location_id = NULL WHERE location_id = ?")
         .bind(id)
         .execute(&mut *tx)
         .await
         .map_err(anyhow::Error::from)?;
-    let done = sqlx::query("DELETE FROM locations WHERE id = ?")
+    let done = db::query("DELETE FROM locations WHERE id = ?")
         .bind(id)
         .execute(&mut *tx)
         .await
@@ -524,9 +520,9 @@ pub struct AssignReport {
 
 /// Vérifie qu'un emplacement existe, avant que la clé étrangère n'en fasse une
 /// erreur 500.
-pub async fn check_location(pool: &SqlitePool, id: Option<LocationId>) -> ApiResult<()> {
+pub async fn check_location(pool: &Db, id: Option<LocationId>) -> ApiResult<()> {
     let Some(id) = id else { return Ok(()) };
-    let found: Option<i64> = sqlx::query_scalar("SELECT id FROM locations WHERE id = ?")
+    let found: Option<i64> = db::query_scalar("SELECT id FROM locations WHERE id = ?")
         .bind(id)
         .fetch_optional(pool)
         .await
@@ -539,14 +535,14 @@ pub async fn check_location(pool: &SqlitePool, id: Option<LocationId>) -> ApiRes
 
 /// Affecte (ou retire) l'emplacement d'une liste de cibles.
 pub async fn set_location(
-    pool: &SqlitePool,
+    pool: &Db,
     targets: &[TargetId],
     location: Option<LocationId>,
 ) -> anyhow::Result<u64> {
     let mut tx = pool.begin().await?;
     let mut updated = 0;
     for id in targets {
-        updated += sqlx::query("UPDATE targets SET location_id = ? WHERE id = ?")
+        updated += db::query("UPDATE targets SET location_id = ? WHERE id = ?")
             .bind(location)
             .bind(id)
             .execute(&mut *tx)
@@ -625,7 +621,7 @@ fn remember_origin(basemap: &Basemap) {
 }
 
 /// Lit le fond de carte enregistré au démarrage, pour la politique de sécurité.
-pub async fn load_basemap(pool: &SqlitePool) {
+pub async fn load_basemap(pool: &Db) {
     match settings::get::<Basemap>(pool, BASEMAP_KEY).await {
         Ok(found) => remember_origin(&found.unwrap_or_default()),
         Err(error) => warn!(?error, "fond de carte illisible, carte hors ligne"),

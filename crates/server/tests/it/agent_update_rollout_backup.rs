@@ -6,9 +6,9 @@
 use dumbmonit_server::backup::{Bundle, ExportOptions, RestoreReport, collect, restore};
 use dumbmonit_server::collectors::agent::rollout::{self, Rollout, SETTINGS_KEY, Wave};
 use dumbmonit_server::db;
-use sqlx::SqlitePool;
+use dumbmonit_server::db::Db;
 
-async fn instance(dir: &tempfile::TempDir) -> (SqlitePool, dumbmonit_server::crypto::Cipher) {
+async fn instance(dir: &tempfile::TempDir) -> (Db, dumbmonit_server::crypto::Cipher) {
     let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("clé");
     (pool, cipher)
@@ -19,8 +19,8 @@ fn counts(report: &RestoreReport, name: &str) -> (usize, usize, usize) {
     (section.created, section.updated, section.skipped)
 }
 
-async fn stored(pool: &SqlitePool) -> bool {
-    sqlx::query("SELECT 1 FROM settings WHERE key = ?")
+async fn stored(pool: &Db) -> bool {
+    db::query("SELECT 1 FROM settings WHERE key = ?")
         .bind(SETTINGS_KEY)
         .fetch_optional(pool)
         .await

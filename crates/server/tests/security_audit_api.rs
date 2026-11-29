@@ -111,7 +111,7 @@ async fn les_anciens_en_tetes_en_clair_migrent_vers_les_secrets() {
     let pool = db::open(&config.database_path()).await.unwrap();
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.unwrap();
 
-    sqlx::query(
+    db::query(
         "INSERT INTO notification_channels (name, kind, enabled, settings) VALUES (?, ?, 1, ?)",
     )
     .bind("Ancien")
@@ -132,7 +132,7 @@ async fn les_anciens_en_tetes_en_clair_migrent_vers_les_secrets() {
     assert_eq!(channel.secrets["headers"]["X-Api-Key"], HEADER_SECRET);
     assert_eq!(channel.headers().unwrap(), vec![("X-Api-Key".into(), HEADER_SECRET.into())]);
 
-    let raw: String = sqlx::query_scalar("SELECT settings FROM notification_channels")
+    let raw: String = db::query_scalar("SELECT settings FROM notification_channels")
         .fetch_one(&pool)
         .await
         .unwrap();

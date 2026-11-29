@@ -11,9 +11,10 @@
 use anyhow::{Context, Result};
 use dumbmonit_proto::TargetId;
 use serde::Serialize;
-use sqlx::{Row, SqlitePool};
 
 use super::outcome::RunResult;
+
+use crate::db::{self, Db};
 
 /// `GET /api/targets/{id}/browser/last`.
 #[derive(Debug, Clone, Serialize)]
@@ -36,13 +37,13 @@ pub struct LastRun {
 
 /// Range le passage `run` comme le dernier de `target_id`, et sa capture s'il
 /// en a une.
-pub async fn save(pool: &SqlitePool, target_id: TargetId, run: &RunResult) -> Result<()> {
+pub async fn save(pool: &Db, target_id: TargetId, run: &RunResult) -> Result<()> {
     let steps = serde_json::to_string(&run.steps).context("résultats d'étapes")?;
     let (error_kind, error) = match &run.error {
         Some(error) => (Some(error.kind.as_str()), Some(error.message.as_str())),
         None => (None, None),
     };
-    sqlx::query(
+    db::query(
         "INSERT INTO browser_runs
              (target_id, ran_at, ok, duration_ms, failed_step, error_kind, error, steps_json,
               final_url)
@@ -67,7 +68,7 @@ pub async fn save(pool: &SqlitePool, target_id: TargetId, run: &RunResult) -> Re
     .context("écriture du dernier passage")?;
 
     if let Some(shot) = &run.screenshot {
-        sqlx::query(
+        db::query(
             "INSERT INTO browser_screenshots (target_id, taken_at, step, mime, image)
              VALUES (?, ?, ?, ?, ?)
              ON CONFLICT (target_id) DO UPDATE SET
@@ -87,8 +88,8 @@ pub async fn save(pool: &SqlitePool, target_id: TargetId, run: &RunResult) -> Re
 }
 
 /// Le dernier passage de `target_id`, avec l'état de sa capture.
-pub async fn last(pool: &SqlitePool, target_id: TargetId) -> Result<Option<LastRun>> {
-    let row = sqlx::query(
+pub async fn last(pool: &Db, target_id: TargetId) -> Result<Option<LastRun>> {
+    let row = db::query(
         "SELECT r.ran_at, r.ok, r.duration_ms, r.failed_step, r.error_kind, r.error,
                 r.steps_json, r.final_url, s.taken_at, s.step
          FROM browser_runs r
@@ -118,11 +119,8 @@ pub async fn last(pool: &SqlitePool, target_id: TargetId) -> Result<Option<LastR
 }
 
 /// La capture du dernier échec : type MIME et octets.
-pub async fn screenshot(
-    pool: &SqlitePool,
-    target_id: TargetId,
-) -> Result<Option<(String, Vec<u8>)>> {
-    let row = sqlx::query("SELECT mime, image FROM browser_screenshots WHERE target_id = ?")
+pub async fn screenshot(pool: &Db, target_id: TargetId) -> Result<Option<(String, Vec<u8>)>> {
+    let row = db::query("SELECT mime, image FROM browser_screenshots WHERE target_id = ?")
         .bind(target_id)
         .fetch_optional(pool)
         .await

@@ -316,13 +316,12 @@ const SLACK_MESSAGE: &str = "We posted a test message to your Slack channel. Fol
 /// clés que celles du document public (voir `unique_key`).
 async fn component_keys(state: &AppState, page: &StatusPage) -> ApiResult<Vec<(String, i64)>> {
     let items = db::status_pages::effective_items(&state.pool, page.id).await?;
-    let present: std::collections::HashSet<i64> =
-        sqlx::query_scalar::<_, i64>("SELECT id FROM targets")
-            .fetch_all(&state.pool)
-            .await
-            .map_err(anyhow::Error::from)?
-            .into_iter()
-            .collect();
+    let present: std::collections::HashSet<i64> = db::query_scalar::<i64>("SELECT id FROM targets")
+        .fetch_all(&state.pool)
+        .await
+        .map_err(anyhow::Error::from)?
+        .into_iter()
+        .collect();
     let mut taken = std::collections::HashSet::new();
     Ok(items
         .into_iter()

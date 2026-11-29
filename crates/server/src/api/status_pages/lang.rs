@@ -119,7 +119,7 @@ pub(super) async fn localise(
 ) -> ApiResult<Value> {
     let mut body = body.clone();
     let row: Option<(i64, String)> =
-        sqlx::query_as("SELECT id, default_lang FROM status_pages WHERE slug = ?")
+        db::query_as("SELECT id, default_lang FROM status_pages WHERE slug = ?")
             .bind(slug)
             .fetch_optional(&state.pool)
             .await

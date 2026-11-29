@@ -5,10 +5,10 @@
 use dumbmonit_server::backup::{Bundle, ExportOptions, RestoreReport, collect, restore};
 use dumbmonit_server::crypto::Cipher;
 use dumbmonit_server::db;
+use dumbmonit_server::db::Db;
 use serde_json::json;
-use sqlx::SqlitePool;
 
-async fn instance(dir: &tempfile::TempDir) -> (SqlitePool, Cipher) {
+async fn instance(dir: &tempfile::TempDir) -> (Db, Cipher) {
     let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("clé");
     (pool, cipher)
@@ -23,7 +23,7 @@ fn counts(report: &RestoreReport, name: &str) -> (usize, usize, usize) {
 async fn seo_groupes_et_noms_publics_sont_sauvegardes_et_restaures() {
     let source_dir = tempfile::tempdir().unwrap();
     let (source, cipher) = instance(&source_dir).await;
-    sqlx::query(
+    db::query(
         "INSERT INTO targets (name, address, kind, interval_secs, enabled, tags, group_name)
          VALUES ('nas', '10.0.0.2', 'dummy', 60, 1, '{}', 'Rack')",
     )
@@ -33,21 +33,21 @@ async fn seo_groupes_et_noms_publics_sont_sauvegardes_et_restaures() {
     let seo = json!({ "index": true, "title": "Statut Acme", "description": "Etat des services",
         "keywords": "acme,statut", "canonical": "https://status.acme.test/",
         "image": "", "lang": "fr", "site_name": "Acme" });
-    sqlx::query(
+    db::query(
         "INSERT INTO status_pages (slug, title, published, seo) VALUES ('acme', 'Acme', 1, ?)",
     )
     .bind(seo.to_string())
     .execute(&source)
     .await
     .unwrap();
-    sqlx::query(
+    db::query(
         "INSERT INTO status_page_groups (page_id, group_name, position)
          VALUES (1, 'Rack', 1), (1, 'Bureau', 0)",
     )
     .execute(&source)
     .await
     .unwrap();
-    sqlx::query(
+    db::query(
         "INSERT INTO status_page_group_labels (page_id, target_id, label) VALUES (1, 1, 'Stockage')",
     )
     .execute(&source)
@@ -64,19 +64,19 @@ async fn seo_groupes_et_noms_publics_sont_sauvegardes_et_restaures() {
     let (pool, cipher) = instance(&target_dir).await;
     let report = restore(&pool, &cipher, &lot, true).await.expect("restauration");
     assert_eq!(counts(&report, "status_pages"), (1, 0, 0), "{report:#?}");
-    let stored: String = sqlx::query_scalar("SELECT seo FROM status_pages WHERE slug = 'acme'")
+    let stored: String = db::query_scalar("SELECT seo FROM status_pages WHERE slug = 'acme'")
         .fetch_one(&pool)
         .await
         .unwrap();
     let stored: serde_json::Value = serde_json::from_str(&stored).unwrap();
     assert_eq!(stored, seo);
     let groups: Vec<String> =
-        sqlx::query_scalar("SELECT group_name FROM status_page_groups ORDER BY position")
+        db::query_scalar("SELECT group_name FROM status_page_groups ORDER BY position")
             .fetch_all(&pool)
             .await
             .unwrap();
     assert_eq!(groups, vec!["Bureau", "Rack"]);
-    let label: String = sqlx::query_scalar(
+    let label: String = db::query_scalar(
         "SELECT l.label FROM status_page_group_labels l JOIN targets t ON t.id = l.target_id
          WHERE t.address = '10.0.0.2'",
     )
@@ -106,25 +106,23 @@ async fn une_ancienne_sauvegarde_sans_ces_champs_se_restaure() {
     let (pool, cipher) = instance(&dir).await;
     let report = restore(&pool, &cipher, &old, true).await.expect("restauration");
     assert_eq!(counts(&report, "status_pages"), (1, 0, 0), "{report:#?}");
-    let stored: String = sqlx::query_scalar("SELECT seo FROM status_pages WHERE slug = 'vieille'")
+    let stored: String = db::query_scalar("SELECT seo FROM status_pages WHERE slug = 'vieille'")
         .fetch_one(&pool)
         .await
         .unwrap();
     assert_eq!(stored, "{}", "valeurs par défaut");
-    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM status_page_groups")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
+    let n: i64 =
+        db::query_scalar("SELECT COUNT(*) FROM status_page_groups").fetch_one(&pool).await.unwrap();
     assert_eq!(n, 0);
 
     // Une page qui a déjà ses réglages les garde si le fichier n'en dit rien.
-    sqlx::query("UPDATE status_pages SET seo = '{\"index\":true,\"title\":\"Garde\"}'")
+    db::query("UPDATE status_pages SET seo = '{\"index\":true,\"title\":\"Garde\"}'")
         .execute(&pool)
         .await
         .unwrap();
     let report = restore(&pool, &cipher, &old, true).await.expect("seconde restauration");
     assert_eq!(counts(&report, "status_pages"), (0, 0, 1), "{report:#?}");
-    let kept: String = sqlx::query_scalar("SELECT seo FROM status_pages WHERE slug = 'vieille'")
+    let kept: String = db::query_scalar("SELECT seo FROM status_pages WHERE slug = 'vieille'")
         .fetch_one(&pool)
         .await
         .unwrap();

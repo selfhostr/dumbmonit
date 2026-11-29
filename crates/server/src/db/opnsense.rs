@@ -8,12 +8,13 @@
 use anyhow::{Context, Result};
 use dumbmonit_collectors::opnsense::ProbeView;
 use dumbmonit_proto::TargetId;
-use sqlx::{Row, SqlitePool};
+
+use crate::db::{self, Db};
 
 /// Enregistre ce qu'une interrogation a vu, en remplaçant la vue précédente.
-pub async fn record_probe(pool: &SqlitePool, target_id: TargetId, view: &ProbeView) -> Result<()> {
+pub async fn record_probe(pool: &Db, target_id: TargetId, view: &ProbeView) -> Result<()> {
     let json = serde_json::to_string(view).context("sérialisation de la vue OPNsense")?;
-    sqlx::query(
+    db::query(
         "INSERT INTO opnsense_probe_view (target_id, probed_at, view) VALUES (?, ?, ?)
          ON CONFLICT(target_id) DO UPDATE SET
             probed_at = excluded.probed_at,
@@ -29,8 +30,8 @@ pub async fn record_probe(pool: &SqlitePool, target_id: TargetId, view: &ProbeVi
 }
 
 /// La dernière vue d'une cible ; `None` avant la première interrogation réussie.
-pub async fn load_view(pool: &SqlitePool, target_id: TargetId) -> Result<Option<ProbeView>> {
-    let row = sqlx::query("SELECT view FROM opnsense_probe_view WHERE target_id = ?")
+pub async fn load_view(pool: &Db, target_id: TargetId) -> Result<Option<ProbeView>> {
+    let row = db::query("SELECT view FROM opnsense_probe_view WHERE target_id = ?")
         .bind(target_id)
         .fetch_optional(pool)
         .await

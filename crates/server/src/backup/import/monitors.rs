@@ -2,10 +2,12 @@
 
 use super::*;
 
+use crate::db;
+
 /// Sentinelles : un agent absent du lot (ou de l'instance) est signalé, un réglage
 /// identique à celui en place n'est pas réécrit.
 pub(super) async fn restore_agent_sentinels(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     cipher: &Cipher,
     bundle: &Bundle,
     refs: &HashMap<String, i64>,
@@ -50,7 +52,7 @@ pub(super) async fn restore_agent_sentinels(
         let urls_json = serde_json::to_string(&urls)?;
         let pins_json = serde_json::to_string(&pins)?;
 
-        let existing = sqlx::query(
+        let existing = db::query(
             "SELECT enabled, urls, pins, interval_secs, threshold, channel_enc \
              FROM agent_sentinel WHERE target_id = ?",
         )
@@ -86,7 +88,7 @@ pub(super) async fn restore_agent_sentinels(
             Some(channel) => Some(cipher.encrypt(&serde_json::to_vec(channel)?)?),
             None => None,
         };
-        let outcome = sqlx::query(
+        let outcome = db::query(
             "INSERT INTO agent_sentinel \
                  (target_id, enabled, urls, pins, interval_secs, threshold, channel_enc) \
              VALUES (?, ?, ?, ?, ?, ?, ?) \
@@ -119,7 +121,7 @@ pub(super) async fn restore_agent_sentinels(
 }
 
 pub(super) async fn restore_push_monitors(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     cipher: &Cipher,
     bundle: &Bundle,
     refs: &HashMap<String, i64>,
@@ -135,7 +137,7 @@ pub(super) async fn restore_push_monitors(
             continue;
         };
         let fingerprint = crate::collectors::push::token::fingerprint(&monitor.token);
-        let existing = sqlx::query("SELECT token_hash FROM push_monitors WHERE target_id = ?")
+        let existing = db::query("SELECT token_hash FROM push_monitors WHERE target_id = ?")
             .bind(target_id)
             .fetch_optional(&mut **tx)
             .await
@@ -150,7 +152,7 @@ pub(super) async fn restore_push_monitors(
 
         let encrypted = cipher.encrypt(monitor.token.as_bytes())?;
         let outcome = match &existing {
-            Some(_) => sqlx::query(
+            Some(_) => db::query(
                 "UPDATE push_monitors SET token_hash = ?, token_enc = ? WHERE target_id = ?",
             )
             .bind(&fingerprint)
@@ -159,7 +161,7 @@ pub(super) async fn restore_push_monitors(
             .execute(&mut **tx)
             .await
             .map(|_| RestoreOutcome::Updated),
-            None => sqlx::query(
+            None => db::query(
                 "INSERT INTO push_monitors (target_id, token_hash, token_enc) VALUES (?, ?, ?)",
             )
             .bind(target_id)
@@ -187,7 +189,7 @@ pub(super) async fn restore_push_monitors(
 /// jour. Puis les affectations des équipements du lot, qui ne comptent pas
 /// comme des changements de la section : elles suivent les équipements.
 pub(super) async fn restore_locations(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     bundle: &Bundle,
     refs: &HashMap<String, i64>,
 ) -> Result<SectionReport> {
@@ -209,7 +211,7 @@ pub(super) async fn restore_locations(
             code if code.is_empty() => crate::api::locations::default_code(name),
             code => code,
         };
-        let existing = sqlx::query(
+        let existing = db::query(
             "SELECT id, address, latitude, longitude, site, code FROM locations
              WHERE name = ? COLLATE NOCASE",
         )
@@ -227,7 +229,7 @@ pub(super) async fn restore_locations(
             report.skipped += 1;
             continue;
         }
-        let result = sqlx::query(
+        let result = db::query(
             "INSERT INTO locations (name, address, latitude, longitude, site, code)
              VALUES (?, ?, ?, ?, ?, ?)
              ON CONFLICT(name) DO UPDATE SET address = excluded.address,
@@ -251,7 +253,7 @@ pub(super) async fn restore_locations(
     for target in &bundle.targets {
         let Some(location) = target.location.as_deref() else { continue };
         let Some(id) = refs.get(&target_ref(&target.kind, &target.address)) else { continue };
-        sqlx::query(
+        db::query(
             "UPDATE targets SET location_id =
                  (SELECT id FROM locations WHERE name = ? COLLATE NOCASE)
              WHERE id = ?",

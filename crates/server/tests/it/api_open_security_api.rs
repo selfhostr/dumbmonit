@@ -14,6 +14,7 @@ use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Request, StatusCode, header};
 use common::{PASSWORD, TestApp};
 use dumbmonit_server::db;
+use dumbmonit_server::db::Db;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -82,7 +83,7 @@ fn secret(created: &Value) -> String {
 }
 
 /// Seconde connexion à la base de l'instance de test, pour vieillir un jeton.
-async fn pool(app: &TestApp) -> sqlx::SqlitePool {
+async fn pool(app: &TestApp) -> Db {
     let config = common::base_config(app._dir.path());
     db::open(&config.database_path()).await.expect("base")
 }
@@ -326,7 +327,7 @@ async fn an_expired_token_is_refused_and_says_so() {
 
     // On vieillit le jeton plutôt que d'attendre trente jours.
     let pool = pool(&app).await;
-    sqlx::query("UPDATE api_tokens SET expires_at = '2020-01-01T00:00:00Z' WHERE id = ?")
+    db::query("UPDATE api_tokens SET expires_at = '2020-01-01T00:00:00Z' WHERE id = ?")
         .bind(created["id"].as_i64().unwrap())
         .execute(&pool)
         .await

@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
-use sqlx::{Row, SqlitePool};
+
+use crate::db::{self, Db};
 
 /// Les langues de l'interface, les seules acceptées (un test du front vérifie
 /// que la liste suit `project.inlang/settings.json`).
@@ -30,8 +31,8 @@ pub struct Translation {
 }
 
 /// Langue par défaut de la page, `""` pour l'anglais.
-pub async fn default_lang(pool: &SqlitePool, page_id: i64) -> Result<String> {
-    Ok(sqlx::query_scalar("SELECT default_lang FROM status_pages WHERE id = ?")
+pub async fn default_lang(pool: &Db, page_id: i64) -> Result<String> {
+    Ok(db::query_scalar("SELECT default_lang FROM status_pages WHERE id = ?")
         .bind(page_id)
         .fetch_optional(pool)
         .await
@@ -39,8 +40,8 @@ pub async fn default_lang(pool: &SqlitePool, page_id: i64) -> Result<String> {
         .unwrap_or_default())
 }
 
-pub async fn list(pool: &SqlitePool, page_id: i64) -> Result<Vec<Translation>> {
-    let rows = sqlx::query(
+pub async fn list(pool: &Db, page_id: i64) -> Result<Vec<Translation>> {
+    let rows = db::query(
         "SELECT lang, title, description, footer_text, labels FROM status_page_translations
          WHERE page_id = ? ORDER BY lang",
     )
@@ -63,7 +64,7 @@ pub async fn list(pool: &SqlitePool, page_id: i64) -> Result<Vec<Translation>> {
 }
 
 /// Une traduction, ou `None`.
-pub async fn get(pool: &SqlitePool, page_id: i64, lang: &str) -> Result<Option<Translation>> {
+pub async fn get(pool: &Db, page_id: i64, lang: &str) -> Result<Option<Translation>> {
     Ok(list(pool, page_id).await?.into_iter().find(|t| t.lang == lang))
 }
 
@@ -71,10 +72,10 @@ pub async fn get(pool: &SqlitePool, page_id: i64, lang: &str) -> Result<Option<T
 /// ligne a changé.
 pub async fn upsert<'e, E>(executor: E, page_id: i64, t: &Translation) -> Result<bool>
 where
-    E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    E: db::Executor<'e>,
 {
     let labels = serde_json::to_string(&t.labels)?;
-    let done = sqlx::query(
+    let done = db::query(
         "INSERT INTO status_page_translations (page_id, lang, title, description, footer_text, labels)
          VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT(page_id, lang) DO UPDATE SET
@@ -97,19 +98,19 @@ where
 
 /// Remplace tout : langue par défaut et ensemble des traductions.
 pub async fn replace(
-    pool: &SqlitePool,
+    pool: &Db,
     page_id: i64,
     default_lang: &str,
     translations: &[Translation],
 ) -> Result<()> {
     let mut tx = pool.begin().await?;
-    sqlx::query("UPDATE status_pages SET default_lang = ? WHERE id = ?")
+    db::query("UPDATE status_pages SET default_lang = ? WHERE id = ?")
         .bind(default_lang)
         .bind(page_id)
         .execute(&mut *tx)
         .await
         .context("langue par défaut de la page de statut")?;
-    sqlx::query("DELETE FROM status_page_translations WHERE page_id = ?")
+    db::query("DELETE FROM status_page_translations WHERE page_id = ?")
         .bind(page_id)
         .execute(&mut *tx)
         .await?;
@@ -124,10 +125,10 @@ pub async fn replace(
 /// si quelque chose a changé.
 pub async fn restore<'e, E>(executor: E, page_id: i64, default_lang: &str) -> Result<bool>
 where
-    E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    E: db::Executor<'e>,
 {
     let done =
-        sqlx::query("UPDATE status_pages SET default_lang = ? WHERE id = ? AND default_lang != ?")
+        db::query("UPDATE status_pages SET default_lang = ? WHERE id = ? AND default_lang != ?")
             .bind(default_lang)
             .bind(page_id)
             .bind(default_lang)

@@ -9,10 +9,10 @@ use std::collections::HashMap;
 use anyhow::{Context, Result};
 use serde::Serialize;
 use serde_json::{Map, Value};
-use sqlx::{Row, SqlitePool};
 
 use super::catalog::DestinationConfig;
 use crate::crypto::Cipher;
+use crate::db::{self, Db};
 
 const RETENTION_KEY: &str = "logs_retention_days";
 const MAX_TOTAL_KEY: &str = "logs_max_total_mb";
@@ -38,7 +38,7 @@ pub struct Input<'a> {
     pub settings: &'a Map<String, Value>,
 }
 
-fn from_row(row: &sqlx::sqlite::SqliteRow) -> Result<Destination> {
+fn from_row(row: &db::Row) -> Result<Destination> {
     let settings: String = row.try_get("settings")?;
     let secrets: Option<Vec<u8>> = row.try_get("secrets")?;
     Ok(Destination {
@@ -52,8 +52,8 @@ fn from_row(row: &sqlx::sqlite::SqliteRow) -> Result<Destination> {
     })
 }
 
-pub async fn list(pool: &SqlitePool) -> Result<Vec<Destination>> {
-    let rows = sqlx::query(
+pub async fn list(pool: &Db) -> Result<Vec<Destination>> {
+    let rows = db::query(
         "SELECT id, name, kind, enabled, min_level, settings, secrets FROM log_destinations \
          ORDER BY name, id",
     )
@@ -63,8 +63,8 @@ pub async fn list(pool: &SqlitePool) -> Result<Vec<Destination>> {
     rows.iter().map(from_row).collect()
 }
 
-pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<Destination>> {
-    let row = sqlx::query(
+pub async fn get(pool: &Db, id: i64) -> Result<Option<Destination>> {
+    let row = db::query(
         "SELECT id, name, kind, enabled, min_level, settings, secrets FROM log_destinations \
          WHERE id = ?",
     )
@@ -76,13 +76,9 @@ pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<Destination>> {
 }
 
 /// Secrets déchiffrés d'une destination ; vides s'il n'y en a pas.
-pub async fn secrets(
-    pool: &SqlitePool,
-    cipher: &Cipher,
-    id: i64,
-) -> Result<HashMap<String, String>> {
+pub async fn secrets(pool: &Db, cipher: &Cipher, id: i64) -> Result<HashMap<String, String>> {
     let blob: Option<Option<Vec<u8>>> =
-        sqlx::query_scalar("SELECT secrets FROM log_destinations WHERE id = ?")
+        db::query_scalar("SELECT secrets FROM log_destinations WHERE id = ?")
             .bind(id)
             .fetch_optional(pool)
             .await?;
@@ -97,7 +93,7 @@ pub async fn secrets(
 
 /// Configuration complète, secrets compris, pour construire l'expéditeur.
 pub async fn config(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     destination: &Destination,
 ) -> Result<DestinationConfig> {
@@ -115,12 +111,12 @@ fn seal(cipher: &Cipher, secrets: &HashMap<String, String>) -> Result<Option<Vec
 }
 
 pub async fn insert(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     input: &Input<'_>,
     secrets: &HashMap<String, String>,
 ) -> Result<i64> {
-    let id = sqlx::query_scalar(
+    let id = db::query_scalar(
         "INSERT INTO log_destinations (name, kind, enabled, min_level, settings, secrets) \
          VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
     )
@@ -138,7 +134,7 @@ pub async fn insert(
 
 /// Modification ; `secrets` à `None` garde ceux en place.
 pub async fn update(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     id: i64,
     input: &Input<'_>,
@@ -147,7 +143,7 @@ pub async fn update(
     let settings = Value::Object(input.settings.clone()).to_string();
     let result = match secrets {
         Some(secrets) => {
-            sqlx::query(
+            db::query(
                 "UPDATE log_destinations SET name = ?, kind = ?, enabled = ?, min_level = ?, \
              settings = ?, secrets = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
             )
@@ -162,7 +158,7 @@ pub async fn update(
             .await
         }
         None => {
-            sqlx::query(
+            db::query(
                 "UPDATE log_destinations SET name = ?, kind = ?, enabled = ?, min_level = ?, \
              settings = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
             )
@@ -180,8 +176,8 @@ pub async fn update(
     Ok(result.rows_affected() > 0)
 }
 
-pub async fn delete(pool: &SqlitePool, id: i64) -> Result<bool> {
-    let result = sqlx::query("DELETE FROM log_destinations WHERE id = ?")
+pub async fn delete(pool: &Db, id: i64) -> Result<bool> {
+    let result = db::query("DELETE FROM log_destinations WHERE id = ?")
         .bind(id)
         .execute(pool)
         .await
@@ -193,15 +189,15 @@ pub async fn delete(pool: &SqlitePool, id: i64) -> Result<bool> {
 // Rétention
 // --------------------------------------------------------------------------
 
-async fn setting(pool: &SqlitePool, key: &str) -> Result<Option<String>> {
-    Ok(sqlx::query_scalar("SELECT value FROM app_settings WHERE key = ?")
+async fn setting(pool: &Db, key: &str) -> Result<Option<String>> {
+    Ok(db::query_scalar("SELECT value FROM app_settings WHERE key = ?")
         .bind(key)
         .fetch_optional(pool)
         .await?)
 }
 
-async fn put_setting(pool: &SqlitePool, key: &str, value: &str) -> Result<()> {
-    sqlx::query(
+async fn put_setting(pool: &Db, key: &str, value: &str) -> Result<()> {
+    db::query(
         "INSERT INTO app_settings (key, value) VALUES (?, ?) \
          ON CONFLICT(key) DO UPDATE SET value = excluded.value",
     )
@@ -213,7 +209,7 @@ async fn put_setting(pool: &SqlitePool, key: &str, value: &str) -> Result<()> {
 }
 
 /// Rétention (jours) et plafond (Mo) enregistrés, ou les défauts.
-pub async fn limits(pool: &SqlitePool) -> Result<(u32, u64)> {
+pub async fn limits(pool: &Db) -> Result<(u32, u64)> {
     let retention = setting(pool, RETENTION_KEY)
         .await?
         .and_then(|value| value.parse().ok())
@@ -227,7 +223,7 @@ pub async fn limits(pool: &SqlitePool) -> Result<(u32, u64)> {
     Ok((retention, max_total))
 }
 
-pub async fn save_limits(pool: &SqlitePool, retention_days: u32, max_total_mb: u64) -> Result<()> {
+pub async fn save_limits(pool: &Db, retention_days: u32, max_total_mb: u64) -> Result<()> {
     put_setting(pool, RETENTION_KEY, &retention_days.to_string()).await?;
     put_setting(pool, MAX_TOTAL_KEY, &max_total_mb.to_string()).await
 }

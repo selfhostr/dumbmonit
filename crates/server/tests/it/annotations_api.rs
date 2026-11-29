@@ -278,7 +278,7 @@ async fn an_alert_cites_the_marker_of_the_half_hour_before() {
 
     let now = chrono::Utc::now();
     for (fingerprint, target) in [("fp-web", web), ("fp-other", other)] {
-        sqlx::query(
+        db::query(
             "INSERT INTO alert_state (fingerprint, rule_uid, target_id, series_key, labels, phase,
                                       severity, firing_since, last_eval_at)
              VALUES (?, 'host_down', ?, ?, ?, 'firing', 'critical', ?, ?)",

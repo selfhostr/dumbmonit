@@ -2,8 +2,10 @@
 
 use super::*;
 
+use crate::db;
+
 pub(super) async fn restore_status_pages(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     bundle: &Bundle,
     refs: &HashMap<String, i64>,
 ) -> Result<SectionReport> {
@@ -43,7 +45,7 @@ pub(super) async fn restore_status_pages(
         };
         if let Some(name) = domain.as_deref() {
             let taken: Option<(String,)> =
-                sqlx::query_as("SELECT slug FROM status_pages WHERE domain = ? AND slug != ?")
+                db::query_as("SELECT slug FROM status_pages WHERE domain = ? AND slug != ?")
                     .bind(name)
                     .bind(&page.slug)
                     .fetch_optional(&mut **tx)
@@ -73,7 +75,7 @@ pub(super) async fn restore_status_pages(
                     String::new()
                 }
             };
-        let existing = sqlx::query(
+        let existing = db::query(
             "SELECT id, title, description, published, theme, show_uptime_days,
                  accent, scenes, scene_rotation, footer_text, homepage_url, domain
              FROM status_pages WHERE slug = ?",
@@ -98,7 +100,7 @@ pub(super) async fn restore_status_pages(
                     && row.try_get::<String, _>("homepage_url")? == homepage_url
                     && row.try_get::<Option<String>, _>("domain")? == domain;
                 if !same {
-                    sqlx::query(
+                    db::query(
                         "UPDATE status_pages SET title = ?, description = ?, published = ?,
                              theme = ?, show_uptime_days = ?, accent = ?, scenes = ?,
                              scene_rotation = ?, footer_text = ?, homepage_url = ?,
@@ -125,7 +127,7 @@ pub(super) async fn restore_status_pages(
                 (id, if same { RestoreOutcome::Skipped } else { RestoreOutcome::Updated })
             }
             None => {
-                let row = sqlx::query(
+                let row = db::query(
                     "INSERT INTO status_pages
                          (slug, title, description, published, theme, show_uptime_days,
                           accent, scenes, scene_rotation, footer_text, homepage_url, domain)
@@ -149,7 +151,7 @@ pub(super) async fn restore_status_pages(
                 (row.try_get("id")?, RestoreOutcome::Created)
             }
         };
-        sqlx::query("UPDATE status_pages SET simple = ? WHERE id = ? AND simple != ?")
+        db::query("UPDATE status_pages SET simple = ? WHERE id = ? AND simple != ?")
             .bind(i64::from(page.simple))
             .bind(id)
             .bind(i64::from(page.simple))
@@ -159,7 +161,7 @@ pub(super) async fn restore_status_pages(
 
         // Marque blanche : absente (ancienne sauvegarde), la page garde son réglage.
         if let Some(hide) = page.hide_branding {
-            let changed = sqlx::query(
+            let changed = db::query(
                 "UPDATE status_pages SET hide_branding = ? WHERE id = ? AND hide_branding != ?",
             )
             .bind(i64::from(hide))
@@ -176,7 +178,7 @@ pub(super) async fn restore_status_pages(
         // Annuaire public : absent (ancienne sauvegarde), la page garde son réglage.
         if let Some(listed) = page.listed {
             let changed =
-                sqlx::query("UPDATE status_pages SET listed = ? WHERE id = ? AND listed != ?")
+                db::query("UPDATE status_pages SET listed = ? WHERE id = ? AND listed != ?")
                     .bind(i64::from(listed))
                     .bind(id)
                     .bind(i64::from(listed))
@@ -222,7 +224,7 @@ pub(super) async fn restore_status_pages(
             } else {
                 mode
             };
-            sqlx::query(
+            db::query(
                 "UPDATE status_pages SET access_mode = ?, access_password_hash = ?
                  WHERE id = ? AND (access_mode != ? OR access_password_hash IS NOT ?)",
             )
@@ -242,13 +244,13 @@ pub(super) async fn restore_status_pages(
             match seo.clone().validate() {
                 Ok(seo) => {
                     let current: String =
-                        sqlx::query_scalar("SELECT seo FROM status_pages WHERE id = ?")
+                        db::query_scalar("SELECT seo FROM status_pages WHERE id = ?")
                             .bind(id)
                             .fetch_one(&mut **tx)
                             .await
                             .context("lecture du référencement de la page de statut")?;
                     if crate::status_seo::Seo::parse(&current) != seo {
-                        sqlx::query("UPDATE status_pages SET seo = ? WHERE id = ?")
+                        db::query("UPDATE status_pages SET seo = ? WHERE id = ?")
                             .bind(seo.to_json())
                             .bind(id)
                             .execute(&mut **tx)
@@ -291,7 +293,7 @@ pub(super) async fn restore_status_pages(
                 .email
                 .or(subscriptions.email_channel.as_ref().map(|_| true))
                 .map(i64::from);
-            sqlx::query(
+            db::query(
                 "UPDATE status_pages SET subscribe_webhook = ?, subscribe_slack = ?,
                      subscribe_channel_id = COALESCE(?, subscribe_channel_id),
                      subscribe_sms_channel_id = COALESCE(?, subscribe_sms_channel_id),
@@ -315,7 +317,7 @@ pub(super) async fn restore_status_pages(
             if name.is_empty() {
                 continue;
             }
-            let changed = sqlx::query(
+            let changed = db::query(
                 "INSERT INTO status_page_groups (page_id, group_name, position) VALUES (?, ?, ?)
                  ON CONFLICT(page_id, group_name) DO UPDATE SET position = excluded.position
                  WHERE position IS NOT excluded.position",
@@ -338,7 +340,7 @@ pub(super) async fn restore_status_pages(
                 ));
                 continue;
             };
-            let changed = sqlx::query(
+            let changed = db::query(
                 "INSERT INTO status_page_group_labels (page_id, target_id, label) VALUES (?, ?, ?)
                  ON CONFLICT(page_id, target_id) DO UPDATE SET label = excluded.label
                  WHERE label IS NOT excluded.label",
@@ -362,7 +364,7 @@ pub(super) async fn restore_status_pages(
                 ));
                 continue;
             };
-            let changed = sqlx::query(
+            let changed = db::query(
                 "INSERT INTO status_page_items (page_id, target_id, label, group_name, position)
                  VALUES (?, ?, ?, ?, ?)
                  ON CONFLICT(page_id, target_id) DO UPDATE SET

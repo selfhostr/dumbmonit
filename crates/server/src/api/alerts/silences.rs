@@ -2,6 +2,8 @@
 
 use super::*;
 
+use crate::db;
+
 // --------------------------------------------------------------------------
 // Silences
 // --------------------------------------------------------------------------
@@ -139,7 +141,7 @@ impl SilencePayload {
         }
 
         if let Some(target_id) = self.target_id {
-            let exists = sqlx::query("SELECT 1 FROM targets WHERE id = ?")
+            let exists = db::query("SELECT 1 FROM targets WHERE id = ?")
                 .bind(target_id)
                 .fetch_optional(&state.pool)
                 .await

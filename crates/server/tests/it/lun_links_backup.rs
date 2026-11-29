@@ -4,9 +4,9 @@
 
 use dumbmonit_server::backup::{ExportOptions, RestoreReport, collect, restore};
 use dumbmonit_server::db;
-use sqlx::SqlitePool;
+use dumbmonit_server::db::Db;
 
-async fn instance(dir: &tempfile::TempDir) -> (SqlitePool, dumbmonit_server::crypto::Cipher) {
+async fn instance(dir: &tempfile::TempDir) -> (Db, dumbmonit_server::crypto::Cipher) {
     let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("clé");
     (pool, cipher)
@@ -21,7 +21,7 @@ fn counts(report: &RestoreReport, name: &str) -> (usize, usize, usize) {
 async fn les_liens_de_lun_sont_sauvegardes_et_restaures() {
     let source_dir = tempfile::tempdir().unwrap();
     let (source, cipher) = instance(&source_dir).await;
-    sqlx::query(
+    db::query(
         "INSERT INTO targets (id, name, address, kind, interval_secs, enabled, tags)
          VALUES (50, 'nas', '10.0.6.10', 'dummy', 60, 1, '{}'),
                 (51, 'esxi', '10.0.6.20', 'dummy', 60, 1, '{}')",
@@ -46,7 +46,7 @@ async fn les_liens_de_lun_sont_sauvegardes_et_restaures() {
     let id = |address: &'static str| {
         let pool = pool.clone();
         async move {
-            sqlx::query_scalar::<_, i64>("SELECT id FROM targets WHERE address = ?")
+            db::query_scalar::<i64>("SELECT id FROM targets WHERE address = ?")
                 .bind(address)
                 .fetch_one(&pool)
                 .await
@@ -64,6 +64,6 @@ async fn les_liens_de_lun_sont_sauvegardes_et_restaures() {
     assert_eq!(counts(&again, "lun_links"), (0, 0, 1), "{again:#?}");
 
     // Supprimer le consommateur emporte le lien.
-    sqlx::query("DELETE FROM targets WHERE id = ?").bind(esxi).execute(&pool).await.unwrap();
+    db::query("DELETE FROM targets WHERE id = ?").bind(esxi).execute(&pool).await.unwrap();
     assert!(db::lun_links::list_for(&pool, nas).await.unwrap().is_empty());
 }

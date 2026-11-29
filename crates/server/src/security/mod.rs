@@ -55,9 +55,9 @@ use std::time::Duration;
 
 use dumbmonit_proto::{MetricKind, Sample, Target, TargetId};
 use serde::Serialize;
-use sqlx::SqlitePool;
 use tracing::{debug, warn};
 
+use crate::db::{self, Db};
 use crate::state::AppState;
 use crate::tsdb::InstantSeries;
 
@@ -76,16 +76,16 @@ pub const SETTING_KEY: &str = "security_score";
 pub const DOCS_URL: &str = "https://dumbmonit.selfhostr.io/docs/using/security-score/";
 
 /// La note est-elle activée sur cette instance ?
-pub async fn setting_enabled(pool: &SqlitePool) -> sqlx::Result<bool> {
-    let value: Option<String> = sqlx::query_scalar("SELECT value FROM app_settings WHERE key = ?")
+pub async fn setting_enabled(pool: &Db) -> sqlx::Result<bool> {
+    let value: Option<String> = db::query_scalar("SELECT value FROM app_settings WHERE key = ?")
         .bind(SETTING_KEY)
         .fetch_optional(pool)
         .await?;
     Ok(value.as_deref() == Some("on"))
 }
 
-pub async fn set_setting_enabled(pool: &SqlitePool, enabled: bool) -> sqlx::Result<()> {
-    sqlx::query(
+pub async fn set_setting_enabled(pool: &Db, enabled: bool) -> sqlx::Result<()> {
+    db::query(
         "INSERT INTO app_settings (key, value) VALUES (?, ?) \
          ON CONFLICT(key) DO UPDATE SET value = excluded.value",
     )

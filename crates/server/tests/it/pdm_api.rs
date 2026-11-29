@@ -10,6 +10,7 @@ use dumbmonit_collectors::pdm::{
     CertificateView, EstateView, NodeView, ProbeView, RemoteView, SubscriptionView, TaskView,
 };
 use dumbmonit_server::db;
+use dumbmonit_server::db::Db;
 use serde_json::{Value, json};
 
 const HOUR: i64 = 3600;
@@ -177,7 +178,7 @@ struct Pdm {
     app: TestApp,
     cookie: String,
     id: i64,
-    pool: sqlx::SqlitePool,
+    pool: Db,
 }
 
 async fn pdm() -> Pdm {

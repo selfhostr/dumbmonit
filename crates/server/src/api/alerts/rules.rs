@@ -2,6 +2,8 @@
 
 use super::*;
 
+use crate::db::{self, Db};
+
 // --------------------------------------------------------------------------
 // Règles
 // --------------------------------------------------------------------------
@@ -153,7 +155,7 @@ pub async fn set_rule_enabled(
 // Surcharges par équipement
 // --------------------------------------------------------------------------
 
-pub(super) async fn rule_by_id(pool: &sqlx::SqlitePool, id: i64) -> ApiResult<Rule> {
+pub(super) async fn rule_by_id(pool: &Db, id: i64) -> ApiResult<Rule> {
     db::alerts::list_rules(pool)
         .await?
         .into_iter()
@@ -269,7 +271,7 @@ pub(super) fn operator_override_refused() -> ApiError {
 }
 
 pub(super) async fn target_exists(state: &AppState, target_id: i64) -> ApiResult<bool> {
-    Ok(sqlx::query("SELECT 1 FROM targets WHERE id = ?")
+    Ok(db::query("SELECT 1 FROM targets WHERE id = ?")
         .bind(target_id)
         .fetch_optional(&state.pool)
         .await

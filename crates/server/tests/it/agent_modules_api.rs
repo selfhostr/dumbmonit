@@ -13,7 +13,6 @@ use dumbmonit_server::db;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use sqlx::Row;
 use tower::ServiceExt;
 
 use common::{Reply, TestApp};
@@ -265,21 +264,21 @@ async fn an_existing_install_moves_its_settings_and_alerts_to_the_new_service_de
     let hash = |text: &str| hex::encode(Sha256::digest(text.as_bytes()));
     // Les empreintes sont liées en paramètres : seules des requêtes statiques
     // passent le contrôle d'injection de sqlx.
-    sqlx::query(
+    db::query(
         "INSERT INTO agent_tokens (id, name, token_hash, prefix) VALUES (1, 'parc', ?, 'dmon_anc')",
     )
     .bind(hash(enrolment))
     .execute(&old)
     .await
     .expect("jeton ancien");
-    sqlx::query(
+    db::query(
         "INSERT INTO targets (id, name, address, kind, tags) \
          VALUES (5, 'nas', 'id-nas', 'agent', '{\"site\":\"cave\"}')",
     )
     .execute(&old)
     .await
     .expect("machine ancienne");
-    sqlx::query(
+    db::query(
         "INSERT INTO agent_hosts (target_id, agent_key, hostname, token_id, secret_hash, \
          binding_supported, bound_at) VALUES (5, 'id-nas', 'nas', 1, ?, 1, '2026-01-01T00:00:00Z')",
     )
@@ -305,7 +304,7 @@ async fn an_existing_install_moves_its_settings_and_alerts_to_the_new_service_de
          '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
     ];
     for statement in statements {
-        sqlx::query(statement).execute(&old).await.unwrap_or_else(|e| panic!("{statement}: {e}"));
+        db::query(statement).execute(&old).await.unwrap_or_else(|e| panic!("{statement}: {e}"));
     }
     old.close().await;
 
@@ -328,7 +327,7 @@ async fn an_existing_install_moves_its_settings_and_alerts_to_the_new_service_de
     let selector = |uid: &'static str| {
         let pool = pool.clone();
         async move {
-            let row = sqlx::query("SELECT selector FROM alert_rules WHERE uid = ?")
+            let row = db::query("SELECT selector FROM alert_rules WHERE uid = ?")
                 .bind(uid)
                 .fetch_one(&pool)
                 .await
@@ -339,12 +338,11 @@ async fn an_existing_install_moves_its_settings_and_alerts_to_the_new_service_de
     assert_eq!(selector("my_docker").await["ids"], json!([5, docker]));
     assert_eq!(selector("my_cpu").await["ids"], json!([5]));
 
-    let overrides: Vec<(String, i64)> = sqlx::query_as(
-        "SELECT rule_uid, target_id FROM rule_overrides ORDER BY rule_uid, target_id",
-    )
-    .fetch_all(&pool)
-    .await
-    .unwrap();
+    let overrides: Vec<(String, i64)> =
+        db::query_as("SELECT rule_uid, target_id FROM rule_overrides ORDER BY rule_uid, target_id")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
     assert_eq!(
         overrides,
         [
@@ -354,7 +352,7 @@ async fn an_existing_install_moves_its_settings_and_alerts_to_the_new_service_de
         ]
     );
 
-    let silenced: Vec<(i64,)> = sqlx::query_as(
+    let silenced: Vec<(i64,)> = db::query_as(
         "SELECT target_id FROM silences WHERE name = 'Sunday backups' ORDER BY target_id",
     )
     .fetch_all(&pool)
@@ -368,7 +366,7 @@ async fn an_existing_install_moves_its_settings_and_alerts_to_the_new_service_de
 
     // L'alerte en cours est reprise sous le service, avec l'empreinte que le
     // moteur lui calculera : elle ne se résout pas pour se redéclencher.
-    let alert = sqlx::query("SELECT fingerprint, target_id, labels, phase FROM alert_state")
+    let alert = db::query("SELECT fingerprint, target_id, labels, phase FROM alert_state")
         .fetch_one(&pool)
         .await
         .expect("alerte");
@@ -389,6 +387,6 @@ async fn an_existing_install_moves_its_settings_and_alerts_to_the_new_service_de
     let again = push(&app, enrolment, Some(secret), &full_batch()).await;
     assert_eq!(again.status, StatusCode::OK);
     let count: (i64,) =
-        sqlx::query_as("SELECT COUNT(*) FROM silences").fetch_one(&pool).await.unwrap();
+        db::query_as("SELECT COUNT(*) FROM silences").fetch_one(&pool).await.unwrap();
     assert_eq!(count.0, 3);
 }

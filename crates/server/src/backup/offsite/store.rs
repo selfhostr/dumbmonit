@@ -4,10 +4,10 @@
 use anyhow::{Context, Result};
 use serde::Serialize;
 use serde_json::Value;
-use sqlx::{Row, SqlitePool};
 
 use super::{Kind, Secrets, Settings};
 use crate::crypto::Cipher;
+use crate::db::{self, Db};
 
 /// Dernier envoi vers une destination.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -87,7 +87,7 @@ const COLUMNS: &str = "id, name, kind, enabled, keep, include_key, settings, sec
                        secret_fields, last_at, last_ok, last_file, last_bytes, last_duration_ms, \
                        last_error, last_success_at";
 
-fn from_row(row: &sqlx::sqlite::SqliteRow) -> Result<Destination> {
+fn from_row(row: &db::Row) -> Result<Destination> {
     let kind: String = row.try_get("kind")?;
     let kind = Kind::parse(&kind).with_context(|| format!("unknown destination kind {kind}"))?;
     let raw: String = row.try_get("settings")?;
@@ -123,9 +123,9 @@ fn from_row(row: &sqlx::sqlite::SqliteRow) -> Result<Destination> {
 
 /// Toutes les destinations, par nom. Une ligne illisible est sautée et
 /// journalisée : elle ne doit pas priver les autres de leur copie.
-pub async fn list(pool: &SqlitePool) -> Result<Vec<Destination>> {
+pub async fn list(pool: &Db) -> Result<Vec<Destination>> {
     let sql = format!("SELECT {COLUMNS} FROM backup_destinations ORDER BY name COLLATE NOCASE");
-    let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
+    let rows = db::query(sqlx::AssertSqlSafe(sql))
         .fetch_all(pool)
         .await
         .context("lecture des destinations de sauvegarde")?;
@@ -139,8 +139,8 @@ pub async fn list(pool: &SqlitePool) -> Result<Vec<Destination>> {
     Ok(out)
 }
 
-pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<Destination>> {
-    let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+pub async fn get(pool: &Db, id: i64) -> Result<Option<Destination>> {
+    let row = db::query(sqlx::AssertSqlSafe(format!(
         "SELECT {COLUMNS} FROM backup_destinations WHERE id = ?"
     )))
     .bind(id)
@@ -151,16 +151,16 @@ pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<Destination>> {
 }
 
 /// Identifiant d'une destination de ce nom (casse ignorée), s'il y en a une.
-pub async fn id_by_name(pool: &SqlitePool, name: &str) -> Result<Option<i64>> {
-    sqlx::query_scalar("SELECT id FROM backup_destinations WHERE name = ? COLLATE NOCASE")
+pub async fn id_by_name(pool: &Db, name: &str) -> Result<Option<i64>> {
+    db::query_scalar("SELECT id FROM backup_destinations WHERE name = ? COLLATE NOCASE")
         .bind(name)
         .fetch_optional(pool)
         .await
         .context("recherche d'une destination de sauvegarde")
 }
 
-pub async fn count_enabled(pool: &SqlitePool) -> Result<i64> {
-    sqlx::query_scalar("SELECT COUNT(*) FROM backup_destinations WHERE enabled = 1")
+pub async fn count_enabled(pool: &Db) -> Result<i64> {
+    db::query_scalar("SELECT COUNT(*) FROM backup_destinations WHERE enabled = 1")
         .fetch_one(pool)
         .await
         .context("décompte des destinations de sauvegarde")
@@ -187,13 +187,13 @@ pub fn unseal(cipher: &Cipher, sealed: Option<&[u8]>) -> Result<Secrets> {
 }
 
 pub async fn insert(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     input: &Input<'_>,
     secrets: &Secrets,
 ) -> Result<i64> {
     let (sealed, fields) = seal(cipher, secrets)?;
-    let id = sqlx::query(
+    let id = db::query(
         "INSERT INTO backup_destinations
              (name, kind, enabled, keep, include_key, settings, secrets, secret_fields)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -216,13 +216,13 @@ pub async fn insert(
 
 /// Modifie une destination ; `secrets` absent garde ceux qui sont enregistrés.
 pub async fn update(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     id: i64,
     input: &Input<'_>,
     secrets: Option<&Secrets>,
 ) -> Result<()> {
-    sqlx::query(
+    db::query(
         "UPDATE backup_destinations
          SET name = ?, kind = ?, enabled = ?, keep = ?, include_key = ?, settings = ?,
              updated_at = ?
@@ -241,7 +241,7 @@ pub async fn update(
     .context("modification d'une destination de sauvegarde")?;
     if let Some(secrets) = secrets {
         let (sealed, fields) = seal(cipher, secrets)?;
-        sqlx::query("UPDATE backup_destinations SET secrets = ?, secret_fields = ? WHERE id = ?")
+        db::query("UPDATE backup_destinations SET secrets = ?, secret_fields = ? WHERE id = ?")
             .bind(sealed)
             .bind(fields)
             .bind(id)
@@ -252,8 +252,8 @@ pub async fn update(
     Ok(())
 }
 
-pub async fn delete(pool: &SqlitePool, id: i64) -> Result<bool> {
-    let done = sqlx::query("DELETE FROM backup_destinations WHERE id = ?")
+pub async fn delete(pool: &Db, id: i64) -> Result<bool> {
+    let done = db::query("DELETE FROM backup_destinations WHERE id = ?")
         .bind(id)
         .execute(pool)
         .await
@@ -262,9 +262,9 @@ pub async fn delete(pool: &SqlitePool, id: i64) -> Result<bool> {
 }
 
 /// Secrets déchiffrés d'une destination.
-pub async fn secrets(pool: &SqlitePool, cipher: &Cipher, id: i64) -> Result<Secrets> {
+pub async fn secrets(pool: &Db, cipher: &Cipher, id: i64) -> Result<Secrets> {
     let sealed: Option<Option<Vec<u8>>> =
-        sqlx::query_scalar("SELECT secrets FROM backup_destinations WHERE id = ?")
+        db::query_scalar("SELECT secrets FROM backup_destinations WHERE id = ?")
             .bind(id)
             .fetch_optional(pool)
             .await
@@ -273,8 +273,8 @@ pub async fn secrets(pool: &SqlitePool, cipher: &Cipher, id: i64) -> Result<Secr
 }
 
 /// Consigne le résultat d'un envoi ; un succès date aussi `last_success_at`.
-pub async fn record_result(pool: &SqlitePool, id: i64, result: &LastResult) -> Result<()> {
-    sqlx::query(
+pub async fn record_result(pool: &Db, id: i64, result: &LastResult) -> Result<()> {
+    db::query(
         "UPDATE backup_destinations
          SET last_at = ?, last_ok = ?, last_file = ?, last_bytes = ?, last_duration_ms = ?,
              last_error = ?,
@@ -298,8 +298,8 @@ pub async fn record_result(pool: &SqlitePool, id: i64, result: &LastResult) -> R
 
 /// Nom et horodatage Unix du dernier succès de chaque destination qui en a
 /// un, pour `/metrics`.
-pub async fn last_successes(pool: &SqlitePool) -> Result<Vec<(String, i64)>> {
-    let rows: Vec<(String, String)> = sqlx::query_as(
+pub async fn last_successes(pool: &Db) -> Result<Vec<(String, i64)>> {
+    let rows: Vec<(String, String)> = db::query_as(
         "SELECT name, last_success_at FROM backup_destinations
          WHERE last_success_at IS NOT NULL ORDER BY name COLLATE NOCASE",
     )

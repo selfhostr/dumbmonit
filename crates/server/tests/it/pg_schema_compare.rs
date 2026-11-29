@@ -243,7 +243,7 @@ async fn pg_schema_matches_sqlite() {
 
     let dir = tempfile::tempdir().unwrap();
     let sqlite = db::open(&dir.path().join(db::DATABASE_FILE)).await.expect("base SQLite");
-    let expected = sqlite_schema(&sqlite).await;
+    let expected = sqlite_schema(sqlite.sqlite().expect("base SQLite")).await;
     sqlite.close().await;
 
     let admin = PgConnectOptions::from_str(&url).expect("URL PostgreSQL");

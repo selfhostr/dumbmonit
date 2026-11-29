@@ -2,14 +2,13 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use sqlx::SqlitePool;
-
 use crate::agent_tls::AgentTls;
 use crate::collectors::Registry;
 use crate::collectors::discovery::Discovery;
 use crate::collectors::relay::RelayHub;
 use crate::config::Config;
 use crate::crypto::Cipher;
+use crate::db::Db;
 use crate::multisite::MultiSite;
 use crate::storage::Storage;
 use crate::tsdb::{SampleSink, Victoria};
@@ -30,7 +29,7 @@ pub struct AppState(
 
 pub struct Inner {
     pub config: Config,
-    pub pool: SqlitePool,
+    pub pool: Db,
     pub cipher: Cipher,
     pub victoria: Victoria,
     pub sink: SampleSink,

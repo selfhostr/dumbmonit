@@ -7,7 +7,9 @@
 use anyhow::{Context, Result};
 use dumbmonit_proto::TargetId;
 use serde::{Deserialize, Serialize};
-use sqlx::{FromRow, SqlitePool};
+use sqlx::FromRow;
+
+use crate::db::{self, Db};
 
 /// Une page telle qu'enregistrée.
 #[derive(Debug, Clone, Serialize, FromRow)]
@@ -244,23 +246,23 @@ pub struct IncidentUpdate {
 // Pages
 // --------------------------------------------------------------------------
 
-pub async fn list_pages(pool: &SqlitePool) -> Result<Vec<StatusPage>> {
-    sqlx::query_as(select_page!("ORDER BY title, id"))
+pub async fn list_pages(pool: &Db) -> Result<Vec<StatusPage>> {
+    db::query_as(select_page!("ORDER BY title, id"))
         .fetch_all(pool)
         .await
         .context("liste des pages de statut")
 }
 
-pub async fn get_page(pool: &SqlitePool, id: i64) -> Result<Option<StatusPage>> {
-    sqlx::query_as(select_page!("WHERE id = ?"))
+pub async fn get_page(pool: &Db, id: i64) -> Result<Option<StatusPage>> {
+    db::query_as(select_page!("WHERE id = ?"))
         .bind(id)
         .fetch_optional(pool)
         .await
         .context("lecture d'une page de statut")
 }
 
-pub async fn get_page_by_slug(pool: &SqlitePool, slug: &str) -> Result<Option<StatusPage>> {
-    sqlx::query_as(select_page!("WHERE slug = ?"))
+pub async fn get_page_by_slug(pool: &Db, slug: &str) -> Result<Option<StatusPage>> {
+    db::query_as(select_page!("WHERE slug = ?"))
         .bind(slug)
         .fetch_optional(pool)
         .await
@@ -269,8 +271,8 @@ pub async fn get_page_by_slug(pool: &SqlitePool, slug: &str) -> Result<Option<St
 
 /// Crée une page. Une violation d'unicité du slug remonte telle quelle : c'est à
 /// l'appelant de la traduire en conflit.
-pub async fn create_page(pool: &SqlitePool, input: &StatusPageInput) -> Result<i64> {
-    let (id,): (i64,) = sqlx::query_as(
+pub async fn create_page(pool: &Db, input: &StatusPageInput) -> Result<i64> {
+    let (id,): (i64,) = db::query_as(
         "INSERT INTO status_pages (slug, title, description, published, theme, show_uptime_days,
              accent, scenes, scene_rotation, simple, show_calendar, show_latency, footer_text, homepage_url,
              subscribe_channel_id, link_origin, domain, seo, hide_branding, subscribe_email,
@@ -312,9 +314,9 @@ pub async fn create_page(pool: &SqlitePool, input: &StatusPageInput) -> Result<i
 }
 
 /// Empreinte Argon2id du mot de passe d'accès d'une page, si elle en a un.
-pub async fn access_password_hash(pool: &SqlitePool, id: i64) -> Result<Option<String>> {
+pub async fn access_password_hash(pool: &Db, id: i64) -> Result<Option<String>> {
     let row: Option<(Option<String>,)> =
-        sqlx::query_as("SELECT access_password_hash FROM status_pages WHERE id = ?")
+        db::query_as("SELECT access_password_hash FROM status_pages WHERE id = ?")
             .bind(id)
             .fetch_optional(pool)
             .await
@@ -325,13 +327,13 @@ pub async fn access_password_hash(pool: &SqlitePool, id: i64) -> Result<Option<S
 /// Fixe le mode d'accès d'une page. `hash` : `Some(Some(h))` remplace
 /// l'empreinte, `Some(None)` l'efface, `None` la laisse.
 pub async fn set_access(
-    pool: &SqlitePool,
+    pool: &Db,
     id: i64,
     mode: &str,
     hash: Option<Option<&str>>,
 ) -> Result<bool> {
     let result = match hash {
-        Some(hash) => sqlx::query(
+        Some(hash) => db::query(
             "UPDATE status_pages SET access_mode = ?, access_password_hash = ?,
                  updated_at = ? WHERE id = ?",
         )
@@ -339,7 +341,7 @@ pub async fn set_access(
         .bind(hash)
         .bind(crate::db::now_iso_z())
         .bind(id),
-        None => sqlx::query(
+        None => db::query(
             "UPDATE status_pages SET access_mode = ?,
                  updated_at = ? WHERE id = ?",
         )
@@ -355,8 +357,8 @@ pub async fn set_access(
 
 /// Date de création du plus ancien appareil montré par la page : l'âge de ses
 /// données, qui borne la fenêtre d'historique affichée.
-pub async fn oldest_target_created_at(pool: &SqlitePool, page_id: i64) -> Result<Option<String>> {
-    let (oldest,): (Option<String>,) = sqlx::query_as(
+pub async fn oldest_target_created_at(pool: &Db, page_id: i64) -> Result<Option<String>> {
+    let (oldest,): (Option<String>,) = db::query_as(
         "SELECT MIN(created_at) FROM targets
          WHERE id IN (SELECT target_id FROM status_page_items WHERE page_id = ?1)
             OR (group_name != ''
@@ -369,8 +371,8 @@ pub async fn oldest_target_created_at(pool: &SqlitePool, page_id: i64) -> Result
     Ok(oldest)
 }
 
-pub async fn update_page(pool: &SqlitePool, id: i64, input: &StatusPageInput) -> Result<bool> {
-    let result = sqlx::query(
+pub async fn update_page(pool: &Db, id: i64, input: &StatusPageInput) -> Result<bool> {
+    let result = db::query(
         "UPDATE status_pages SET
              slug = ?, title = ?, description = ?, published = ?, theme = ?,
              show_uptime_days = ?, accent = ?, scenes = ?, scene_rotation = ?, simple = ?,
@@ -418,15 +420,15 @@ pub async fn update_page(pool: &SqlitePool, id: i64, input: &StatusPageInput) ->
 }
 
 /// Domaines publics enregistrés, avec le slug de la page qu'ils servent.
-pub async fn list_domains(pool: &SqlitePool) -> Result<Vec<(String, String)>> {
-    sqlx::query_as("SELECT domain, slug FROM status_pages WHERE domain IS NOT NULL")
+pub async fn list_domains(pool: &Db) -> Result<Vec<(String, String)>> {
+    db::query_as("SELECT domain, slug FROM status_pages WHERE domain IS NOT NULL")
         .fetch_all(pool)
         .await
         .context("liste des domaines des pages de statut")
 }
 
-pub async fn delete_page(pool: &SqlitePool, id: i64) -> Result<bool> {
-    let result = sqlx::query("DELETE FROM status_pages WHERE id = ?")
+pub async fn delete_page(pool: &Db, id: i64) -> Result<bool> {
+    let result = db::query("DELETE FROM status_pages WHERE id = ?")
         .bind(id)
         .execute(pool)
         .await
@@ -436,8 +438,8 @@ pub async fn delete_page(pool: &SqlitePool, id: i64) -> Result<bool> {
 
 /// Marque la page comme modifiée — appelé quand ses services changent, pour que
 /// le public voie une date de mise à jour honnête.
-async fn touch_page(pool: &SqlitePool, id: i64) -> Result<()> {
-    sqlx::query("UPDATE status_pages SET updated_at = ? WHERE id = ?")
+async fn touch_page(pool: &Db, id: i64) -> Result<()> {
+    db::query("UPDATE status_pages SET updated_at = ? WHERE id = ?")
         .bind(crate::db::now_iso_z())
         .bind(id)
         .execute(pool)
@@ -450,8 +452,8 @@ async fn touch_page(pool: &SqlitePool, id: i64) -> Result<()> {
 // Services d'une page
 // --------------------------------------------------------------------------
 
-pub async fn list_items(pool: &SqlitePool, page_id: i64) -> Result<Vec<PageItem>> {
-    sqlx::query_as(
+pub async fn list_items(pool: &Db, page_id: i64) -> Result<Vec<PageItem>> {
+    db::query_as(
         "SELECT id, page_id, target_id, label, group_name, position FROM status_page_items WHERE page_id = ? ORDER BY position, id"
     )
     .bind(page_id)
@@ -461,8 +463,8 @@ pub async fn list_items(pool: &SqlitePool, page_id: i64) -> Result<Vec<PageItem>
 }
 
 /// Services de toutes les pages, pour la liste d'administration.
-pub async fn list_all_items(pool: &SqlitePool) -> Result<Vec<PageItem>> {
-    sqlx::query_as(
+pub async fn list_all_items(pool: &Db) -> Result<Vec<PageItem>> {
+    db::query_as(
         "SELECT id, page_id, target_id, label, group_name, position FROM status_page_items ORDER BY page_id, position, id"
     )
     .fetch_all(pool)
@@ -475,8 +477,8 @@ pub async fn list_all_items(pool: &SqlitePool) -> Result<Vec<PageItem>> {
 // --------------------------------------------------------------------------
 
 /// Groupes cochés d'une page, dans l'ordre.
-pub async fn list_groups(pool: &SqlitePool, page_id: i64) -> Result<Vec<String>> {
-    let rows: Vec<(String,)> = sqlx::query_as(
+pub async fn list_groups(pool: &Db, page_id: i64) -> Result<Vec<String>> {
+    let rows: Vec<(String,)> = db::query_as(
         "SELECT group_name FROM status_page_groups WHERE page_id = ? ORDER BY position, group_name",
     )
     .bind(page_id)
@@ -487,8 +489,8 @@ pub async fn list_groups(pool: &SqlitePool, page_id: i64) -> Result<Vec<String>>
 }
 
 /// Groupes cochés de toutes les pages, pour la liste d'administration.
-pub async fn list_all_groups(pool: &SqlitePool) -> Result<Vec<(i64, String)>> {
-    sqlx::query_as(
+pub async fn list_all_groups(pool: &Db) -> Result<Vec<(i64, String)>> {
+    db::query_as(
         "SELECT page_id, group_name FROM status_page_groups ORDER BY page_id, position, group_name",
     )
     .fetch_all(pool)
@@ -497,15 +499,15 @@ pub async fn list_all_groups(pool: &SqlitePool) -> Result<Vec<(i64, String)>> {
 }
 
 /// Remplace les groupes cochés d'une page.
-pub async fn set_groups(pool: &SqlitePool, page_id: i64, groups: &[String]) -> Result<()> {
+pub async fn set_groups(pool: &Db, page_id: i64, groups: &[String]) -> Result<()> {
     let mut tx = pool.begin().await.context("ouverture de la transaction")?;
-    sqlx::query("DELETE FROM status_page_groups WHERE page_id = ?")
+    db::query("DELETE FROM status_page_groups WHERE page_id = ?")
         .bind(page_id)
         .execute(&mut *tx)
         .await
         .context("purge des groupes de la page")?;
     for (position, name) in groups.iter().enumerate() {
-        sqlx::query(
+        db::query(
             "INSERT INTO status_page_groups (page_id, group_name, position)
              VALUES (?, ?, ?)
              ON CONFLICT DO NOTHING",
@@ -522,8 +524,8 @@ pub async fn set_groups(pool: &SqlitePool, page_id: i64, groups: &[String]) -> R
 }
 
 /// Noms publics des membres de groupes d'une page.
-pub async fn list_group_labels(pool: &SqlitePool, page_id: i64) -> Result<Vec<GroupLabel>> {
-    sqlx::query_as(
+pub async fn list_group_labels(pool: &Db, page_id: i64) -> Result<Vec<GroupLabel>> {
+    db::query_as(
         "SELECT target_id, label FROM status_page_group_labels WHERE page_id = ? ORDER BY target_id",
     )
     .bind(page_id)
@@ -533,8 +535,8 @@ pub async fn list_group_labels(pool: &SqlitePool, page_id: i64) -> Result<Vec<Gr
 }
 
 /// Noms publics des membres de groupes de toutes les pages.
-pub async fn list_all_group_labels(pool: &SqlitePool) -> Result<Vec<(i64, GroupLabel)>> {
-    let rows: Vec<(i64, TargetId, String)> = sqlx::query_as(
+pub async fn list_all_group_labels(pool: &Db) -> Result<Vec<(i64, GroupLabel)>> {
+    let rows: Vec<(i64, TargetId, String)> = db::query_as(
         "SELECT page_id, target_id, label FROM status_page_group_labels ORDER BY page_id, target_id",
     )
     .fetch_all(pool)
@@ -548,19 +550,15 @@ pub async fn list_all_group_labels(pool: &SqlitePool) -> Result<Vec<(i64, GroupL
 
 /// Remplace les noms publics des membres de groupes ; une surveillance qui
 /// n'existe plus est ignorée.
-pub async fn set_group_labels(
-    pool: &SqlitePool,
-    page_id: i64,
-    labels: &[GroupLabel],
-) -> Result<()> {
+pub async fn set_group_labels(pool: &Db, page_id: i64, labels: &[GroupLabel]) -> Result<()> {
     let mut tx = pool.begin().await.context("ouverture de la transaction")?;
-    sqlx::query("DELETE FROM status_page_group_labels WHERE page_id = ?")
+    db::query("DELETE FROM status_page_group_labels WHERE page_id = ?")
         .bind(page_id)
         .execute(&mut *tx)
         .await
         .context("purge des noms publics")?;
     for entry in labels {
-        sqlx::query(
+        db::query(
             "INSERT INTO status_page_group_labels (page_id, target_id, label)
              SELECT ?, id, ? FROM targets WHERE id = ?
              ON CONFLICT (page_id, target_id) DO UPDATE SET label = excluded.label",
@@ -589,13 +587,13 @@ pub struct GroupMember {
 /// Services effectivement montrés : ceux choisis un à un, puis les membres
 /// *actuels* des groupes cochés. Lu à chaque fois : une surveillance ajoutée
 /// au groupe apparaît, une retirée disparaît.
-pub async fn effective_items(pool: &SqlitePool, page_id: i64) -> Result<Vec<PageItem>> {
+pub async fn effective_items(pool: &Db, page_id: i64) -> Result<Vec<PageItem>> {
     let explicit = list_items(pool, page_id).await?;
     let groups = list_groups(pool, page_id).await?;
     if groups.is_empty() {
         return Ok(explicit);
     }
-    let members: Vec<GroupMember> = sqlx::query_as(
+    let members: Vec<GroupMember> = db::query_as(
         "SELECT t.id AS target_id, t.name, t.group_name,
                 COALESCE(l.label, '') AS public_label
          FROM targets t
@@ -663,15 +661,15 @@ pub fn merge_items(
 ///
 /// Tout ou rien : une cible inconnue fait échouer la transaction entière, et la
 /// page garde alors sa liste précédente.
-pub async fn set_items(pool: &SqlitePool, page_id: i64, items: &[PageItemInput]) -> Result<()> {
+pub async fn set_items(pool: &Db, page_id: i64, items: &[PageItemInput]) -> Result<()> {
     let mut tx = pool.begin().await.context("ouverture de la transaction")?;
-    sqlx::query("DELETE FROM status_page_items WHERE page_id = ?")
+    db::query("DELETE FROM status_page_items WHERE page_id = ?")
         .bind(page_id)
         .execute(&mut *tx)
         .await
         .context("purge des services de la page")?;
     for (position, item) in items.iter().enumerate() {
-        sqlx::query(
+        db::query(
             "INSERT INTO status_page_items (page_id, target_id, label, group_name, position)
              VALUES (?, ?, ?, ?, ?)",
         )
@@ -684,7 +682,7 @@ pub async fn set_items(pool: &SqlitePool, page_id: i64, items: &[PageItemInput])
         .await
         .context("insertion d'un service de page")?;
     }
-    sqlx::query("UPDATE status_pages SET updated_at = ? WHERE id = ?")
+    db::query("UPDATE status_pages SET updated_at = ? WHERE id = ?")
         .bind(crate::db::now_iso_z())
         .bind(page_id)
         .execute(&mut *tx)
@@ -698,8 +696,8 @@ pub async fn set_items(pool: &SqlitePool, page_id: i64, items: &[PageItemInput])
 // Incidents
 // --------------------------------------------------------------------------
 
-pub async fn list_incidents(pool: &SqlitePool) -> Result<Vec<Incident>> {
-    sqlx::query_as(
+pub async fn list_incidents(pool: &Db) -> Result<Vec<Incident>> {
+    db::query_as(
         "SELECT id, page_id, title, kind, status, severity, starts_at, ends_at, created_at, updated_at FROM incidents ORDER BY starts_at DESC, id DESC"
     )
     .fetch_all(pool)
@@ -709,12 +707,8 @@ pub async fn list_incidents(pool: &SqlitePool) -> Result<Vec<Incident>> {
 
 /// Incidents visibles par une page : les siens et ceux qui valent pour toutes,
 /// ouverts ou terminés depuis `since` (horodatage au format de la base).
-pub async fn incidents_for_page(
-    pool: &SqlitePool,
-    page_id: i64,
-    since: &str,
-) -> Result<Vec<Incident>> {
-    sqlx::query_as(
+pub async fn incidents_for_page(pool: &Db, page_id: i64, since: &str) -> Result<Vec<Incident>> {
+    db::query_as(
         "SELECT id, page_id, title, kind, status, severity, starts_at, ends_at, created_at, updated_at FROM incidents
          WHERE (page_id IS NULL OR page_id = ?)
            AND (ends_at IS NULL OR ends_at >= ? OR starts_at >= ?)
@@ -731,13 +725,13 @@ pub async fn incidents_for_page(
 /// Annonces terminées avant un curseur `(fin, id)`, les plus récentes d'abord :
 /// la suite de la liste des incidents passés d'une page. `limit` lignes au plus.
 pub async fn older_incidents_for_page(
-    pool: &SqlitePool,
+    pool: &Db,
     page_id: i64,
     before_end: &str,
     before_id: i64,
     limit: i64,
 ) -> Result<Vec<Incident>> {
-    sqlx::query_as(
+    db::query_as(
         "SELECT id, page_id, title, kind, status, severity, starts_at, ends_at, created_at, updated_at FROM incidents
          WHERE (page_id IS NULL OR page_id = ?1)
            AND ends_at IS NOT NULL
@@ -754,15 +748,15 @@ pub async fn older_incidents_for_page(
     .context("incidents plus anciens d'une page de statut")
 }
 
-pub async fn get_incident(pool: &SqlitePool, id: i64) -> Result<Option<Incident>> {
-    sqlx::query_as("SELECT id, page_id, title, kind, status, severity, starts_at, ends_at, created_at, updated_at FROM incidents WHERE id = ?")
+pub async fn get_incident(pool: &Db, id: i64) -> Result<Option<Incident>> {
+    db::query_as("SELECT id, page_id, title, kind, status, severity, starts_at, ends_at, created_at, updated_at FROM incidents WHERE id = ?")
         .bind(id)
         .fetch_optional(pool)
         .await
         .context("lecture d'un incident")
 }
 
-pub async fn create_incident(pool: &SqlitePool, input: &IncidentInput) -> Result<i64> {
+pub async fn create_incident(pool: &Db, input: &IncidentInput) -> Result<i64> {
     create_incident_with_thread(pool, input, &[]).await
 }
 
@@ -778,12 +772,12 @@ pub struct ThreadEntry {
 /// Crée une annonce et son fil dans une même transaction : une saisie
 /// d'historique est enregistrée entière ou pas du tout.
 pub async fn create_incident_with_thread(
-    pool: &SqlitePool,
+    pool: &Db,
     input: &IncidentInput,
     thread: &[ThreadEntry],
 ) -> Result<i64> {
     let mut tx = pool.begin().await.context("ouverture de la transaction")?;
-    let (id,): (i64,) = sqlx::query_as(
+    let (id,): (i64,) = db::query_as(
         "INSERT INTO incidents (page_id, title, kind, status, severity, starts_at, ends_at)
          VALUES (?, ?, ?, ?, ?, ?, ?)
          RETURNING id",
@@ -799,7 +793,7 @@ pub async fn create_incident_with_thread(
     .await
     .context("création de l'incident")?;
     for entry in thread {
-        sqlx::query(
+        db::query(
             "INSERT INTO incident_updates (incident_id, status, body, created_at)
              VALUES (?, ?, ?, ?)",
         )
@@ -818,8 +812,8 @@ pub async fn create_incident_with_thread(
     Ok(id)
 }
 
-pub async fn update_incident(pool: &SqlitePool, id: i64, input: &IncidentInput) -> Result<bool> {
-    let result = sqlx::query(
+pub async fn update_incident(pool: &Db, id: i64, input: &IncidentInput) -> Result<bool> {
+    let result = db::query(
         "UPDATE incidents SET
              page_id = ?, title = ?, kind = ?, status = ?, severity = ?, starts_at = ?,
              ends_at = ?, updated_at = ?
@@ -840,8 +834,8 @@ pub async fn update_incident(pool: &SqlitePool, id: i64, input: &IncidentInput) 
     Ok(result.rows_affected() > 0)
 }
 
-pub async fn delete_incident(pool: &SqlitePool, id: i64) -> Result<bool> {
-    let result = sqlx::query("DELETE FROM incidents WHERE id = ?")
+pub async fn delete_incident(pool: &Db, id: i64) -> Result<bool> {
+    let result = db::query("DELETE FROM incidents WHERE id = ?")
         .bind(id)
         .execute(pool)
         .await
@@ -849,8 +843,8 @@ pub async fn delete_incident(pool: &SqlitePool, id: i64) -> Result<bool> {
     Ok(result.rows_affected() > 0)
 }
 
-pub async fn list_updates(pool: &SqlitePool, incident_id: i64) -> Result<Vec<IncidentUpdate>> {
-    sqlx::query_as(
+pub async fn list_updates(pool: &Db, incident_id: i64) -> Result<Vec<IncidentUpdate>> {
+    db::query_as(
         "SELECT id, incident_id, status, body, created_at FROM incident_updates
          WHERE incident_id = ? ORDER BY created_at, id",
     )
@@ -864,10 +858,7 @@ pub async fn list_updates(pool: &SqlitePool, incident_id: i64) -> Result<Vec<Inc
 ///
 /// Les incidents visibles sur une page se comptent en dizaines au plus : une
 /// requête par incident reste dérisoire, et évite d'assembler du SQL à la volée.
-pub async fn list_updates_for(
-    pool: &SqlitePool,
-    incident_ids: &[i64],
-) -> Result<Vec<IncidentUpdate>> {
+pub async fn list_updates_for(pool: &Db, incident_ids: &[i64]) -> Result<Vec<IncidentUpdate>> {
     let mut all = Vec::new();
     for &id in incident_ids {
         all.extend(list_updates(pool, id).await?);
@@ -880,7 +871,7 @@ pub async fn list_updates_for(
 /// `ends_at` n'est posé que pour une fin (résolu, terminé) et seulement s'il
 /// était vide : une maintenance garde sa fin prévue.
 pub async fn add_update(
-    pool: &SqlitePool,
+    pool: &Db,
     incident_id: i64,
     status: &str,
     body: &str,
@@ -894,7 +885,7 @@ pub async fn add_update(
 /// fil, pas le dernier saisi ; la fin, si l'annonce n'en avait pas, est la date
 /// du message de clôture.
 pub async fn add_update_at(
-    pool: &SqlitePool,
+    pool: &Db,
     incident_id: i64,
     status: &str,
     body: &str,
@@ -902,7 +893,7 @@ pub async fn add_update_at(
     at: Option<&str>,
 ) -> Result<IncidentUpdate> {
     let mut tx = pool.begin().await.context("ouverture de la transaction")?;
-    let update: IncidentUpdate = sqlx::query_as(
+    let update: IncidentUpdate = db::query_as(
         "INSERT INTO incident_updates (incident_id, status, body, created_at)
          VALUES (?, ?, ?, COALESCE(?, ?))
          RETURNING id, incident_id, status, body, created_at",
@@ -915,7 +906,7 @@ pub async fn add_update_at(
     .fetch_one(&mut *tx)
     .await
     .context("ajout au fil de l'incident")?;
-    sqlx::query(
+    db::query(
         "UPDATE incidents SET updated_at = ?2,
              status = (SELECT status FROM incident_updates WHERE incident_id = ?1
                        ORDER BY created_at DESC, id DESC LIMIT 1)
@@ -927,7 +918,7 @@ pub async fn add_update_at(
     .await
     .context("changement de statut de l'incident")?;
     if closes {
-        sqlx::query("UPDATE incidents SET ends_at = COALESCE(ends_at, ?2) WHERE id = ?1")
+        db::query("UPDATE incidents SET ends_at = COALESCE(ends_at, ?2) WHERE id = ?1")
             .bind(incident_id)
             .bind(&update.created_at)
             .execute(&mut *tx)
@@ -944,8 +935,8 @@ pub async fn add_update_at(
 
 /// Enregistre (ou efface, avec `None`) le type du logo et date la page : le
 /// document public porte cette date, qui sert aussi à invalider le cache du logo.
-pub async fn set_logo_type(pool: &SqlitePool, id: i64, logo_type: Option<&str>) -> Result<bool> {
-    let result = sqlx::query(
+pub async fn set_logo_type(pool: &Db, id: i64, logo_type: Option<&str>) -> Result<bool> {
+    let result = db::query(
         "UPDATE status_pages SET logo_type = ?, updated_at = ?
          WHERE id = ?",
     )
@@ -1006,8 +997,8 @@ macro_rules! select_subscriber {
     };
 }
 
-pub async fn list_subscribers(pool: &SqlitePool, page_id: i64) -> Result<Vec<Subscriber>> {
-    sqlx::query_as(select_subscriber!("WHERE page_id = ? ORDER BY email"))
+pub async fn list_subscribers(pool: &Db, page_id: i64) -> Result<Vec<Subscriber>> {
+    db::query_as(select_subscriber!("WHERE page_id = ? ORDER BY email"))
         .bind(page_id)
         .fetch_all(pool)
         .await
@@ -1015,17 +1006,17 @@ pub async fn list_subscribers(pool: &SqlitePool, page_id: i64) -> Result<Vec<Sub
 }
 
 /// Abonnés confirmés d'une page : ceux qui reçoivent les annonces.
-pub async fn confirmed_subscribers(pool: &SqlitePool, page_id: i64) -> Result<Vec<Subscriber>> {
-    sqlx::query_as(select_subscriber!("WHERE page_id = ? AND confirmed_at IS NOT NULL ORDER BY id"))
+pub async fn confirmed_subscribers(pool: &Db, page_id: i64) -> Result<Vec<Subscriber>> {
+    db::query_as(select_subscriber!("WHERE page_id = ? AND confirmed_at IS NOT NULL ORDER BY id"))
         .bind(page_id)
         .fetch_all(pool)
         .await
         .context("abonnés confirmés")
 }
 
-pub async fn count_subscribers(pool: &SqlitePool, page_id: i64) -> Result<i64> {
+pub async fn count_subscribers(pool: &Db, page_id: i64) -> Result<i64> {
     let (count,): (i64,) =
-        sqlx::query_as("SELECT COUNT(*) FROM status_subscribers WHERE page_id = ?")
+        db::query_as("SELECT COUNT(*) FROM status_subscribers WHERE page_id = ?")
             .bind(page_id)
             .fetch_one(pool)
             .await
@@ -1033,12 +1024,8 @@ pub async fn count_subscribers(pool: &SqlitePool, page_id: i64) -> Result<i64> {
     Ok(count)
 }
 
-pub async fn find_subscriber(
-    pool: &SqlitePool,
-    page_id: i64,
-    email: &str,
-) -> Result<Option<Subscriber>> {
-    sqlx::query_as(select_subscriber!("WHERE page_id = ? AND email = ?"))
+pub async fn find_subscriber(pool: &Db, page_id: i64, email: &str) -> Result<Option<Subscriber>> {
+    db::query_as(select_subscriber!("WHERE page_id = ? AND email = ?"))
         .bind(page_id)
         .bind(email)
         .fetch_optional(pool)
@@ -1047,11 +1034,11 @@ pub async fn find_subscriber(
 }
 
 pub async fn subscriber_by_token(
-    pool: &SqlitePool,
+    pool: &Db,
     page_id: i64,
     token: &str,
 ) -> Result<Option<Subscriber>> {
-    sqlx::query_as(select_subscriber!("WHERE page_id = ? AND token = ?"))
+    db::query_as(select_subscriber!("WHERE page_id = ? AND token = ?"))
         .bind(page_id)
         .bind(token)
         .fetch_optional(pool)
@@ -1072,11 +1059,8 @@ pub struct PendingSubscriber<'a> {
 
 /// Crée un abonné non confirmé, ou renouvelle le jeton et la date d'une demande
 /// restée sans confirmation.
-pub async fn upsert_pending_subscriber(
-    pool: &SqlitePool,
-    pending: &PendingSubscriber<'_>,
-) -> Result<()> {
-    sqlx::query(
+pub async fn upsert_pending_subscriber(pool: &Db, pending: &PendingSubscriber<'_>) -> Result<()> {
+    db::query(
         "INSERT INTO status_subscribers
              (page_id, email, token, kind, components, secret, code_hash)
          VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -1105,8 +1089,8 @@ pub async fn upsert_pending_subscriber(
 }
 
 /// Compte un essai de code SMS et rend le nombre d'essais déjà faits avant lui.
-pub async fn bump_code_attempts(pool: &SqlitePool, id: i64) -> Result<i64> {
-    let (before,): (i64,) = sqlx::query_as(
+pub async fn bump_code_attempts(pool: &Db, id: i64) -> Result<i64> {
+    let (before,): (i64,) = db::query_as(
         "UPDATE status_subscribers SET code_attempts = code_attempts + 1 WHERE id = ?
          RETURNING code_attempts - 1",
     )
@@ -1117,8 +1101,8 @@ pub async fn bump_code_attempts(pool: &SqlitePool, id: i64) -> Result<i64> {
     Ok(before)
 }
 
-pub async fn confirm_subscriber(pool: &SqlitePool, id: i64) -> Result<()> {
-    sqlx::query(
+pub async fn confirm_subscriber(pool: &Db, id: i64) -> Result<()> {
+    db::query(
         "UPDATE status_subscribers
          SET confirmed_at = COALESCE(confirmed_at, ?),
              code_hash = NULL
@@ -1132,8 +1116,8 @@ pub async fn confirm_subscriber(pool: &SqlitePool, id: i64) -> Result<()> {
     Ok(())
 }
 
-pub async fn delete_subscriber(pool: &SqlitePool, page_id: i64, id: i64) -> Result<bool> {
-    let result = sqlx::query("DELETE FROM status_subscribers WHERE page_id = ? AND id = ?")
+pub async fn delete_subscriber(pool: &Db, page_id: i64, id: i64) -> Result<bool> {
+    let result = db::query("DELETE FROM status_subscribers WHERE page_id = ? AND id = ?")
         .bind(page_id)
         .bind(id)
         .execute(pool)
@@ -1144,9 +1128,9 @@ pub async fn delete_subscriber(pool: &SqlitePool, page_id: i64, id: i64) -> Resu
 
 /// Oublie les demandes jamais confirmées plus anciennes que `before` : une
 /// adresse saisie par un tiers ne reste pas en base.
-pub async fn purge_unconfirmed(pool: &SqlitePool, before: &str) -> Result<u64> {
+pub async fn purge_unconfirmed(pool: &Db, before: &str) -> Result<u64> {
     let result =
-        sqlx::query("DELETE FROM status_subscribers WHERE confirmed_at IS NULL AND created_at < ?")
+        db::query("DELETE FROM status_subscribers WHERE confirmed_at IS NULL AND created_at < ?")
             .bind(before)
             .execute(pool)
             .await
@@ -1167,11 +1151,8 @@ pub struct SubscriptionChannels {
     pub slack: bool,
 }
 
-pub async fn subscription_channels(
-    pool: &SqlitePool,
-    page_id: i64,
-) -> Result<SubscriptionChannels> {
-    let row: Option<(Option<i64>, i64, i64)> = sqlx::query_as(
+pub async fn subscription_channels(pool: &Db, page_id: i64) -> Result<SubscriptionChannels> {
+    let row: Option<(Option<i64>, i64, i64)> = db::query_as(
         "SELECT subscribe_sms_channel_id, subscribe_webhook, subscribe_slack
          FROM status_pages WHERE id = ?",
     )
@@ -1189,11 +1170,11 @@ pub async fn subscription_channels(
 }
 
 pub async fn set_subscription_channels(
-    pool: &SqlitePool,
+    pool: &Db,
     page_id: i64,
     channels: &SubscriptionChannels,
 ) -> Result<()> {
-    sqlx::query(
+    db::query(
         "UPDATE status_pages SET subscribe_sms_channel_id = ?, subscribe_webhook = ?,
              subscribe_slack = ? WHERE id = ?",
     )
@@ -1208,8 +1189,8 @@ pub async fn set_subscription_channels(
 }
 
 /// Services touchés par une annonce ; vide : toute la page.
-pub async fn incident_components(pool: &SqlitePool, incident_id: i64) -> Result<Vec<i64>> {
-    sqlx::query_scalar(
+pub async fn incident_components(pool: &Db, incident_id: i64) -> Result<Vec<i64>> {
+    db::query_scalar(
         "SELECT target_id FROM incident_components WHERE incident_id = ? ORDER BY target_id",
     )
     .bind(incident_id)
@@ -1219,26 +1200,22 @@ pub async fn incident_components(pool: &SqlitePool, incident_id: i64) -> Result<
 }
 
 /// Toutes les liaisons annonce → équipement.
-pub async fn incident_component_rows(pool: &SqlitePool) -> Result<Vec<(i64, i64)>> {
-    sqlx::query_as("SELECT incident_id, target_id FROM incident_components ORDER BY target_id")
+pub async fn incident_component_rows(pool: &Db) -> Result<Vec<(i64, i64)>> {
+    db::query_as("SELECT incident_id, target_id FROM incident_components ORDER BY target_id")
         .fetch_all(pool)
         .await
         .context("services des annonces")
 }
 
-pub async fn set_incident_components(
-    pool: &SqlitePool,
-    incident_id: i64,
-    targets: &[i64],
-) -> Result<()> {
+pub async fn set_incident_components(pool: &Db, incident_id: i64, targets: &[i64]) -> Result<()> {
     let mut tx = pool.begin().await.context("ouverture de la transaction")?;
-    sqlx::query("DELETE FROM incident_components WHERE incident_id = ?")
+    db::query("DELETE FROM incident_components WHERE incident_id = ?")
         .bind(incident_id)
         .execute(&mut *tx)
         .await
         .context("services d'une annonce")?;
     for target in targets {
-        sqlx::query(
+        db::query(
             "INSERT INTO incident_components (incident_id, target_id)
              SELECT ?, id FROM targets WHERE id = ?
              ON CONFLICT DO NOTHING",
@@ -1262,8 +1239,8 @@ pub struct Delivery {
     pub attempts: i64,
 }
 
-pub async fn enqueue_delivery(pool: &SqlitePool, subscriber_id: i64, payload: &str) -> Result<()> {
-    sqlx::query("INSERT INTO status_deliveries (subscriber_id, payload) VALUES (?, ?)")
+pub async fn enqueue_delivery(pool: &Db, subscriber_id: i64, payload: &str) -> Result<()> {
+    db::query("INSERT INTO status_deliveries (subscriber_id, payload) VALUES (?, ?)")
         .bind(subscriber_id)
         .bind(payload)
         .execute(pool)
@@ -1273,8 +1250,8 @@ pub async fn enqueue_delivery(pool: &SqlitePool, subscriber_id: i64, payload: &s
 }
 
 /// Envois à tenter maintenant, les plus anciens d'abord.
-pub async fn due_deliveries(pool: &SqlitePool, now: &str, limit: i64) -> Result<Vec<Delivery>> {
-    sqlx::query_as(
+pub async fn due_deliveries(pool: &Db, now: &str, limit: i64) -> Result<Vec<Delivery>> {
+    db::query_as(
         "SELECT id, subscriber_id, payload, attempts FROM status_deliveries
          WHERE next_attempt_at <= ? ORDER BY id LIMIT ?",
     )
@@ -1285,8 +1262,8 @@ pub async fn due_deliveries(pool: &SqlitePool, now: &str, limit: i64) -> Result<
     .context("file d'envoi")
 }
 
-pub async fn finish_delivery(pool: &SqlitePool, id: i64) -> Result<()> {
-    sqlx::query("DELETE FROM status_deliveries WHERE id = ?")
+pub async fn finish_delivery(pool: &Db, id: i64) -> Result<()> {
+    db::query("DELETE FROM status_deliveries WHERE id = ?")
         .bind(id)
         .execute(pool)
         .await
@@ -1294,8 +1271,8 @@ pub async fn finish_delivery(pool: &SqlitePool, id: i64) -> Result<()> {
     Ok(())
 }
 
-pub async fn retry_delivery(pool: &SqlitePool, id: i64, next_attempt_at: &str) -> Result<()> {
-    sqlx::query(
+pub async fn retry_delivery(pool: &Db, id: i64, next_attempt_at: &str) -> Result<()> {
+    db::query(
         "UPDATE status_deliveries SET attempts = attempts + 1, next_attempt_at = ? WHERE id = ?",
     )
     .bind(next_attempt_at)
@@ -1306,8 +1283,8 @@ pub async fn retry_delivery(pool: &SqlitePool, id: i64, next_attempt_at: &str) -
     Ok(())
 }
 
-pub async fn subscriber_by_id(pool: &SqlitePool, id: i64) -> Result<Option<Subscriber>> {
-    sqlx::query_as(select_subscriber!("WHERE id = ?"))
+pub async fn subscriber_by_id(pool: &Db, id: i64) -> Result<Option<Subscriber>> {
+    db::query_as(select_subscriber!("WHERE id = ?"))
         .bind(id)
         .fetch_optional(pool)
         .await
@@ -1364,8 +1341,7 @@ const SELECT_POSTMORTEM: &str = "SELECT incident_id, summary, impact, root_cause
                                  actions, published, published_at, created_at, updated_at \
                                  FROM incident_postmortems";
 
-fn postmortem_from_row(row: &sqlx::sqlite::SqliteRow) -> Result<Postmortem> {
-    use sqlx::Row;
+fn postmortem_from_row(row: &db::Row) -> Result<Postmortem> {
     let timeline: String = row.try_get("timeline")?;
     let actions: String = row.try_get("actions")?;
     Ok(Postmortem {
@@ -1382,19 +1358,18 @@ fn postmortem_from_row(row: &sqlx::sqlite::SqliteRow) -> Result<Postmortem> {
     })
 }
 
-pub async fn get_postmortem(pool: &SqlitePool, incident_id: i64) -> Result<Option<Postmortem>> {
-    let row =
-        sqlx::query(sqlx::AssertSqlSafe(format!("{SELECT_POSTMORTEM} WHERE incident_id = ?")))
-            .bind(incident_id)
-            .fetch_optional(pool)
-            .await
-            .context("lecture d'un post-mortem")?;
+pub async fn get_postmortem(pool: &Db, incident_id: i64) -> Result<Option<Postmortem>> {
+    let row = db::query(sqlx::AssertSqlSafe(format!("{SELECT_POSTMORTEM} WHERE incident_id = ?")))
+        .bind(incident_id)
+        .fetch_optional(pool)
+        .await
+        .context("lecture d'un post-mortem")?;
     row.as_ref().map(postmortem_from_row).transpose()
 }
 
 /// Les post-mortems de plusieurs incidents, par incident.
 pub async fn postmortems_for(
-    pool: &SqlitePool,
+    pool: &Db,
     incident_ids: &[i64],
 ) -> Result<std::collections::HashMap<i64, Postmortem>> {
     let mut found = std::collections::HashMap::new();
@@ -1409,13 +1384,9 @@ pub async fn postmortems_for(
 /// Crée ou remplace le post-mortem d'un incident. La date de publication est
 /// posée à la première publication, gardée tant qu'il reste publié, effacée
 /// quand il repasse en brouillon.
-pub async fn save_postmortem(
-    pool: &SqlitePool,
-    incident_id: i64,
-    input: &PostmortemInput,
-) -> Result<()> {
+pub async fn save_postmortem(pool: &Db, incident_id: i64, input: &PostmortemInput) -> Result<()> {
     let now = crate::db::now_iso_z();
-    sqlx::query(
+    db::query(
         "INSERT INTO incident_postmortems
              (incident_id, summary, impact, root_cause, timeline, actions, published, published_at)
          VALUES (?, ?, ?, ?, ?, ?, ?,
@@ -1453,17 +1424,17 @@ pub async fn save_postmortem(
 /// Tous les post-mortems publiés, par incident (la page publique en filtre
 /// ensuite les siens).
 pub async fn published_postmortems(
-    pool: &SqlitePool,
+    pool: &Db,
 ) -> Result<std::collections::HashMap<i64, Postmortem>> {
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!("{SELECT_POSTMORTEM} WHERE published = 1")))
+    let rows = db::query(sqlx::AssertSqlSafe(format!("{SELECT_POSTMORTEM} WHERE published = 1")))
         .fetch_all(pool)
         .await
         .context("lecture des post-mortems publiés")?;
     rows.iter().map(|row| postmortem_from_row(row).map(|p| (p.incident_id, p))).collect()
 }
 
-pub async fn delete_postmortem(pool: &SqlitePool, incident_id: i64) -> Result<bool> {
-    let done = sqlx::query("DELETE FROM incident_postmortems WHERE incident_id = ?")
+pub async fn delete_postmortem(pool: &Db, incident_id: i64) -> Result<bool> {
+    let done = db::query("DELETE FROM incident_postmortems WHERE incident_id = ?")
         .bind(incident_id)
         .execute(pool)
         .await

@@ -5,13 +5,14 @@ use crate::common;
 
 use axum::http::StatusCode;
 use dumbmonit_server::db;
+use dumbmonit_server::db::Db;
 use serde_json::{Value, json};
 
 use common::TestApp;
 
 struct Lab {
     app: TestApp,
-    pool: sqlx::SqlitePool,
+    pool: Db,
     admin: String,
 }
 
@@ -106,7 +107,7 @@ async fn un_lot_change_periode_canaux_etiquettes_et_dossier() {
     assert_eq!(reply.body["updated"], 1, "{}", reply.body);
     assert_eq!(db::target_channels::of(&lab.pool, a).await.unwrap(), vec![ops]);
     let audited: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM audit_log WHERE action = 'targets.bulk_update'")
+        db::query_scalar("SELECT COUNT(*) FROM audit_log WHERE action = 'targets.bulk_update'")
             .fetch_one(&lab.pool)
             .await
             .unwrap();
@@ -173,7 +174,7 @@ async fn un_operateur_d_equipe_ne_touche_que_ses_dossiers() {
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
     assert_eq!(reply.body["updated"], 1);
     assert_eq!(reply.body["results"][1]["ok"], false);
-    let secs: i64 = sqlx::query_scalar("SELECT interval_secs FROM targets WHERE id = ?")
+    let secs: i64 = db::query_scalar("SELECT interval_secs FROM targets WHERE id = ?")
         .bind(paris)
         .fetch_one(&lab.pool)
         .await

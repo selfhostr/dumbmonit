@@ -10,7 +10,6 @@ use std::time::Duration;
 
 use anyhow::Result;
 use chrono::{DateTime, TimeDelta, Utc};
-use sqlx::SqlitePool;
 use tokio::time::{MissedTickBehavior, interval};
 use tracing::{debug, info, warn};
 
@@ -24,6 +23,7 @@ use crate::alerting::source::MetricSource;
 use crate::auth::clients;
 use crate::crypto::Cipher;
 use crate::db;
+use crate::db::Db;
 use crate::notify;
 use crate::notify::policy_store;
 use crate::state::AppState;
@@ -188,7 +188,7 @@ fn retain_active_channels(
 }
 
 /// Purges périodiques.
-async fn maintenance(pool: &SqlitePool, config: &AlertingConfig, now: DateTime<Utc>) -> Result<()> {
+async fn maintenance(pool: &Db, config: &AlertingConfig, now: DateTime<Utc>) -> Result<()> {
     let history_cutoff = now - TimeDelta::from_std(config.history_retention).unwrap_or_default();
     let removed = db::alerts::purge_history(pool, history_cutoff).await?;
 
@@ -226,7 +226,7 @@ async fn maintenance(pool: &SqlitePool, config: &AlertingConfig, now: DateTime<U
 /// agents, pour les règles `windows_event_*`
 /// ([`crate::collectors::agent::eventlog`]). Une lecture qui échoue n'empêche
 /// pas le cycle : l'alerte se comporte alors comme une alerte d'état ordinaire.
-async fn occurrences(pool: &SqlitePool) -> HashMap<(String, i64), cycle::Occurrence> {
+async fn occurrences(pool: &Db) -> HashMap<(String, i64), cycle::Occurrence> {
     let mut found = HashMap::new();
     match crate::webchange::store::changed_checks(pool).await {
         Ok(checks) => {
@@ -281,7 +281,7 @@ async fn occurrences(pool: &SqlitePool) -> HashMap<(String, i64), cycle::Occurre
 /// paramètres, si bien qu'un test peut rejouer une journée entière en quelques
 /// millisecondes avec une source factice.
 pub async fn evaluate_once(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     source: &dyn MetricSource,
     http: &reqwest::Client,
@@ -787,13 +787,13 @@ mod tests {
     }
 
     /// Monte une base réelle : migrations appliquées, une cible, les règles livrées.
-    async fn fixture() -> (PathBuf, SqlitePool, Cipher) {
+    async fn fixture() -> (PathBuf, Db, Cipher) {
         let path = temp_db();
         let pool = db::open(&path).await.expect("open test database");
         let cipher =
             db::init_cipher(&pool, "a-test-secret-that-is-long-enough").await.expect("test cipher");
 
-        sqlx::query(
+        db::query(
             "INSERT INTO targets (id, name, address, kind, parent_id, tags)
              VALUES (1, 'nas', '10.0.0.1', 'dummy', NULL, '{\"role\":\"storage\"}')",
         )
@@ -805,7 +805,7 @@ mod tests {
         (path, pool, cipher)
     }
 
-    async fn cleanup(path: &std::path::Path, pool: SqlitePool) {
+    async fn cleanup(path: &std::path::Path, pool: Db) {
         pool.close().await;
         if let Some(parent) = path.parent() {
             let _ = std::fs::remove_dir_all(parent);
@@ -837,7 +837,7 @@ mod tests {
     #[tokio::test]
     async fn l_ancienne_requete_injoignable_est_remplacee_au_demarrage() {
         let (path, pool, _cipher) = fixture().await;
-        sqlx::query(
+        db::query(
             "UPDATE alert_rules SET query = 'time() - tlast_over_time(dumbmonit_up[7d])',
                  threshold = 600 WHERE uid = ?",
         )
@@ -889,10 +889,7 @@ mod tests {
     }
 
     /// Monte une alerte « injoignable » en `firing` sur la cible 1, en deux cycles.
-    async fn firing_host_down(
-        pool: &SqlitePool,
-        cipher: &Cipher,
-    ) -> crate::alerting::cycle::StoredAlert {
+    async fn firing_host_down(pool: &Db, cipher: &Cipher) -> crate::alerting::cycle::StoredAlert {
         let http = notify::http_client();
         let source = FakeSource { answers: vec![("tlast_over_time".to_string(), 600.0)] };
         evaluate_once(pool, cipher, &source, &http, at(0)).await.expect("first cycle");
@@ -905,7 +902,7 @@ mod tests {
             .expect("firing alert")
     }
 
-    async fn host_down_rule_id(pool: &SqlitePool) -> i64 {
+    async fn host_down_rule_id(pool: &Db) -> i64 {
         db::alerts::list_rules(pool)
             .await
             .expect("rules")
@@ -957,7 +954,7 @@ mod tests {
             states.iter().all(|s| s.rule_uid != RULE_HOST_DOWN),
             "a disabled rule must not leave alerts behind"
         );
-        let (to_phase, reason): (String, String) = sqlx::query_as(
+        let (to_phase, reason): (String, String) = db::query_as(
             "SELECT to_phase, reason FROM alert_history WHERE fingerprint = ?
              ORDER BY id DESC LIMIT 1",
         )
@@ -976,7 +973,7 @@ mod tests {
         let (path, pool, cipher) = fixture().await;
         firing_host_down(&pool, &cipher).await;
         // Toutes les règles coupées d'un coup, sans passer par l'API.
-        sqlx::query("UPDATE alert_rules SET enabled = 0").execute(&pool).await.expect("disable");
+        db::query("UPDATE alert_rules SET enabled = 0").execute(&pool).await.expect("disable");
 
         let http = notify::http_client();
         let source = FakeSource { answers: Vec::new() };
@@ -992,7 +989,7 @@ mod tests {
         let alert = firing_host_down(&pool, &cipher).await;
 
         // L'utilisateur supprime l'équipement pendant que le cycle calcule.
-        sqlx::query("UPDATE targets SET enabled = 0 WHERE id = 1")
+        db::query("UPDATE targets SET enabled = 0 WHERE id = 1")
             .execute(&pool)
             .await
             .expect("disable target");
@@ -1025,7 +1022,7 @@ mod tests {
     #[tokio::test]
     async fn supprimer_une_regle_efface_ses_surcharges_par_equipement() {
         let (path, pool, _cipher) = fixture().await;
-        let id: i64 = sqlx::query_scalar(
+        let id: i64 = db::query_scalar(
             "INSERT INTO alert_rules (uid, name, kind, query, operator, threshold, severity)
              VALUES ('disk_full', 'Disk full', 'threshold', 'q', '>', 90, 'warning')
              RETURNING id",
@@ -1033,17 +1030,15 @@ mod tests {
         .fetch_one(&pool)
         .await
         .expect("user rule");
-        sqlx::query(
-            "INSERT INTO rule_overrides (rule_uid, target_id, threshold) VALUES (?, 1, 99)",
-        )
-        .bind("disk_full")
-        .execute(&pool)
-        .await
-        .expect("override");
+        db::query("INSERT INTO rule_overrides (rule_uid, target_id, threshold) VALUES (?, 1, 99)")
+            .bind("disk_full")
+            .execute(&pool)
+            .await
+            .expect("override");
 
         assert!(db::alerts::delete_rule(&pool, id).await.expect("delete"));
         let left: i64 =
-            sqlx::query_scalar("SELECT COUNT(*) FROM rule_overrides WHERE rule_uid = 'disk_full'")
+            db::query_scalar("SELECT COUNT(*) FROM rule_overrides WHERE rule_uid = 'disk_full'")
                 .fetch_one(&pool)
                 .await
                 .expect("count");
@@ -1135,12 +1130,12 @@ mod tests {
         );
 
         // Le secret n'est pas stocké en clair : la colonne chiffrée ne le contient pas.
-        let row = sqlx::query("SELECT secret_enc FROM notification_channels WHERE id = ?")
+        let row = db::query("SELECT secret_enc FROM notification_channels WHERE id = ?")
             .bind(id)
             .fetch_one(&pool)
             .await
             .expect("raw read");
-        let raw: Vec<u8> = sqlx::Row::try_get(&row, "secret_enc").expect("encrypted column");
+        let raw: Vec<u8> = row.try_get("secret_enc").expect("encrypted column");
         assert!(
             !String::from_utf8_lossy(&raw).contains("tk_secret_very_long"),
             "the token must never reach the disk in clear text"

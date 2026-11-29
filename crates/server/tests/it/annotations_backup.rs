@@ -6,16 +6,17 @@ use chrono::Utc;
 use dumbmonit_server::annotations::{RawDraft, Scope, store};
 use dumbmonit_server::backup::{ExportOptions, collect, restore};
 use dumbmonit_server::db;
+use dumbmonit_server::db::Db;
 
-async fn instance() -> (sqlx::SqlitePool, dumbmonit_server::crypto::Cipher, tempfile::TempDir) {
+async fn instance() -> (Db, dumbmonit_server::crypto::Cipher, tempfile::TempDir) {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("clé");
     (pool, cipher, dir)
 }
 
-async fn target(pool: &sqlx::SqlitePool, name: &str, address: &str) -> i64 {
-    sqlx::query_scalar(
+async fn target(pool: &Db, name: &str, address: &str) -> i64 {
+    db::query_scalar(
         "INSERT INTO targets (name, address, kind, group_name) VALUES (?, ?, 'dummy', 'Web')
          RETURNING id",
     )
@@ -26,7 +27,7 @@ async fn target(pool: &sqlx::SqlitePool, name: &str, address: &str) -> i64 {
     .expect("équipement")
 }
 
-async fn add(pool: &sqlx::SqlitePool, title: &str, at: &str, scope: Scope) {
+async fn add(pool: &Db, title: &str, at: &str, scope: Scope) {
     let raw = RawDraft {
         title: title.into(),
         at: Some(at.into()),

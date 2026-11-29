@@ -60,14 +60,14 @@ fn view(token: String) -> TokenView {
 }
 
 async fn read_token(state: &AppState) -> ApiResult<Option<String>> {
-    Ok(sqlx::query_scalar("SELECT value FROM app_settings WHERE key = ?")
+    Ok(db::query_scalar("SELECT value FROM app_settings WHERE key = ?")
         .bind(TOKEN_KEY)
         .fetch_optional(&state.pool)
         .await?)
 }
 
 async fn write_token(state: &AppState, token: &str) -> ApiResult<()> {
-    sqlx::query(
+    db::query(
         "INSERT INTO app_settings (key, value) VALUES (?, ?) \
          ON CONFLICT(key) DO UPDATE SET value = excluded.value",
     )

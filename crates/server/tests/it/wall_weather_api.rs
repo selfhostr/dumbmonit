@@ -15,6 +15,7 @@ use axum::http::StatusCode;
 use axum::routing::get;
 use common::{TestApp, UNREACHABLE_VICTORIA};
 use dumbmonit_server::backup::{ExportOptions, collect, restore};
+use dumbmonit_server::db::Db;
 use dumbmonit_server::state::{AppState, Inner};
 use dumbmonit_server::weather::{Endpoints, WeatherHub};
 use dumbmonit_server::{api, collectors, db, tsdb};
@@ -68,7 +69,7 @@ async fn search(
 
 struct Harness {
     app: TestApp,
-    pool: sqlx::SqlitePool,
+    pool: Db,
     fake: Arc<Fake>,
     admin: String,
 }

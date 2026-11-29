@@ -163,7 +163,7 @@ fn lun_prefix(kind: &str) -> Option<&'static str> {
 }
 
 async fn nas_prefix(state: &AppState, id: i64) -> ApiResult<(String, &'static str)> {
-    let kind: Option<String> = sqlx::query_scalar("SELECT kind FROM targets WHERE id = ?")
+    let kind: Option<String> = db::query_scalar("SELECT kind FROM targets WHERE id = ?")
         .bind(id)
         .fetch_optional(&state.pool)
         .await
@@ -260,7 +260,7 @@ async fn link(
                 .into(),
         ));
     }
-    let exists: Option<i64> = sqlx::query_scalar("SELECT id FROM targets WHERE id = ?")
+    let exists: Option<i64> = db::query_scalar("SELECT id FROM targets WHERE id = ?")
         .bind(body.target_id)
         .fetch_optional(&state.pool)
         .await
@@ -295,7 +295,7 @@ async fn consumer(
     family_id: &str,
     entity: &str,
 ) -> LunConsumer {
-    let target_name: String = sqlx::query_scalar("SELECT name FROM targets WHERE id = ?")
+    let target_name: String = db::query_scalar("SELECT name FROM targets WHERE id = ?")
         .bind(target_id)
         .fetch_optional(&state.pool)
         .await

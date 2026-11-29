@@ -12,12 +12,12 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use anyhow::{Context, Result};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
-use sqlx::{Row, SqlitePool};
 
 use super::{ConfigDoc, MANAGED_BY_FILE, refs, silence_key};
 use crate::backup::bundle::{Bundle, target_ref};
 use crate::backup::export;
 use crate::crypto::Cipher;
+use crate::db::{self, Db};
 
 /// Une ligne du plan.
 #[derive(Debug, Clone, Serialize)]
@@ -61,18 +61,16 @@ pub struct Current {
 
 /// Les équipements que le fichier n'a pas à connaître : ceux que les étiquettes
 /// Docker créent et ceux qu'un agent a découverts. Ils se recréent seuls.
-async fn foreign_targets(
-    pool: &SqlitePool,
-) -> Result<(HashSet<String>, HashMap<String, Option<String>>)> {
+async fn foreign_targets(pool: &Db) -> Result<(HashSet<String>, HashMap<String, Option<String>>)> {
     let discovered: HashSet<i64> =
-        sqlx::query("SELECT target_id FROM agent_modules WHERE target_id IS NOT NULL")
+        db::query("SELECT target_id FROM agent_modules WHERE target_id IS NOT NULL")
             .fetch_all(pool)
             .await
             .context("lecture des services découverts")?
             .iter()
             .filter_map(|row| row.try_get("target_id").ok())
             .collect();
-    let rows = sqlx::query("SELECT id, kind, address, managed_by FROM targets")
+    let rows = db::query("SELECT id, kind, address, managed_by FROM targets")
         .fetch_all(pool)
         .await
         .context("lecture des équipements")?;
@@ -92,10 +90,10 @@ async fn foreign_targets(
 }
 
 /// Relit l'instance.
-pub async fn load_current(pool: &SqlitePool, cipher: &Cipher) -> Result<Current> {
+pub async fn load_current(pool: &Db, cipher: &Cipher) -> Result<Current> {
     let bundle = export::collect(pool, cipher, export::ExportOptions::default()).await?;
     let (foreign, target_managed_by) = foreign_targets(pool).await?;
-    let managed: HashSet<(String, String)> = sqlx::query("SELECT kind, key FROM config_managed")
+    let managed: HashSet<(String, String)> = db::query("SELECT kind, key FROM config_managed")
         .fetch_all(pool)
         .await
         .context("lecture des objets gérés par fichier")?

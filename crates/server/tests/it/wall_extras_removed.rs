@@ -8,15 +8,16 @@ use crate::common;
 use axum::http::StatusCode;
 use dumbmonit_server::backup::{Bundle, ExportOptions, collect, restore};
 use dumbmonit_server::db;
+use dumbmonit_server::db::Db;
 use dumbmonit_server::instance::{self, InstanceSettings};
 
 /// Ce qu'une 0.14 laissait derrière elle quand le mur était réglé.
-async fn leave_old_wall_settings(pool: &sqlx::SqlitePool) {
+async fn leave_old_wall_settings(pool: &Db) {
     for (key, value) in [
         ("wall.widgets", r#"{"coins":{"enabled":true,"ids":["bitcoin"]}}"#),
         ("wall.news", r#"{"enabled":true,"feeds":["https://example.org/rss"]}"#),
     ] {
-        sqlx::query("INSERT INTO settings (key, value) VALUES (?, CAST(? AS BLOB))")
+        db::query("INSERT INTO settings (key, value) VALUES (?, CAST(? AS BLOB))")
             .bind(key)
             .bind(value)
             .execute(pool)

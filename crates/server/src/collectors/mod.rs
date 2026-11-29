@@ -11,6 +11,7 @@
 //! dans le [`Registry`] : le planificateur et l'API n'ont pas connaissance des
 //! types concrets.
 
+use crate::db::Db;
 pub mod activedirectory_history;
 pub mod agent;
 pub mod discovery;
@@ -97,7 +98,7 @@ pub use push::PushCollector;
 /// que ces paquets définissent, eux, sont activés par l'appelant, dans l'étage
 /// d'exécution du registre.
 pub fn builtin(
-    pool: &sqlx::SqlitePool,
+    pool: &Db,
     config: &crate::config::Config,
     packs: &[std::sync::Arc<dumbmonit_pack::Pack>],
 ) -> Registry {

@@ -14,11 +14,11 @@ use dumbmonit_server::alerting::group::AlertOutcome;
 use dumbmonit_server::alerting::machine::{AlertState, Phase};
 use dumbmonit_server::alerting::model::Severity;
 use dumbmonit_server::config::Config;
+use dumbmonit_server::db::Db;
 use dumbmonit_server::state::{AppState, Inner};
 use dumbmonit_server::{api, collectors, db, tsdb};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
-use sqlx::SqlitePool;
 use tower::ServiceExt;
 
 const UNREACHABLE_VICTORIA: &str = "http://127.0.0.1:1";
@@ -28,7 +28,7 @@ const VIEWER_PASSWORD: &str = "mot-de-passe-du-lecteur";
 
 struct TestApp {
     router: Router,
-    pool: SqlitePool,
+    pool: Db,
     admin: String,
     _dir: tempfile::TempDir,
 }

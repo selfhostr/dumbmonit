@@ -5,9 +5,9 @@ use std::collections::BTreeMap;
 use anyhow::{Context, Result};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use sqlx::{Row, SqlitePool};
 
 use crate::crypto::Cipher;
+use crate::db::{self, Db};
 
 /// Durée de validité du jeton de confirmation d'une politique, en secondes.
 pub const CONFIRM_TTL_SECS: i64 = 120;
@@ -43,7 +43,7 @@ pub struct ActionDraft {
 const ACTION_COLUMNS: &str = "id, name, kind, params, secrets IS NOT NULL AS has_secret, \
                               target_id, created_at, updated_at";
 
-fn row_to_action(row: &sqlx::sqlite::SqliteRow) -> Result<ActionRecord> {
+fn row_to_action(row: &db::Row) -> Result<ActionRecord> {
     let params: String = row.try_get("params")?;
     Ok(ActionRecord {
         id: row.try_get("id")?,
@@ -57,8 +57,8 @@ fn row_to_action(row: &sqlx::sqlite::SqliteRow) -> Result<ActionRecord> {
     })
 }
 
-pub async fn list_actions(pool: &SqlitePool) -> Result<Vec<ActionRecord>> {
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+pub async fn list_actions(pool: &Db) -> Result<Vec<ActionRecord>> {
+    let rows = db::query(sqlx::AssertSqlSafe(format!(
         "SELECT {ACTION_COLUMNS} FROM remediation_actions ORDER BY name"
     )))
     .fetch_all(pool)
@@ -67,8 +67,8 @@ pub async fn list_actions(pool: &SqlitePool) -> Result<Vec<ActionRecord>> {
     rows.iter().map(row_to_action).collect()
 }
 
-pub async fn get_action(pool: &SqlitePool, id: i64) -> Result<Option<ActionRecord>> {
-    let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+pub async fn get_action(pool: &Db, id: i64) -> Result<Option<ActionRecord>> {
+    let row = db::query(sqlx::AssertSqlSafe(format!(
         "SELECT {ACTION_COLUMNS} FROM remediation_actions WHERE id = ?"
     )))
     .bind(id)
@@ -80,18 +80,17 @@ pub async fn get_action(pool: &SqlitePool, id: i64) -> Result<Option<ActionRecor
 
 /// Secrets d'une action, déchiffrés pour l'exécution. Jamais renvoyés à l'API.
 pub async fn action_secrets(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     id: i64,
 ) -> Result<BTreeMap<String, String>> {
-    let blob: Option<Vec<u8>> = sqlx::query_scalar::<_, Option<Vec<u8>>>(
-        "SELECT secrets FROM remediation_actions WHERE id = ?",
-    )
-    .bind(id)
-    .fetch_optional(pool)
-    .await
-    .context("reading the action secrets")?
-    .flatten();
+    let blob: Option<Vec<u8>> =
+        db::query_scalar::<Option<Vec<u8>>>("SELECT secrets FROM remediation_actions WHERE id = ?")
+            .bind(id)
+            .fetch_optional(pool)
+            .await
+            .context("reading the action secrets")?
+            .flatten();
     let Some(blob) = blob else { return Ok(BTreeMap::new()) };
     let plain = cipher.decrypt(&blob).context("decrypting the action secrets")?;
     Ok(serde_json::from_slice(&plain).unwrap_or_default())
@@ -106,12 +105,12 @@ fn encrypt_secrets(cipher: &Cipher, secrets: &BTreeMap<String, String>) -> Resul
     Ok(Some(cipher.encrypt(&serde_json::to_vec(&kept)?)?))
 }
 
-pub async fn create_action(pool: &SqlitePool, cipher: &Cipher, draft: &ActionDraft) -> Result<i64> {
+pub async fn create_action(pool: &Db, cipher: &Cipher, draft: &ActionDraft) -> Result<i64> {
     let secrets = match &draft.secrets {
         Some(secrets) => encrypt_secrets(cipher, secrets)?,
         None => None,
     };
-    let id: i64 = sqlx::query_scalar(
+    let id: i64 = db::query_scalar(
         "INSERT INTO remediation_actions (name, kind, params, secrets, target_id)
          VALUES (?, ?, ?, ?, ?) RETURNING id",
     )
@@ -130,7 +129,7 @@ pub async fn create_action(pool: &SqlitePool, cipher: &Cipher, draft: &ActionDra
 /// une politique confirmée pour « redémarrer nginx » ne doit pas se mettre à
 /// lancer autre chose sans nouvelle confirmation.
 pub async fn update_action(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     id: i64,
     draft: &ActionDraft,
@@ -138,7 +137,7 @@ pub async fn update_action(
     let now = crate::db::now_iso();
     let mut tx = pool.begin().await?;
     let result = match &draft.secrets {
-        Some(secrets) => sqlx::query(
+        Some(secrets) => db::query(
             "UPDATE remediation_actions SET name = ?, kind = ?, params = ?, target_id = ?,
                  secrets = ?, updated_at = ?
              WHERE id = ?",
@@ -153,7 +152,7 @@ pub async fn update_action(
         .execute(&mut *tx)
         .await
         .context("updating the action")?,
-        None => sqlx::query(
+        None => db::query(
             "UPDATE remediation_actions SET name = ?, kind = ?, params = ?, target_id = ?,
                  updated_at = ?
              WHERE id = ?",
@@ -171,7 +170,7 @@ pub async fn update_action(
     if result.rows_affected() == 0 {
         return Ok(false);
     }
-    sqlx::query(sqlx::AssertSqlSafe(format!(
+    db::query(sqlx::AssertSqlSafe(format!(
         "UPDATE remediation_policies SET {DISARM} WHERE action_id = ?"
     )))
     .bind(&now)
@@ -183,8 +182,8 @@ pub async fn update_action(
     Ok(true)
 }
 
-pub async fn delete_action(pool: &SqlitePool, id: i64) -> Result<bool> {
-    let result = sqlx::query("DELETE FROM remediation_actions WHERE id = ?")
+pub async fn delete_action(pool: &Db, id: i64) -> Result<bool> {
+    let result = db::query("DELETE FROM remediation_actions WHERE id = ?")
         .bind(id)
         .execute(pool)
         .await
@@ -236,7 +235,7 @@ const POLICY_SELECT: &str =
         p.armed_by, p.armed_at, p.halted_at, p.halt_reason, p.created_at, p.updated_at
      FROM remediation_policies p JOIN remediation_actions a ON a.id = p.action_id";
 
-fn row_to_policy(row: &sqlx::sqlite::SqliteRow) -> Result<PolicyRecord> {
+fn row_to_policy(row: &db::Row) -> Result<PolicyRecord> {
     Ok(PolicyRecord {
         id: row.try_get("id")?,
         action_id: row.try_get("action_id")?,
@@ -257,8 +256,8 @@ fn row_to_policy(row: &sqlx::sqlite::SqliteRow) -> Result<PolicyRecord> {
     })
 }
 
-pub async fn list_policies(pool: &SqlitePool) -> Result<Vec<PolicyRecord>> {
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!("{POLICY_SELECT} ORDER BY p.id")))
+pub async fn list_policies(pool: &Db) -> Result<Vec<PolicyRecord>> {
+    let rows = db::query(sqlx::AssertSqlSafe(format!("{POLICY_SELECT} ORDER BY p.id")))
         .fetch_all(pool)
         .await
         .context("listing policies")?;
@@ -266,8 +265,8 @@ pub async fn list_policies(pool: &SqlitePool) -> Result<Vec<PolicyRecord>> {
 }
 
 /// Politiques armées et non arrêtées : ce que l'automate doit suivre.
-pub async fn active_policies(pool: &SqlitePool) -> Result<Vec<PolicyRecord>> {
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+pub async fn active_policies(pool: &Db) -> Result<Vec<PolicyRecord>> {
+    let rows = db::query(sqlx::AssertSqlSafe(format!(
         "{POLICY_SELECT} WHERE p.enabled = 1 AND p.halted_at IS NULL"
     )))
     .fetch_all(pool)
@@ -276,8 +275,8 @@ pub async fn active_policies(pool: &SqlitePool) -> Result<Vec<PolicyRecord>> {
     rows.iter().map(row_to_policy).collect()
 }
 
-pub async fn get_policy(pool: &SqlitePool, id: i64) -> Result<Option<PolicyRecord>> {
-    let row = sqlx::query(sqlx::AssertSqlSafe(format!("{POLICY_SELECT} WHERE p.id = ?")))
+pub async fn get_policy(pool: &Db, id: i64) -> Result<Option<PolicyRecord>> {
+    let row = db::query(sqlx::AssertSqlSafe(format!("{POLICY_SELECT} WHERE p.id = ?")))
         .bind(id)
         .fetch_optional(pool)
         .await
@@ -286,8 +285,8 @@ pub async fn get_policy(pool: &SqlitePool, id: i64) -> Result<Option<PolicyRecor
 }
 
 /// Crée une politique, toujours désarmée.
-pub async fn create_policy(pool: &SqlitePool, draft: &PolicyDraft) -> Result<i64> {
-    let id: i64 = sqlx::query_scalar(
+pub async fn create_policy(pool: &Db, draft: &PolicyDraft) -> Result<i64> {
+    let id: i64 = db::query_scalar(
         "INSERT INTO remediation_policies
              (action_id, rule_uid, target_id, after_minutes, max_attempts, window_minutes, enabled)
          VALUES (?, ?, ?, ?, ?, ?, 0) RETURNING id",
@@ -305,8 +304,8 @@ pub async fn create_policy(pool: &SqlitePool, draft: &PolicyDraft) -> Result<i64
 }
 
 /// Modifie une politique et la désarme.
-pub async fn update_policy(pool: &SqlitePool, id: i64, draft: &PolicyDraft) -> Result<bool> {
-    let result = sqlx::query(sqlx::AssertSqlSafe(format!(
+pub async fn update_policy(pool: &Db, id: i64, draft: &PolicyDraft) -> Result<bool> {
+    let result = db::query(sqlx::AssertSqlSafe(format!(
         "UPDATE remediation_policies SET action_id = ?, rule_uid = ?, target_id = ?,
              after_minutes = ?, max_attempts = ?, window_minutes = ?, halted_at = NULL,
              halt_reason = NULL, {DISARM}
@@ -326,8 +325,8 @@ pub async fn update_policy(pool: &SqlitePool, id: i64, draft: &PolicyDraft) -> R
     Ok(result.rows_affected() > 0)
 }
 
-pub async fn delete_policy(pool: &SqlitePool, id: i64) -> Result<bool> {
-    let result = sqlx::query("DELETE FROM remediation_policies WHERE id = ?")
+pub async fn delete_policy(pool: &Db, id: i64) -> Result<bool> {
+    let result = db::query("DELETE FROM remediation_policies WHERE id = ?")
         .bind(id)
         .execute(pool)
         .await
@@ -335,8 +334,8 @@ pub async fn delete_policy(pool: &SqlitePool, id: i64) -> Result<bool> {
     Ok(result.rows_affected() > 0)
 }
 
-pub async fn disable_policy(pool: &SqlitePool, id: i64) -> Result<bool> {
-    let result = sqlx::query(sqlx::AssertSqlSafe(format!(
+pub async fn disable_policy(pool: &Db, id: i64) -> Result<bool> {
+    let result = db::query(sqlx::AssertSqlSafe(format!(
         "UPDATE remediation_policies SET {DISARM} WHERE id = ?"
     )))
     .bind(crate::db::now_iso())
@@ -354,9 +353,9 @@ fn hash(token: &str) -> String {
 /// Première étape de l'armement : un jeton à usage unique, valable
 /// [`CONFIRM_TTL_SECS`], que seul `user` pourra présenter. Seule son empreinte
 /// est gardée en base.
-pub async fn begin_arming(pool: &SqlitePool, id: i64, user: &str) -> Result<Option<String>> {
+pub async fn begin_arming(pool: &Db, id: i64, user: &str) -> Result<Option<String>> {
     let token = hex::encode(rand::random::<[u8; 16]>());
-    let result = sqlx::query(
+    let result = db::query(
         "UPDATE remediation_policies
          SET confirm_hash = ?, confirm_user = ?,
              confirm_expires_at = ?
@@ -386,13 +385,8 @@ pub enum Confirmation {
 /// Seconde étape : le jeton, par le même compte, dans le délai. Le jeton est
 /// consommé dans tous les cas où il existait : une erreur ne laisse pas de
 /// seconde chance à un jeton deviné.
-pub async fn confirm_arming(
-    pool: &SqlitePool,
-    id: i64,
-    user: &str,
-    token: &str,
-) -> Result<Confirmation> {
-    let row = sqlx::query(
+pub async fn confirm_arming(pool: &Db, id: i64, user: &str, token: &str) -> Result<Confirmation> {
+    let row = db::query(
         "SELECT confirm_hash, confirm_user,
                 confirm_expires_at > ? AS fresh
          FROM remediation_policies WHERE id = ?",
@@ -408,7 +402,7 @@ pub async fn confirm_arming(
     let fresh: Option<i64> = row.try_get("fresh")?;
     let Some(stored) = stored else { return Ok(Confirmation::Refused) };
     // Le jeton est consommé avant d'être comparé.
-    sqlx::query(
+    db::query(
         "UPDATE remediation_policies
          SET confirm_hash = NULL, confirm_user = NULL, confirm_expires_at = NULL WHERE id = ?",
     )
@@ -422,7 +416,7 @@ pub async fn confirm_arming(
         return Ok(Confirmation::Refused);
     }
     let now = crate::db::now_iso();
-    sqlx::query(
+    db::query(
         "UPDATE remediation_policies
          SET enabled = 1, armed_by = ?, armed_at = ?,
              halted_at = NULL, halt_reason = NULL,
@@ -441,9 +435,9 @@ pub async fn confirm_arming(
 
 /// Arrête une politique (deux échecs de suite) : elle ne se déclenche plus
 /// tant qu'un administrateur ne l'a pas réarmée.
-pub async fn halt_policy(pool: &SqlitePool, id: i64, reason: &str) -> Result<()> {
+pub async fn halt_policy(pool: &Db, id: i64, reason: &str) -> Result<()> {
     let now = crate::db::now_iso();
-    sqlx::query(sqlx::AssertSqlSafe(format!(
+    db::query(sqlx::AssertSqlSafe(format!(
         "UPDATE remediation_policies
          SET halted_at = ?, halt_reason = ?, {DISARM}
          WHERE id = ?"
@@ -500,9 +494,9 @@ pub struct NewRun {
     pub agent_command_id: Option<i64>,
 }
 
-pub async fn insert_run(pool: &SqlitePool, run: &NewRun) -> Result<i64> {
+pub async fn insert_run(pool: &Db, run: &NewRun) -> Result<i64> {
     let output = run.output.as_deref().map(dumbmonit_proto::truncate_result);
-    let id: i64 = sqlx::query_scalar(
+    let id: i64 = db::query_scalar(
         "INSERT INTO remediation_runs
              (action_id, action_name, kind, params, target_id, target_name, fingerprint, rule_uid,
               policy_id, origin, requested_by, status, output, agent_command_id, finished_at)
@@ -533,8 +527,8 @@ pub async fn insert_run(pool: &SqlitePool, run: &NewRun) -> Result<i64> {
     Ok(id)
 }
 
-pub async fn finish_run(pool: &SqlitePool, id: i64, status: &str, output: &str) -> Result<()> {
-    sqlx::query(
+pub async fn finish_run(pool: &Db, id: i64, status: &str, output: &str) -> Result<()> {
+    db::query(
         "UPDATE remediation_runs
          SET status = ?, output = ?, finished_at = ?
          WHERE id = ?",
@@ -551,8 +545,8 @@ pub async fn finish_run(pool: &SqlitePool, id: i64, status: &str, output: &str) 
 
 /// Recopie l'état des commandes d'agent sur les lignes de journal qui les
 /// attendent. Appelée à chaque compte rendu, expiration ou annulation.
-pub async fn sync_runs(pool: &SqlitePool) -> Result<()> {
-    sqlx::query(
+pub async fn sync_runs(pool: &Db) -> Result<()> {
+    db::query(
         "UPDATE remediation_runs
          SET status = c.status,
              output = COALESCE(c.result, remediation_runs.output),
@@ -583,9 +577,9 @@ pub struct RunFilter {
     pub limit: i64,
 }
 
-pub async fn list_runs(pool: &SqlitePool, filter: &RunFilter) -> Result<Vec<RunRecord>> {
+pub async fn list_runs(pool: &Db, filter: &RunFilter) -> Result<Vec<RunRecord>> {
     let limit = filter.limit.clamp(1, MAX_RUNS_PAGE);
-    let rows = sqlx::query(
+    let rows = db::query(
         "SELECT id, action_id, action_name, kind, params, target_id, target_name, fingerprint,
                 rule_uid, policy_id, origin, requested_by, status, output, created_at, finished_at
          FROM remediation_runs
@@ -635,7 +629,7 @@ pub async fn list_runs(pool: &SqlitePool, filter: &RunFilter) -> Result<Vec<RunR
         .collect()
 }
 
-pub async fn get_run(pool: &SqlitePool, id: i64) -> Result<Option<RunRecord>> {
+pub async fn get_run(pool: &Db, id: i64) -> Result<Option<RunRecord>> {
     let runs =
         list_runs(pool, &RunFilter { before_id: Some(id + 1), limit: 1, ..Default::default() })
             .await?;
@@ -644,12 +638,12 @@ pub async fn get_run(pool: &SqlitePool, id: i64) -> Result<Option<RunRecord>> {
 
 /// Exécutions d'une politique sur un équipement depuis `minutes` minutes.
 pub async fn policy_runs_since(
-    pool: &SqlitePool,
+    pool: &Db,
     policy_id: i64,
     target_id: Option<i64>,
     minutes: i64,
 ) -> Result<i64> {
-    let count: i64 = sqlx::query_scalar(
+    let count: i64 = db::query_scalar(
         "SELECT COUNT(*) FROM remediation_runs
          WHERE policy_id = ? AND target_id IS ?
            AND created_at >= ?",
@@ -664,8 +658,8 @@ pub async fn policy_runs_since(
 }
 
 /// Vrai si une exécution de la politique attend ou tourne encore.
-pub async fn policy_has_open_run(pool: &SqlitePool, policy_id: i64) -> Result<bool> {
-    let open: i64 = sqlx::query_scalar(
+pub async fn policy_has_open_run(pool: &Db, policy_id: i64) -> Result<bool> {
+    let open: i64 = db::query_scalar(
         "SELECT COUNT(*) FROM remediation_runs
          WHERE policy_id = ? AND status IN ('queued', 'running')",
     )
@@ -680,11 +674,11 @@ pub async fn policy_has_open_run(pool: &SqlitePool, policy_id: i64) -> Result<bo
 /// armement, la plus récente en tête : réarmer une politique arrêtée efface
 /// son ardoise.
 pub async fn policy_last_outcomes(
-    pool: &SqlitePool,
+    pool: &Db,
     policy_id: i64,
     armed_at: Option<&str>,
 ) -> Result<Vec<String>> {
-    let rows: Vec<String> = sqlx::query_scalar(
+    let rows: Vec<String> = db::query_scalar(
         "SELECT status FROM remediation_runs
          WHERE policy_id = ? AND status IN ('done', 'failed', 'cancelled', 'expired')
            AND (? IS NULL OR created_at >= ?)
@@ -701,8 +695,8 @@ pub async fn policy_last_outcomes(
 
 /// Nombre d'exécutions demandées depuis une minute, toutes origines : borne
 /// globale contre l'emballement (DoS par l'interface ou par une politique).
-pub async fn runs_last_minute(pool: &SqlitePool) -> Result<i64> {
-    let count: i64 = sqlx::query_scalar(
+pub async fn runs_last_minute(pool: &Db) -> Result<i64> {
+    let count: i64 = db::query_scalar(
         "SELECT COUNT(*) FROM remediation_runs
          WHERE created_at >= ?",
     )
@@ -714,8 +708,8 @@ pub async fn runs_last_minute(pool: &SqlitePool) -> Result<i64> {
 }
 
 /// Purge du journal au-delà de `days` jours.
-pub async fn purge_runs(pool: &SqlitePool, days: i64) -> Result<u64> {
-    let result = sqlx::query(
+pub async fn purge_runs(pool: &Db, days: i64) -> Result<u64> {
+    let result = db::query(
         "DELETE FROM remediation_runs
          WHERE created_at < ?",
     )

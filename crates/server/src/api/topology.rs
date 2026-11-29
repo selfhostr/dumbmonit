@@ -75,12 +75,12 @@ use axum::routing::get;
 use axum::{Json, Router};
 use dumbmonit_proto::TargetId;
 use serde::Serialize;
-use sqlx::Row;
 use tracing::warn;
 
 use crate::api::ApiResult;
 use crate::auth::teams::TeamAccess;
 use crate::collectors::agent;
+use crate::db;
 use crate::state::AppState;
 use crate::tsdb::InstantSeries;
 
@@ -439,7 +439,7 @@ fn restrict(
 
 /// Les cibles telles que la carte les lit.
 pub(crate) async fn load_targets(state: &AppState) -> ApiResult<Vec<TargetRow>> {
-    let rows = sqlx::query(
+    let rows = db::query(
         "SELECT t.id AS id, t.name AS name, t.address AS address, t.kind AS kind,
                 t.parent_id AS parent_id, t.via_agent AS via_agent, t.group_name AS group_name,
                 t.tags AS tags, h.hostname AS hostname

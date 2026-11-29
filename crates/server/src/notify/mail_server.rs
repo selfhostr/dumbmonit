@@ -18,9 +18,9 @@
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use sqlx::SqlitePool;
 
 use crate::crypto::Cipher;
+use crate::db::Db;
 use crate::notify::channel::ChannelConfig;
 
 /// Champs en clair du réglage, dans `settings`.
@@ -229,11 +229,11 @@ pub fn from_env_with(
 }
 
 /// Réglage enregistré, mot de passe à part. `None` : rien d'enregistré.
-pub async fn load_stored(pool: &SqlitePool) -> Result<Option<MailServer>> {
+pub async fn load_stored(pool: &Db) -> Result<Option<MailServer>> {
     crate::auth::settings::get::<MailServer>(pool, SETTINGS_KEY).await
 }
 
-pub async fn load_password(pool: &SqlitePool, cipher: &Cipher) -> Result<Option<String>> {
+pub async fn load_password(pool: &Db, cipher: &Cipher) -> Result<Option<String>> {
     crate::auth::settings::get_secret(pool, cipher, PASSWORD_KEY).await
 }
 
@@ -247,7 +247,7 @@ pub enum PasswordChange {
 
 /// Enregistre le serveur. Un serveur vide efface tout, mot de passe compris.
 pub async fn save(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     server: &MailServer,
     password: PasswordChange,
@@ -288,7 +288,7 @@ impl Resolved {
     }
 }
 
-pub async fn resolve(pool: &SqlitePool, cipher: &Cipher) -> Result<Resolved> {
+pub async fn resolve(pool: &Db, cipher: &Cipher) -> Result<Resolved> {
     if let Some((server, password)) = from_env() {
         return Ok(Resolved { server, password, from_env: true });
     }
@@ -303,7 +303,7 @@ pub async fn resolve(pool: &SqlitePool, cipher: &Cipher) -> Result<Resolved> {
 
 /// Le serveur de courriel prêt à l'envoi, sous la forme d'un canal ; `None`
 /// s'il n'est pas réglé (ou illisible, signalé dans le journal).
-pub async fn channel(pool: &SqlitePool, cipher: &Cipher) -> Option<ChannelConfig> {
+pub async fn channel(pool: &Db, cipher: &Cipher) -> Option<ChannelConfig> {
     match resolve(pool, cipher).await {
         Ok(resolved) if resolved.is_configured() => Some(resolved.channel()),
         Ok(_) => None,

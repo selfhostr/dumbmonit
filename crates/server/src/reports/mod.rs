@@ -505,7 +505,7 @@ pub async fn run_client_reports(state: &AppState, now: DateTime<Utc>) -> anyhow:
     if notify::sending_disabled() || !clients::enabled(&state.pool).await? {
         return Ok(0);
     }
-    let rows: ClientReportRows = sqlx::query_as(
+    let rows: ClientReportRows = db::query_as(
         "SELECT id, name, contacts, sla_objective, report_timezone, report_last_period
          FROM clients WHERE sla_report = 1",
     )
@@ -523,7 +523,7 @@ pub async fn run_client_reports(state: &AppState, now: DateTime<Utc>) -> anyhow:
         if last.as_deref() == Some(label.as_str()) {
             continue;
         }
-        let claimed = sqlx::query(
+        let claimed = db::query(
             "UPDATE clients SET report_last_period = ?
              WHERE id = ? AND (report_last_period IS NULL OR report_last_period <> ?)",
         )
@@ -551,7 +551,7 @@ pub async fn run_client_reports(state: &AppState, now: DateTime<Utc>) -> anyhow:
         } else {
             info!(client = id, "client SLA report sent");
         }
-        sqlx::query("UPDATE clients SET report_last_error = ? WHERE id = ?")
+        db::query("UPDATE clients SET report_last_error = ? WHERE id = ?")
             .bind(error)
             .bind(id)
             .execute(&state.pool)

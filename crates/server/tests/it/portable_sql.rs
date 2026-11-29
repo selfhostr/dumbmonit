@@ -116,7 +116,7 @@ async fn time_helpers_match_sqlite_formats() {
         ("%Y-%m-%dT%H:%M:%fZ", db::timestamp_iso_millis_z(at)),
     ];
     for (format, ours) in cases {
-        let sqlite: String = sqlx::query_scalar("SELECT strftime(?, '2024-05-01 12:34:56')")
+        let sqlite: String = db::query_scalar("SELECT strftime(?, '2024-05-01 12:34:56')")
             .bind(format)
             .fetch_one(&pool)
             .await

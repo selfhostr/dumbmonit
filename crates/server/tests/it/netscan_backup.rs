@@ -5,10 +5,10 @@
 use dumbmonit_proto::{DiscoveredHost, ScanDepth};
 use dumbmonit_server::backup::{ExportOptions, RestoreReport, collect, restore};
 use dumbmonit_server::db;
+use dumbmonit_server::db::Db;
 use dumbmonit_server::netinventory::store::{self, ScheduleInput};
-use sqlx::SqlitePool;
 
-async fn instance(dir: &tempfile::TempDir) -> (SqlitePool, dumbmonit_server::crypto::Cipher) {
+async fn instance(dir: &tempfile::TempDir) -> (Db, dumbmonit_server::crypto::Cipher) {
     let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("clé");
     (pool, cipher)

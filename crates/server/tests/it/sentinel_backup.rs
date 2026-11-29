@@ -6,9 +6,9 @@ use dumbmonit_proto::SentinelChannel;
 use dumbmonit_server::backup::{ExportOptions, RestoreReport, collect, restore};
 use dumbmonit_server::collectors::agent::sentinel::{self, Input};
 use dumbmonit_server::db;
-use sqlx::SqlitePool;
+use dumbmonit_server::db::Db;
 
-async fn instance(dir: &tempfile::TempDir) -> (SqlitePool, dumbmonit_server::crypto::Cipher) {
+async fn instance(dir: &tempfile::TempDir) -> (Db, dumbmonit_server::crypto::Cipher) {
     let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("clé");
     (pool, cipher)
@@ -25,7 +25,7 @@ const HOOK: &str = "https://hooks.example.org/secret-path";
 async fn la_sentinelle_est_sauvegardee_et_restauree() {
     let source_dir = tempfile::tempdir().unwrap();
     let (source, cipher) = instance(&source_dir).await;
-    sqlx::query(
+    db::query(
         "INSERT INTO targets (id, name, address, kind, interval_secs, enabled, tags)
          VALUES (60, 'sentinelle', 'nas-cave', 'agent', 60, 1, '{}')",
     )
@@ -52,7 +52,7 @@ async fn la_sentinelle_est_sauvegardee_et_restauree() {
 
     // Le canal est chiffré au repos : l'adresse du webhook n'est pas en clair en base.
     let raw: Vec<u8> =
-        sqlx::query_scalar("SELECT channel_enc FROM agent_sentinel WHERE target_id = 60")
+        db::query_scalar("SELECT channel_enc FROM agent_sentinel WHERE target_id = 60")
             .fetch_one(&source)
             .await
             .unwrap();
@@ -67,7 +67,7 @@ async fn la_sentinelle_est_sauvegardee_et_restauree() {
     let report = restore(&pool, &cipher, &lot, true).await.expect("restauration");
     assert_eq!(counts(&report, "agent_sentinels"), (1, 0, 0), "{report:#?}");
 
-    let id: i64 = sqlx::query_scalar("SELECT id FROM targets WHERE address = 'nas-cave'")
+    let id: i64 = db::query_scalar("SELECT id FROM targets WHERE address = 'nas-cave'")
         .fetch_one(&pool)
         .await
         .unwrap();
