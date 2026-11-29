@@ -49,6 +49,8 @@ COPY crates/collectors/Cargo.toml crates/collectors/
 COPY crates/pack/Cargo.toml crates/pack/
 COPY crates/server/Cargo.toml crates/server/
 COPY crates/core/Cargo.toml crates/core/
+COPY crates/alerting-model/Cargo.toml crates/alerting-model/
+COPY crates/alert-rules/Cargo.toml crates/alert-rules/
 COPY crates/migrations/Cargo.toml crates/migrations/
 COPY crates/web-assets/Cargo.toml crates/web-assets/
 COPY crates/agent/Cargo.toml crates/agent/
@@ -58,12 +60,15 @@ COPY crates/cli/Cargo.toml crates/cli/
 # L'agent n'est pas compilé ici (il l'est dans l'étape `agent`, pour trois
 # plateformes), mais son manifeste doit exister pour que le workspace se charge.
 RUN mkdir -p crates/proto/src crates/collectors/src crates/pack/src crates/server/src \
-      crates/core/src crates/migrations/src crates/web-assets/src crates/agent/src crates/cli/src \
+      crates/core/src crates/alerting-model/src crates/alert-rules/src \
+      crates/migrations/src crates/web-assets/src crates/agent/src crates/cli/src \
  && echo '' > crates/proto/src/lib.rs \
  && echo '' > crates/collectors/src/lib.rs \
  && echo '' > crates/pack/src/lib.rs \
  && echo '' > crates/server/src/lib.rs \
  && echo '' > crates/core/src/lib.rs \
+ && echo '' > crates/alerting-model/src/lib.rs \
+ && echo '' > crates/alert-rules/src/lib.rs \
  && echo '' > crates/migrations/src/lib.rs \
  && echo '' > crates/web-assets/src/lib.rs \
  && echo 'fn main() {}' > crates/server/src/main.rs \
@@ -71,7 +76,8 @@ RUN mkdir -p crates/proto/src crates/collectors/src crates/pack/src crates/serve
  && echo 'fn main() {}' > crates/cli/src/main.rs \
  && cargo build --release --locked -p dumbmonit-server \
  && rm -rf crates/proto/src crates/collectors/src crates/pack/src crates/server/src \
-      crates/core/src crates/migrations/src crates/web-assets/src
+      crates/core/src crates/alerting-model/src crates/alert-rules/src \
+      crates/migrations/src crates/web-assets/src
 
 # La coquille de l'agent reste en place : ses vraies sources ne servent à rien
 # ici, et les copier ferait recompiler le serveur à chaque retouche de l'agent.
@@ -82,6 +88,8 @@ COPY crates/collectors crates/collectors
 COPY crates/pack crates/pack
 COPY crates/server crates/server
 COPY crates/core crates/core
+COPY crates/alerting-model crates/alerting-model
+COPY crates/alert-rules crates/alert-rules
 COPY crates/migrations crates/migrations
 COPY crates/web-assets crates/web-assets
 COPY crates/agent/install crates/agent/install
@@ -100,6 +108,8 @@ ARG DUMBMONIT_BUILD=""
 RUN touch crates/proto/src/lib.rs crates/collectors/src/lib.rs crates/pack/src/lib.rs \
       crates/server/src/lib.rs \
       crates/core/src/lib.rs \
+      crates/alerting-model/src/lib.rs \
+      crates/alert-rules/src/lib.rs \
       crates/migrations/src/lib.rs \
       crates/web-assets/src/lib.rs \
       crates/server/src/main.rs \
@@ -189,17 +199,22 @@ COPY crates/collectors/Cargo.toml crates/collectors/
 COPY crates/pack/Cargo.toml crates/pack/
 COPY crates/server/Cargo.toml crates/server/
 COPY crates/core/Cargo.toml crates/core/
+COPY crates/alerting-model/Cargo.toml crates/alerting-model/
+COPY crates/alert-rules/Cargo.toml crates/alert-rules/
 COPY crates/migrations/Cargo.toml crates/migrations/
 COPY crates/web-assets/Cargo.toml crates/web-assets/
 COPY crates/agent/Cargo.toml crates/agent/
 COPY crates/cli/Cargo.toml crates/cli/
 RUN mkdir -p crates/proto/src crates/collectors/src crates/pack/src crates/server/src \
-      crates/core/src crates/migrations/src crates/web-assets/src crates/agent/src crates/cli/src \
+      crates/core/src crates/alerting-model/src crates/alert-rules/src \
+      crates/migrations/src crates/web-assets/src crates/agent/src crates/cli/src \
  && echo '' > crates/proto/src/lib.rs \
  && echo '' > crates/collectors/src/lib.rs \
  && echo '' > crates/pack/src/lib.rs \
  && echo '' > crates/server/src/lib.rs \
  && echo '' > crates/core/src/lib.rs \
+ && echo '' > crates/alerting-model/src/lib.rs \
+ && echo '' > crates/alert-rules/src/lib.rs \
  && echo '' > crates/migrations/src/lib.rs \
  && echo '' > crates/web-assets/src/lib.rs \
  && echo 'fn main() {}' > crates/server/src/main.rs \

@@ -16,7 +16,7 @@ SQLite.
 | Collectors | `crates/collectors`, `crates/server/src/collectors/` | One implementation of the `Collector` trait per kind of monitor or service, registered in a `Registry`. The scheduler only knows the trait. |
 | Shared types | `crates/proto` | `Sample`, `Target`, `Credential`, the `Collector` trait and `ProbeError`, and the agent protocol. |
 | Agent | `crates/agent` | Linux, macOS, FreeBSD and Windows agent that pushes host metrics; it can also act as a relay that runs collectors for a remote site. |
-| Alerting | `crates/server/src/alerting/` | Rules, the alert state machine, suppression by parent, silences, learned baselines. |
+| Alerting | `crates/server/src/alerting/`, `crates/alerting-model`, `crates/alert-rules` | Rules, the alert state machine, suppression by parent, silences, learned baselines. The rule model and the built-in rules are separate crates, re-exported at `alerting::model` and `alerting::rules`. |
 | Notifications | `crates/server/src/notify/` | Channels (chat, push, on-call, e-mail, webhooks), described to the UI by `catalog.rs`. |
 | Secrets | `crates/core/src/crypto.rs` | AES-256-GCM for credentials and tokens stored in SQLite; the key comes from `/data/secret.key` or `DUMBMONIT_SECRET`. |
 
