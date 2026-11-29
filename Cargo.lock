@@ -1345,6 +1345,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "dumbmonit-alert-rules"
+version = "0.23.0"
+dependencies = [
+ "dumbmonit-alerting-model",
+]
+
+[[package]]
+name = "dumbmonit-alerting-model"
+version = "0.23.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "dumbmonit-cli"
 version = "0.23.0"
 dependencies = [
@@ -1471,6 +1486,8 @@ dependencies = [
  "base64 0.23.1",
  "chrono",
  "chrono-tz",
+ "dumbmonit-alert-rules",
+ "dumbmonit-alerting-model",
  "dumbmonit-collectors",
  "dumbmonit-core",
  "dumbmonit-migrations",

@@ -1313,6 +1313,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1aaf95b3e5c8f23aa320147307562d361db0ae0d51242340f558153b4eb2439b"
 
 [[package]]
+name = "dumbmonit-alert-rules"
+version = "0.23.0"
+dependencies = [
+ "dumbmonit-alerting-model",
+]
+
+[[package]]
+name = "dumbmonit-alerting-model"
+version = "0.23.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "dumbmonit-collectors"
 version = "0.23.0"
 dependencies = [
@@ -1435,6 +1449,8 @@ dependencies = [
  "base64 0.23.1",
  "chrono",
  "chrono-tz",
+ "dumbmonit-alert-rules",
+ "dumbmonit-alerting-model",
  "dumbmonit-collectors",
  "dumbmonit-core",
  "dumbmonit-migrations",
