@@ -24,6 +24,10 @@ dumbmonit-collectors = { path = "../collectors" }
 dumbmonit-pack = { path = "../pack" }
 # Modules feuilles (chiffrement, chiffres d'instance, JSON borné, horodatages).
 dumbmonit-core = { path = "../core" }
+# Modèle des règles d'alerte et règles livrées, compilés à part (`alerting::model`,
+# `alerting::rules`).
+dumbmonit-alerting-model = { path = "../alerting-model" }
+dumbmonit-alert-rules = { path = "../alert-rules" }
 # Build de l'interface incorporé (`rust-embed`), recompilé seulement quand il change.
 dumbmonit-web-assets = { path = "../web-assets" }
 # Migrations SQLite et PostgreSQL incorporées (`sqlx::migrate!`).
