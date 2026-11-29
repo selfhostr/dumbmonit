@@ -826,8 +826,20 @@ async fn check_client_links(
 /// Étiquettes qui changent l'endroit (ou la manière) dont le secret est envoyé.
 /// `steps` : les étapes d'un scénario HTTP ou de navigateur disent elles-mêmes
 /// où partent les secrets qu'elles citent (`{{secret.…}}`).
-const DESTINATION_TAGS: &[&str] =
-    &["scheme", "port", "insecure_tls", "tls", "path", "base_path", "url", "host", "steps"];
+/// `allow_private_targets` : lever le filtre réseau ouvre le réseau local et les
+/// métadonnées de cloud comme destinations possibles.
+const DESTINATION_TAGS: &[&str] = &[
+    "scheme",
+    "port",
+    "insecure_tls",
+    "tls",
+    "path",
+    "base_path",
+    "url",
+    "host",
+    "steps",
+    "allow_private_targets",
+];
 
 /// Un secret enregistré ne part jamais vers une destination qu'il n'a pas
 /// connue sans être ressaisi.

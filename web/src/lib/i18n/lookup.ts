@@ -1,7 +1,7 @@
 /**
  * The message lookup behind `m`, without any bundler or generated code.
  *
- * Paraglide's own `m` carries the nine languages of every message in the same
+ * Paraglide's own `m` carries the 16 languages of every message in the same
  * module, so the browser downloaded all of them (about 4.5 MB of JavaScript)
  * to show one. Here each language is a module of its own (`locale-modules`),
  * only the active one is loaded, and `m.<key>` is looked up in it.

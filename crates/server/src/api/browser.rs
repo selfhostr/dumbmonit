@@ -189,9 +189,10 @@ fn tags_of(options: BTreeMap<String, Value>) -> ApiResult<BTreeMap<String, Strin
 /// l'enregistrer ni ranger son résultat. La capture revient en ligne.
 ///
 /// Un secret enregistré (identifiant absent, ou champs secrets laissés vides)
-/// n'est repris que si l'adresse, les étapes et `insecure_tls` sont ceux de la
-/// cible : comme pour une modification, il ne part jamais vers une destination
-/// qu'il n'a pas connue sans être ressaisi.
+/// n'est repris que si l'adresse, les étapes, `insecure_tls` et
+/// `allow_private_targets` sont ceux de la cible : comme pour une
+/// modification, il ne part jamais vers une destination qu'il n'a pas connue
+/// sans être ressaisi.
 async fn test(
     State(state): State<AppState>,
     Json(body): Json<TestBody>,
@@ -241,11 +242,13 @@ fn check_destination(
         before.tags.get("steps").and_then(|raw| serde_json::from_str(raw).ok());
     let moved = before.address.trim() != address.trim()
         || saved_steps.as_ref() != Some(steps)
-        || on(before.tags.get("insecure_tls")) != on(options.get("insecure_tls"));
+        || ["insecure_tls", "allow_private_targets"]
+            .iter()
+            .any(|key| on(before.tags.get(*key)) != on(options.get(*key)));
     if moved {
         return Err(ApiError::BadRequest(
-            "Re-enter the credential to test a changed address or changed steps: a stored \
-             secret is never sent to a new destination."
+            "Re-enter the credential to test a changed address, changed steps or changed \
+             network settings: a stored secret is never sent to a new destination."
                 .into(),
         ));
     }

@@ -5,7 +5,7 @@
 //! boucle locale : refusée par le serveur avant tout envoi. Vérification
 //! manquée : `probe_success = 0`. Capture gardée, remplacée au passage en échec
 //! suivant, conservée par un passage réussi. Secret repris seulement pour les
-//! mêmes étapes.
+//! mêmes étapes et le même filtre réseau.
 
 use crate::common;
 
@@ -435,4 +435,53 @@ async fn a_saved_secret_is_reused_only_for_the_same_steps() {
     assert!(!reply.body.to_string().contains(PASSWORD), "{}", reply.body);
     assert_eq!(reply.body["credential_public"]["username"], "alice", "{}", reply.body);
     assert_eq!(reply.body["credential_public"]["has_totp"], "false", "{}", reply.body);
+}
+
+#[tokio::test]
+async fn lifting_the_network_filter_requires_the_secret_again() {
+    let (sidecar, url) = sidecar().await;
+    let lab = lab(Some(url)).await;
+    *sidecar.answer.lock().unwrap() = success();
+
+    // Essai : même adresse et mêmes étapes, filtre réseau levé, secret omis.
+    let reply = lab
+        .app
+        .post(
+            "/api/browser/test",
+            json!({ "address": ADDRESS, "steps": steps(), "target_id": lab.target,
+                    "options": { "allow_private_targets": true } }),
+            Some(&lab.admin),
+        )
+        .await;
+    assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{}", reply.body);
+    assert!(reply.body.to_string().contains("Re-enter the credential"), "{}", reply.body);
+    assert!(sidecar.received.lock().unwrap().is_empty(), "nothing reached the sidecar");
+
+    // Modification : lever le filtre sans ressaisir l'identifiant est refusé.
+    let uri = format!("/api/targets/{}", lab.target);
+    let tags = json!({ "steps": steps().to_string(), "allow_private_targets": "true" });
+    let reply = lab
+        .app
+        .put(
+            &uri,
+            json!({ "name": "app login", "address": ADDRESS, "kind": "browser",
+                    "tags": tags.clone() }),
+            Some(&lab.admin),
+        )
+        .await;
+    assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{}", reply.body);
+    assert!(reply.body.to_string().contains("Re-enter the credential"), "{}", reply.body);
+
+    // Ressaisi, le changement passe.
+    let credential = json!({ "type": "web_login", "username": "alice", "password": PASSWORD });
+    let reply = lab
+        .app
+        .put(
+            &uri,
+            json!({ "name": "app login", "address": ADDRESS, "kind": "browser", "tags": tags,
+                    "credential": credential }),
+            Some(&lab.admin),
+        )
+        .await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
 }
