@@ -40,11 +40,11 @@ use dumbmonit_proto::{
     Collector, Credential, MetricKind, ProbeError, SCRIPT_CHECK_KIND, Sample, ScriptCheck,
     ScriptResult, Target, TargetId,
 };
-use sqlx::{Row, SqlitePool};
 
 use crate::collectors::{MAX_BACKFILL_MS, MAX_SKEW_AHEAD_MS};
 use crate::crypto::Cipher;
 use crate::db;
+use crate::db::Db;
 
 /// Type des cibles « contrôle personnalisé ».
 pub const KIND: &str = SCRIPT_CHECK_KIND;
@@ -208,28 +208,30 @@ pub struct Offered {
 /// remise : c'est elle qui distingue « pas encore exécuté » de « jamais reçu ».
 /// Un contrôle mal réglé n'est pas remis ; son interrogation dit pourquoi.
 pub async fn offered(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     agent_id: TargetId,
     now_ms: i64,
 ) -> Result<Vec<Offered>> {
-    let ids: Vec<TargetId> = sqlx::query_scalar(
+    let sql = format!(
         "SELECT id FROM targets
-         WHERE kind = ? AND enabled = 1 AND json_extract(tags, '$.agent_id') = ?
+         WHERE kind = ? AND enabled = 1 AND {} = ?
          ORDER BY id LIMIT ?",
-    )
-    .bind(KIND)
-    .bind(agent_id.to_string())
-    .bind(MAX_SCRIPT_CHECKS as i64)
-    .fetch_all(pool)
-    .await
-    .context("listing the custom checks of an agent")?;
+        pool.dialect().json_text("tags", "agent_id")
+    );
+    let ids: Vec<TargetId> = db::query_scalar(sqlx::AssertSqlSafe(sql))
+        .bind(KIND)
+        .bind(agent_id.to_string())
+        .bind(MAX_SCRIPT_CHECKS as i64)
+        .fetch_all(pool)
+        .await
+        .context("listing the custom checks of an agent")?;
     let mut offered = Vec::new();
     for id in ids {
         let Some(target) = db::targets::get(pool, cipher, id).await? else { continue };
         let Ok(check) = check_from_target(&target) else { continue };
         // Un changement d'agent efface le verdict de l'ancien.
-        sqlx::query(
+        db::query(
             "INSERT INTO agent_script_results (target_id, agent_id, offered_at_ms)
              VALUES (?, ?, ?)
              ON CONFLICT (target_id) DO UPDATE SET
@@ -255,7 +257,7 @@ pub async fn offered(
 /// machine ne peut pas écrire dans le moniteur d'une autre en forgeant un
 /// identifiant.
 pub async fn record(
-    pool: &SqlitePool,
+    pool: &Db,
     agent_id: TargetId,
     offered: &[Offered],
     results: Vec<ScriptResult>,
@@ -268,7 +270,7 @@ pub async fn record(
             continue;
         };
         let result = result.sanitized();
-        sqlx::query(
+        db::query(
             "UPDATE agent_script_results
              SET received_at_ms = ?, ran_at_ms = ?, status = ?, message = ?, error = ?,
                  duration_ms = ?
@@ -360,8 +362,8 @@ pub struct Stored {
     pub error: Option<String>,
 }
 
-async fn stored(pool: &SqlitePool, target: TargetId) -> Result<Option<Stored>> {
-    let row = sqlx::query(
+async fn stored(pool: &Db, target: TargetId) -> Result<Option<Stored>> {
+    let row = db::query(
         "SELECT agent_id, offered_at_ms, received_at_ms, status, message, error
          FROM agent_script_results WHERE target_id = ?",
     )
@@ -440,11 +442,11 @@ pub fn verdict(
 
 /// Le collecteur : il n'exécute rien, il relit le dernier verdict.
 pub struct AgentScriptCollector {
-    pool: SqlitePool,
+    pool: Db,
 }
 
 impl AgentScriptCollector {
-    pub fn new(pool: SqlitePool) -> Self {
+    pub fn new(pool: Db) -> Self {
         Self { pool }
     }
 }
@@ -458,19 +460,18 @@ impl Collector for AgentScriptCollector {
     async fn probe(&self, target: &Target) -> Result<Vec<Sample>, ProbeError> {
         let check = check_from_target(target)?;
         let agent_id = agent_of(target)?;
-        let agent_kind: Option<String> =
-            sqlx::query_scalar("SELECT kind FROM targets WHERE id = ?")
-                .bind(agent_id)
-                .fetch_optional(&self.pool)
-                .await
-                .map_err(|e| ProbeError::Other(e.into()))?;
+        let agent_kind: Option<String> = db::query_scalar("SELECT kind FROM targets WHERE id = ?")
+            .bind(agent_id)
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(|e| ProbeError::Other(e.into()))?;
         if agent_kind.as_deref() != Some("agent") {
             return Err(ProbeError::Config(format!(
                 "the agent chosen for this check (#{agent_id}) no longer exists: choose another one"
             )));
         }
         let updated_at: Option<String> =
-            sqlx::query_scalar("SELECT updated_at FROM targets WHERE id = ?")
+            db::query_scalar("SELECT updated_at FROM targets WHERE id = ?")
                 .bind(target.id)
                 .fetch_optional(&self.pool)
                 .await

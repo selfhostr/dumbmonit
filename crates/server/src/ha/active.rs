@@ -7,12 +7,13 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use anyhow::{Context, Result};
-use sqlx::SqlitePool;
 use tokio::time::Instant;
 use tracing::{debug, error, info, warn};
 
 use super::shared::Shared;
 use super::{EXIT_FENCED, HaConfig, Lease, Manifest, Status, now_ms, standby};
+
+use crate::db::Db;
 
 /// Délai laissé au dernier instantané, à l'arrêt.
 const FINAL_SNAPSHOT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -167,7 +168,7 @@ impl Active {
 
     /// Publie la réplique de la base, toutes les `snapshot_every`, quand elle
     /// a changé. Le premier instantané part tout de suite.
-    pub fn spawn_replication(&self, pool: SqlitePool) {
+    pub fn spawn_replication(&self, pool: Db) {
         let active = self.clone();
         tokio::spawn(async move {
             let mut failing = false;
@@ -197,7 +198,7 @@ impl Active {
     }
 
     /// Un instantané, s'il y a du nouveau : `None` sinon.
-    pub(super) async fn snapshot(&self, pool: &SqlitePool) -> Result<Option<Manifest>> {
+    pub(super) async fn snapshot(&self, pool: &Db) -> Result<Option<Manifest>> {
         let mut last = self.0.snapshot.lock().await;
         let stamp = stamp(&self.0.database).await;
         if last.as_ref() == Some(&stamp) {
@@ -215,9 +216,14 @@ impl Active {
         // `VACUUM INTO` : une copie complète et cohérente, la base restant
         // servie. Le chemin part en paramètre, jamais dans le SQL.
         let target = outgoing.to_string_lossy().to_string();
+        let Some(sqlite) = pool.sqlite() else {
+            anyhow::bail!(
+                "the HA replica copies the SQLite database file: it does not apply to PostgreSQL"
+            );
+        };
         sqlx::query("VACUUM INTO ?")
             .bind(&target)
-            .execute(pool)
+            .execute(sqlite)
             .await
             .with_context(|| format!("writing the database snapshot to {target}"))?;
         let published = self.0.shared.publish(&outgoing, held.epoch).await;
@@ -234,7 +240,7 @@ impl Active {
 
     /// Arrêt propre : dernier instantané, puis bail rendu — le serveur de rôle
     /// `primary` le reprend aussitôt, l'autre attend son délai.
-    pub async fn shutdown(&self, pool: &SqlitePool) {
+    pub async fn shutdown(&self, pool: &Db) {
         match tokio::time::timeout(FINAL_SNAPSHOT_TIMEOUT, self.snapshot(pool)).await {
             Ok(Ok(_)) => {}
             Ok(Err(cause)) => {
@@ -341,7 +347,7 @@ mod tests {
         let taken = Lease::new("b", "process-b", 2);
         Shared::at(&shared_dir, "b").write_lease(&taken).await.unwrap();
         assert!(matches!(active.renew().await, Renewal::Lost(_)));
-        sqlx::query("INSERT INTO settings (key, value) VALUES ('ha-test', '1')")
+        crate::db::query("INSERT INTO settings (key, value) VALUES ('ha-test', '1')")
             .execute(&pool)
             .await
             .unwrap();

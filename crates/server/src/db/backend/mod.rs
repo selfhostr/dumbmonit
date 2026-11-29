@@ -1,0 +1,201 @@
+//! Façade de base de données : un même code de requête pour SQLite et PostgreSQL.
+//!
+//! [`Db`] enveloppe le pool natif de l'un ou l'autre pilote de `sqlx`. Les
+//! requêtes s'écrivent avec [`query`], [`query_as`] et [`query_scalar`] comme
+//! avec `sqlx`, en SQL commun aux deux moteurs (placeholders `?` ou `?N`), et
+//! s'exécutent sur `&Db`, sur une transaction ([`Tx`]) ou sur sa connexion
+//! (`&mut *tx`). Le pilote n'est choisi qu'à l'exécution : les paramètres liés
+//! sont gardés jusque-là, puis encodés pour le moteur visé.
+//!
+//! `bind` exige un type encodable par les deux pilotes : un entier non signé, que
+//! PostgreSQL ne connaît pas, est refusé à la compilation plutôt qu'à l'usage.
+//!
+//! Le code propre à SQLite (`VACUUM INTO`, `PRAGMA`, réplique de la haute
+//! disponibilité, remise à zéro de la démo) demande le pool natif avec
+//! [`Db::sqlite`]. Voir `docs/development/postgresql-plan.md`, phase 2.
+
+mod dialect;
+mod placeholders;
+mod query;
+mod row;
+
+use std::ops::{Deref, DerefMut};
+
+use sqlx::{PgConnection, PgPool, Postgres, Sqlite, SqliteConnection, SqlitePool, Transaction};
+
+pub use dialect::Dialect;
+pub use placeholders::{postgres_sql, rewrite_placeholders};
+pub use query::{Bind, Query, QueryAs, QueryResult, QueryScalar, query, query_as, query_scalar};
+pub use row::{Decodable, Index, Row};
+
+/// Pool de connexions de l'un des deux moteurs.
+#[derive(Clone, Debug)]
+pub enum Db {
+    /// Fichier SQLite local, le moteur par défaut.
+    Sqlite(SqlitePool),
+    /// Serveur PostgreSQL (pas encore ouvert par le binaire).
+    Postgres(PgPool),
+}
+
+impl Db {
+    /// Variante de SQL parlée par ce moteur.
+    pub fn dialect(&self) -> Dialect {
+        match self {
+            Db::Sqlite(_) => Dialect::Sqlite,
+            Db::Postgres(_) => Dialect::Postgres,
+        }
+    }
+
+    /// Pool SQLite natif, pour le code qui n'a de sens que sur un fichier
+    /// SQLite ; `None` sur PostgreSQL.
+    pub fn sqlite(&self) -> Option<&SqlitePool> {
+        match self {
+            Db::Sqlite(pool) => Some(pool),
+            Db::Postgres(_) => None,
+        }
+    }
+
+    /// Pool PostgreSQL natif ; `None` sur SQLite.
+    pub fn postgres(&self) -> Option<&PgPool> {
+        match self {
+            Db::Sqlite(_) => None,
+            Db::Postgres(pool) => Some(pool),
+        }
+    }
+
+    /// Ouvre une transaction (différée sur SQLite, `READ COMMITTED` sur PostgreSQL).
+    pub async fn begin(&self) -> sqlx::Result<Tx> {
+        Ok(Tx(match self {
+            Db::Sqlite(pool) => TxConn::Sqlite(pool.begin().await?),
+            Db::Postgres(pool) => TxConn::Postgres(pool.begin().await?),
+        }))
+    }
+
+    /// Ferme le pool et attend la fin des connexions en cours.
+    pub async fn close(&self) {
+        match self {
+            Db::Sqlite(pool) => pool.close().await,
+            Db::Postgres(pool) => pool.close().await,
+        }
+    }
+
+    /// Vrai une fois le pool fermé.
+    pub fn is_closed(&self) -> bool {
+        match self {
+            Db::Sqlite(pool) => pool.is_closed(),
+            Db::Postgres(pool) => pool.is_closed(),
+        }
+    }
+}
+
+impl From<SqlitePool> for Db {
+    fn from(pool: SqlitePool) -> Self {
+        Db::Sqlite(pool)
+    }
+}
+
+impl From<PgPool> for Db {
+    fn from(pool: PgPool) -> Self {
+        Db::Postgres(pool)
+    }
+}
+
+/// Transaction ouverte par [`Db::begin`]. Annulée si elle est abandonnée sans
+/// [`Tx::commit`], comme celles de `sqlx`.
+///
+/// Les requêtes s'y exécutent avec `&mut *tx` (ou `&mut **tx` depuis un
+/// `&mut Tx`), comme sur une transaction de `sqlx`.
+#[derive(Debug)]
+pub struct Tx(TxConn);
+
+/// Connexion d'une transaction, obtenue en déréférençant un [`Tx`].
+#[derive(Debug)]
+pub enum TxConn {
+    Sqlite(Transaction<'static, Sqlite>),
+    Postgres(Transaction<'static, Postgres>),
+}
+
+impl Tx {
+    /// Valide la transaction.
+    pub async fn commit(self) -> sqlx::Result<()> {
+        match self.0 {
+            TxConn::Sqlite(tx) => tx.commit().await,
+            TxConn::Postgres(tx) => tx.commit().await,
+        }
+    }
+
+    /// Annule la transaction.
+    pub async fn rollback(self) -> sqlx::Result<()> {
+        match self.0 {
+            TxConn::Sqlite(tx) => tx.rollback().await,
+            TxConn::Postgres(tx) => tx.rollback().await,
+        }
+    }
+}
+
+impl TxConn {
+    /// Variante de SQL parlée par cette connexion.
+    pub fn dialect(&self) -> Dialect {
+        match self {
+            TxConn::Sqlite(_) => Dialect::Sqlite,
+            TxConn::Postgres(_) => Dialect::Postgres,
+        }
+    }
+}
+
+impl Deref for Tx {
+    type Target = TxConn;
+
+    fn deref(&self) -> &TxConn {
+        &self.0
+    }
+}
+
+impl DerefMut for Tx {
+    fn deref_mut(&mut self) -> &mut TxConn {
+        &mut self.0
+    }
+}
+
+/// Ce sur quoi une requête s'exécute réellement : un pool ou une connexion de
+/// l'un des deux pilotes.
+#[derive(Debug)]
+pub enum Target<'c> {
+    SqlitePool(&'c SqlitePool),
+    PgPool(&'c PgPool),
+    Sqlite(&'c mut SqliteConnection),
+    Postgres(&'c mut PgConnection),
+}
+
+/// Exécuteur de la façade : `&Db`, `&mut TxConn` (soit `&mut *tx`) ou `&mut Tx`.
+pub trait Executor<'c>: Send {
+    /// Pool ou connexion natifs visés.
+    fn target(self) -> Target<'c>;
+}
+
+impl<'c> Executor<'c> for &'c Db {
+    fn target(self) -> Target<'c> {
+        match self {
+            Db::Sqlite(pool) => Target::SqlitePool(pool),
+            Db::Postgres(pool) => Target::PgPool(pool),
+        }
+    }
+}
+
+impl<'c> Executor<'c> for &'c mut TxConn {
+    fn target(self) -> Target<'c> {
+        match self {
+            TxConn::Sqlite(tx) => Target::Sqlite(tx),
+            TxConn::Postgres(tx) => Target::Postgres(tx),
+        }
+    }
+}
+
+impl<'c> Executor<'c> for &'c mut Tx {
+    fn target(self) -> Target<'c> {
+        (&mut self.0).target()
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -14,11 +14,11 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use dumbmonit_server::config::Config;
+use dumbmonit_server::db::Db;
 use dumbmonit_server::state::{AppState, Inner};
 use dumbmonit_server::{api, backup, collectors, db, tsdb};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
-use sqlx::SqlitePool;
 use tower::ServiceExt;
 
 const UNREACHABLE_VICTORIA: &str = "http://127.0.0.1:1";
@@ -35,7 +35,7 @@ const WEBHOOK: &str = "https://127.0.0.1:1/hook/jeton-de-canal-secret";
 
 struct TestApp {
     router: Router,
-    pool: SqlitePool,
+    pool: Db,
     secret: String,
     config: Config,
     cookie: String,
@@ -176,7 +176,7 @@ impl TestApp {
             "users" => "SELECT COUNT(*) FROM users",
             other => panic!("table inconnue dans ce test : {other}"),
         };
-        sqlx::query_scalar::<_, i64>(query).fetch_one(&self.pool).await.expect("count")
+        db::query_scalar::<i64>(query).fetch_one(&self.pool).await.expect("count")
     }
 
     /// Remplit l'instance de tout ce qu'un lot doit savoir transporter.
@@ -269,7 +269,7 @@ impl TestApp {
         // Jeton d'agent posé directement : c'est son empreinte qui doit
         // traverser le lot, et la route de création appartient à un autre
         // module dont la charge utile n'a pas à être figée ici.
-        sqlx::query("INSERT INTO agent_tokens (name, token_hash, prefix) VALUES (?, ?, ?)")
+        db::query("INSERT INTO agent_tokens (name, token_hash, prefix) VALUES (?, ?, ?)")
             .bind("Portable")
             .bind("f1e2d3c4b5a6978877665544332211009988776655443322110099887766554433")
             .bind("dmon_f1e2")
@@ -352,7 +352,7 @@ async fn le_lot_traverse_vers_une_instance_neuve_avec_ses_secrets() {
 
     // Le jeton du moniteur en poussée est identique : l'URL déjà écrite dans
     // une crontab continue de répondre.
-    let source_id: i64 = sqlx::query_scalar("SELECT target_id FROM push_monitors LIMIT 1")
+    let source_id: i64 = db::query_scalar("SELECT target_id FROM push_monitors LIMIT 1")
         .fetch_one(&source.pool)
         .await
         .expect("push monitor");
@@ -380,7 +380,7 @@ async fn le_lot_traverse_vers_une_instance_neuve_avec_ses_secrets() {
     let (_, silences) = target.request("GET", "/api/alerts/silences", None).await;
     assert_eq!(silences.as_array().expect("list").len(), 1, "{silences}");
     assert_eq!(target.count("agent_tokens").await, 1, "le jeton d'agent n'a pas suivi");
-    let hash: String = sqlx::query_scalar("SELECT token_hash FROM agent_tokens")
+    let hash: String = db::query_scalar("SELECT token_hash FROM agent_tokens")
         .fetch_one(&target.pool)
         .await
         .expect("hash");
@@ -554,7 +554,7 @@ async fn un_compte_deja_present_nest_jamais_ecrase() {
     // La destination a son propre `admin`, avec un autre mot de passe.
     let target = setup(SECRET_B).await;
     let before: Option<String> =
-        sqlx::query_scalar("SELECT password_hash FROM users WHERE username = 'admin'")
+        db::query_scalar("SELECT password_hash FROM users WHERE username = 'admin'")
             .fetch_one(&target.pool)
             .await
             .expect("hash");
@@ -563,7 +563,7 @@ async fn un_compte_deja_present_nest_jamais_ecrase() {
     assert_eq!(status, StatusCode::OK, "{report}");
 
     let after: Option<String> =
-        sqlx::query_scalar("SELECT password_hash FROM users WHERE username = 'admin'")
+        db::query_scalar("SELECT password_hash FROM users WHERE username = 'admin'")
             .fetch_one(&target.pool)
             .await
             .expect("hash");
@@ -616,9 +616,10 @@ async fn une_sauvegarde_locale_produit_une_base_ouvrable_et_tourne() {
     // Le fichier est une vraie base SQLite, que l'on relit sans rien recoller.
     let copy = settings.directory.join(&first.file);
     let options = sqlx::sqlite::SqliteConnectOptions::new().filename(&copy).read_only(true);
-    let pool = sqlx::SqlitePool::connect_with(options).await.expect("copy opened by sqlite");
+    let pool =
+        Db::from(sqlx::SqlitePool::connect_with(options).await.expect("copy opened by sqlite"));
     let targets: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM targets").fetch_one(&pool).await.expect("count");
+        db::query_scalar("SELECT COUNT(*) FROM targets").fetch_one(&pool).await.expect("count");
     assert_eq!(targets, 2, "la copie ne contient pas les équipements");
     pool.close().await;
 
@@ -769,7 +770,7 @@ async fn les_reglages_de_prevision_et_de_derive_traversent_le_lot() {
     assert_eq!(again["updated"], 0, "nothing changed: {again}");
 
     // Réglages retouchés sur la destination seulement : la restauration les remet.
-    sqlx::query("UPDATE alert_rules SET params = '{}' WHERE uid = ?")
+    db::query("UPDATE alert_rules SET params = '{}' WHERE uid = ?")
         .bind(&uid)
         .execute(&target.pool)
         .await

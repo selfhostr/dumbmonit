@@ -7,6 +7,8 @@ use dumbmonit_proto::script::{ERROR_FAILED, ERROR_REFUSED, FORMAT_JSON};
 
 use super::*;
 
+use crate::db::{self, Db};
+
 fn target(tags: &[(&str, &str)]) -> Target {
     Target {
         id: 12,
@@ -260,7 +262,7 @@ fn a_clock_far_off_is_brought_back_into_the_accepted_window() {
 // ------------------------------------------------------------ base
 
 struct TestDb {
-    pool: SqlitePool,
+    pool: Db,
     cipher: Cipher,
     _dir: tempfile::TempDir,
 }
@@ -358,7 +360,7 @@ async fn the_collector_reads_the_last_verdict_and_follows_a_change_of_agent() {
     assert_eq!(samples[0].metric, "script_last_result_age_seconds");
 
     // Confié à « web » : le verdict de « nas » est effacé.
-    sqlx::query("UPDATE targets SET tags = json_set(tags, '$.agent_id', ?) WHERE id = ?")
+    db::query("UPDATE targets SET tags = json_set(tags, '$.agent_id', ?) WHERE id = ?")
         .bind(web.to_string())
         .bind(load)
         .execute(&db.pool)

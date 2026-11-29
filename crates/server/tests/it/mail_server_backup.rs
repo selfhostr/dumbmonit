@@ -6,14 +6,14 @@
 use dumbmonit_server::backup::{Bundle, ExportOptions, collect, restore};
 use dumbmonit_server::crypto::Cipher;
 use dumbmonit_server::db;
+use dumbmonit_server::db::Db;
 use dumbmonit_server::notify::mail_server::{
     self, MailSecurity, MailServer, PASSWORD_KEY, PasswordChange,
 };
-use sqlx::SqlitePool;
 
 const PASSWORD: &str = "mot-de-passe-smtp-tres-long";
 
-async fn instance(dir: &tempfile::TempDir, secret: &str) -> (SqlitePool, Cipher) {
+async fn instance(dir: &tempfile::TempDir, secret: &str) -> (Db, Cipher) {
     let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
     let cipher = db::init_cipher(&pool, secret).await.expect("clé");
     (pool, cipher)
@@ -30,8 +30,8 @@ fn server() -> MailServer {
     }
 }
 
-async fn sealed_password(pool: &SqlitePool) -> Vec<u8> {
-    sqlx::query_scalar("SELECT value FROM settings WHERE key = ?")
+async fn sealed_password(pool: &Db) -> Vec<u8> {
+    db::query_scalar("SELECT value FROM settings WHERE key = ?")
         .bind(PASSWORD_KEY)
         .fetch_one(pool)
         .await
@@ -48,7 +48,7 @@ async fn the_email_server_and_its_password_are_backed_up_and_restored() {
     // Chiffré au repos.
     let sealed = sealed_password(&source).await;
     assert!(!String::from_utf8_lossy(&sealed).contains(PASSWORD));
-    sqlx::query(
+    db::query(
         "INSERT INTO status_pages (slug, title, published, subscribe_email)
          VALUES ('acme', 'Acme', 1, 1)",
     )
@@ -76,7 +76,7 @@ async fn the_email_server_and_its_password_are_backed_up_and_restored() {
     assert_eq!(password.as_deref(), Some(PASSWORD));
     assert!(!String::from_utf8_lossy(&sealed_password(&pool).await).contains(PASSWORD));
     let open: i64 =
-        sqlx::query_scalar("SELECT subscribe_email FROM status_pages WHERE slug = 'acme'")
+        db::query_scalar("SELECT subscribe_email FROM status_pages WHERE slug = 'acme'")
             .fetch_one(&pool)
             .await
             .unwrap();
@@ -95,14 +95,14 @@ async fn an_old_bundle_keeps_the_email_server_and_opens_email_for_a_named_channe
     mail_server::save(&pool, &cipher, &server(), PasswordChange::Set(PASSWORD.into()))
         .await
         .expect("save");
-    sqlx::query(
+    db::query(
         "INSERT INTO notification_channels (name, kind, enabled, settings, secret_enc)
          VALUES ('Mail', 'smtp', 1, '{\"host\":\"h\",\"from\":\"a@b.org\",\"to\":[\"c@d.org\"]}', NULL)",
     )
     .execute(&pool)
     .await
     .unwrap();
-    sqlx::query("INSERT INTO status_pages (slug, title, published) VALUES ('old', 'Old', 1)")
+    db::query("INSERT INTO status_pages (slug, title, published) VALUES ('old', 'Old', 1)")
         .execute(&pool)
         .await
         .unwrap();
@@ -123,7 +123,7 @@ async fn an_old_bundle_keeps_the_email_server_and_opens_email_for_a_named_channe
     assert_eq!(mail_server::load_stored(&pool).await.unwrap(), Some(server()), "untouched");
     let password = mail_server::load_password(&pool, &cipher).await.unwrap();
     assert_eq!(password.as_deref(), Some(PASSWORD));
-    let (open, channel): (i64, Option<i64>) = sqlx::query_as(
+    let (open, channel): (i64, Option<i64>) = db::query_as(
         "SELECT subscribe_email, subscribe_channel_id FROM status_pages WHERE slug = 'old'",
     )
     .fetch_one(&pool)

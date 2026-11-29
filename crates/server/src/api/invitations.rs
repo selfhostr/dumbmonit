@@ -27,6 +27,7 @@ use crate::auth::link_token::LinkToken;
 use crate::auth::middleware::{AdminUser, require_same_origin};
 use crate::auth::users::{self, Role};
 use crate::auth::{AuthError, AuthResult, AuthState, account_mail, audit, password, recovery};
+use crate::db;
 use crate::state::AppState;
 
 /// Longueur maximale d'un nom affiché choisi à l'acceptation.
@@ -148,7 +149,7 @@ pub async fn create(
     if let Some(missing) = payload.teams.iter().find(|id| !known.contains(*id)) {
         return Err(AuthError::Invalid(format!("Team {missing} does not exist.")));
     }
-    let taken: Option<i64> = sqlx::query_scalar(
+    let taken: Option<i64> = db::query_scalar(
         "SELECT id FROM users WHERE email = ? COLLATE NOCASE OR username = ? COLLATE NOCASE",
     )
     .bind(&email)

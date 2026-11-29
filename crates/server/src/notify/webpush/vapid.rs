@@ -14,9 +14,9 @@ use p256::ecdsa::signature::Signer;
 use p256::ecdsa::{Signature, SigningKey};
 use reqwest::Url;
 use serde_json::json;
-use sqlx::{Row, SqlitePool};
 
 use crate::crypto::Cipher;
+use crate::db::{self, Db};
 
 /// Durée de validité d'une signature. La RFC 8292 plafonne à 24 heures ; douze
 /// laissent de la marge aux horloges mal réglées sans rien coûter, une
@@ -94,13 +94,13 @@ impl VapidKeys {
 ///
 /// Appelée au démarrage, puis à chaque besoin : `ON CONFLICT DO NOTHING` suivi d'une
 /// relecture fait que deux appels simultanés finissent sur la même paire.
-pub async fn load_or_create(pool: &SqlitePool, cipher: &Cipher) -> Result<VapidKeys> {
+pub async fn load_or_create(pool: &Db, cipher: &Cipher) -> Result<VapidKeys> {
     if let Some(keys) = load(pool, cipher).await? {
         return Ok(keys);
     }
     let keys = VapidKeys::generate();
     let encrypted = cipher.encrypt(&keys.secret_bytes())?;
-    sqlx::query(
+    db::query(
         "INSERT INTO webpush_vapid (id, public_key, private_key_enc) VALUES (1, ?, ?)
          ON CONFLICT DO NOTHING",
     )
@@ -112,8 +112,8 @@ pub async fn load_or_create(pool: &SqlitePool, cipher: &Cipher) -> Result<VapidK
     load(pool, cipher).await?.ok_or_else(|| anyhow!("VAPID key pair missing after creation"))
 }
 
-async fn load(pool: &SqlitePool, cipher: &Cipher) -> Result<Option<VapidKeys>> {
-    let Some(row) = sqlx::query("SELECT private_key_enc FROM webpush_vapid WHERE id = 1")
+async fn load(pool: &Db, cipher: &Cipher) -> Result<Option<VapidKeys>> {
+    let Some(row) = db::query("SELECT private_key_enc FROM webpush_vapid WHERE id = 1")
         .fetch_optional(pool)
         .await
         .context("reading the VAPID key pair")?
@@ -196,7 +196,7 @@ mod tests {
         assert_eq!(first.public_key(), second.public_key(), "generated once");
 
         let stored: Vec<u8> =
-            sqlx::query_scalar("SELECT private_key_enc FROM webpush_vapid WHERE id = 1")
+            db::query_scalar("SELECT private_key_enc FROM webpush_vapid WHERE id = 1")
                 .fetch_one(&pool)
                 .await
                 .unwrap();

@@ -31,6 +31,7 @@ use tracing::warn;
 
 use crate::api::{ApiError, ApiResult};
 use crate::auth::teams::TeamAccess;
+use crate::db;
 use crate::state::AppState;
 use crate::tsdb::InstantSeries;
 
@@ -201,7 +202,7 @@ async fn threats(
 ) -> ApiResult<Json<ThreatMap>> {
     let visible: Option<HashSet<TargetId>> = access.visible_targets(&state.pool).await?;
     if let Some(id) = query.target {
-        let exists = sqlx::query_scalar::<_, i64>("SELECT id FROM targets WHERE id = ?")
+        let exists = db::query_scalar::<i64>("SELECT id FROM targets WHERE id = ?")
             .bind(id)
             .fetch_optional(&state.pool)
             .await

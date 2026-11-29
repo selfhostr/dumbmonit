@@ -17,18 +17,18 @@ use dumbmonit_server::alerting::machine::{AlertState, Phase};
 use dumbmonit_server::alerting::model::Severity;
 use dumbmonit_server::backup::{ExportOptions, collect, restore};
 use dumbmonit_server::collectors::agent::commands;
+use dumbmonit_server::db::Db;
 use dumbmonit_server::state::{AppState, Inner};
 use dumbmonit_server::{collectors, db, remediation, tsdb};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
-use sqlx::SqlitePool;
 use tower::ServiceExt;
 
 const OPERATOR_PASSWORD: &str = "mot-de-passe-de-l-operateur";
 
 struct Lab {
     app: TestApp,
-    pool: SqlitePool,
+    pool: Db,
     admin: String,
     operator: String,
     viewer: String,
@@ -56,14 +56,14 @@ async fn lab() -> Lab {
     let operator = app.login_as("ops", OPERATOR_PASSWORD).await.cookie();
     let viewer = app.viewer_cookie(&admin).await;
 
-    let host: i64 = sqlx::query_scalar(
+    let host: i64 = db::query_scalar(
         "INSERT INTO targets (name, address, kind, interval_secs, enabled, tags, group_name)
          VALUES ('web-1', 'agent:web-1', 'agent', 60, 1, '{}', 'Production') RETURNING id",
     )
     .fetch_one(&pool)
     .await
     .unwrap();
-    sqlx::query(
+    db::query(
         "INSERT INTO agent_hosts (target_id, agent_key, hostname, commands_enabled, remediation)
          VALUES (?, 'key-web-1', 'web-1', 1, ?)",
     )
@@ -225,7 +225,7 @@ async fn secrets_are_never_returned() {
     assert_eq!(backup.remediation_actions[0].secrets["token"], "very-secret-token");
 }
 
-async fn cipher(pool: &SqlitePool) -> dumbmonit_server::crypto::Cipher {
+async fn cipher(pool: &Db) -> dumbmonit_server::crypto::Cipher {
     db::init_cipher(pool, "secret-de-test-suffisamment-long").await.unwrap()
 }
 
@@ -324,7 +324,7 @@ async fn the_server_refuses_what_the_agent_does_not_declare() {
     assert!(commands::pending_for_target(&lab.pool, lab.host).await.unwrap().is_empty());
 
     // Actions désactivées sur la machine : rien ne part.
-    sqlx::query("UPDATE agent_hosts SET remediation = '{\"enabled\":false}'")
+    db::query("UPDATE agent_hosts SET remediation = '{\"enabled\":false}'")
         .execute(&lab.pool)
         .await
         .unwrap();
@@ -349,7 +349,7 @@ async fn runs_are_bounded_per_minute() {
     )
     .await;
     for _ in 0..remediation::exec::MAX_RUNS_PER_MINUTE {
-        sqlx::query(
+        db::query(
             "INSERT INTO remediation_runs (action_name, kind, origin, requested_by, status)
              VALUES ('x', 'webhook', 'manual', 'admin', 'done')",
         )
@@ -435,7 +435,7 @@ async fn arming_a_policy_takes_two_steps_by_the_same_admin() {
     assert_eq!(policies.body[0]["enabled"], false, "{}", policies.body);
 }
 
-async fn state_for(pool: &SqlitePool) -> AppState {
+async fn state_for(pool: &Db) -> AppState {
     let dir = tempfile::tempdir().unwrap();
     let config = common::base_config(dir.path());
     let victoria = tsdb::Victoria::new(common::UNREACHABLE_VICTORIA.to_string()).unwrap();
@@ -593,7 +593,7 @@ async fn runbooks_actions_and_policies_travel_with_the_backup_disarmed() {
     assert_eq!(section("runbooks"), 1, "{report:#?}");
     assert_eq!(section("remediation_actions"), 1, "{report:#?}");
     assert_eq!(section("remediation_policies"), 1, "{report:#?}");
-    let enabled: i64 = sqlx::query_scalar("SELECT enabled FROM remediation_policies")
+    let enabled: i64 = db::query_scalar("SELECT enabled FROM remediation_policies")
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -603,7 +603,7 @@ async fn runbooks_actions_and_policies_travel_with_the_backup_disarmed() {
         remediation::store::action_secrets(&pool, &target_cipher, restored[0].id).await.unwrap();
     assert_eq!(secrets["token"], "s3cret", "secrets travel encrypted in the bundle");
     let runs: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM remediation_runs").fetch_one(&pool).await.unwrap();
+        db::query_scalar("SELECT COUNT(*) FROM remediation_runs").fetch_one(&pool).await.unwrap();
     assert_eq!(runs, 0, "the log does not travel");
     // Relire le même lot ne change rien.
     let again = restore(&pool, &target_cipher, &lot, true).await.unwrap();

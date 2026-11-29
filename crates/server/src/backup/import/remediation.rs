@@ -2,12 +2,11 @@
 
 use super::*;
 
+use crate::db;
+
 /// Procédures, par titre : même texte et mêmes rattachements, laissée ;
 /// sinon, remplacée.
-pub(super) async fn restore_runbooks(
-    tx: &mut Transaction<'_, Sqlite>,
-    bundle: &Bundle,
-) -> Result<SectionReport> {
+pub(super) async fn restore_runbooks(tx: &mut db::Tx, bundle: &Bundle) -> Result<SectionReport> {
     use crate::remediation::runbooks::RunbookDraft;
     let mut report = SectionReport::new("runbooks");
     for entry in &bundle.runbooks {
@@ -25,14 +24,14 @@ pub(super) async fn restore_runbooks(
             }
         };
         let existing: Option<(i64, String)> =
-            sqlx::query_as("SELECT id, body FROM runbooks WHERE title = ? ORDER BY id LIMIT 1")
+            db::query_as("SELECT id, body FROM runbooks WHERE title = ? ORDER BY id LIMIT 1")
                 .bind(&draft.title)
                 .fetch_optional(&mut **tx)
                 .await
                 .context("recherche de la procédure")?;
         let id = match &existing {
             Some((id, body)) => {
-                let links: Vec<(String, String)> = sqlx::query_as(
+                let links: Vec<(String, String)> = db::query_as(
                     "SELECT scope, value FROM runbook_links WHERE runbook_id = ?
                      ORDER BY scope, value",
                 )
@@ -49,7 +48,7 @@ pub(super) async fn restore_runbooks(
                     report.skipped += 1;
                     continue;
                 }
-                sqlx::query(
+                db::query(
                     "UPDATE runbooks SET body = ?, updated_at = ?
                      WHERE id = ?",
                 )
@@ -61,7 +60,7 @@ pub(super) async fn restore_runbooks(
                 .context("mise à jour de la procédure")?;
                 *id
             }
-            None => sqlx::query_scalar(
+            None => db::query_scalar(
                 "INSERT INTO runbooks (title, body, updated_by) VALUES (?, ?, 'backup')
                  RETURNING id",
             )
@@ -71,13 +70,13 @@ pub(super) async fn restore_runbooks(
             .await
             .context("création de la procédure")?,
         };
-        sqlx::query("DELETE FROM runbook_links WHERE runbook_id = ?")
+        db::query("DELETE FROM runbook_links WHERE runbook_id = ?")
             .bind(id)
             .execute(&mut **tx)
             .await
             .context("effacement des rattachements")?;
         for link in &draft.links {
-            sqlx::query("INSERT INTO runbook_links (runbook_id, scope, value) VALUES (?, ?, ?)")
+            db::query("INSERT INTO runbook_links (runbook_id, scope, value) VALUES (?, ?, ?)")
                 .bind(id)
                 .bind(&link.scope)
                 .bind(&link.value)
@@ -97,7 +96,7 @@ pub(super) async fn restore_runbooks(
 /// Actions, par nom. Une action revalidée par le catalogue de ce serveur ; une
 /// action modifiée désarme les politiques qui l'emploient.
 pub(super) async fn restore_remediation_actions(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     cipher: &Cipher,
     bundle: &Bundle,
     refs: &HashMap<String, i64>,
@@ -137,7 +136,7 @@ pub(super) async fn restore_remediation_actions(
         } else {
             None
         };
-        let existing: Option<(i64, String, String, Option<i64>)> = sqlx::query_as(
+        let existing: Option<(i64, String, String, Option<i64>)> = db::query_as(
             "SELECT id, kind, params, target_id FROM remediation_actions WHERE name = ?",
         )
         .bind(&entry.name)
@@ -151,7 +150,7 @@ pub(super) async fn restore_remediation_actions(
                 report.skipped += 1;
             }
             Some((id, ..)) => {
-                sqlx::query(
+                db::query(
                     "UPDATE remediation_actions SET kind = ?, params = ?, secrets = ?, target_id = ?,
                          updated_at = ?
                      WHERE id = ?",
@@ -165,7 +164,7 @@ pub(super) async fn restore_remediation_actions(
                 .execute(&mut **tx)
                 .await
                 .context("mise à jour de l'action")?;
-                sqlx::query(
+                db::query(
                     "UPDATE remediation_policies SET enabled = 0, armed_by = NULL, armed_at = NULL
                      WHERE action_id = ?",
                 )
@@ -176,7 +175,7 @@ pub(super) async fn restore_remediation_actions(
                 report.count(RestoreOutcome::Updated);
             }
             None => {
-                let result = sqlx::query(
+                let result = db::query(
                     "INSERT INTO remediation_actions (name, kind, params, secrets, target_id)
                      VALUES (?, ?, ?, ?, ?)",
                 )
@@ -200,14 +199,14 @@ pub(super) async fn restore_remediation_actions(
 /// Politiques : toujours créées désarmées, jamais en double (même action,
 /// même règle, même équipement).
 pub(super) async fn restore_remediation_policies(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     bundle: &Bundle,
     refs: &HashMap<String, i64>,
 ) -> Result<SectionReport> {
     let mut report = SectionReport::new("remediation_policies");
     for entry in &bundle.remediation_policies {
         let action: Option<i64> =
-            sqlx::query_scalar("SELECT id FROM remediation_actions WHERE name = ?")
+            db::query_scalar("SELECT id FROM remediation_actions WHERE name = ?")
                 .bind(&entry.action)
                 .fetch_optional(&mut **tx)
                 .await
@@ -230,7 +229,7 @@ pub(super) async fn restore_remediation_policies(
             },
             None => None,
         };
-        let exists: Option<i64> = sqlx::query_scalar(
+        let exists: Option<i64> = db::query_scalar(
             "SELECT id FROM remediation_policies
              WHERE action_id = ? AND rule_uid = ? AND target_id IS ?",
         )
@@ -244,7 +243,7 @@ pub(super) async fn restore_remediation_policies(
             report.skipped += 1;
             continue;
         }
-        let result = sqlx::query(
+        let result = db::query(
             "INSERT INTO remediation_policies
                  (action_id, rule_uid, target_id, after_minutes, max_attempts, window_minutes,
                   enabled)

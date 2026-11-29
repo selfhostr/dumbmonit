@@ -29,8 +29,8 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
 use serde::Serialize;
-use sqlx::SqlitePool;
 
+use crate::db::{self, Db};
 use crate::state::AppState;
 use crate::update::Version;
 
@@ -354,7 +354,7 @@ async fn run_check(state: &AppState, check: Check, host: Option<&str>, fresh: bo
             };
             let since = chrono::Utc::now().timestamp_millis() - 7 * 24 * 3600 * 1000;
             let recent_tls_agents: i64 =
-                sqlx::query_scalar("SELECT COUNT(*) FROM agent_hosts WHERE tls_seen_ms > ?")
+                db::query_scalar("SELECT COUNT(*) FROM agent_hosts WHERE tls_seen_ms > ?")
                     .bind(since)
                     .fetch_one(&state.pool)
                     .await
@@ -366,16 +366,16 @@ async fn run_check(state: &AppState, check: Check, host: Option<&str>, fresh: bo
 
 // ------------------------------------------------------------------ stockage
 
-async fn setting(pool: &SqlitePool, key: &str) -> Result<Option<String>> {
-    sqlx::query_scalar("SELECT value FROM app_settings WHERE key = ?")
+async fn setting(pool: &Db, key: &str) -> Result<Option<String>> {
+    db::query_scalar("SELECT value FROM app_settings WHERE key = ?")
         .bind(key)
         .fetch_optional(pool)
         .await
         .with_context(|| format!("lecture du réglage {key}"))
 }
 
-async fn set_setting(pool: &SqlitePool, key: &str, value: &str) -> Result<()> {
-    sqlx::query(
+async fn set_setting(pool: &Db, key: &str, value: &str) -> Result<()> {
+    db::query(
         "INSERT INTO app_settings (key, value) VALUES (?, ?) \
          ON CONFLICT(key) DO UPDATE SET value = excluded.value",
     )
@@ -397,8 +397,8 @@ pub struct ClosedRow {
     pub closed_by: String,
 }
 
-pub async fn closed_rows(pool: &SqlitePool) -> Result<Vec<ClosedRow>> {
-    sqlx::query_as(
+pub async fn closed_rows(pool: &Db) -> Result<Vec<ClosedRow>> {
+    db::query_as(
         "SELECT version, note_id, closed_at, closed_by FROM upgrade_notes_closed \
          ORDER BY version, note_id",
     )
@@ -408,8 +408,8 @@ pub async fn closed_rows(pool: &SqlitePool) -> Result<Vec<ClosedRow>> {
 }
 
 /// Ferme une note du catalogue. Vrai si elle venait d'être fermée.
-pub async fn close_note(pool: &SqlitePool, note: &Note, by: &str) -> Result<bool> {
-    let done = sqlx::query(
+pub async fn close_note(pool: &Db, note: &Note, by: &str) -> Result<bool> {
+    let done = db::query(
         "INSERT INTO upgrade_notes_closed (version, note_id, closed_by) VALUES (?, ?, ?) \
          ON CONFLICT (version, note_id) DO NOTHING",
     )
@@ -425,7 +425,7 @@ pub async fn close_note(pool: &SqlitePool, note: &Note, by: &str) -> Result<bool
 /// Enregistre la version exécutée, et celle dont l'instance vient.
 ///
 /// Appelée à chaque démarrage ; sans effet tant que la version ne change pas.
-pub async fn record_version(pool: &SqlitePool, current: &str) -> Result<()> {
+pub async fn record_version(pool: &Db, current: &str) -> Result<()> {
     let seen = setting(pool, KEY_SEEN).await?;
     if seen.as_deref() == Some(current) {
         return Ok(());
@@ -453,7 +453,7 @@ pub async fn record_version(pool: &SqlitePool, current: &str) -> Result<()> {
 }
 
 /// Note que la fenêtre a été montrée pour la version courante.
-pub async fn mark_announced(pool: &SqlitePool, current: &str) -> Result<()> {
+pub async fn mark_announced(pool: &Db, current: &str) -> Result<()> {
     set_setting(pool, KEY_ANNOUNCED, current).await
 }
 

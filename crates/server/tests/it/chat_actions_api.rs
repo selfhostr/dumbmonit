@@ -19,6 +19,7 @@ use dumbmonit_server::alerting::model::Severity;
 use dumbmonit_server::backup::{Bundle, ExportOptions, collect, restore};
 use dumbmonit_server::config::Config;
 use dumbmonit_server::crypto::Cipher;
+use dumbmonit_server::db::Db;
 use dumbmonit_server::notify::action_link::{self, Action, ActionKey, AlertRef, Claims};
 use dumbmonit_server::notify::interactive::telegram;
 use dumbmonit_server::notify::message_template::{BODY_KEY, TITLE_KEY};
@@ -28,7 +29,6 @@ use hmac::{Hmac, KeyInit, Mac};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use sha2::Sha256;
-use sqlx::SqlitePool;
 use tower::ServiceExt;
 
 const UNREACHABLE_VICTORIA: &str = "http://127.0.0.1:1";
@@ -40,7 +40,7 @@ const HOOK: &str = "https://hooks.slack.com/services/T000/B000/XXXX";
 
 struct TestApp {
     router: Router,
-    pool: SqlitePool,
+    pool: Db,
     key: ActionKey,
     cipher: Cipher,
     admin: String,

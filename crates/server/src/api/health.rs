@@ -3,6 +3,7 @@ use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use serde::Serialize;
 
+use crate::db;
 use crate::state::AppState;
 
 #[derive(Serialize)]
@@ -79,7 +80,7 @@ fn build_id() -> Option<&'static str> {
 /// `wall`) non plus : il ne lit que ce que montre le mur.
 pub async fn health(State(state): State<AppState>, headers: HeaderMap) -> Json<Health> {
     let database =
-        sqlx::query("SELECT 1").execute(&state.pool).await.map(|_| ()).map_err(anyhow::Error::from);
+        db::query("SELECT 1").execute(&state.pool).await.map(|_| ()).map_err(anyhow::Error::from);
 
     let victoria = state.victoria.health().await;
 
@@ -123,7 +124,7 @@ pub struct Ready {
 /// orchestrateur n'a besoin que du code de retour. `/api/health` reste la sonde
 /// de vivacité (elle répond toujours 200).
 pub async fn ready(State(state): State<AppState>) -> (StatusCode, Json<Ready>) {
-    let database = sqlx::query("SELECT 1").execute(&state.pool).await.is_ok();
+    let database = db::query("SELECT 1").execute(&state.pool).await.is_ok();
     let victoria = state.victoria.health().await.is_ok();
     let ready = database && victoria;
     let status = if ready { StatusCode::OK } else { StatusCode::SERVICE_UNAVAILABLE };

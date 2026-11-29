@@ -17,7 +17,6 @@ use axum::http::{HeaderMap, Method, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use base64::Engine as _;
 use serde_json::{Value, json};
-use sqlx::SqlitePool;
 
 use dumbmonit_server::backup::local;
 use dumbmonit_server::backup::offsite::sigv4::{self, Signer};
@@ -27,6 +26,7 @@ use dumbmonit_server::backup::offsite::{self, Kind, Retry, Secrets, Settings};
 use dumbmonit_server::backup::{ExportOptions, collect, restore};
 use dumbmonit_server::crypto::Cipher;
 use dumbmonit_server::db;
+use dumbmonit_server::db::Db;
 
 const ACCESS_KEY: &str = "AKTEST";
 const SECRET_KEY: &str = "s3cr3t-key";
@@ -204,7 +204,7 @@ async fn dav_server(files: Objects) -> String {
 // --------------------------------------------------------------------------
 
 struct Instance {
-    pool: SqlitePool,
+    pool: Db,
     cipher: Cipher,
     settings: local::Settings,
     _dir: tempfile::TempDir,

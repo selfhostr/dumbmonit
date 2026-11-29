@@ -10,6 +10,7 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use dumbmonit_server::config::Config;
+use dumbmonit_server::db::Db;
 use dumbmonit_server::state::{AppState, Inner};
 use dumbmonit_server::{api, collectors, db, tsdb};
 use http_body_util::BodyExt;
@@ -74,7 +75,7 @@ pub const SETUP_CODE: &str = "TESTS-SETUP";
 
 /// Monte l'application sur une base déjà ouverte — utile pour préparer une
 /// instance « ancienne » avant que les migrations ne la fassent avancer.
-pub async fn build(dir: tempfile::TempDir, config: Config, pool: sqlx::SqlitePool) -> TestApp {
+pub async fn build(dir: tempfile::TempDir, config: Config, pool: Db) -> TestApp {
     let mut registry = collectors::Registry::new();
     registry.register(Arc::new(collectors::DummyCollector));
     // Le type `http` sert aux tests du relais : une sonde vers un serveur local ;
@@ -89,7 +90,7 @@ pub async fn build(dir: tempfile::TempDir, config: Config, pool: sqlx::SqlitePoo
 pub async fn build_with_registry(
     dir: tempfile::TempDir,
     config: Config,
-    pool: sqlx::SqlitePool,
+    pool: Db,
     registry: collectors::Registry,
 ) -> TestApp {
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long")
@@ -126,7 +127,7 @@ pub async fn build_with_registry(
 /// flotte, qu'une installation neuve ferait attendre une validation : ils
 /// gardent l'acceptation automatique d'avant la garde de l'enrôlement. Les
 /// tests de la garde (`agent_enrolment_api.rs`) la règlent eux-mêmes.
-pub async fn accept_enrolments(pool: &sqlx::SqlitePool) {
+pub async fn accept_enrolments(pool: &Db) {
     use dumbmonit_server::collectors::agent::enrolment;
     enrolment::save_settings(pool, &enrolment::EnrolmentSettings::legacy())
         .await

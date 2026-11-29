@@ -4,9 +4,9 @@
 
 use dumbmonit_server::backup::{ExportOptions, RestoreReport, collect, restore};
 use dumbmonit_server::db;
-use sqlx::SqlitePool;
+use dumbmonit_server::db::Db;
 
-async fn instance(dir: &tempfile::TempDir) -> (SqlitePool, dumbmonit_server::crypto::Cipher) {
+async fn instance(dir: &tempfile::TempDir) -> (Db, dumbmonit_server::crypto::Cipher) {
     let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("clé");
     (pool, cipher)
@@ -17,7 +17,7 @@ fn counts(report: &RestoreReport, name: &str) -> (usize, usize, usize) {
     (section.created, section.updated, section.skipped)
 }
 
-async fn seed(pool: &SqlitePool) {
+async fn seed(pool: &Db) {
     for sql in [
         "INSERT INTO notification_channels (name, kind)
          VALUES ('ops', 'webhook'), ('mail', 'email')",
@@ -32,7 +32,7 @@ async fn seed(pool: &SqlitePool) {
          SELECT t.id, c.id FROM monitor_templates t, notification_channels c
          WHERE c.name IN ('ops', 'mail')",
     ] {
-        sqlx::query(sql).execute(pool).await.expect(sql);
+        db::query(sql).execute(pool).await.expect(sql);
     }
 }
 
@@ -62,11 +62,11 @@ async fn les_modeles_et_les_canaux_des_moniteurs_sont_sauvegardes_et_restaures()
     assert_eq!(restored.len(), 1);
     assert_eq!(restored[0].tags.get("keyword").map(String::as_str), Some("ok"));
     assert_eq!(restored[0].channels.len(), 2);
-    let target: i64 = sqlx::query_scalar("SELECT id FROM targets WHERE address = '10.0.0.2'")
+    let target: i64 = db::query_scalar("SELECT id FROM targets WHERE address = '10.0.0.2'")
         .fetch_one(&pool)
         .await
         .unwrap();
-    let ops: i64 = sqlx::query_scalar("SELECT id FROM notification_channels WHERE name = 'ops'")
+    let ops: i64 = db::query_scalar("SELECT id FROM notification_channels WHERE name = 'ops'")
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -77,7 +77,7 @@ async fn les_modeles_et_les_canaux_des_moniteurs_sont_sauvegardes_et_restaures()
     assert_eq!(counts(&again, "target_channels"), (0, 0, 1), "rien ne bouge : {again:#?}");
 
     // Un modèle déjà présent reprend la période du lot.
-    sqlx::query("UPDATE monitor_templates SET interval_secs = 60").execute(&pool).await.unwrap();
+    db::query("UPDATE monitor_templates SET interval_secs = 60").execute(&pool).await.unwrap();
     let fixed = restore(&pool, &cipher, &lot, true).await.expect("restauration sur l'existant");
     assert_eq!(counts(&fixed, "monitor_templates"), (0, 1, 0), "{fixed:#?}");
     assert_eq!(db::monitor_templates::list(&pool).await.unwrap()[0].interval_secs, 300);

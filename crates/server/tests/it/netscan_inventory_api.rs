@@ -8,12 +8,12 @@ use axum::http::StatusCode;
 use common::TestApp;
 use dumbmonit_proto::{Confidence, DiscoveredHost, DiscoveredService, Transport};
 use dumbmonit_server::db;
+use dumbmonit_server::db::Db;
 use dumbmonit_server::netinventory::store::{self, Unknown};
 use serde_json::{Value, json};
-use sqlx::SqlitePool;
 
 /// Instance configurée, avec un accès direct à la base.
-async fn setup() -> (TestApp, SqlitePool) {
+async fn setup() -> (TestApp, Db) {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let config = common::base_config(dir.path());
     let pool = db::open(&config.database_path()).await.expect("ouverture de la base");
@@ -316,7 +316,7 @@ async fn les_regles_d_alerte_livrees_sont_eteintes_et_en_information() {
     db::alerts::seed_builtin_rules(&pool).await.expect("règles livrées");
     for uid in ["netscan_new_device", "netscan_new_port", "netscan_mac_change"] {
         let (enabled, severity): (i64, String) =
-            sqlx::query_as("SELECT enabled, severity FROM alert_rules WHERE uid = ?")
+            db::query_as("SELECT enabled, severity FROM alert_rules WHERE uid = ?")
                 .bind(uid)
                 .fetch_one(&pool)
                 .await

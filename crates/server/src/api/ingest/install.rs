@@ -13,6 +13,7 @@ use crate::auth::client_ip::ClientIp;
 use crate::auth::clients;
 use crate::auth::middleware::{AdminIdentity, Authenticated};
 use crate::collectors::agent;
+use crate::db;
 use crate::state::AppState;
 
 /// Tout ce qu'une commande d'installation porte, hormis le jeton.
@@ -143,7 +144,7 @@ pub async fn relay_route(
     let port = agent::gateway::dialed_port(&info);
     let offline = agent::gateway::offline(&state.pool, relay).await?;
     let problem = agent::gateway::problem(&info, offline);
-    let relay_name: String = sqlx::query_scalar("SELECT name FROM targets WHERE id = ?")
+    let relay_name: String = db::query_scalar("SELECT name FROM targets WHERE id = ?")
         .bind(relay)
         .fetch_one(&state.pool)
         .await

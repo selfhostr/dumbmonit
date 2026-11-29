@@ -2,8 +2,10 @@
 
 use super::*;
 
+use crate::db;
+
 pub(super) async fn restore_channels(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     cipher: &Cipher,
     bundle: &Bundle,
 ) -> Result<SectionReport> {
@@ -18,7 +20,7 @@ pub(super) async fn restore_channels(
 }
 
 async fn upsert_channel(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     cipher: &Cipher,
     channel: &BundleChannel,
 ) -> Result<RestoreOutcome> {
@@ -29,7 +31,7 @@ async fn upsert_channel(
         Some(value) => Some(cipher.encrypt(serde_json::to_vec(value)?.as_slice())?),
     };
 
-    let existing = sqlx::query(
+    let existing = db::query(
         "SELECT id, kind, enabled, settings, secret_enc, policy
                      FROM notification_channels WHERE name = ?",
     )
@@ -39,7 +41,7 @@ async fn upsert_channel(
     .context("recherche du canal")?;
 
     let Some(row) = existing else {
-        sqlx::query(
+        db::query(
             "INSERT INTO notification_channels (name, kind, enabled, settings, secret_enc, policy)
              VALUES (?, ?, ?, ?, ?, ?)",
         )
@@ -69,7 +71,7 @@ async fn upsert_channel(
         return Ok(RestoreOutcome::Skipped);
     }
 
-    sqlx::query(
+    db::query(
         "UPDATE notification_channels
          SET kind = ?, enabled = ?, settings = ?, secret_enc = COALESCE(?, secret_enc),
              policy = ?, updated_at = ?

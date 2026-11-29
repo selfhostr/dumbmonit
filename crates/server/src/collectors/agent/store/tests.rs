@@ -4,8 +4,10 @@ use std::collections::BTreeMap;
 
 use super::*;
 
+use crate::db::{self, Db};
+
 struct TestDb {
-    pool: SqlitePool,
+    pool: Db,
     cipher: Cipher,
     _dir: tempfile::TempDir,
 }
@@ -86,7 +88,7 @@ async fn the_clear_token_is_never_stored() {
     let db = setup().await;
     let (_, clear) = create_token(&db.pool, TokenPolicy::default()).await.expect("création");
 
-    let row = sqlx::query("SELECT token_hash, prefix FROM agent_tokens")
+    let row = db::query("SELECT token_hash, prefix FROM agent_tokens")
         .fetch_one(&db.pool)
         .await
         .expect("lecture");
@@ -406,7 +408,7 @@ async fn a_first_contact_binds_the_machine_and_hands_back_its_secret() {
     assert!(secret.starts_with(dumbmonit_proto::AGENT_SECRET_PREFIX));
 
     // Seule l'empreinte est en base : un vol de la base ne rejoue rien.
-    let stored: Option<String> = sqlx::query("SELECT secret_hash FROM agent_hosts")
+    let stored: Option<String> = db::query("SELECT secret_hash FROM agent_hosts")
         .fetch_one(&db.pool)
         .await
         .unwrap()
@@ -718,7 +720,7 @@ async fn a_token_past_its_deadline_stops_enrolling_but_not_reporting() {
     let secret = registration.issued_secret.clone().expect("secret");
 
     // Le terme passe.
-    sqlx::query("UPDATE agent_tokens SET expires_at = '2000-01-01T00:00:00Z' WHERE id = ?")
+    db::query("UPDATE agent_tokens SET expires_at = '2000-01-01T00:00:00Z' WHERE id = ?")
         .bind(record.id)
         .execute(&db.pool)
         .await

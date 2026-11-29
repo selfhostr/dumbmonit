@@ -261,7 +261,7 @@ async fn action_draft(state: &AppState, payload: ActionPayload) -> ApiResult<Act
 }
 
 async fn ensure_target(state: &AppState, id: i64) -> ApiResult<()> {
-    let exists: Option<i64> = sqlx::query_scalar("SELECT id FROM targets WHERE id = ?")
+    let exists: Option<i64> = db::query_scalar("SELECT id FROM targets WHERE id = ?")
         .bind(id)
         .fetch_optional(&state.pool)
         .await
@@ -291,7 +291,7 @@ async fn create_action(
     // Une action fixée sur un équipement suit son client ; sinon celui de la vue.
     match client_of(&state, draft.target_id).await? {
         Some(client) => {
-            sqlx::query("UPDATE remediation_actions SET client_id = ? WHERE id = ?")
+            db::query("UPDATE remediation_actions SET client_id = ? WHERE id = ?")
                 .bind(client)
                 .bind(id)
                 .execute(&state.pool)
@@ -334,7 +334,7 @@ async fn update_action(
     }
     // Fixée sur un équipement, l'action passe au client de cet équipement.
     if let Some(client) = client_of(&state, draft.target_id).await? {
-        sqlx::query("UPDATE remediation_actions SET client_id = ? WHERE id = ?")
+        db::query("UPDATE remediation_actions SET client_id = ? WHERE id = ?")
             .bind(client)
             .bind(id)
             .execute(&state.pool)
@@ -486,7 +486,7 @@ async fn policy_draft(state: &AppState, payload: PolicyPayload) -> ApiResult<Pol
         .await?
         .ok_or_else(|| ApiError::BadRequest(format!("Action {} not found.", payload.action_id)))?;
     let rule_uid = payload.rule_uid.trim().to_string();
-    let rule: Option<i64> = sqlx::query_scalar("SELECT id FROM alert_rules WHERE uid = ?")
+    let rule: Option<i64> = db::query_scalar("SELECT id FROM alert_rules WHERE uid = ?")
         .bind(&rule_uid)
         .fetch_optional(&state.pool)
         .await

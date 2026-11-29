@@ -53,10 +53,11 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use dumbmonit_proto::{Collector, MetricKind, ProbeError, Sample, Target};
-use sqlx::SqlitePool;
 
 pub use cron::Schedule;
 pub use store::{Monitor, Run, RunStatus, Status};
+
+use crate::db::Db;
 
 /// Type de cible, tel qu'enregistré dans `Target::kind`.
 pub const KIND: &str = "push";
@@ -393,11 +394,11 @@ pub fn age(then_ms: i64, now_ms: i64) -> Duration {
 }
 
 pub struct PushCollector {
-    pool: SqlitePool,
+    pool: Db,
 }
 
 impl PushCollector {
-    pub fn new(pool: SqlitePool) -> Self {
+    pub fn new(pool: Db) -> Self {
         Self { pool }
     }
 }
@@ -804,7 +805,7 @@ mod tests {
     }
 
     /// Base vierge avec une cible `push` ; renvoie aussi son identifiant.
-    async fn pool() -> (SqlitePool, crate::crypto::Cipher, TargetId, tempfile::TempDir) {
+    async fn pool() -> (Db, crate::crypto::Cipher, TargetId, tempfile::TempDir) {
         let dir = tempfile::tempdir().expect("répertoire temporaire");
         let pool = crate::db::open(&dir.path().join("test.db")).await.expect("base");
         let cipher = crate::db::init_cipher(&pool, "secret-de-test-suffisamment-long")

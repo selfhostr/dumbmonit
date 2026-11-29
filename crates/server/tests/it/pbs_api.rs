@@ -11,6 +11,7 @@ use dumbmonit_collectors::pbs::{
     TrafficRuleView, TypeCountView, ZpoolView,
 };
 use dumbmonit_server::db;
+use dumbmonit_server::db::Db;
 use serde_json::{Value, json};
 
 const HOUR: i64 = 3600;
@@ -226,7 +227,7 @@ struct Pbs {
     app: TestApp,
     cookie: String,
     id: i64,
-    pool: sqlx::SqlitePool,
+    pool: Db,
 }
 
 async fn pbs() -> Pbs {

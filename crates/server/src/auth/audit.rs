@@ -11,7 +11,8 @@ use std::net::IpAddr;
 
 use anyhow::{Context, Result};
 use serde::Serialize;
-use sqlx::{Row, SqlitePool};
+
+use crate::db::{self, Db};
 
 /// Nombre d'entrées conservées par défaut.
 pub const DEFAULT_KEEP: i64 = 5_000;
@@ -50,7 +51,7 @@ pub struct Entry {
 /// Enregistre un geste. Une erreur d'écriture est journalisée et non propagée :
 /// le journal ne doit jamais empêcher le geste qu'il décrit.
 pub async fn record(
-    pool: &SqlitePool,
+    pool: &Db,
     actor: Option<&str>,
     action: &str,
     subject: Option<&str>,
@@ -68,7 +69,7 @@ pub async fn record(
         "audit: {action}"
     );
     let result =
-        sqlx::query("INSERT INTO audit_log (actor, action, subject, ip) VALUES (?, ?, ?, ?)")
+        db::query("INSERT INTO audit_log (actor, action, subject, ip) VALUES (?, ?, ?, ?)")
             .bind(actor)
             .bind(action)
             .bind(subject)
@@ -81,7 +82,7 @@ pub async fn record(
     }
     // Un ménage occasionnel suffit : une entrée sur cent, environ.
     if rand::random::<u8>() < 3 {
-        let _ = sqlx::query(
+        let _ = db::query(
             "DELETE FROM audit_log WHERE id NOT IN (SELECT id FROM audit_log ORDER BY id DESC LIMIT ?)",
         )
         .bind(keep())
@@ -138,43 +139,55 @@ fn like_escape(raw: &str) -> String {
 
 /// Les entrées correspondant au filtre, de la plus neuve à la plus ancienne.
 /// `limit` est borné à 1 à `max`.
-pub async fn search(
-    pool: &SqlitePool,
-    filter: &Filter,
-    limit: i64,
-    max: i64,
-) -> Result<Vec<Entry>> {
-    let mut query = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
-        "SELECT id, at, actor, action, subject, ip FROM audit_log WHERE 1 = 1",
-    );
+pub async fn search(pool: &Db, filter: &Filter, limit: i64, max: i64) -> Result<Vec<Entry>> {
+    let mut sql =
+        String::from("SELECT id, at, actor, action, subject, ip FROM audit_log WHERE 1 = 1");
+    // Paramètres texte dans l'ordre de leurs placeholders ; l'identifiant de
+    // départ et la limite, entiers, viennent ensuite.
+    let mut texts: Vec<String> = Vec::new();
     fn text(value: &Option<String>) -> Option<&str> {
         value.as_deref().map(str::trim).filter(|v| !v.is_empty())
     }
     if let Some(actor) = text(&filter.actor) {
-        query.push(" AND actor LIKE ").push_bind(format!("%{}%", like_escape(actor)));
-        query.push(" ESCAPE '\\'");
+        sql.push_str(" AND actor LIKE ? ESCAPE '\\'");
+        texts.push(format!("%{}%", like_escape(actor)));
     }
     if let Some(action) = text(&filter.action) {
-        query.push(" AND action = ").push_bind(action.to_string());
+        sql.push_str(" AND action = ?");
+        texts.push(action.to_string());
     }
     if let Some(ip) = text(&filter.ip) {
-        query.push(" AND ip = ").push_bind(ip.to_string());
+        sql.push_str(" AND ip = ?");
+        texts.push(ip.to_string());
     }
     if let Some(since) = &filter.since {
-        query.push(" AND at >= ").push_bind(since.clone());
+        sql.push_str(" AND at >= ?");
+        texts.push(since.clone());
     }
     if let Some(until) = &filter.until {
-        query.push(" AND at <= ").push_bind(until.clone());
+        sql.push_str(" AND at <= ?");
+        texts.push(until.clone());
+    }
+    if filter.before.is_some() {
+        sql.push_str(" AND id < ?");
+    }
+    sql.push_str(" ORDER BY id DESC LIMIT ?");
+    let mut query = db::query(sqlx::AssertSqlSafe(sql));
+    for value in texts {
+        query = query.bind(value);
     }
     if let Some(before) = filter.before {
-        query.push(" AND id < ").push_bind(before);
+        query = query.bind(before);
     }
-    query.push(" ORDER BY id DESC LIMIT ").push_bind(limit.clamp(1, max));
-    let rows = query.build().fetch_all(pool).await.context("lecture du journal d'audit")?;
+    let rows = query
+        .bind(limit.clamp(1, max))
+        .fetch_all(pool)
+        .await
+        .context("lecture du journal d'audit")?;
     rows.into_iter().map(entry_from_row).collect()
 }
 
-fn entry_from_row(row: sqlx::sqlite::SqliteRow) -> Result<Entry> {
+fn entry_from_row(row: db::Row) -> Result<Entry> {
     Ok(Entry {
         id: row.try_get("id")?,
         at: row.try_get("at")?,
@@ -270,7 +283,7 @@ mod tests {
             ("2026-03-03T08:00:00Z", "alice", "token.created", "10.0.0.1"),
             ("2026-03-04T08:00:00Z", "a_ice", "login", "10.0.0.3"),
         ] {
-            sqlx::query("INSERT INTO audit_log (at, actor, action, ip) VALUES (?, ?, ?, ?)")
+            db::query("INSERT INTO audit_log (at, actor, action, ip) VALUES (?, ?, ?, ?)")
                 .bind(at)
                 .bind(actor)
                 .bind(action)

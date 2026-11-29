@@ -27,10 +27,10 @@ use std::time::{Duration, Instant};
 use anyhow::Result;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx::SqlitePool;
 use tokio::net::UdpSocket;
 use tokio::sync::watch;
 
+use crate::db::Db;
 use crate::state::AppState;
 use crate::tsdb::SampleSink;
 
@@ -114,11 +114,11 @@ impl Settings {
     }
 }
 
-pub async fn load(pool: &SqlitePool) -> Result<Settings> {
+pub async fn load(pool: &Db) -> Result<Settings> {
     Ok(crate::auth::settings::get(pool, SETTINGS_KEY).await?.unwrap_or_default())
 }
 
-pub async fn save(pool: &SqlitePool, settings: &Settings) -> Result<()> {
+pub async fn save(pool: &Db, settings: &Settings) -> Result<()> {
     crate::auth::settings::set(pool, SETTINGS_KEY, settings).await
 }
 

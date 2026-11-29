@@ -15,13 +15,13 @@ use dumbmonit_proto::{
     LogBatch, LogsSetting, MAX_LOG_LINES, MAX_LOG_MESSAGE, TargetId, level_rank,
 };
 use serde::Serialize;
-use sqlx::Row;
 
 use crate::agent_tls::AgentCert;
 use crate::api::agent_commands::{self, Rejection};
 use crate::api::{ApiError, ApiResult};
 use crate::auth::middleware::{CurrentPrincipal, Principal};
 use crate::collectors::agent::{self, IngestError, logs};
+use crate::db;
 use crate::logs::central::{self, Entry, central as hub};
 use crate::state::AppState;
 
@@ -94,7 +94,7 @@ async fn receive(
     if !setting.enabled || batch.lines.is_empty() {
         return Ok(StatusCode::NO_CONTENT);
     }
-    let row = sqlx::query(
+    let row = db::query(
         "SELECT t.name AS name, COALESCE(h.hostname, t.name) AS hostname FROM targets t \
          LEFT JOIN agent_hosts h ON h.target_id = t.id WHERE t.id = ?",
     )
@@ -141,7 +141,7 @@ fn admin(principal: &Principal) -> ApiResult<()> {
 }
 
 async fn agent_target(state: &AppState, id: TargetId) -> ApiResult<()> {
-    let kind: Option<String> = sqlx::query_scalar("SELECT kind FROM targets WHERE id = ?")
+    let kind: Option<String> = db::query_scalar("SELECT kind FROM targets WHERE id = ?")
         .bind(id)
         .fetch_optional(&state.pool)
         .await

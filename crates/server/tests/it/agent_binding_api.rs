@@ -20,6 +20,8 @@ use tower::ServiceExt;
 
 use common::{Reply, TestApp};
 
+use dumbmonit_server::db::{self, Db};
+
 const SECRET_HEADER: &str = "x-dumbmonit-agent-secret";
 
 /// Un VictoriaMetrics factice qui déclare un conteneur `web` sur toute cible.
@@ -229,7 +231,7 @@ async fn a_machine_cannot_fetch_the_container_commands_of_another() {
 
 /// Instance configurée dont le test garde la base, pour y reproduire l'état
 /// d'une machine enrôlée avant la liaison.
-async fn configured_with_pool() -> (TestApp, sqlx::SqlitePool) {
+async fn configured_with_pool() -> (TestApp, Db) {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let config = common::base_config(dir.path());
     let pool = dumbmonit_server::db::open(&config.database_path()).await.expect("base");
@@ -240,8 +242,8 @@ async fn configured_with_pool() -> (TestApp, sqlx::SqlitePool) {
 
 /// Ramène une machine à l'état d'un enregistrement d'avant la liaison : aucun
 /// secret, binaire qui ne sait pas en recevoir.
-async fn make_legacy(pool: &sqlx::SqlitePool, target: i64) {
-    sqlx::query(
+async fn make_legacy(pool: &Db, target: i64) {
+    db::query(
         "UPDATE agent_hosts SET secret_hash = NULL, bound_at = NULL, binding_supported = 0
          WHERE target_id = ?",
     )

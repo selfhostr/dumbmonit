@@ -7,13 +7,13 @@
 //! un administrateur qui l'a désactivé.
 
 use anyhow::{Context, Result, anyhow};
-use sqlx::SqlitePool;
 use tracing::{info, warn};
 
 use super::LdapConfig;
 use super::client::DirectoryUser;
 use super::roles::{self, Decision};
 use crate::auth::users::{self, LdapSync, NewUser, Role, User};
+use crate::db::Db;
 
 /// Pourquoi l'annuaire a dit oui mais DumbMonit dit non. Journalisé, jamais
 /// montré à l'écran de connexion.
@@ -40,7 +40,7 @@ impl Denied {
 
 /// Retrouve, crée ou met à jour le compte de cet utilisateur d'annuaire.
 pub async fn provision(
-    pool: &SqlitePool,
+    pool: &Db,
     config: &LdapConfig,
     entry: &DirectoryUser,
 ) -> Result<Result<User, Denied>> {
@@ -128,7 +128,7 @@ fn linkable(user: &User) -> bool {
 
 /// L'utilisateur n'est plus dans aucun groupe autorisé : son compte est
 /// désactivé et ses sessions fermées — sauf s'il est le dernier administrateur.
-async fn lose_access(pool: &SqlitePool, user: &User) -> Result<()> {
+async fn lose_access(pool: &Db, user: &User) -> Result<()> {
     if user.disabled {
         return Ok(());
     }
@@ -145,7 +145,7 @@ async fn lose_access(pool: &SqlitePool, user: &User) -> Result<()> {
     Ok(())
 }
 
-async fn create(pool: &SqlitePool, entry: &DirectoryUser, role: Role) -> Result<User> {
+async fn create(pool: &Db, entry: &DirectoryUser, role: Role) -> Result<User> {
     let id = users::insert(
         pool,
         NewUser {

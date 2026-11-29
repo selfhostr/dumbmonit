@@ -18,12 +18,12 @@ use axum::{Extension, Json, Router};
 use chrono::{NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use sqlx::Row;
 
 use crate::api::{ApiError, ApiResult};
 use crate::auth::audit;
 use crate::auth::client_ip::ClientIp;
 use crate::auth::middleware::{CurrentPrincipal, Principal};
+use crate::db;
 use crate::logs::catalog::{self, DestinationConfig};
 use crate::logs::export::{self, Entry};
 use crate::logs::{self, Level, files, ship, store};
@@ -203,12 +203,11 @@ async fn check_days(state: &AppState, days: Option<i64>) -> ApiResult<u32> {
 
 /// Extrait du journal d'audit sur la période, une ligne JSON par entrée.
 async fn audit_extract(state: &AppState, from: NaiveDate) -> ApiResult<Option<Vec<u8>>> {
-    let rows = sqlx::query(
-        "SELECT at, actor, action, subject, ip FROM audit_log WHERE at >= ? ORDER BY id",
-    )
-    .bind(from.format("%Y-%m-%d").to_string())
-    .fetch_all(&state.pool)
-    .await?;
+    let rows =
+        db::query("SELECT at, actor, action, subject, ip FROM audit_log WHERE at >= ? ORDER BY id")
+            .bind(from.format("%Y-%m-%d").to_string())
+            .fetch_all(&state.pool)
+            .await?;
     if rows.is_empty() {
         return Ok(None);
     }

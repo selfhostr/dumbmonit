@@ -2,7 +2,8 @@
 
 use anyhow::{Context, Result};
 use dumbmonit_proto::TargetId;
-use sqlx::{Row, SqlitePool};
+
+use crate::db::{self, Db};
 
 /// Au-delà, un verrou de relevé est tenu pour abandonné (serveur arrêté au
 /// milieu) : un relevé dure au plus quelques minutes.
@@ -48,8 +49,8 @@ pub struct NewVersion<'a> {
     pub content_enc: &'a [u8],
 }
 
-async fn ensure(pool: &SqlitePool, id: TargetId) -> Result<()> {
-    sqlx::query("INSERT INTO netconfig_state (target_id) VALUES (?) ON CONFLICT DO NOTHING")
+async fn ensure(pool: &Db, id: TargetId) -> Result<()> {
+    db::query("INSERT INTO netconfig_state (target_id) VALUES (?) ON CONFLICT DO NOTHING")
         .bind(id)
         .execute(pool)
         .await
@@ -57,8 +58,8 @@ async fn ensure(pool: &SqlitePool, id: TargetId) -> Result<()> {
     Ok(())
 }
 
-pub async fn state(pool: &SqlitePool, id: TargetId) -> Result<Option<State>> {
-    let row = sqlx::query(
+pub async fn state(pool: &Db, id: TargetId) -> Result<Option<State>> {
+    let row = db::query(
         "SELECT host_key, host_key_pinned_at, host_key_seen, host_key_seen_at, running_since,
                 last_attempt_at, last_success_at, last_error, last_error_kind, last_changed
          FROM netconfig_state WHERE target_id = ?",
@@ -83,9 +84,9 @@ pub async fn state(pool: &SqlitePool, id: TargetId) -> Result<Option<State>> {
 }
 
 /// Prend le verrou de relevé. Faux si un relevé récent le tient déjà.
-pub async fn try_lock(pool: &SqlitePool, id: TargetId) -> Result<bool> {
+pub async fn try_lock(pool: &Db, id: TargetId) -> Result<bool> {
     ensure(pool, id).await?;
-    let done = sqlx::query(
+    let done = db::query(
         "UPDATE netconfig_state SET running_since = ?
          WHERE target_id = ?
            AND (running_since IS NULL OR running_since < ?)",
@@ -99,8 +100,8 @@ pub async fn try_lock(pool: &SqlitePool, id: TargetId) -> Result<bool> {
     Ok(done.rows_affected() == 1)
 }
 
-pub async fn unlock(pool: &SqlitePool, id: TargetId) -> Result<()> {
-    sqlx::query("UPDATE netconfig_state SET running_since = NULL WHERE target_id = ?")
+pub async fn unlock(pool: &Db, id: TargetId) -> Result<()> {
+    db::query("UPDATE netconfig_state SET running_since = NULL WHERE target_id = ?")
         .bind(id)
         .execute(pool)
         .await
@@ -109,8 +110,8 @@ pub async fn unlock(pool: &SqlitePool, id: TargetId) -> Result<()> {
 }
 
 /// Au démarrage : aucun relevé n'est plus en cours.
-pub async fn release_all(pool: &SqlitePool) -> Result<()> {
-    sqlx::query("UPDATE netconfig_state SET running_since = NULL WHERE running_since IS NOT NULL")
+pub async fn release_all(pool: &Db) -> Result<()> {
+    db::query("UPDATE netconfig_state SET running_since = NULL WHERE running_since IS NOT NULL")
         .execute(pool)
         .await
         .context("libération des verrous de relevé")?;
@@ -118,8 +119,8 @@ pub async fn release_all(pool: &SqlitePool) -> Result<()> {
 }
 
 /// Secondes écoulées depuis la dernière tentative, `None` sans tentative.
-pub async fn attempt_age(pool: &SqlitePool, id: TargetId) -> Result<Option<i64>> {
-    let last = sqlx::query_scalar::<_, Option<String>>(
+pub async fn attempt_age(pool: &Db, id: TargetId) -> Result<Option<i64>> {
+    let last = db::query_scalar::<Option<String>>(
         "SELECT last_attempt_at
          FROM netconfig_state WHERE target_id = ? AND last_attempt_at IS NOT NULL",
     )
@@ -133,9 +134,9 @@ pub async fn attempt_age(pool: &SqlitePool, id: TargetId) -> Result<Option<i64>>
 
 /// Relevé réussi. `changed` : il a produit une nouvelle version (autre que
 /// la toute première).
-pub async fn finish_ok(pool: &SqlitePool, id: TargetId, changed: bool) -> Result<()> {
+pub async fn finish_ok(pool: &Db, id: TargetId, changed: bool) -> Result<()> {
     let now = crate::db::now();
-    sqlx::query(
+    db::query(
         "UPDATE netconfig_state
          SET last_attempt_at = ?, last_success_at = ?,
              last_error = NULL, last_error_kind = NULL, last_changed = ?,
@@ -153,14 +154,9 @@ pub async fn finish_ok(pool: &SqlitePool, id: TargetId, changed: bool) -> Result
 }
 
 /// Relevé en échec : `kind` vaut `down`, `auth` ou `config`.
-pub async fn finish_failed(
-    pool: &SqlitePool,
-    id: TargetId,
-    kind: &str,
-    message: &str,
-) -> Result<()> {
+pub async fn finish_failed(pool: &Db, id: TargetId, kind: &str, message: &str) -> Result<()> {
     ensure(pool, id).await?;
-    sqlx::query(
+    db::query(
         "UPDATE netconfig_state
          SET last_attempt_at = ?, last_error = ?, last_error_kind = ?
          WHERE target_id = ?",
@@ -178,9 +174,9 @@ pub async fn finish_failed(
 /// Première clé vue : elle devient la clé mémorisée. Sans effet si une clé
 /// l'est déjà (une clé différente n'arrive jamais jusqu'ici : la connexion
 /// est refusée avant).
-pub async fn pin_if_absent(pool: &SqlitePool, id: TargetId, host_key: &str) -> Result<()> {
+pub async fn pin_if_absent(pool: &Db, id: TargetId, host_key: &str) -> Result<()> {
     ensure(pool, id).await?;
-    sqlx::query(
+    db::query(
         "UPDATE netconfig_state SET host_key = ?, host_key_pinned_at = ?
          WHERE target_id = ? AND host_key IS NULL",
     )
@@ -194,10 +190,10 @@ pub async fn pin_if_absent(pool: &SqlitePool, id: TargetId, host_key: &str) -> R
 }
 
 /// Une clé différente de la clé mémorisée a été présentée.
-pub async fn host_key_mismatch(pool: &SqlitePool, id: TargetId, seen: &str) -> Result<()> {
+pub async fn host_key_mismatch(pool: &Db, id: TargetId, seen: &str) -> Result<()> {
     ensure(pool, id).await?;
     let now = crate::db::now();
-    sqlx::query(
+    db::query(
         "UPDATE netconfig_state
          SET last_attempt_at = ?,
              host_key_seen_at = CASE WHEN host_key_seen IS ? THEN host_key_seen_at
@@ -222,8 +218,8 @@ pub async fn host_key_mismatch(pool: &SqlitePool, id: TargetId, seen: &str) -> R
 /// Un administrateur accepte la clé `seen` présentée en dernier : elle
 /// devient la clé mémorisée. Faux si ce n'est plus celle-là (une autre a été
 /// vue entre-temps) : rien n'est changé.
-pub async fn accept_host_key(pool: &SqlitePool, id: TargetId, seen: &str) -> Result<bool> {
-    let done = sqlx::query(
+pub async fn accept_host_key(pool: &Db, id: TargetId, seen: &str) -> Result<bool> {
+    let done = db::query(
         "UPDATE netconfig_state
          SET host_key = host_key_seen, host_key_pinned_at = ?,
              host_key_seen = NULL, host_key_seen_at = NULL,
@@ -239,7 +235,7 @@ pub async fn accept_host_key(pool: &SqlitePool, id: TargetId, seen: &str) -> Res
     Ok(done.rows_affected() == 1)
 }
 
-fn version_row(row: &sqlx::sqlite::SqliteRow) -> Result<Version> {
+fn version_row(row: &db::Row) -> Result<Version> {
     Ok(Version {
         id: row.try_get("id")?,
         fetched_at: row.try_get("fetched_at")?,
@@ -262,8 +258,8 @@ macro_rules! version_columns {
 }
 
 /// Versions d'un équipement, la plus récente d'abord.
-pub async fn versions(pool: &SqlitePool, id: TargetId, limit: i64) -> Result<Vec<Version>> {
-    let rows = sqlx::query(concat!(
+pub async fn versions(pool: &Db, id: TargetId, limit: i64) -> Result<Vec<Version>> {
+    let rows = db::query(concat!(
         "SELECT ",
         version_columns!(),
         " FROM netconfig_versions WHERE target_id = ? ORDER BY id DESC LIMIT ?"
@@ -276,9 +272,9 @@ pub async fn versions(pool: &SqlitePool, id: TargetId, limit: i64) -> Result<Vec
     rows.iter().map(version_row).collect()
 }
 
-pub async fn version_count(pool: &SqlitePool, id: TargetId) -> Result<i64> {
+pub async fn version_count(pool: &Db, id: TargetId) -> Result<i64> {
     let count: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM netconfig_versions WHERE target_id = ?")
+        db::query_scalar("SELECT COUNT(*) FROM netconfig_versions WHERE target_id = ?")
             .bind(id)
             .fetch_one(pool)
             .await
@@ -286,8 +282,8 @@ pub async fn version_count(pool: &SqlitePool, id: TargetId) -> Result<i64> {
     Ok(count)
 }
 
-pub async fn version(pool: &SqlitePool, id: TargetId, version_id: i64) -> Result<Option<Version>> {
-    let row = sqlx::query(concat!(
+pub async fn version(pool: &Db, id: TargetId, version_id: i64) -> Result<Option<Version>> {
+    let row = db::query(concat!(
         "SELECT ",
         version_columns!(),
         " FROM netconfig_versions WHERE target_id = ? AND id = ?"
@@ -301,8 +297,8 @@ pub async fn version(pool: &SqlitePool, id: TargetId, version_id: i64) -> Result
 }
 
 /// La version qui précède `version_id`.
-pub async fn previous(pool: &SqlitePool, id: TargetId, version_id: i64) -> Result<Option<Version>> {
-    let row = sqlx::query(concat!(
+pub async fn previous(pool: &Db, id: TargetId, version_id: i64) -> Result<Option<Version>> {
+    let row = db::query(concat!(
         "SELECT ",
         version_columns!(),
         " FROM netconfig_versions WHERE target_id = ? AND id < ? ORDER BY id DESC LIMIT 1"
@@ -315,13 +311,13 @@ pub async fn previous(pool: &SqlitePool, id: TargetId, version_id: i64) -> Resul
     row.as_ref().map(version_row).transpose()
 }
 
-pub async fn latest(pool: &SqlitePool, id: TargetId) -> Result<Option<Version>> {
+pub async fn latest(pool: &Db, id: TargetId) -> Result<Option<Version>> {
     Ok(versions(pool, id, 1).await?.into_iter().next())
 }
 
 /// Contenu chiffré d'une version.
-pub async fn content(pool: &SqlitePool, id: TargetId, version_id: i64) -> Result<Option<Vec<u8>>> {
-    let content: Option<Vec<u8>> = sqlx::query_scalar(
+pub async fn content(pool: &Db, id: TargetId, version_id: i64) -> Result<Option<Vec<u8>>> {
+    let content: Option<Vec<u8>> = db::query_scalar(
         "SELECT content_enc FROM netconfig_versions WHERE target_id = ? AND id = ?",
     )
     .bind(id)
@@ -333,8 +329,8 @@ pub async fn content(pool: &SqlitePool, id: TargetId, version_id: i64) -> Result
 }
 
 /// Relevé identique à la dernière version : elle est simplement revue.
-pub async fn touch(pool: &SqlitePool, version_id: i64) -> Result<()> {
-    sqlx::query("UPDATE netconfig_versions SET last_seen_at = ? WHERE id = ?")
+pub async fn touch(pool: &Db, version_id: i64) -> Result<()> {
+    db::query("UPDATE netconfig_versions SET last_seen_at = ? WHERE id = ?")
         .bind(crate::db::now())
         .bind(version_id)
         .execute(pool)
@@ -343,8 +339,8 @@ pub async fn touch(pool: &SqlitePool, version_id: i64) -> Result<()> {
     Ok(())
 }
 
-pub async fn insert(pool: &SqlitePool, id: TargetId, version: &NewVersion<'_>) -> Result<i64> {
-    let id = sqlx::query_scalar(
+pub async fn insert(pool: &Db, id: TargetId, version: &NewVersion<'_>) -> Result<i64> {
+    let id = db::query_scalar(
         "INSERT INTO netconfig_versions
              (target_id, profile, digest, size_bytes, lines, added, removed, content_enc)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
@@ -366,8 +362,8 @@ pub async fn insert(pool: &SqlitePool, id: TargetId, version: &NewVersion<'_>) -
 /// Rétention : au plus `keep` versions, et aucune qui n'a plus été vue depuis
 /// `keep_days` jours (0 : pas de limite d'âge). La dernière version reste
 /// toujours. Rend le nombre de versions supprimées.
-pub async fn prune(pool: &SqlitePool, id: TargetId, keep: i64, keep_days: i64) -> Result<u64> {
-    let mut removed = sqlx::query(
+pub async fn prune(pool: &Db, id: TargetId, keep: i64, keep_days: i64) -> Result<u64> {
+    let mut removed = db::query(
         "DELETE FROM netconfig_versions
          WHERE target_id = ?
            AND id NOT IN (SELECT id FROM netconfig_versions
@@ -381,7 +377,7 @@ pub async fn prune(pool: &SqlitePool, id: TargetId, keep: i64, keep_days: i64) -
     .context("rétention des versions (nombre)")?
     .rows_affected();
     if keep_days > 0 {
-        removed += sqlx::query(
+        removed += db::query(
             "DELETE FROM netconfig_versions
              WHERE target_id = ?
                AND last_seen_at < ?
@@ -399,8 +395,8 @@ pub async fn prune(pool: &SqlitePool, id: TargetId, keep: i64, keep_days: i64) -
 }
 
 /// Clés d'hôte mémorisées de tous les équipements, pour la sauvegarde.
-pub async fn pinned_keys(pool: &SqlitePool) -> Result<Vec<(TargetId, String)>> {
-    let rows = sqlx::query(
+pub async fn pinned_keys(pool: &Db) -> Result<Vec<(TargetId, String)>> {
+    let rows = db::query(
         "SELECT target_id, host_key FROM netconfig_state WHERE host_key IS NOT NULL
          ORDER BY target_id",
     )

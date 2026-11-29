@@ -26,13 +26,13 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use serde::Serialize;
 use serde_json::Value;
-use sqlx::{Row, Sqlite, SqlitePool, Transaction};
 
 use crate::api::topology_edits::{self, CorrectionKind, RuleKind, RuleSpec, RuleStatus};
 use crate::backup::bundle::*;
 use crate::backup::monitor_templates as templates;
 use crate::collectors::agent;
 use crate::crypto::Cipher;
+use crate::db::{self, Db};
 
 /// Sort d'une ligne du lot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -100,7 +100,7 @@ impl RestoreReport {
 
 /// Restaure un lot. `apply` faux : tout est calculé puis annulé.
 pub async fn restore(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     bundle: &Bundle,
     apply: bool,
@@ -207,7 +207,7 @@ pub async fn restore(
 /// l'annulation restent à l'appelant, qui doit aussi traiter les notes des
 /// sections comme des refus.
 pub(crate) async fn restore_config(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     cipher: &Cipher,
     bundle: &Bundle,
 ) -> Result<Vec<SectionReport>> {

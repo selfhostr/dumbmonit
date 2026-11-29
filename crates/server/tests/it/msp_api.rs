@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex};
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
+use dumbmonit_server::db::Db;
 use dumbmonit_server::{backup, db};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
@@ -46,7 +47,7 @@ async fn fake_victoria() -> (String, Arc<Mutex<Vec<String>>>) {
 
 struct Lab {
     app: TestApp,
-    pool: sqlx::SqlitePool,
+    pool: Db,
     admin: String,
     seen: Arc<Mutex<Vec<String>>>,
     acme: i64,
@@ -108,7 +109,7 @@ async fn lab() -> Lab {
 
     // Une alerte active par équipement, et son historique.
     for (fingerprint, target) in [("fp-acme", a1), ("fp-beta", b1)] {
-        sqlx::query(
+        db::query(
             "INSERT INTO alert_state (fingerprint, rule_uid, target_id, series_key, labels, phase,
                                       severity, firing_since, last_eval_at)
              VALUES (?, 'host_down', ?, ?, ?, 'firing', 'critical',
@@ -121,7 +122,7 @@ async fn lab() -> Lab {
         .execute(&pool)
         .await
         .unwrap();
-        sqlx::query(
+        db::query(
             "INSERT INTO alert_history (fingerprint, rule_uid, target_id, from_phase, to_phase,
                                         severity, at)
              VALUES (?, 'host_down', ?, 'pending', 'firing', 'critical', ?)",
@@ -508,7 +509,7 @@ async fn a_client_operator_cannot_touch_another_client() {
         )
         .await;
     assert_eq!(reply.status, StatusCode::FORBIDDEN, "{}", reply.body);
-    let owner: i64 = sqlx::query_scalar("SELECT client_id FROM targets WHERE id = ?")
+    let owner: i64 = db::query_scalar("SELECT client_id FROM targets WHERE id = ?")
         .bind(mine)
         .fetch_one(&lab.pool)
         .await
@@ -721,7 +722,7 @@ async fn an_agent_token_of_a_client_only_enrols_into_that_client() {
     let reply = push(&lab.app, &acme_token, "id-acme-1", "acme-1").await;
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
     let target = reply.body["target_id"].as_i64().unwrap();
-    let owner: i64 = sqlx::query_scalar("SELECT client_id FROM targets WHERE id = ?")
+    let owner: i64 = db::query_scalar("SELECT client_id FROM targets WHERE id = ?")
         .bind(target)
         .fetch_one(&lab.pool)
         .await
@@ -744,13 +745,13 @@ async fn an_agent_token_of_a_client_only_enrols_into_that_client() {
     let reply = push(&lab.app, &acme_token, "id-beta-1", "beta-host").await;
     assert_eq!(reply.status, StatusCode::FORBIDDEN, "{}", reply.body);
     let bound: Option<i64> =
-        sqlx::query_scalar("SELECT target_id FROM agent_hosts WHERE target_id = ?")
+        db::query_scalar("SELECT target_id FROM agent_hosts WHERE target_id = ?")
             .bind(beta_host)
             .fetch_optional(&lab.pool)
             .await
             .unwrap();
     assert_eq!(bound, None, "no agent bound to Beta's target");
-    let beta_targets: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM targets WHERE client_id = ?")
+    let beta_targets: i64 = db::query_scalar("SELECT COUNT(*) FROM targets WHERE client_id = ?")
         .bind(lab.beta)
         .fetch_one(&lab.pool)
         .await
@@ -918,7 +919,7 @@ async fn a_backup_carries_clients_and_what_belongs_to_them() {
     let section = report.sections.iter().find(|s| s.section == "clients").unwrap();
     assert!(section.created >= 2, "{section:?}");
 
-    let restored: Vec<(String, i64, Option<i64>, String)> = sqlx::query_as(
+    let restored: Vec<(String, i64, Option<i64>, String)> = db::query_as(
         "SELECT c.name, t.client_id, c.monitor_quota, c.contacts
          FROM targets t JOIN clients c ON c.id = t.client_id ORDER BY t.name",
     )
@@ -930,7 +931,7 @@ async fn a_backup_carries_clients_and_what_belongs_to_them() {
     assert_ne!(acme.1, beta.1);
     assert_eq!(beta.2, Some(10));
     assert!(beta.3.contains("ops@beta.example"));
-    let member: i64 = sqlx::query_scalar(
+    let member: i64 = db::query_scalar(
         "SELECT COUNT(*) FROM client_members m JOIN users u ON u.id = m.user_id
          JOIN clients c ON c.id = m.client_id
          WHERE u.username = 'alice' AND c.name = 'Acme'",
@@ -939,7 +940,7 @@ async fn a_backup_carries_clients_and_what_belongs_to_them() {
     .await
     .unwrap();
     assert_eq!(member, 1);
-    let enabled: Vec<u8> = sqlx::query_scalar("SELECT value FROM settings WHERE key = 'msp'")
+    let enabled: Vec<u8> = db::query_scalar("SELECT value FROM settings WHERE key = 'msp'")
         .fetch_one(&pool)
         .await
         .unwrap();
@@ -1057,7 +1058,7 @@ async fn oncall_runbooks_and_actions_follow_the_client_view() {
         [("acme-rota", Some(lab.acme)), ("beta-rota", Some(lab.beta)), ("shared-rota", None)]
     {
         for table in ["oncall_schedules", "oncall_policies"] {
-            sqlx::query(sqlx::AssertSqlSafe(format!(
+            db::query(sqlx::AssertSqlSafe(format!(
                 "INSERT INTO {table} (name, client_id) VALUES (?, ?)"
             )))
             .bind(name)
@@ -1066,22 +1067,22 @@ async fn oncall_runbooks_and_actions_follow_the_client_view() {
             .await
             .unwrap();
         }
-        let runbook =
-            sqlx::query("INSERT INTO runbooks (title, body, client_id) VALUES (?, '', ?)")
-                .bind(name)
-                .bind(client)
-                .execute(&lab.pool)
-                .await
-                .unwrap()
-                .last_insert_rowid();
-        sqlx::query(
+        let runbook = db::query_scalar::<i64>(
+            "INSERT INTO runbooks (title, body, client_id) VALUES (?, '', ?) RETURNING id",
+        )
+        .bind(name)
+        .bind(client)
+        .fetch_one(&lab.pool)
+        .await
+        .unwrap();
+        db::query(
             "INSERT INTO runbook_links (runbook_id, scope, value) VALUES (?, 'rule', 'host_down')",
         )
         .bind(runbook)
         .execute(&lab.pool)
         .await
         .unwrap();
-        sqlx::query(
+        db::query(
             "INSERT INTO remediation_actions (name, kind, params, client_id)
              VALUES (?, 'webhook', '{\"url\":\"https://example.org/hook\"}', ?)",
         )
@@ -1123,7 +1124,7 @@ async fn oncall_runbooks_and_actions_follow_the_client_view() {
 
     // L'action de Beta ne se lance pas sur l'équipement d'Acme.
     let beta_action: i64 =
-        sqlx::query_scalar("SELECT id FROM remediation_actions WHERE name = 'beta-rota'")
+        db::query_scalar("SELECT id FROM remediation_actions WHERE name = 'beta-rota'")
             .fetch_one(&lab.pool)
             .await
             .unwrap();
@@ -1206,8 +1207,8 @@ async fn scim_groups_drive_client_membership() {
     )
     .await;
     assert_eq!(status, StatusCode::CREATED, "{group}");
-    let member = |pool: sqlx::SqlitePool, client: i64| async move {
-        sqlx::query_scalar::<_, i64>(
+    let member = |pool: Db, client: i64| async move {
+        db::query_scalar::<i64>(
             "SELECT COUNT(*) FROM client_members m JOIN users u ON u.id = m.user_id
              WHERE u.username = 'carol' AND m.client_id = ? AND m.source = 'scim'",
         )

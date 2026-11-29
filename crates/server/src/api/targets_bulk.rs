@@ -16,7 +16,6 @@ use axum::routing::patch;
 use axum::{Json, Router};
 use dumbmonit_proto::TargetId;
 use serde::{Deserialize, Serialize};
-use sqlx::Row;
 
 use crate::api::targets::{TargetPayload, TargetView};
 use crate::api::{ApiError, ApiResult};
@@ -273,7 +272,7 @@ fn validate(ids: &[TargetId], patch: &BulkPatch) -> ApiResult<()> {
 /// Les moniteurs du lot, d'une requête — sans leurs identifiants chiffrés,
 /// dont le lot n'a pas besoin.
 async fn load(state: &AppState, ids: &HashSet<TargetId>) -> ApiResult<HashMap<TargetId, Current>> {
-    let rows = sqlx::query(
+    let rows = db::query(
         "SELECT id, kind, interval_secs, tags, group_name, managed_by, client_id FROM targets",
     )
     .fetch_all(&state.pool)
@@ -405,7 +404,7 @@ pub async fn apply(
     if !planned.is_empty() {
         let mut tx = state.pool.begin().await.context("ouverture de la transaction du lot")?;
         for (id, next) in &planned {
-            sqlx::query(
+            db::query(
                 "UPDATE targets SET interval_secs = ?, tags = ?, group_name = ?,
                      updated_at = ?
                  WHERE id = ?",

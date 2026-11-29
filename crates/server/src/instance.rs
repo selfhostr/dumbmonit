@@ -13,9 +13,9 @@
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
-use sqlx::SqlitePool;
 
 use crate::auth::settings;
+use crate::db::Db;
 
 /// Clé du réglage dans la table `settings`.
 pub const KEY: &str = "instance";
@@ -70,7 +70,7 @@ pub fn is_valid_accent(value: &str) -> bool {
 
 /// Lit les réglages. Un réglage absent ou illisible rend les valeurs par
 /// défaut : l'interface doit toujours pouvoir se charger.
-pub async fn load(pool: &SqlitePool) -> InstanceSettings {
+pub async fn load(pool: &Db) -> InstanceSettings {
     match settings::get::<InstanceSettings>(pool, KEY).await {
         Ok(Some(stored)) => stored,
         Ok(None) => InstanceSettings::default(),
@@ -83,11 +83,11 @@ pub async fn load(pool: &SqlitePool) -> InstanceSettings {
 
 /// Lit les réglages tels qu'ils sont en base, `None` s'ils n'ont jamais été
 /// écrits. Sert à la sauvegarde, qui n'invente pas de section vide.
-pub async fn stored(pool: &SqlitePool) -> Result<Option<InstanceSettings>> {
+pub async fn stored(pool: &Db) -> Result<Option<InstanceSettings>> {
     settings::get::<InstanceSettings>(pool, KEY).await
 }
 
-pub async fn save(pool: &SqlitePool, value: &InstanceSettings) -> Result<()> {
+pub async fn save(pool: &Db, value: &InstanceSettings) -> Result<()> {
     settings::set(pool, KEY, value).await
 }
 

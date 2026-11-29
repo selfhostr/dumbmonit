@@ -6,9 +6,9 @@
 
 use anyhow::{Context, Result};
 use dumbmonit_proto::{LogsSetting, TargetId};
-use sqlx::{Row, SqlitePool};
 
 use crate::db;
+use crate::db::Db;
 
 /// Fichiers suivis au plus, par machine.
 pub const MAX_FILES: usize = 20;
@@ -18,8 +18,8 @@ pub const MAX_EVENTLOG: usize = 10;
 pub const MAX_PATTERN: usize = 300;
 
 /// Réglage de la machine ; désactivé si elle n'en a pas.
-pub async fn setting(pool: &SqlitePool, target_id: TargetId) -> Result<LogsSetting> {
-    let row = sqlx::query(
+pub async fn setting(pool: &Db, target_id: TargetId) -> Result<LogsSetting> {
+    let row = db::query(
         "SELECT enabled, min_level, journald, files, eventlog FROM agent_log_settings \
          WHERE target_id = ?",
     )
@@ -88,8 +88,8 @@ pub fn clean(mut setting: LogsSetting) -> Result<LogsSetting, String> {
     Ok(setting)
 }
 
-pub async fn save(pool: &SqlitePool, target_id: TargetId, setting: &LogsSetting) -> Result<()> {
-    sqlx::query(
+pub async fn save(pool: &Db, target_id: TargetId, setting: &LogsSetting) -> Result<()> {
+    db::query(
         "INSERT INTO agent_log_settings (target_id, enabled, min_level, journald, files, eventlog) \
          VALUES (?, ?, ?, ?, ?, ?) \
          ON CONFLICT(target_id) DO UPDATE SET enabled = excluded.enabled, \
@@ -110,8 +110,8 @@ pub async fn save(pool: &SqlitePool, target_id: TargetId, setting: &LogsSetting)
 }
 
 /// Dernière réception et total de lignes reçues.
-pub async fn status(pool: &SqlitePool, target_id: TargetId) -> Result<(Option<String>, i64)> {
-    let row = sqlx::query(
+pub async fn status(pool: &Db, target_id: TargetId) -> Result<(Option<String>, i64)> {
+    let row = db::query(
         "SELECT last_received_at, received_total FROM agent_log_settings WHERE target_id = ?",
     )
     .bind(target_id)
@@ -125,9 +125,9 @@ pub async fn status(pool: &SqlitePool, target_id: TargetId) -> Result<(Option<St
 }
 
 /// Note une réception de `count` lignes.
-pub async fn note_received(pool: &SqlitePool, target_id: TargetId, count: i64) -> Result<()> {
+pub async fn note_received(pool: &Db, target_id: TargetId, count: i64) -> Result<()> {
     let now = db::now();
-    sqlx::query(
+    db::query(
         "INSERT INTO agent_log_settings (target_id, last_received_at, received_total) \
          VALUES (?, ?, ?) \
          ON CONFLICT(target_id) DO UPDATE SET last_received_at = ?, \

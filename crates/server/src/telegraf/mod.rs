@@ -33,9 +33,9 @@ use std::sync::{LazyLock, Mutex};
 use anyhow::{Context, Result};
 use dumbmonit_proto::{MetricKind, Sample, TargetId};
 use serde::{Deserialize, Serialize};
-use sqlx::SqlitePool;
 
 use crate::collectors::{MAX_BACKFILL_MS, MAX_SKEW_AHEAD_MS};
+use crate::db::{self, Db};
 use line::{FieldValue, Line, Precision};
 
 /// Clé du réglage dans la table `settings`.
@@ -98,23 +98,19 @@ impl Settings {
     }
 }
 
-pub async fn load(pool: &SqlitePool) -> Result<Settings> {
+pub async fn load(pool: &Db) -> Result<Settings> {
     Ok(crate::auth::settings::get::<Settings>(pool, SETTINGS_KEY).await?.unwrap_or_default())
 }
 
-pub async fn save(pool: &SqlitePool, settings: &Settings) -> Result<()> {
+pub async fn save(pool: &Db, settings: &Settings) -> Result<()> {
     crate::auth::settings::set(pool, SETTINGS_KEY, settings).await
 }
 
 /// L'équipement qui reçoit les séries de `host`, s'il y en a un.
-pub async fn resolve(
-    pool: &SqlitePool,
-    settings: &Settings,
-    host: &str,
-) -> Result<Option<TargetId>> {
+pub async fn resolve(pool: &Db, settings: &Settings, host: &str) -> Result<Option<TargetId>> {
     let host = host.trim().to_lowercase();
     if let Some(mapping) = settings.hosts.iter().find(|m| m.host == host) {
-        let exists: Option<TargetId> = sqlx::query_scalar("SELECT id FROM targets WHERE id = ?")
+        let exists: Option<TargetId> = db::query_scalar("SELECT id FROM targets WHERE id = ?")
             .bind(mapping.target_id)
             .fetch_optional(pool)
             .await
@@ -123,7 +119,7 @@ pub async fn resolve(
             return Ok(exists);
         }
     }
-    sqlx::query_scalar(
+    db::query_scalar(
         "SELECT id FROM targets WHERE LOWER(address) = ? OR LOWER(name) = ?
          ORDER BY CASE kind WHEN 'telegraf' THEN 0 WHEN 'agent' THEN 1 ELSE 2 END, id
          LIMIT 1",

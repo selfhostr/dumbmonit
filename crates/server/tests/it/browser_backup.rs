@@ -5,11 +5,12 @@
 use dumbmonit_proto::Credential;
 use dumbmonit_server::backup::{ExportOptions, collect, restore};
 use dumbmonit_server::db;
+use dumbmonit_server::db::Db;
 use serde_json::json;
 
 const SECRET: &str = "secret-de-test-suffisamment-long";
 
-async fn instance() -> (sqlx::SqlitePool, dumbmonit_server::crypto::Cipher, tempfile::TempDir) {
+async fn instance() -> (Db, dumbmonit_server::crypto::Cipher, tempfile::TempDir) {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
     let cipher = db::init_cipher(&pool, SECRET).await.expect("clé");
@@ -57,7 +58,7 @@ async fn browser_steps_and_web_login_survive_a_backup() {
     )
     .await
     .expect("cible");
-    sqlx::query(
+    db::query(
         "INSERT INTO browser_screenshots (target_id, taken_at, step, mime, image)
          VALUES (?, '2026-11-28 10:00:00', 2, 'image/jpeg', ?)",
     )
@@ -84,7 +85,7 @@ async fn browser_steps_and_web_login_survive_a_backup() {
     assert_eq!(restored.tags.get("viewport").map(String::as_str), Some("1920x1080"));
     assert_eq!(restored.credential, credential);
 
-    let screenshots: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM browser_screenshots")
+    let screenshots: i64 = db::query_scalar("SELECT COUNT(*) FROM browser_screenshots")
         .fetch_one(&target)
         .await
         .expect("comptage");

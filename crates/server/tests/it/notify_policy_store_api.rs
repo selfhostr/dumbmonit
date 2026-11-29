@@ -14,17 +14,17 @@ use dumbmonit_server::alerting::notify_policy::{
 };
 use dumbmonit_server::alerting::overrides::RuleOverride;
 use dumbmonit_server::db;
+use dumbmonit_server::db::Db;
 use dumbmonit_server::notify::policy_store as store;
-use sqlx::SqlitePool;
 
-async fn pool() -> (SqlitePool, tempfile::TempDir) {
+async fn pool() -> (Db, tempfile::TempDir) {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
     (pool, dir)
 }
 
-async fn channel(pool: &SqlitePool, name: &str) -> i64 {
-    sqlx::query_scalar(
+async fn channel(pool: &Db, name: &str) -> i64 {
+    db::query_scalar(
         "INSERT INTO notification_channels (name, kind, enabled, settings) \
          VALUES (?, 'discord', 1, '{}') RETURNING id",
     )
@@ -34,8 +34,8 @@ async fn channel(pool: &SqlitePool, name: &str) -> i64 {
     .expect("canal")
 }
 
-async fn target(pool: &SqlitePool, address: &str) -> i64 {
-    sqlx::query_scalar(
+async fn target(pool: &Db, address: &str) -> i64 {
+    db::query_scalar(
         "INSERT INTO targets (name, address, kind, interval_secs, enabled, tags) \
          VALUES (?, ?, 'dummy', 60, 1, '{}') RETURNING id",
     )
@@ -100,7 +100,7 @@ async fn la_politique_globale_et_celle_des_canaux_se_relisent() {
     store::save_channel_policy(&pool, calm, &policy).await.unwrap();
     // Un JSON illisible retombe sur la politique par défaut : mieux vaut un canal
     // bavard qu'un canal muet.
-    sqlx::query("UPDATE notification_channels SET policy = 'pas du json' WHERE id = ?")
+    db::query("UPDATE notification_channels SET policy = 'pas du json' WHERE id = ?")
         .bind(noisy)
         .execute(&pool)
         .await
@@ -200,7 +200,7 @@ async fn un_plan_s_applique_puis_se_recharge_comme_un_registre() {
     );
 
     // Une ligne d'un format inconnu est abandonnée sans bloquer la file.
-    sqlx::query(
+    db::query(
         "INSERT INTO notify_queue (channel_id, fingerprint, target_name, hold, item, queued_at) \
          VALUES (?, 'fp-ancien', 'nas', 'batch', '{\"ancien\":true}', ?)",
     )

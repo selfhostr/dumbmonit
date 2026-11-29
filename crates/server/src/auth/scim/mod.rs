@@ -20,10 +20,10 @@ use anyhow::Result;
 use axum::http::{HeaderMap, header};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use sqlx::SqlitePool;
 use subtle::ConstantTimeEq;
 
 use crate::auth::users::Role;
+use crate::db::Db;
 
 /// Préfixe du jeton SCIM : reconnaissable dans une configuration et par un
 /// scanner de secrets, et jamais pris pour un jeton d'API.
@@ -100,21 +100,21 @@ impl std::fmt::Debug for StoredToken {
     }
 }
 
-pub async fn config(pool: &SqlitePool) -> Result<ScimConfig> {
+pub async fn config(pool: &Db) -> Result<ScimConfig> {
     Ok(crate::auth::settings::get(pool, SETTINGS_KEY).await?.unwrap_or_default())
 }
 
-pub async fn save_config(pool: &SqlitePool, config: &ScimConfig) -> Result<()> {
+pub async fn save_config(pool: &Db, config: &ScimConfig) -> Result<()> {
     crate::auth::settings::set(pool, SETTINGS_KEY, config).await
 }
 
-pub async fn token(pool: &SqlitePool) -> Result<Option<StoredToken>> {
+pub async fn token(pool: &Db) -> Result<Option<StoredToken>> {
     crate::auth::settings::get(pool, TOKEN_KEY).await
 }
 
 /// Fabrique un nouveau jeton, remplace l'ancien (qui cesse aussitôt de
 /// valoir) et rend le jeton en clair — la seule et unique fois.
-pub async fn rotate_token(pool: &SqlitePool) -> Result<(StoredToken, String)> {
+pub async fn rotate_token(pool: &Db) -> Result<(StoredToken, String)> {
     let clear = generate();
     let stored = StoredToken {
         hash: fingerprint(&clear),
@@ -125,7 +125,7 @@ pub async fn rotate_token(pool: &SqlitePool) -> Result<(StoredToken, String)> {
 }
 
 /// Oublie le jeton : plus aucune requête SCIM n'est acceptée.
-pub async fn revoke_token(pool: &SqlitePool) -> Result<()> {
+pub async fn revoke_token(pool: &Db) -> Result<()> {
     crate::auth::settings::delete(pool, TOKEN_KEY).await
 }
 

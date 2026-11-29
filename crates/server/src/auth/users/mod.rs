@@ -10,11 +10,10 @@
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
-use sqlx::sqlite::SqliteRow;
-use sqlx::{Row, SqlitePool};
 
 use crate::auth::custom_roles::Assigned;
 use crate::auth::permissions;
+use crate::db::{self, Db};
 
 mod changes;
 mod validate;
@@ -148,7 +147,7 @@ macro_rules! select_users {
     };
 }
 
-fn read(row: SqliteRow) -> Result<User> {
+fn read(row: db::Row) -> Result<User> {
     let role: String = row.try_get("role")?;
     let role = Role::parse(&role).with_context(|| format!("rôle inconnu en base : {role}"))?;
     let custom_id: Option<i64> = row.try_get("custom_role_id")?;
@@ -186,24 +185,24 @@ fn read(row: SqliteRow) -> Result<User> {
     })
 }
 
-pub async fn count(pool: &SqlitePool) -> Result<i64> {
-    let row = sqlx::query("SELECT COUNT(*) AS n FROM users")
+pub async fn count(pool: &Db) -> Result<i64> {
+    let row = db::query("SELECT COUNT(*) AS n FROM users")
         .fetch_one(pool)
         .await
         .context("comptage des comptes")?;
     Ok(row.try_get("n")?)
 }
 
-pub async fn list(pool: &SqlitePool) -> Result<Vec<User>> {
-    let rows = sqlx::query(select_users!("ORDER BY u.username COLLATE NOCASE"))
+pub async fn list(pool: &Db) -> Result<Vec<User>> {
+    let rows = db::query(select_users!("ORDER BY u.username COLLATE NOCASE"))
         .fetch_all(pool)
         .await
         .context("liste des comptes")?;
     rows.into_iter().map(read).collect()
 }
 
-pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<User>> {
-    let row = sqlx::query(select_users!("WHERE u.id = ?"))
+pub async fn get(pool: &Db, id: i64) -> Result<Option<User>> {
+    let row = db::query(select_users!("WHERE u.id = ?"))
         .bind(id)
         .fetch_optional(pool)
         .await
@@ -211,8 +210,8 @@ pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<User>> {
     row.map(read).transpose()
 }
 
-pub async fn by_username(pool: &SqlitePool, username: &str) -> Result<Option<User>> {
-    let row = sqlx::query(select_users!("WHERE u.username = ?"))
+pub async fn by_username(pool: &Db, username: &str) -> Result<Option<User>> {
+    let row = db::query(select_users!("WHERE u.username = ?"))
         .bind(username)
         .fetch_optional(pool)
         .await
@@ -220,8 +219,8 @@ pub async fn by_username(pool: &SqlitePool, username: &str) -> Result<Option<Use
     row.map(read).transpose()
 }
 
-pub async fn by_oidc(pool: &SqlitePool, issuer: &str, subject: &str) -> Result<Option<User>> {
-    let row = sqlx::query(select_users!("WHERE u.oidc_issuer = ? AND u.oidc_subject = ?"))
+pub async fn by_oidc(pool: &Db, issuer: &str, subject: &str) -> Result<Option<User>> {
+    let row = db::query(select_users!("WHERE u.oidc_issuer = ? AND u.oidc_subject = ?"))
         .bind(issuer)
         .bind(subject)
         .fetch_optional(pool)
@@ -230,8 +229,8 @@ pub async fn by_oidc(pool: &SqlitePool, issuer: &str, subject: &str) -> Result<O
     row.map(read).transpose()
 }
 
-pub async fn by_saml(pool: &SqlitePool, issuer: &str, subject: &str) -> Result<Option<User>> {
-    let row = sqlx::query(select_users!("WHERE u.saml_issuer = ? AND u.saml_subject = ?"))
+pub async fn by_saml(pool: &Db, issuer: &str, subject: &str) -> Result<Option<User>> {
+    let row = db::query(select_users!("WHERE u.saml_issuer = ? AND u.saml_subject = ?"))
         .bind(issuer)
         .bind(subject)
         .fetch_optional(pool)
@@ -241,8 +240,8 @@ pub async fn by_saml(pool: &SqlitePool, issuer: &str, subject: &str) -> Result<O
 }
 
 /// Rattache un compte existant à une identité SAML.
-pub async fn link_saml(pool: &SqlitePool, id: i64, issuer: &str, subject: &str) -> Result<()> {
-    sqlx::query("UPDATE users SET saml_issuer = ?, saml_subject = ? WHERE id = ?")
+pub async fn link_saml(pool: &Db, id: i64, issuer: &str, subject: &str) -> Result<()> {
+    db::query("UPDATE users SET saml_issuer = ?, saml_subject = ? WHERE id = ?")
         .bind(issuer)
         .bind(subject)
         .bind(id)
@@ -255,14 +254,14 @@ pub async fn link_saml(pool: &SqlitePool, id: i64, issuer: &str, subject: &str) 
 /// Crée un compte sans mot de passe, lié d'emblée à son identité SAML quand
 /// elle est stable (`subject`). `None` si l'identifiant est déjà pris.
 pub async fn insert_saml(
-    pool: &SqlitePool,
+    pool: &Db,
     username: &str,
     display_name: &str,
     role: Role,
     identity: Option<(&str, &str)>,
 ) -> Result<Option<i64>> {
     let (issuer, subject) = identity.unzip();
-    sqlx::query_scalar(
+    db::query_scalar(
         "INSERT INTO users (username, display_name, role, saml_issuer, saml_subject)
          VALUES (?, ?, ?, ?, ?)
          ON CONFLICT(username) DO NOTHING
@@ -278,8 +277,8 @@ pub async fn insert_saml(
     .context("création du compte SAML")
 }
 
-pub async fn by_ldap(pool: &SqlitePool, ldap_id: &str) -> Result<Option<User>> {
-    let row = sqlx::query(select_users!("WHERE u.ldap_id = ?"))
+pub async fn by_ldap(pool: &Db, ldap_id: &str) -> Result<Option<User>> {
+    let row = db::query(select_users!("WHERE u.ldap_id = ?"))
         .bind(ldap_id)
         .fetch_optional(pool)
         .await
@@ -300,8 +299,8 @@ pub struct LdapSync<'a> {
 /// Rattache un compte à son entrée d'annuaire et le met à jour : identité, DN,
 /// nom affiché, rôle. Réactive un compte que seule la perte de ses groupes
 /// avait désactivé ; un compte désactivé par un administrateur le reste.
-pub async fn sync_ldap(pool: &SqlitePool, id: i64, sync: &LdapSync<'_>) -> Result<()> {
-    sqlx::query(
+pub async fn sync_ldap(pool: &Db, id: i64, sync: &LdapSync<'_>) -> Result<()> {
+    db::query(
         "UPDATE users SET ldap_id = ?, ldap_dn = ?,
                 display_name = CASE WHEN ? = '' THEN display_name ELSE ? END,
                 role = COALESCE(?, role),
@@ -326,16 +325,14 @@ pub async fn sync_ldap(pool: &SqlitePool, id: i64, sync: &LdapSync<'_>) -> Resul
 
 /// Désactive un compte LDAP qui n'appartient plus à aucun groupe autorisé, et
 /// ferme ses sessions dans la même transaction.
-pub async fn disable_by_ldap(pool: &SqlitePool, id: i64) -> Result<()> {
+pub async fn disable_by_ldap(pool: &Db, id: i64) -> Result<()> {
     let mut tx = pool.begin().await.context("ouverture de la transaction")?;
-    sqlx::query(
-        "UPDATE users SET disabled = 1, disabled_by_ldap = 1 WHERE id = ? AND disabled = 0",
-    )
-    .bind(id)
-    .execute(&mut *tx)
-    .await
-    .context("désactivation du compte LDAP")?;
-    sqlx::query("DELETE FROM auth_sessions WHERE user_id = ?")
+    db::query("UPDATE users SET disabled = 1, disabled_by_ldap = 1 WHERE id = ? AND disabled = 0")
+        .bind(id)
+        .execute(&mut *tx)
+        .await
+        .context("désactivation du compte LDAP")?;
+    db::query("DELETE FROM auth_sessions WHERE user_id = ?")
         .bind(id)
         .execute(&mut *tx)
         .await
@@ -346,8 +343,8 @@ pub async fn disable_by_ldap(pool: &SqlitePool, id: i64) -> Result<()> {
 
 /// Le seul compte local, s'il n'y en a qu'un : c'est ce qui permet à l'ancien
 /// formulaire de connexion (mot de passe seul) de continuer à fonctionner.
-pub async fn sole_password_user(pool: &SqlitePool) -> Result<Option<User>> {
-    let rows = sqlx::query(select_users!("WHERE u.password_hash IS NOT NULL LIMIT 2"))
+pub async fn sole_password_user(pool: &Db) -> Result<Option<User>> {
+    let rows = db::query(select_users!("WHERE u.password_hash IS NOT NULL LIMIT 2"))
         .fetch_all(pool)
         .await
         .context("recherche du compte local unique")?;
@@ -369,12 +366,12 @@ pub struct NewUser<'a> {
 /// Crée un compte et renvoie son identifiant, ou `None` si l'identifiant est
 /// déjà pris. Le conflit est laissé à la contrainte d'unicité : c'est la seule
 /// façon de fermer la fenêtre entre « vérifier » et « écrire ».
-pub async fn insert(pool: &SqlitePool, user: NewUser<'_>) -> Result<Option<i64>> {
+pub async fn insert(pool: &Db, user: NewUser<'_>) -> Result<Option<i64>> {
     let (issuer, subject) = match user.oidc {
         Some((issuer, subject)) => (Some(issuer), Some(subject)),
         None => (None, None),
     };
-    sqlx::query_scalar(
+    db::query_scalar(
         "INSERT INTO users (username, display_name, role, password_hash, oidc_issuer, oidc_subject)
          VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT(username) DO NOTHING
@@ -395,8 +392,8 @@ pub async fn insert(pool: &SqlitePool, user: NewUser<'_>) -> Result<Option<i64>>
 ///
 /// La condition est dans la requête même : deux premières configurations
 /// simultanées ne peuvent pas créer deux administrateurs.
-pub async fn insert_first_admin(pool: &SqlitePool, username: &str, hash: &str) -> Result<bool> {
-    let result = sqlx::query(
+pub async fn insert_first_admin(pool: &Db, username: &str, hash: &str) -> Result<bool> {
+    let result = db::query(
         "INSERT INTO users (username, display_name, role, password_hash)
          SELECT ?, '', 'admin', ?
          WHERE NOT EXISTS (SELECT 1 FROM users)",
@@ -409,8 +406,8 @@ pub async fn insert_first_admin(pool: &SqlitePool, username: &str, hash: &str) -
     Ok(result.rows_affected() == 1)
 }
 
-pub async fn set_password_hash(pool: &SqlitePool, id: i64, hash: &str) -> Result<()> {
-    sqlx::query("UPDATE users SET password_hash = ? WHERE id = ?")
+pub async fn set_password_hash(pool: &Db, id: i64, hash: &str) -> Result<()> {
+    db::query("UPDATE users SET password_hash = ? WHERE id = ?")
         .bind(hash)
         .bind(id)
         .execute(pool)
@@ -419,8 +416,8 @@ pub async fn set_password_hash(pool: &SqlitePool, id: i64, hash: &str) -> Result
     Ok(())
 }
 
-pub async fn set_display_name(pool: &SqlitePool, id: i64, display_name: &str) -> Result<()> {
-    sqlx::query("UPDATE users SET display_name = ? WHERE id = ?")
+pub async fn set_display_name(pool: &Db, id: i64, display_name: &str) -> Result<()> {
+    db::query("UPDATE users SET display_name = ? WHERE id = ?")
         .bind(display_name)
         .bind(id)
         .execute(pool)
@@ -431,8 +428,8 @@ pub async fn set_display_name(pool: &SqlitePool, id: i64, display_name: &str) ->
 
 /// Adresse électronique du compte, déjà passée par [`normalize_email`] ;
 /// `None` l'efface.
-pub async fn set_email(pool: &SqlitePool, id: i64, email: Option<&str>) -> Result<()> {
-    sqlx::query("UPDATE users SET email = ? WHERE id = ?")
+pub async fn set_email(pool: &Db, id: i64, email: Option<&str>) -> Result<()> {
+    db::query("UPDATE users SET email = ? WHERE id = ?")
         .bind(email)
         .bind(id)
         .execute(pool)
@@ -442,8 +439,8 @@ pub async fn set_email(pool: &SqlitePool, id: i64, email: Option<&str>) -> Resul
 }
 
 /// Rattache un compte existant à son identité chez le fournisseur.
-pub async fn link_oidc(pool: &SqlitePool, id: i64, issuer: &str, subject: &str) -> Result<()> {
-    sqlx::query("UPDATE users SET oidc_issuer = ?, oidc_subject = ? WHERE id = ?")
+pub async fn link_oidc(pool: &Db, id: i64, issuer: &str, subject: &str) -> Result<()> {
+    db::query("UPDATE users SET oidc_issuer = ?, oidc_subject = ? WHERE id = ?")
         .bind(issuer)
         .bind(subject)
         .bind(id)
@@ -455,8 +452,8 @@ pub async fn link_oidc(pool: &SqlitePool, id: i64, issuer: &str, subject: &str) 
 
 /// Dépose un secret TOTP chiffré, en attente de confirmation : le second
 /// facteur n'est pas encore exigé.
-pub async fn set_totp_pending(pool: &SqlitePool, id: i64, secret: &[u8]) -> Result<()> {
-    sqlx::query("UPDATE users SET totp_secret = ?, totp_enabled = 0 WHERE id = ?")
+pub async fn set_totp_pending(pool: &Db, id: i64, secret: &[u8]) -> Result<()> {
+    db::query("UPDATE users SET totp_secret = ?, totp_enabled = 0 WHERE id = ?")
         .bind(secret)
         .bind(id)
         .execute(pool)
@@ -466,8 +463,8 @@ pub async fn set_totp_pending(pool: &SqlitePool, id: i64, secret: &[u8]) -> Resu
 }
 
 /// Confirme l'enrôlement : le second facteur est désormais exigé.
-pub async fn set_totp_enabled(pool: &SqlitePool, id: i64) -> Result<()> {
-    sqlx::query("UPDATE users SET totp_enabled = 1 WHERE id = ? AND totp_secret IS NOT NULL")
+pub async fn set_totp_enabled(pool: &Db, id: i64) -> Result<()> {
+    db::query("UPDATE users SET totp_enabled = 1 WHERE id = ? AND totp_secret IS NOT NULL")
         .bind(id)
         .execute(pool)
         .await
@@ -476,13 +473,13 @@ pub async fn set_totp_enabled(pool: &SqlitePool, id: i64) -> Result<()> {
 }
 
 /// Retire le second facteur, secret et codes de secours compris.
-pub async fn clear_totp(pool: &SqlitePool, id: i64) -> Result<()> {
+pub async fn clear_totp(pool: &Db, id: i64) -> Result<()> {
     let mut tx = pool.begin().await.context("ouverture de la transaction")?;
-    sqlx::query("UPDATE users SET totp_secret = NULL, totp_enabled = 0 WHERE id = ?")
+    db::query("UPDATE users SET totp_secret = NULL, totp_enabled = 0 WHERE id = ?")
         .bind(id)
         .execute(&mut *tx)
         .await?;
-    sqlx::query("DELETE FROM totp_recovery_codes WHERE user_id = ?")
+    db::query("DELETE FROM totp_recovery_codes WHERE user_id = ?")
         .bind(id)
         .execute(&mut *tx)
         .await?;
@@ -491,14 +488,14 @@ pub async fn clear_totp(pool: &SqlitePool, id: i64) -> Result<()> {
 }
 
 /// Remplace les codes de secours d'un compte par un nouveau jeu d'empreintes.
-pub async fn replace_recovery_codes(pool: &SqlitePool, id: i64, hashes: &[Vec<u8>]) -> Result<()> {
+pub async fn replace_recovery_codes(pool: &Db, id: i64, hashes: &[Vec<u8>]) -> Result<()> {
     let mut tx = pool.begin().await.context("ouverture de la transaction")?;
-    sqlx::query("DELETE FROM totp_recovery_codes WHERE user_id = ?")
+    db::query("DELETE FROM totp_recovery_codes WHERE user_id = ?")
         .bind(id)
         .execute(&mut *tx)
         .await?;
     for hash in hashes {
-        sqlx::query("INSERT INTO totp_recovery_codes (user_id, code_hash) VALUES (?, ?)")
+        db::query("INSERT INTO totp_recovery_codes (user_id, code_hash) VALUES (?, ?)")
             .bind(id)
             .bind(hash)
             .execute(&mut *tx)
@@ -512,8 +509,8 @@ pub async fn replace_recovery_codes(pool: &SqlitePool, id: i64, hashes: &[Vec<u8
 ///
 /// La condition est dans la requête : deux connexions simultanées avec le même
 /// code ne peuvent pas passer toutes les deux.
-pub async fn consume_recovery_code(pool: &SqlitePool, id: i64, hash: &[u8]) -> Result<bool> {
-    let result = sqlx::query(
+pub async fn consume_recovery_code(pool: &Db, id: i64, hash: &[u8]) -> Result<bool> {
+    let result = db::query(
         "UPDATE totp_recovery_codes
          SET used_at = ?
          WHERE id = (
@@ -532,8 +529,8 @@ pub async fn consume_recovery_code(pool: &SqlitePool, id: i64, hash: &[u8]) -> R
 }
 
 /// Nombre de codes de secours encore utilisables.
-pub async fn recovery_codes_left(pool: &SqlitePool, id: i64) -> Result<i64> {
-    let row = sqlx::query(
+pub async fn recovery_codes_left(pool: &Db, id: i64) -> Result<i64> {
+    let row = db::query(
         "SELECT COUNT(*) AS n FROM totp_recovery_codes WHERE user_id = ? AND used_at IS NULL",
     )
     .bind(id)
@@ -543,8 +540,8 @@ pub async fn recovery_codes_left(pool: &SqlitePool, id: i64) -> Result<i64> {
     Ok(row.try_get("n")?)
 }
 
-pub async fn touch_login(pool: &SqlitePool, id: i64) -> Result<()> {
-    sqlx::query("UPDATE users SET last_login_at = ? WHERE id = ?")
+pub async fn touch_login(pool: &Db, id: i64) -> Result<()> {
+    db::query("UPDATE users SET last_login_at = ? WHERE id = ?")
         .bind(crate::db::now_iso_z())
         .bind(id)
         .execute(pool)
@@ -553,9 +550,9 @@ pub async fn touch_login(pool: &SqlitePool, id: i64) -> Result<()> {
     Ok(())
 }
 
-pub async fn delete(pool: &SqlitePool, id: i64) -> Result<()> {
+pub async fn delete(pool: &Db, id: i64) -> Result<()> {
     // Les sessions suivent par `ON DELETE CASCADE`.
-    sqlx::query("DELETE FROM users WHERE id = ?")
+    db::query("DELETE FROM users WHERE id = ?")
         .bind(id)
         .execute(pool)
         .await
@@ -565,8 +562,8 @@ pub async fn delete(pool: &SqlitePool, id: i64) -> Result<()> {
 
 /// Nombre d'administrateurs actifs : c'est lui que protège la règle du « dernier
 /// administrateur » — une instance sans admin ne s'administre plus.
-pub async fn active_admin_count(pool: &SqlitePool) -> Result<i64> {
-    let row = sqlx::query("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND disabled = 0")
+pub async fn active_admin_count(pool: &Db) -> Result<i64> {
+    let row = db::query("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND disabled = 0")
         .fetch_one(pool)
         .await
         .context("comptage des administrateurs")?;
@@ -579,10 +576,10 @@ pub async fn active_admin_count(pool: &SqlitePool) -> Result<i64> {
 /// de secours d'une instance dont plus personne n'a le mot de passe, et elle exige
 /// d'avoir la main sur le conteneur — ce qui vaut bien un mot de passe. Les
 /// réglages OIDC, eux, survivent.
-pub async fn reset_all(pool: &SqlitePool) -> Result<()> {
+pub async fn reset_all(pool: &Db) -> Result<()> {
     let mut tx = pool.begin().await.context("ouverture de la transaction")?;
-    sqlx::query("DELETE FROM auth_sessions").execute(&mut *tx).await?;
-    sqlx::query("DELETE FROM users").execute(&mut *tx).await?;
+    db::query("DELETE FROM auth_sessions").execute(&mut *tx).await?;
+    db::query("DELETE FROM users").execute(&mut *tx).await?;
     tx.commit().await.context("réinitialisation des comptes")?;
     Ok(())
 }
