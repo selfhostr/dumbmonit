@@ -1415,6 +1415,7 @@ dependencies = [
  "dumbmonit-collectors",
  "dumbmonit-pack",
  "dumbmonit-proto",
+ "dumbmonit-web-assets",
  "flate2",
  "futures",
  "hex",
@@ -1437,7 +1438,6 @@ dependencies = [
  "reqwest",
  "roxmltree",
  "russh",
- "rust-embed",
  "rustix",
  "rustls",
  "saml-rs",
@@ -1458,6 +1458,13 @@ dependencies = [
  "tracing-subscriber",
  "web-push-native",
  "yamux",
+]
+
+[[package]]
+name = "dumbmonit-web-assets"
+version = "0.23.0"
+dependencies = [
+ "rust-embed",
 ]
 
 [[package]]
