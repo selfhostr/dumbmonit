@@ -9,24 +9,22 @@
 //! - `GET|POST /api/telegraf/query` : répond à `CREATE DATABASE` de
 //!   `outputs.influxdb`, sans rien faire.
 //!
-//! Limites : 1 Mio de corps (`gzip` accepté, 8 Mio décompressé), 10 000 lignes
-//! et 50 000 échantillons par requête, 600 requêtes par minute et par jeton.
-//! Le jeton est vérifié avant toute lecture du corps.
+//! Limites : 1 Mio de corps (`gzip` accepté, 8 Mio décompressé), 10 000 lignes,
+//! 50 000 échantillons et 100 hôtes distincts par requête, 600 requêtes par
+//! minute et 10 000 nouvelles séries par 10 minutes, par jeton. Le jeton est
+//! vérifié avant toute lecture du corps. L'écriture : `telegraf_write.rs`.
 //!
 //! Gestion, en session d'administrateur : jetons (`/api/telegraf/tokens`) et
 //! table de correspondance des hôtes (`/api/telegraf/hosts`).
 
-use std::collections::HashMap;
-use std::io::Read;
+use std::sync::Arc;
 
-use axum::body::Bytes;
-use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
-use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::extract::{DefaultBodyLimit, Path, Request, State};
+use axum::http::{HeaderValue, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post};
-use axum::{Json, Router};
-use dumbmonit_proto::TargetId;
+use axum::{Extension, Json, Router};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -34,25 +32,27 @@ use crate::api::{ApiError, ApiResult};
 use crate::auth::audit;
 use crate::auth::client_ip::ClientIp;
 use crate::auth::middleware::AdminIdentity;
-use crate::collectors::telegraf as activity;
 use crate::db;
 use crate::state::AppState;
-use crate::telegraf::line::{Precision, parse_line};
 use crate::telegraf::tokens::{self, IngestToken};
-use crate::telegraf::{self as ingest, Converted, HostMapping, Settings};
+use crate::telegraf::{self as ingest, HostMapping, Settings};
 
 /// Taille maximale d'un corps reçu, compressé ou non.
 pub const MAX_BODY_BYTES: usize = 1024 * 1024;
-/// Taille maximale une fois décompressé.
-pub const MAX_DECOMPRESSED_BYTES: u64 = 8 * 1024 * 1024;
+
+#[path = "telegraf_write.rs"]
+mod write;
+
+use write::{IngestState, IngestTokenId};
 
 /// Routes de réception, à monter hors du garde de session.
 pub fn ingest_routes(state: &AppState) -> Router<AppState> {
     Router::new()
-        .route("/telegraf/write", post(write))
-        .route("/telegraf/api/v2/write", post(write))
+        .route("/telegraf/write", post(write::write))
+        .route("/telegraf/api/v2/write", post(write::write))
         .route("/telegraf/query", get(query).post(query))
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
+        .layer(Extension(Arc::new(IngestState::default())))
         .route_layer(middleware::from_fn_with_state(state.clone(), require_ingest_token))
 }
 
@@ -65,7 +65,7 @@ pub fn routes() -> Router<AppState> {
 }
 
 /// Corps d'erreur lisible par Telegraf : `error` (v1) et `code`/`message` (v2).
-fn failure(status: StatusCode, message: impl Into<String>) -> Response {
+pub(crate) fn failure(status: StatusCode, message: impl Into<String>) -> Response {
     let message = message.into();
     let code = match status {
         StatusCode::UNAUTHORIZED => "unauthorized",
@@ -80,7 +80,7 @@ fn failure(status: StatusCode, message: impl Into<String>) -> Response {
 /// Jeton de réception valide et dans son plafond, avant de lire le corps.
 async fn require_ingest_token(
     State(state): State<AppState>,
-    request: Request,
+    mut request: Request,
     next: Next,
 ) -> Response {
     let ip = crate::auth::token::request_ip(request.extensions(), request.headers());
@@ -121,197 +121,13 @@ async fn require_ingest_token(
         response.headers_mut().insert(header::RETRY_AFTER, HeaderValue::from(retry_after));
         return response;
     }
+    request.extensions_mut().insert(IngestTokenId(token));
     next.run(request).await
 }
 
 /// Réponse de `/query` : ce qu'InfluxDB 1.x renvoie à `CREATE DATABASE`.
 async fn query() -> Response {
     Json(json!({ "results": [{ "statement_id": 0 }] })).into_response()
-}
-
-#[derive(Debug, Deserialize)]
-pub struct WriteQuery {
-    precision: Option<String>,
-}
-
-fn gunzip(body: &[u8]) -> Result<Vec<u8>, (StatusCode, String)> {
-    let mut out = Vec::new();
-    let mut reader = flate2::read::GzDecoder::new(body).take(MAX_DECOMPRESSED_BYTES + 1);
-    if let Err(error) = reader.read_to_end(&mut out) {
-        return Err((StatusCode::BAD_REQUEST, format!("Invalid gzip body: {error}")));
-    }
-    if out.len() as u64 > MAX_DECOMPRESSED_BYTES {
-        return Err((
-            StatusCode::PAYLOAD_TOO_LARGE,
-            format!(
-                "The decompressed body exceeds {} MiB: lower metric_batch_size in Telegraf.",
-                MAX_DECOMPRESSED_BYTES / (1024 * 1024)
-            ),
-        ));
-    }
-    Ok(out)
-}
-
-/// Une ligne lue et rattachée, en attente d'écriture.
-struct Ready {
-    target: TargetId,
-    samples: Vec<dumbmonit_proto::Sample>,
-}
-
-async fn write(
-    State(state): State<AppState>,
-    Query(params): Query<WriteQuery>,
-    headers: HeaderMap,
-    body: Bytes,
-) -> Response {
-    let Some(precision) = Precision::parse(params.precision.as_deref()) else {
-        return failure(StatusCode::BAD_REQUEST, "Unknown precision: use ns, us, ms, s, m or h.");
-    };
-    let encoding = headers.get(header::CONTENT_ENCODING).and_then(|v| v.to_str().ok());
-    let raw = match encoding.map(str::trim) {
-        None | Some("") | Some("identity") => body.to_vec(),
-        Some(e) if e.eq_ignore_ascii_case("gzip") => match gunzip(&body) {
-            Ok(raw) => raw,
-            Err((status, message)) => return failure(status, message),
-        },
-        Some(other) => {
-            return failure(
-                StatusCode::UNSUPPORTED_MEDIA_TYPE,
-                format!("Content-Encoding \"{other}\" is not supported: use gzip or none."),
-            );
-        }
-    };
-    let Ok(text) = std::str::from_utf8(&raw) else {
-        return failure(StatusCode::BAD_REQUEST, "The body is not UTF-8 text.");
-    };
-    let lines: Vec<&str> = text
-        .lines()
-        .map(|line| line.trim_end_matches('\r'))
-        .filter(|line| !line.trim().is_empty() && !line.trim_start().starts_with('#'))
-        .collect();
-    if lines.len() > ingest::MAX_LINES {
-        return failure(
-            StatusCode::PAYLOAD_TOO_LARGE,
-            format!(
-                "{} lines in one request, more than the {} allowed: lower metric_batch_size.",
-                lines.len(),
-                ingest::MAX_LINES
-            ),
-        );
-    }
-
-    let settings = match ingest::load(&state.pool).await {
-        Ok(settings) => settings,
-        Err(error) => {
-            tracing::error!(?error, "Telegraf: settings unreadable");
-            return failure(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error.");
-        }
-    };
-    let now_ms = chrono::Utc::now().timestamp_millis();
-    let mut hosts: HashMap<String, Option<TargetId>> = HashMap::new();
-    let mut ready: Vec<Ready> = Vec::new();
-    let mut total_samples = 0usize;
-    let mut rejected = 0usize;
-    let mut first_error: Option<String> = None;
-    let mut unmatched: HashMap<String, u64> = HashMap::new();
-    for (index, raw_line) in lines.iter().enumerate() {
-        let mut reject = |why: String| {
-            rejected += 1;
-            first_error.get_or_insert_with(|| format!("line {}: {why}", index + 1));
-        };
-        let line = match parse_line(raw_line) {
-            Ok(line) => line,
-            Err(why) => {
-                reject(why);
-                continue;
-            }
-        };
-        let Some(host) = ingest::host_of(&line).map(str::to_lowercase) else {
-            reject("no host tag: remove omit_hostname from the Telegraf agent".into());
-            continue;
-        };
-        let target = match hosts.get(&host) {
-            Some(target) => *target,
-            None => {
-                let found = match ingest::resolve(&state.pool, &settings, &host).await {
-                    Ok(found) => found,
-                    Err(error) => {
-                        tracing::error!(?error, "Telegraf: device lookup failed");
-                        return failure(
-                            StatusCode::INTERNAL_SERVER_ERROR,
-                            "Internal server error.",
-                        );
-                    }
-                };
-                hosts.insert(host.clone(), found);
-                found
-            }
-        };
-        let Some(target) = target else {
-            *unmatched.entry(host.clone()).or_default() += 1;
-            reject(format!(
-                "no DumbMonit device for host \"{host}\": create one with this address or map \
-                 the host in Settings, Telegraf"
-            ));
-            continue;
-        };
-        match ingest::convert(&line, precision, now_ms) {
-            Converted::Samples(samples) => {
-                total_samples += samples.len();
-                if total_samples > ingest::MAX_SAMPLES {
-                    return failure(
-                        StatusCode::PAYLOAD_TOO_LARGE,
-                        format!(
-                            "More than {} values in one request: lower metric_batch_size.",
-                            ingest::MAX_SAMPLES
-                        ),
-                    );
-                }
-                ready.push(Ready { target, samples });
-            }
-            Converted::Rejected(why) => reject(why),
-        }
-    }
-    for (host, count) in unmatched {
-        ingest::note_unmatched(&host, count, now_ms);
-    }
-
-    let written = ready.len();
-    let mut by_target: HashMap<TargetId, (Vec<dumbmonit_proto::Sample>, usize)> = HashMap::new();
-    for item in ready {
-        let entry = by_target.entry(item.target).or_default();
-        entry.0.extend(item.samples);
-        entry.1 += 1;
-    }
-    for (target_id, (mut samples, lines)) in by_target {
-        let target = match crate::db::targets::get(&state.pool, &state.cipher, target_id).await {
-            Ok(Some(target)) => target,
-            Ok(None) => continue,
-            Err(error) => {
-                tracing::error!(?error, "Telegraf: device read failed");
-                return failure(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error.");
-            }
-        };
-        ingest::forget_unmatched(&target.address);
-        let base = target.base_labels();
-        for sample in &mut samples {
-            dumbmonit_proto::apply_identity(&base, &mut sample.labels);
-        }
-        state.sink.send(samples).await;
-        activity::record(target_id, lines);
-    }
-    tracing::debug!(written, rejected, "Telegraf lines");
-
-    match first_error {
-        None => StatusCode::NO_CONTENT.into_response(),
-        Some(first) => failure(
-            StatusCode::BAD_REQUEST,
-            format!(
-                "partial write: {rejected} of {} lines rejected, {written} written ({first})",
-                lines.len()
-            ),
-        ),
-    }
 }
 
 // --------------------------------------------------------------------------
@@ -427,6 +243,7 @@ async fn put_hosts(
         }
     }
     ingest::save(&state.pool, &settings).await?;
+    ingest::directory::invalidate();
     let actor = principal.label();
     let summary = format!("{} host mapping(s)", settings.hosts.len());
     audit::record(&state.pool, Some(&actor), "telegraf.hosts_updated", Some(&summary), ip).await;
