@@ -32,6 +32,8 @@ regex = "1"
 roxmltree = "0.20"
 # Version du paquet et version de DumbMonit qu'il exige.
 semver = "1"
+# Lecture des `telegraf.conf` importés (TOML), sans écriture. MIT/Apache-2.0.
+toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "std"] }
 # Empreinte du YAML installé, affichée et comparée à la mise à jour.
 sha2 = "0.11"
 

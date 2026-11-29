@@ -45,7 +45,7 @@ async fn fake_victoria() -> (String, Arc<Mutex<Vec<String>>>) {
 
 struct Lab {
     app: TestApp,
-    pool: sqlx::SqlitePool,
+    pool: crate::common::TestDb,
     admin: String,
     seen: Arc<Mutex<Vec<String>>>,
     paris: i64,
@@ -86,7 +86,7 @@ async fn lab() -> Lab {
     let dir = tempfile::tempdir().unwrap();
     let mut config = common::base_config(dir.path());
     config.victoria_url = Some(victoria);
-    let pool = db::open(&config.database_path()).await.unwrap();
+    let pool = crate::common::open_db(&config.database_path()).await;
     let app = common::build(dir, config, pool.clone()).await;
     app.create_admin().await;
     let admin = app.admin_cookie().await;
@@ -116,7 +116,7 @@ async fn lab() -> Lab {
 
     // Une alerte active par équipement, Paris et Lyon.
     for (fingerprint, target) in [("fp-paris", paris), ("fp-lyon", lyon)] {
-        sqlx::query(
+        db::query(
             "INSERT INTO alert_state (fingerprint, rule_uid, target_id, series_key, labels, phase,
                                       severity, firing_since, last_eval_at)
              VALUES (?, 'host_down', ?, ?, ?, 'firing', 'critical',
@@ -129,7 +129,7 @@ async fn lab() -> Lab {
         .execute(&pool)
         .await
         .unwrap();
-        sqlx::query(
+        db::query(
             "INSERT INTO alert_history (fingerprint, rule_uid, target_id, from_phase, to_phase,
                                         severity, at)
              VALUES (?, 'host_down', ?, 'pending', 'firing', 'critical', ?)",
@@ -583,7 +583,7 @@ async fn a_token_inherits_the_teams_of_its_owner() {
     assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
     let token = reply.body["secret"].as_str().unwrap().to_string();
     let token_id = reply.body["id"].as_i64().unwrap();
-    sqlx::query("UPDATE api_tokens SET user_id = ? WHERE id = ?")
+    db::query("UPDATE api_tokens SET user_id = ? WHERE id = ?")
         .bind(viewer)
         .bind(token_id)
         .execute(&lab.pool)
@@ -701,7 +701,7 @@ async fn teams_travel_in_the_backup() {
     assert_eq!(paris.members[0].username, "anna");
     assert_eq!(paris.grants[0].folder, "Paris");
 
-    sqlx::query("DELETE FROM teams").execute(&lab.pool).await.unwrap();
+    db::query("DELETE FROM teams").execute(&lab.pool).await.unwrap();
     let cipher = db::init_cipher(&lab.pool, "secret-de-test-suffisamment-long").await.unwrap();
     dumbmonit_server::backup::import::restore(&lab.pool, &cipher, &bundle, true).await.unwrap();
     let reply = lab.app.get("/api/teams", Some(&lab.admin)).await;

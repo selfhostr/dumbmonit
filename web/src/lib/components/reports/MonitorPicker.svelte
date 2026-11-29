@@ -123,11 +123,11 @@
 	<div class="flex flex-wrap items-center gap-2">
 		<div class="relative min-w-0 flex-1 basis-48">
 			<label for={`${idPrefix}-scope-search`} class="sr-only">{m.reports_layout_scope_search()}</label>
-			<Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
+			<Search class="pointer-events-none absolute top-1/2 inset-s-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
 			<input
 				id={`${idPrefix}-scope-search`}
 				type="search"
-				class="input !pl-9"
+				class="input !ps-9"
 				placeholder={m.reports_layout_scope_search()}
 				autocomplete="off"
 				spellcheck="false"
@@ -188,7 +188,7 @@
 						<ul role="list">
 							{#each group.members as target (target.id)}
 								<li>
-									<label class={`flex min-h-10 cursor-pointer items-center gap-3 pr-3 text-sm text-ink hover:bg-surface-2 ${grouped ? 'pl-9' : 'pl-3'}`}>
+									<label class={`flex min-h-10 cursor-pointer items-center gap-3 pe-3 text-sm text-ink hover:bg-surface-2 ${grouped ? 'ps-9' : 'ps-3'}`}>
 										<input
 											type="checkbox"
 											class="size-4 shrink-0 accent-[var(--c-ink)]"

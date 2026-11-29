@@ -30,14 +30,14 @@
 			{#if href}
 				<a href={withBase(href)} class="group inline-flex min-h-10 max-w-full items-center gap-1 hover:underline">
 					<span class="truncate">{title}</span>
-					<ChevronRight class="size-4 shrink-0 text-ink-3 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+					<ChevronRight class="size-4 shrink-0 text-ink-3 transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" aria-hidden="true" />
 				</a>
 			{:else}
 				{title}
 			{/if}
 		</h2>
 		{#if right}
-			<div class="ml-auto flex shrink-0 items-center gap-3 text-[0.8125rem] font-medium text-ink-2">{@render right()}</div>
+			<div class="ms-auto flex shrink-0 items-center gap-3 text-[0.8125rem] font-medium text-ink-2">{@render right()}</div>
 		{/if}
 	</header>
 	<div class="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin]">

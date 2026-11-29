@@ -27,7 +27,6 @@ use saml_rs::{
     SpValidationPolicy, SsoResponse, SsoSession, StartSso, VerifiedXmlSignatureCoverage,
     XmlSignatureProfile,
 };
-use sqlx::SqlitePool;
 use tracing::{info, warn};
 
 use super::{
@@ -37,6 +36,7 @@ use super::{
 use crate::auth::oidc::{pkce, roles};
 use crate::auth::teams;
 use crate::auth::users::{self, Role, User};
+use crate::db::Db;
 
 /// Délai laissé à l'utilisateur pour revenir de l'IdP.
 pub const PENDING_TTL: Duration = Duration::from_secs(10 * 60);
@@ -535,7 +535,7 @@ fn identity_of(config: &SamlConfig, session: &SsoSession) -> Identity {
 
 /// Retrouve ou crée le compte, applique le rôle et les équipes des groupes.
 pub async fn map_identity(
-    pool: &SqlitePool,
+    pool: &Db,
     config: &SamlConfig,
     identity: &Identity,
 ) -> Result<User, FlowError> {
@@ -598,7 +598,7 @@ pub async fn map_identity(
 /// Le compte local auquel rattacher l'identité, par son adresse : un compte
 /// qui n'a pas déjà une autre identité SAML, et jamais un administrateur qui a
 /// un mot de passe — celui-là garde la main, le SSO crée un compte distinct.
-async fn find_linkable(pool: &SqlitePool, identity: &Identity) -> anyhow::Result<Option<User>> {
+async fn find_linkable(pool: &Db, identity: &Identity) -> anyhow::Result<Option<User>> {
     let Some(email) = identity.email.as_deref() else { return Ok(None) };
     let Some(user) = users::by_username(pool, email).await? else { return Ok(None) };
     let same_identity = user.saml_issuer.as_deref() == Some(identity.issuer.as_str())
@@ -617,11 +617,7 @@ async fn find_linkable(pool: &SqlitePool, identity: &Identity) -> anyhow::Result
     Ok(Some(user))
 }
 
-async fn create_account(
-    pool: &SqlitePool,
-    identity: &Identity,
-    role: Role,
-) -> Result<User, FlowError> {
+async fn create_account(pool: &Db, identity: &Identity, role: Role) -> Result<User, FlowError> {
     // L'adresse, sinon le `NameID` : le premier qui fait un identifiant valable.
     let base = [identity.email.as_deref(), Some(identity.name_id.as_str())]
         .into_iter()

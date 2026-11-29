@@ -12,7 +12,8 @@
 use anyhow::{Context, Result};
 use dumbmonit_collectors::synology::DeviceRun as Run;
 use dumbmonit_proto::TargetId;
-use sqlx::{Row, SqlitePool};
+
+use crate::db::{self, Db};
 
 /// Profondeur conservée, en jours. Le modèle n'en lit que trente ; la marge
 /// permet de retrouver la dernière réussite d'un appareil resté éteint plus
@@ -22,13 +23,13 @@ pub const RETENTION_DAYS: i64 = 90;
 /// Enregistre ou met à jour des exécutions. Une exécution déjà connue est
 /// réécrite : c'est ainsi qu'une exécution en cours reçoit sa fin et son résultat
 /// à l'interrogation suivante.
-pub async fn upsert(pool: &SqlitePool, target_id: TargetId, runs: &[Run]) -> Result<()> {
+pub async fn upsert(pool: &Db, target_id: TargetId, runs: &[Run]) -> Result<()> {
     if runs.is_empty() {
         return Ok(());
     }
     let mut tx = pool.begin().await.context("opening the ABB history transaction")?;
     for run in runs {
-        sqlx::query(
+        db::query(
             "INSERT INTO synology_abb_runs
                 (target_id, device_id, device_result_id, task_id, task_name, result_id,
                  device_name, status, time_start, time_end, transfered_bytes)
@@ -63,9 +64,9 @@ pub async fn upsert(pool: &SqlitePool, target_id: TargetId, runs: &[Run]) -> Res
 }
 
 /// Efface les exécutions commencées avant `now_s - RETENTION_DAYS`.
-pub async fn prune(pool: &SqlitePool, target_id: TargetId, now_s: i64) -> Result<u64> {
+pub async fn prune(pool: &Db, target_id: TargetId, now_s: i64) -> Result<u64> {
     let cutoff = now_s - RETENTION_DAYS * 86_400;
-    let done = sqlx::query("DELETE FROM synology_abb_runs WHERE target_id = ? AND time_start < ?")
+    let done = db::query("DELETE FROM synology_abb_runs WHERE target_id = ? AND time_start < ?")
         .bind(target_id)
         .bind(cutoff)
         .execute(pool)
@@ -76,9 +77,9 @@ pub async fn prune(pool: &SqlitePool, target_id: TargetId, now_s: i64) -> Result
 
 /// Fin la plus récente connue pour une cible, pour ne redemander au NAS que ce
 /// qui a pu changer depuis. `None` tant que rien n'est enregistré.
-pub async fn newest_end(pool: &SqlitePool, target_id: TargetId) -> Result<Option<i64>> {
+pub async fn newest_end(pool: &Db, target_id: TargetId) -> Result<Option<i64>> {
     let row: Option<(Option<i64>,)> =
-        sqlx::query_as("SELECT MAX(time_end) FROM synology_abb_runs WHERE target_id = ?")
+        db::query_as("SELECT MAX(time_end) FROM synology_abb_runs WHERE target_id = ?")
             .bind(target_id)
             .fetch_optional(pool)
             .await
@@ -88,8 +89,8 @@ pub async fn newest_end(pool: &SqlitePool, target_id: TargetId) -> Result<Option
 
 /// Toutes les exécutions d'une cible commencées depuis `since_s`, de la plus
 /// ancienne à la plus récente.
-pub async fn list_since(pool: &SqlitePool, target_id: TargetId, since_s: i64) -> Result<Vec<Run>> {
-    let rows = sqlx::query(
+pub async fn list_since(pool: &Db, target_id: TargetId, since_s: i64) -> Result<Vec<Run>> {
+    let rows = db::query(
         "SELECT device_id, device_result_id, task_id, task_name, result_id, device_name, status,
                 time_start, time_end, transfered_bytes
          FROM synology_abb_runs
@@ -123,7 +124,7 @@ pub async fn list_since(pool: &SqlitePool, target_id: TargetId, since_s: i64) ->
 mod tests {
     use super::*;
 
-    async fn base() -> (tempfile::TempDir, SqlitePool, TargetId) {
+    async fn base() -> (tempfile::TempDir, Db, TargetId) {
         let dir = tempfile::tempdir().unwrap();
         let pool = crate::db::open(&dir.path().join("t.db")).await.unwrap();
         let cipher =

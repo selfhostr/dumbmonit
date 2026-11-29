@@ -437,7 +437,10 @@ pub fn apply(html: &str, head: &Head) -> String {
         remove_span(&mut out, "<meta name=\"description\"", ">");
     }
     if let Some(lang) = head.lang.as_deref().filter(|lang| is_valid_lang(lang)) {
-        out = out.replacen("<html lang=\"en\"", &format!("<html lang=\"{}\"", esc(lang)), 1);
+        // L'arabe s'écrit de droite à gauche (même liste que `web/src/lib/i18n/direction.ts`).
+        let rtl = lang.split('-').next().is_some_and(|p| p.eq_ignore_ascii_case("ar"));
+        let dir = if rtl { " dir=\"rtl\"" } else { "" };
+        out = out.replacen("<html lang=\"en\"", &format!("<html lang=\"{}\"{dir}", esc(lang)), 1);
     }
     let mut fragment = head.fragment.clone();
     if let Some(white) = &head.white_label {
@@ -622,6 +625,9 @@ mod tests {
         let html = apply(INDEX, &head_for(Some(&page(seo, true))));
         assert!(html.contains("<html lang=\"en\">"));
         assert!(html.contains("content=\"index, follow\""));
+        let arabic = Seo { index: true, lang: "ar".into(), ..Seo::default() };
+        let html = apply(INDEX, &head_for(Some(&page(arabic, true))));
+        assert!(html.contains("<html lang=\"ar\" dir=\"rtl\">"));
         assert!(html.contains("<link rel=\"canonical\" href=\"https://monit.example/s/acme\""));
         assert!(html.contains("hreflang=\"x-default\""));
         assert!(html.contains("property=\"og:title\""));

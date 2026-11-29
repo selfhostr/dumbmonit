@@ -20,9 +20,10 @@ use dumbmonit_proto::{
     MetricKind, Sample, Target, TargetId, format_event_ids, parse_event_ids, truncate_message,
 };
 use serde::{Deserialize, Serialize};
-use sqlx::{Row, SqlitePool};
 
 use crate::alerting::model::Severity;
+use crate::db;
+use crate::db::Db;
 
 /// Fenêtre de la jauge : une alerte se résout quinze minutes après le dernier
 /// événement.
@@ -195,7 +196,7 @@ fn utc(ms: i64) -> Option<String> {
 const COLUMNS: &str = "id, target_id, name, channel, provider, event_ids, levels, pattern, \
      pattern_regex, severity, enabled, matches_total, dropped_total, last_match_ms";
 
-fn from_row(row: &sqlx::sqlite::SqliteRow) -> Result<EventRule> {
+fn from_row(row: &db::Row) -> Result<EventRule> {
     let severity: String = row.try_get("severity")?;
     let levels: String = row.try_get("levels")?;
     Ok(EventRule {
@@ -217,8 +218,8 @@ fn from_row(row: &sqlx::sqlite::SqliteRow) -> Result<EventRule> {
 }
 
 /// Les règles d'une machine, dans l'ordre de création.
-pub async fn list(pool: &SqlitePool, host: TargetId) -> Result<Vec<EventRule>> {
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+pub async fn list(pool: &Db, host: TargetId) -> Result<Vec<EventRule>> {
+    let rows = db::query(sqlx::AssertSqlSafe(format!(
         "SELECT {COLUMNS} FROM agent_event_rules WHERE target_id = ? ORDER BY id"
     )))
     .bind(host)
@@ -229,8 +230,8 @@ pub async fn list(pool: &SqlitePool, host: TargetId) -> Result<Vec<EventRule>> {
 }
 
 /// Une règle de cette machine.
-pub async fn get(pool: &SqlitePool, host: TargetId, id: i64) -> Result<Option<EventRule>> {
-    let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+pub async fn get(pool: &Db, host: TargetId, id: i64) -> Result<Option<EventRule>> {
+    let row = db::query(sqlx::AssertSqlSafe(format!(
         "SELECT {COLUMNS} FROM agent_event_rules WHERE target_id = ? AND id = ?"
     )))
     .bind(host)
@@ -258,20 +259,19 @@ impl<E: Into<anyhow::Error>> From<E> for SaveError {
 
 /// Crée une règle pour cette machine.
 pub async fn create(
-    pool: &SqlitePool,
+    pool: &Db,
     host: TargetId,
     input: &EventRuleInput,
 ) -> Result<EventRule, SaveError> {
     let clean = validate(input).map_err(SaveError::Invalid)?;
-    let count: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM agent_event_rules WHERE target_id = ?")
-            .bind(host)
-            .fetch_one(pool)
-            .await?;
+    let count: i64 = db::query_scalar("SELECT COUNT(*) FROM agent_event_rules WHERE target_id = ?")
+        .bind(host)
+        .fetch_one(pool)
+        .await?;
     if count >= MAX_RULES_PER_HOST {
         return Err(SaveError::TooMany);
     }
-    let id: i64 = sqlx::query_scalar(
+    let id: i64 = db::query_scalar(
         "INSERT INTO agent_event_rules
              (target_id, name, channel, provider, event_ids, levels, pattern, pattern_regex,
               severity, enabled)
@@ -294,16 +294,16 @@ pub async fn create(
 
 /// Remplace une règle de cette machine. Ses compteurs sont gardés.
 pub async fn update(
-    pool: &SqlitePool,
+    pool: &Db,
     host: TargetId,
     id: i64,
     input: &EventRuleInput,
 ) -> Result<EventRule, SaveError> {
     let clean = validate(input).map_err(SaveError::Invalid)?;
-    let changed = sqlx::query(
+    let changed = db::query(
         "UPDATE agent_event_rules
          SET name = ?, channel = ?, provider = ?, event_ids = ?, levels = ?, pattern = ?,
-             pattern_regex = ?, severity = ?, enabled = ?, updated_at = datetime('now')
+             pattern_regex = ?, severity = ?, enabled = ?, updated_at = ?
          WHERE target_id = ? AND id = ?",
     )
     .bind(&clean.name)
@@ -315,6 +315,7 @@ pub async fn update(
     .bind(i64::from(clean.pattern_regex))
     .bind(clean.severity.as_str())
     .bind(i64::from(clean.enabled))
+    .bind(db::now())
     .bind(host)
     .bind(id)
     .execute(pool)
@@ -328,8 +329,8 @@ pub async fn update(
 
 /// Supprime une règle ; faux si elle n'existait pas. Les événements reçus
 /// restent dans l'historique.
-pub async fn delete(pool: &SqlitePool, host: TargetId, id: i64) -> Result<bool> {
-    let removed = sqlx::query("DELETE FROM agent_event_rules WHERE target_id = ? AND id = ?")
+pub async fn delete(pool: &Db, host: TargetId, id: i64) -> Result<bool> {
+    let removed = db::query("DELETE FROM agent_event_rules WHERE target_id = ? AND id = ?")
         .bind(host)
         .bind(id)
         .execute(pool)
@@ -340,7 +341,7 @@ pub async fn delete(pool: &SqlitePool, host: TargetId, id: i64) -> Result<bool> 
 }
 
 /// Les règles actives d'une machine, telles que l'agent les applique.
-pub async fn agent_rules(pool: &SqlitePool, host: TargetId) -> Result<Vec<EventLogRule>> {
+pub async fn agent_rules(pool: &Db, host: TargetId) -> Result<Vec<EventLogRule>> {
     Ok(list(pool, host)
         .await?
         .into_iter()
@@ -379,8 +380,8 @@ pub struct EventView {
 }
 
 /// Les derniers événements reçus d'une machine, du plus récent au plus ancien.
-pub async fn recent(pool: &SqlitePool, host: TargetId, limit: i64) -> Result<Vec<EventView>> {
-    let rows = sqlx::query(
+pub async fn recent(pool: &Db, host: TargetId, limit: i64) -> Result<Vec<EventView>> {
+    let rows = db::query(
         "SELECT id, rule_id, rule_name, severity, channel, provider, event_id, level, record_id,
                 computer, message, occurred_ms, received_ms
          FROM agent_event_log WHERE target_id = ? ORDER BY id DESC LIMIT ?",
@@ -437,7 +438,7 @@ fn detail(rule_name: &str, event_id: u32, provider: &str, message: &str) -> Stri
 /// règles de cette machine encore actives, et les compteurs de chaque règle.
 /// Ce qui vise une règle inconnue (supprimée entre-temps) est ignoré.
 pub async fn record(
-    pool: &SqlitePool,
+    pool: &Db,
     host: TargetId,
     report: &EventLogReport,
     received_ms: i64,
@@ -459,7 +460,7 @@ pub async fn record(
         } else {
             received_ms
         };
-        sqlx::query(
+        db::query(
             "INSERT INTO agent_event_log
                  (target_id, rule_id, rule_name, severity, channel, provider, event_id, level,
                   record_id, computer, message, occurred_ms, received_ms)
@@ -481,7 +482,7 @@ pub async fn record(
         .execute(&mut *tx)
         .await
         .context("storing a received event")?;
-        sqlx::query(
+        db::query(
             "UPDATE agent_event_rules
              SET matches_total = matches_total + 1, last_match_ms = ? WHERE id = ?",
         )
@@ -500,7 +501,7 @@ pub async fn record(
         if find(dropped.rule_id).is_none() {
             continue;
         }
-        sqlx::query("UPDATE agent_event_rules SET dropped_total = dropped_total + ? WHERE id = ?")
+        db::query("UPDATE agent_event_rules SET dropped_total = dropped_total + ? WHERE id = ?")
             .bind(i64::try_from(dropped.count).unwrap_or(i64::MAX))
             .bind(dropped.rule_id)
             .execute(&mut *tx)
@@ -509,7 +510,7 @@ pub async fn record(
     for (severity, summary) in latest {
         // Le fait n'est annoncé de nouveau qu'au-delà du délai : une rafale
         // donne une notification, le résumé suit le dernier événement.
-        sqlx::query(
+        db::query(
             "INSERT INTO agent_event_alerts (target_id, severity, announced_ms, detail)
              VALUES (?, ?, ?, ?)
              ON CONFLICT (target_id, severity) DO UPDATE SET
@@ -530,7 +531,7 @@ pub async fn record(
         .await
         .context("updating the event alert")?;
     }
-    sqlx::query(
+    db::query(
         "DELETE FROM agent_event_log WHERE target_id = ? AND id NOT IN (
              SELECT id FROM agent_event_log WHERE target_id = ? ORDER BY id DESC LIMIT ?)",
     )
@@ -548,14 +549,13 @@ pub async fn record(
 /// chaque sévérité des quinze dernières minutes, à l'heure du lot. Rien pour
 /// une machine sans règle. La même valeur est gardée pour l'alerte, qui ne
 /// reparle d'un fait que si la jauge l'a déjà enregistré.
-pub async fn gauges(pool: &SqlitePool, target: &Target, now_ms: i64) -> Result<Vec<Sample>> {
-    let rules: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM agent_event_rules WHERE target_id = ?")
-            .bind(target.id)
-            .fetch_one(pool)
-            .await?;
+pub async fn gauges(pool: &Db, target: &Target, now_ms: i64) -> Result<Vec<Sample>> {
+    let rules: i64 = db::query_scalar("SELECT COUNT(*) FROM agent_event_rules WHERE target_id = ?")
+        .bind(target.id)
+        .fetch_one(pool)
+        .await?;
     let alerts: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM agent_event_alerts WHERE target_id = ?")
+        db::query_scalar("SELECT COUNT(*) FROM agent_event_alerts WHERE target_id = ?")
             .bind(target.id)
             .fetch_one(pool)
             .await?;
@@ -565,7 +565,7 @@ pub async fn gauges(pool: &SqlitePool, target: &Target, now_ms: i64) -> Result<V
     let labels = target.base_labels();
     let mut samples = Vec::with_capacity(SEVERITIES.len());
     for severity in SEVERITIES {
-        let matches: i64 = sqlx::query_scalar(
+        let matches: i64 = db::query_scalar(
             "SELECT COUNT(*) FROM agent_event_log
              WHERE target_id = ? AND severity = ? AND received_ms > ?",
         )
@@ -574,14 +574,12 @@ pub async fn gauges(pool: &SqlitePool, target: &Target, now_ms: i64) -> Result<V
         .bind(now_ms - WINDOW_MS)
         .fetch_one(pool)
         .await?;
-        sqlx::query(
-            "UPDATE agent_event_alerts SET matches = ? WHERE target_id = ? AND severity = ?",
-        )
-        .bind(matches)
-        .bind(target.id)
-        .bind(severity.as_str())
-        .execute(pool)
-        .await?;
+        db::query("UPDATE agent_event_alerts SET matches = ? WHERE target_id = ? AND severity = ?")
+            .bind(matches)
+            .bind(target.id)
+            .bind(severity.as_str())
+            .execute(pool)
+            .await?;
         let mut sample =
             Sample::new(gauge_metric(severity), matches as f64, MetricKind::Gauge, now_ms);
         sample.labels = labels.clone();
@@ -589,7 +587,7 @@ pub async fn gauges(pool: &SqlitePool, target: &Target, now_ms: i64) -> Result<V
     }
     // Plus aucune règle et plus rien de récent : la machine sort du calcul.
     if rules == 0 {
-        sqlx::query("DELETE FROM agent_event_alerts WHERE target_id = ? AND matches = 0")
+        db::query("DELETE FROM agent_event_alerts WHERE target_id = ? AND matches = 0")
             .bind(target.id)
             .execute(pool)
             .await?;
@@ -611,8 +609,8 @@ pub struct EventOccurrence {
 }
 
 /// Les faits à annoncer : une ligne par machine et par sévérité active.
-pub async fn occurrences(pool: &SqlitePool) -> Result<Vec<EventOccurrence>> {
-    let rows = sqlx::query(
+pub async fn occurrences(pool: &Db) -> Result<Vec<EventOccurrence>> {
+    let rows = db::query(
         "SELECT target_id, severity, matches, announced_ms, detail FROM agent_event_alerts
          WHERE announced_ms IS NOT NULL AND matches > 0",
     )

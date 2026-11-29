@@ -8,13 +8,13 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
-use sqlx::Row;
 
 use crate::agent_tls::{self, POST_QUANTUM_GROUP, pki};
 use crate::api::{ApiError, ApiResult};
 use crate::auth::audit;
 use crate::auth::client_ip::ClientIp;
 use crate::auth::middleware::AdminIdentity;
+use crate::db;
 use crate::state::AppState;
 
 pub fn routes() -> Router<AppState> {
@@ -228,7 +228,7 @@ async fn overview(_: AdminIdentity, State(state): State<AppState>) -> ApiResult<
         authorities.iter().find(|ca| ca.state == "active").map(|ca| ca.fingerprint.clone());
     let next = authorities.iter().find(|ca| ca.state == "next");
 
-    let rows = sqlx::query(
+    let rows = db::query(
         "SELECT target_id, tls_seen_ms, tls_group, legacy_seen_ms FROM agent_hosts ORDER BY target_id",
     )
     .fetch_all(&state.pool)

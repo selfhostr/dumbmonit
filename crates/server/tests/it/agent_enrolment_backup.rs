@@ -7,10 +7,12 @@ use dumbmonit_server::collectors::agent::enrolment::{
     self, ApprovalMode, EnrolmentSettings, SETTINGS_KEY,
 };
 use dumbmonit_server::db;
-use sqlx::SqlitePool;
+use dumbmonit_server::db::Db;
 
-async fn instance(dir: &tempfile::TempDir) -> (SqlitePool, dumbmonit_server::crypto::Cipher) {
-    let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
+async fn instance(
+    dir: &tempfile::TempDir,
+) -> (crate::common::TestDb, dumbmonit_server::crypto::Cipher) {
+    let pool = crate::common::open_db(&dir.path().join("dumbmonit.db")).await;
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("clé");
     (pool, cipher)
 }
@@ -20,8 +22,8 @@ fn counts(report: &RestoreReport, name: &str) -> (usize, usize, usize) {
     (section.created, section.updated, section.skipped)
 }
 
-async fn stored(pool: &SqlitePool) -> bool {
-    sqlx::query("SELECT 1 FROM settings WHERE key = ?")
+async fn stored(pool: &Db) -> bool {
+    db::query("SELECT 1 FROM settings WHERE key = ?")
         .bind(SETTINGS_KEY)
         .fetch_optional(pool)
         .await

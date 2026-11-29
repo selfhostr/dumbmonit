@@ -113,7 +113,7 @@
 							<li class="flex min-h-6 min-w-0 items-center gap-2 text-sm">
 								<span class="size-3 shrink-0 rounded-sm" style="background: var(--c-{part.token})" aria-hidden="true"></span>
 								<span class="min-w-0 flex-1 truncate font-mono text-ink-2" title={part.label}>{part.label}</span>
-								<span class="w-10 text-right tabular-nums text-ink">{share(part.bytes)}</span>
+								<span class="w-10 text-end tabular-nums text-ink">{share(part.bytes)}</span>
 							</li>
 						{/each}
 					</ul>
@@ -127,7 +127,7 @@
 								<li class="flex min-h-10 items-center gap-3 py-1.5 text-sm">
 									<span class="min-w-0 flex-1 font-mono break-all text-ink">{talker.address}</span>
 									<span class="shrink-0 tabular-nums text-ink">{formatBinaryBytes(talker.bytes)}</span>
-									<span class="w-10 shrink-0 text-right tabular-nums text-ink-3">{share(talker.bytes)}</span>
+									<span class="w-10 shrink-0 text-end tabular-nums text-ink-3">{share(talker.bytes)}</span>
 								</li>
 							{/each}
 						</ol>
@@ -143,7 +143,7 @@
 									<li class="flex min-h-10 items-center gap-3 py-1.5 text-sm">
 										<span class="min-w-0 flex-1 font-mono text-ink">{service(row.proto, row.port)}</span>
 										<span class="shrink-0 tabular-nums text-ink">{formatBinaryBytes(row.bytes)}</span>
-										<span class="w-10 shrink-0 text-right tabular-nums text-ink-3">{share(row.bytes)}</span>
+										<span class="w-10 shrink-0 text-end tabular-nums text-ink-3">{share(row.bytes)}</span>
 									</li>
 								{/each}
 							</ol>

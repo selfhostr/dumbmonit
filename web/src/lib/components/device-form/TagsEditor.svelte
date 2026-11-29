@@ -63,11 +63,11 @@
 <Field label={m.deviceform_tags_label()} for="tag-draft" help={m.deviceform_tags_help()} error={problem}>
 	<div class="input flex min-h-10 flex-wrap items-center gap-1.5 py-1.5" onclick={(e) => (e.currentTarget.querySelector('input')?.focus())} role="presentation">
 		{#each entries as [key, value] (key)}
-			<span class="inline-flex h-7 items-center gap-1 rounded-[var(--radius-plate)] border border-line bg-surface-2 pl-2 text-[0.8125rem] text-ink">
+			<span class="inline-flex h-7 items-center gap-1 rounded-[var(--radius-plate)] border border-line bg-surface-2 ps-2 text-[0.8125rem] text-ink">
 				<span class="font-medium">{key}</span>{#if value}<span class="text-ink-2">={value}</span>{/if}
 				<button
 					type="button"
-					class="-mr-1 flex size-8 items-center justify-center rounded-full text-ink-3 hover:text-warning-ink sm:mr-0 sm:size-6"
+					class="-me-1 flex size-8 items-center justify-center rounded-full text-ink-3 hover:text-warning-ink sm:me-0 sm:size-6"
 					aria-label={m.deviceform_tags_remove({ key })}
 					onclick={() => remove(key)}
 				>

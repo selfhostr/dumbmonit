@@ -81,9 +81,9 @@ use dumbmonit_proto::{Collector, MetricKind, ProbeError, Sample, Target};
 use reqwest::Url;
 use reqwest::header::CONTENT_TYPE;
 use serde::{Deserialize, Serialize};
-use sqlx::SqlitePool;
 use tracing::warn;
 
+use crate::db::Db;
 use crate::webchange::{html, robots::Robots, sitemap};
 use changes::Tracker;
 use fetch::{Clients, Hop};
@@ -151,7 +151,7 @@ pub struct LastProbe {
 }
 
 pub struct WebsiteCollector {
-    pool: SqlitePool,
+    pool: Db,
     clients: Clients,
     /// Période de comparaison des métadonnées pour un site sans option
     /// `change_check_minutes`.
@@ -159,7 +159,7 @@ pub struct WebsiteCollector {
 }
 
 impl WebsiteCollector {
-    pub fn new(pool: SqlitePool) -> Self {
+    pub fn new(pool: Db) -> Self {
         let change_check =
             Duration::from_secs(u64::from(options::DEFAULT_CHANGE_CHECK_MINUTES) * 60);
         Self { pool, clients: Clients::default(), change_check }

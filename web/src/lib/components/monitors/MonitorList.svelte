@@ -765,7 +765,7 @@
 				{:else}
 					<button
 						type="button"
-						class="-ml-2 flex min-h-10 items-center gap-2 self-start rounded-md px-2 text-[0.9375rem] font-semibold text-ink-2 hover:bg-surface-2/60 hover:text-ink focus-visible:outline-2 focus-visible:outline-signal"
+						class="-ms-2 flex min-h-10 items-center gap-2 self-start rounded-md px-2 text-[0.9375rem] font-semibold text-ink-2 hover:bg-surface-2/60 hover:text-ink focus-visible:outline-2 focus-visible:outline-signal"
 						aria-expanded={disabledOpen}
 						onclick={() => (disabledOpen = !disabledOpen)}
 					>

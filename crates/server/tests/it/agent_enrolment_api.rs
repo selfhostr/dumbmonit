@@ -15,14 +15,16 @@ use tower::ServiceExt;
 
 use common::TestApp;
 
+use dumbmonit_server::db::{self, Db};
+
 /// Instance dont le test garde la base, réglages de la garde effacés : c'est
 /// l'état d'une installation neuve (le harnais commun les met en automatique).
-async fn fresh_install() -> (TestApp, sqlx::SqlitePool, String) {
+async fn fresh_install() -> (TestApp, crate::common::TestDb, String) {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let config = common::base_config(dir.path());
-    let pool = dumbmonit_server::db::open(&config.database_path()).await.expect("base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let app = common::build(dir, config, pool.clone()).await;
-    sqlx::query("DELETE FROM settings WHERE key = 'agent.enrolment'")
+    db::query("DELETE FROM settings WHERE key = 'agent.enrolment'")
         .execute(&pool)
         .await
         .expect("réglages effacés");
@@ -75,8 +77,8 @@ async fn push(
     (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
 }
 
-async fn count(pool: &sqlx::SqlitePool, sql: &'static str) -> i64 {
-    sqlx::query_scalar(sql).fetch_one(pool).await.expect("compte")
+async fn count(pool: &Db, sql: &'static str) -> i64 {
+    db::query_scalar(sql).fetch_one(pool).await.expect("compte")
 }
 
 async fn pending(app: &TestApp, admin: &str) -> Vec<Value> {
@@ -217,7 +219,7 @@ async fn an_idle_fleet_token_sleeps_without_cutting_its_machines_and_can_be_reac
     assert_eq!(status, StatusCode::OK, "{ack}");
     let secret = ack["agent_secret"].as_str().expect("secret").to_string();
 
-    sqlx::query("UPDATE agent_tokens SET enrol_activity_at = '2020-01-01T00:00:00Z'")
+    db::query("UPDATE agent_tokens SET enrol_activity_at = '2020-01-01T00:00:00Z'")
         .execute(&pool)
         .await
         .unwrap();

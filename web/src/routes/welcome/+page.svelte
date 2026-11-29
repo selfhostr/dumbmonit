@@ -19,10 +19,11 @@
 	import { goto } from '#lib/navigation.js';
 	import { page } from '$app/state';
 	import { getInstanceSettings, updateInstanceSettings } from '#lib/api/instance.js';
-	import { getFeatures, updateFeatures, updateOnboarding, type Features } from '#lib/api/index.js';
+	import { getFeatures, updateOnboarding, type Features } from '#lib/api/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale, setLocale, type Locale } from '#lib/paraglide/runtime.js';
 	import { auth } from '#lib/stores/auth.svelte.js';
+	import { featuresStore } from '#lib/stores/features.svelte.js';
 	import { instanceStore } from '#lib/stores/instance.svelte.js';
 	import { Button, ErrorNotice } from '#lib/ui/index.js';
 	import Logo from '#lib/components/Logo.svelte';
@@ -80,12 +81,21 @@
 	let heading = $state<HTMLHeadingElement | null>(null);
 	// Optional modules: all off until the server says otherwise.
 	let features = $state<Features>({ wall: false, sla_reports: false, status_pages: false, slo: false, threat_map: false });
+	/** The switches wait for the saved modules: a late answer would undo a switch already flipped. */
+	let featuresRead = $state(false);
 
 	$effect(() => {
 		const controller = new AbortController();
 		getFeatures(controller.signal)
-			.then((saved) => (features = { ...features, ...saved }))
-			.catch(() => {});
+			.then((saved) => {
+				if (controller.signal.aborted) return;
+				features = { ...features, ...saved };
+				featuresRead = true;
+			})
+			.catch((cause) => {
+				// The switches stay locked: saving defaults would turn every module off.
+				if (!controller.signal.aborted) error = cause;
+			});
 		return () => controller.abort();
 	});
 
@@ -129,7 +139,9 @@
 		error = null;
 		try {
 			if (step.id === 'modules') {
-				features = { ...features, ...(await updateFeatures({ ...features })) };
+				// Through the store: the rail and the module pages read it, and it was
+				// read with every module off when the wizard opened.
+				features = { ...features, ...(await featuresStore.update({ ...features })) };
 			}
 			if (step.id === 'instance') {
 				const settings = await updateInstanceSettings({ name: name.trim(), language, timezone });
@@ -189,7 +201,7 @@
 		<div class="mx-auto flex h-14 w-full max-w-5xl items-center gap-3 px-4 sm:px-6">
 			<Logo class="size-7 shrink-0" />
 			<span class="min-w-0 truncate font-semibold">{m.wizard_title()}</span>
-			<Button variant="ghost" size="sm" class="ml-auto !h-10 shrink-0" disabled={busy} onclick={finish}>{m.wizard_skip_all()}</Button>
+			<Button variant="ghost" size="sm" class="ms-auto !h-10 shrink-0" disabled={busy} onclick={finish}>{m.wizard_skip_all()}</Button>
 		</div>
 		<!-- Progress: a hairline along the header's foot; the counter above the title says it in words. -->
 		<div class="absolute inset-x-0 -bottom-px h-0.5" aria-hidden="true">
@@ -221,7 +233,7 @@
 					{:else if step.id === 'agent'}
 						<AgentEnroll cancelHref={`/welcome?step=${steps[index + 1]?.id ?? 'agent'}`} />
 					{:else if step.id === 'modules'}
-						<WizardModules bind:value={features} disabled={busy} />
+						<WizardModules bind:value={features} disabled={busy || !featuresRead} />
 					{:else if step.id === 'sso'}
 						<div class="grid min-w-0 gap-6">
 							<SsoSection />
@@ -244,7 +256,7 @@
 			{#if index > 0}
 				<Button variant="ghost" class="!h-10" disabled={busy} onclick={() => go(index - 1)}>{m.wizard_back()}</Button>
 			{/if}
-			<div class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+			<div class="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
 				{#if step.optional}
 					<Button variant="ghost" class="!h-10" disabled={busy} onclick={() => (last ? finish() : go(index + 1))}>{m.wizard_skip_step()}</Button>
 				{/if}

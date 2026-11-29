@@ -46,3 +46,29 @@ fn le_json_invalide_garde_le_detail_de_serde() {
     assert!(matches!(error, Rejected::Invalid(_)));
     assert!(!error.to_string().is_empty());
 }
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Cible {
+    nom: String,
+    actif: bool,
+}
+
+#[test]
+fn le_type_cible_est_impose_par_l_appelant() {
+    let ok: Cible = from_slice(br#"{"nom": "a", "actif": true}"#).unwrap();
+    assert_eq!((ok.nom.as_str(), ok.actif), ("a", true));
+    // Un champ inconnu ou un type inattendu est refusé, jamais interprété.
+    let inconnu = from_slice::<Cible>(br#"{"nom": "a", "actif": true, "type": "x"}"#);
+    assert!(matches!(inconnu, Err(Rejected::Invalid(_))));
+    let mauvais_type = from_value::<Cible>(json!({"nom": 1, "actif": true}));
+    assert!(matches!(mauvais_type, Err(Rejected::Invalid(_))));
+}
+
+#[test]
+fn des_fermetures_en_trop_n_offrent_aucune_marge_d_imbrication() {
+    // Des `]` orphelins en tête laissent le compteur à zéro : il ne passe pas
+    // en négatif, ce qui autoriserait ensuite une imbrication plus profonde.
+    let text = format!("{}{}", "]".repeat(64), nested(MAX_DEPTH + 1));
+    assert!(matches!(check_bytes(text.as_bytes()), Err(Rejected::TooDeep)));
+}

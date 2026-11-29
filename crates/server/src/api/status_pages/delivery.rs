@@ -282,7 +282,7 @@ pub async fn process_due(state: &AppState) {
     let _guard = RUNNING.lock().await;
     let now = Utc::now();
     let stamp = format_timestamp(now);
-    let _ = sqlx::query("DELETE FROM status_deliveries WHERE created_at < ?")
+    let _ = db::query("DELETE FROM status_deliveries WHERE created_at < ?")
         .bind(format_timestamp(now - MAX_AGE))
         .execute(&state.pool)
         .await;

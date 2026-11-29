@@ -43,7 +43,7 @@
 						{kindName(item.kind)}{hideTarget ? '' : ` · ${item.target_name}`}
 					</span>
 				</span>
-				<span class="shrink-0 text-right">
+				<span class="shrink-0 text-end">
 					<span class="tnum block text-sm font-semibold" style:color={TONE_INK[tone]}>{whenLabel(item.days_left)}</span>
 					<span class="tnum block text-[0.8125rem] text-ink-3 max-sm:hidden">{formatDateTime(item.expires_at)}</span>
 				</span>

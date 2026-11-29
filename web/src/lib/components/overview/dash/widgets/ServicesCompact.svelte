@@ -51,7 +51,7 @@
 					<a href={withBase(`/targets/${service.target_id}`)} class="group flex min-h-10 min-w-0 items-center gap-3">
 						<StatusMark glyph={mark.glyph} tone={mark.tone} label={statusWord(service.status)} />
 						<span class="min-w-0">
-							<span class={`block truncate group-hover:underline ${TEXT_MAIN}`}>{service.name}</span>
+							<span class={`block truncate group-hover:underline ${TEXT_MAIN}`} dir="auto">{service.name}</span>
 							<span class={`block truncate ${TEXT_SUB}`}>{service.kind}</span>
 						</span>
 					</a>
@@ -66,7 +66,7 @@
 							{/if}
 						{/each}
 					</div>
-					<span class="text-right">
+					<span class="text-end">
 						<span class={`block text-ink ${TEXT_SIDE}`}>{availability(service.availability_30d)}</span>
 						<span class={`block text-ink-2 ${TEXT_SIDE}`}>{service.p95_ms !== null ? m.w10hybrid_services_p95({ value: m.w9layout_ms({ value: num(service.p95_ms) }) }) : '—'}</span>
 					</span>
@@ -76,7 +76,7 @@
 				<li class="border-t border-line">
 					<button
 						type="button"
-						class="flex min-h-12 w-full items-center gap-3 px-4 text-left text-[0.8125rem] font-medium text-ink-2 hover:bg-surface-2 hover:text-ink"
+						class="flex min-h-12 w-full items-center gap-3 px-4 text-start text-[0.8125rem] font-medium text-ink-2 hover:bg-surface-2 hover:text-ink"
 						aria-expanded={showPaused}
 						onclick={() => (showPaused = !showPaused)}
 					>
@@ -84,11 +84,11 @@
 						{m.w9dash_kpi_paused({ count: paused.length })}
 					</button>
 					{#if showPaused}
-						<ul class="m-0 list-none pt-0.5 pr-4 pb-2 pl-11">
+						<ul class="m-0 list-none pt-0.5 pe-4 pb-2 ps-11">
 							{#each paused as service, i (pausedKeys[i])}
 								<li>
 									<a href={withBase(`/targets/${service.target_id}`)} class="flex min-h-10 min-w-0 items-center gap-2 hover:underline">
-										<span class="min-w-0 truncate text-[0.8125rem] text-ink">{service.name}</span>
+										<span class="min-w-0 truncate text-[0.8125rem] text-ink" dir="auto">{service.name}</span>
 										<span class="shrink-0 text-xs text-ink-3">{service.kind}</span>
 									</a>
 								</li>

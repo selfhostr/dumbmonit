@@ -48,12 +48,12 @@ async fn fake_victoria() -> String {
 
 /// Instance configurée, avec un NAS Synology créé directement en base — le
 /// harnais ne connaît que le collecteur de démonstration.
-async fn setup() -> (TestApp, sqlx::SqlitePool, i64) {
+async fn setup() -> (TestApp, crate::common::TestDb, i64) {
     let victoria = fake_victoria().await;
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let mut config = common::base_config(dir.path());
     config.victoria_url = Some(victoria);
-    let pool = db::open(&config.database_path()).await.expect("ouverture de la base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let app = common::build(dir, config, pool.clone()).await;
     app.create_admin().await;
 

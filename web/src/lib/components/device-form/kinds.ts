@@ -72,6 +72,7 @@ import {
 	FileDiff,
 	PanelsTopLeft,
 	MailX,
+	AppWindow,
 	ListChecks,
 	ListX,
 	Mailbox,
@@ -165,6 +166,7 @@ const KIND_ICON: Record<string, typeof LucideIcon> = {
 	caddy: Route,
 	prometheus: ChartLine,
 	otlp: Antenna,
+	telegraf: Antenna,
 	nginx: Route,
 	apache: Route,
 	openvpn: Cable,
@@ -204,7 +206,8 @@ const KIND_ICON: Record<string, typeof LucideIcon> = {
 	snmp_oid: Gauge,
 	radius: KeyRound,
 	grpc: Workflow,
-	http_steps: ListChecks
+	http_steps: ListChecks,
+	browser: AppWindow
 };
 
 export function kindIcon(kind: string): typeof LucideIcon {
@@ -275,6 +278,7 @@ const KIND_KEYWORDS: Record<string, string> = {
 	caddy: 'reverse proxy web server upstream load balancer certificate acme lets encrypt 502 503',
 	prometheus: 'prometheus exporter metrics node_exporter windows_exporter cadvisor blackbox scrape openmetrics grafana',
 	otlp: 'opentelemetry otel otlp collector traces metrics logs telemetry push instrumentation sdk',
+	telegraf: 'telegraf influxdb line protocol tig stack agent metrics push host cpu memory disk',
 	nginx: 'web server reverse proxy stub_status nginx plus upstream connections requests',
 	apache: 'web server httpd apache2 mod_status workers scoreboard busy idle lamp',
 	openvpn: 'vpn tunnel openvpn easy-rsa tap tun client server certificate ovpn remote access site-to-site management interface',
@@ -329,7 +333,8 @@ const KIND_KEYWORDS: Record<string, string> = {
 	snmp_oid: 'snmp oid mib sensor temperature humidity ups battery value threshold',
 	radius: 'aaa authentication login freeradius nps 802.1x wpa enterprise wifi vpn eap access-request',
 	grpc: 'rpc protobuf health check http2 microservice etcd envoy istio mesh',
-	http_steps: 'scenario journey flow multi step login session cookie token api transaction synthetic browser checkly'
+	http_steps: 'scenario journey flow multi step login session cookie token api transaction synthetic browser checkly',
+	browser: 'browser playwright chromium selenium synthetic journey scenario login click form javascript spa end to end e2e screenshot checkly'
 };
 
 /**

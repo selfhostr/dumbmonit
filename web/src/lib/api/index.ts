@@ -7,6 +7,7 @@
  */
 export * from './types';
 export * from './oncall';
+export * from './browser';
 export { onMutation } from './mutations';
 export * from './teams';
 export * from './clients';
@@ -16,6 +17,7 @@ export * from './features';
 export * from './slos';
 export * from './annotations';
 export * from './alert_insights';
+export * from './telegraf';
 export {
 	ApiError,
 	toApiError,

@@ -20,7 +20,6 @@ use std::time::Duration;
 use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
 use dumbmonit_proto::{Credential, TargetId};
-use sqlx::SqlitePool;
 
 use super::estate::{ENTRA_NAME, M365_NAME, OFFICE_DEVICES};
 use super::synthetic::{AGENT_HOST, OFFICE_SITE, RELAY_HOST, WINDOWS_HOST};
@@ -28,6 +27,7 @@ use crate::auth::clients::MspSettings;
 use crate::auth::users::{self, NewUser, Role};
 use crate::crypto::Cipher;
 use crate::db;
+use crate::db::Db;
 use crate::db::targets::TargetInput;
 
 /// Le client PME, après le client 1 (la maison).
@@ -108,7 +108,7 @@ const FOLDERS: &[(&str, &[&str])] = &[
 /// Remplit tout ce qui n'est pas une mesure. `targets` reçoit les sondes du
 /// bureau, que l'historique rétroactif doit connaître.
 pub async fn run(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     targets: &mut Vec<(TargetId, String, String)>,
 ) -> Result<()> {
@@ -137,7 +137,7 @@ pub async fn run(
         targets.push((id, name.to_string(), kind.to_string()));
     }
     for name in OFFICE_DEVICES {
-        sqlx::query("UPDATE targets SET via_agent = ? WHERE name = ?")
+        db::query("UPDATE targets SET via_agent = ? WHERE name = ?")
             .bind(relay)
             .bind(*name)
             .execute(pool)
@@ -145,7 +145,7 @@ pub async fn run(
     }
     for (folder, names) in FOLDERS {
         for name in *names {
-            sqlx::query("UPDATE targets SET group_name = ? WHERE name = ?")
+            db::query("UPDATE targets SET group_name = ? WHERE name = ?")
                 .bind(*folder)
                 .bind(*name)
                 .execute(pool)
@@ -177,7 +177,7 @@ pub async fn run(
     seed_vulnerabilities(pool, targets.as_slice()).await?;
     if let Some(docker) = find(targets.as_slice(), AGENT_HOST) {
         // Une machine qui chauffe un peu tous les soirs : son seuil est relevé.
-        sqlx::query(
+        db::query(
             "INSERT INTO rule_overrides (rule_uid, target_id, threshold, clear_threshold, enabled)
              VALUES ('cpu_high', ?, 92, 85, NULL)",
         )
@@ -190,9 +190,9 @@ pub async fn run(
 }
 
 /// Mode MSP : la maison et le bureau, chacun ses équipements.
-async fn seed_clients(pool: &SqlitePool) -> Result<i64> {
+async fn seed_clients(pool: &Db) -> Result<i64> {
     crate::auth::clients::save_settings(pool, &MspSettings { enabled: true }).await?;
-    sqlx::query(
+    db::query(
         "UPDATE clients SET name = ?, description = ?, contacts = ?, report_timezone = ?
          WHERE id = 1",
     )
@@ -203,7 +203,7 @@ async fn seed_clients(pool: &SqlitePool) -> Result<i64> {
     .execute(pool)
     .await
     .context("demo home client")?;
-    let office: i64 = sqlx::query_scalar(
+    let office: i64 = db::query_scalar(
         "INSERT INTO clients (name, description, contacts, monitor_quota, sla_report,
                               sla_objective, report_timezone)
          VALUES (?, ?, ?, 40, 1, 99.5, 'Europe/Berlin') RETURNING id",
@@ -218,7 +218,7 @@ async fn seed_clients(pool: &SqlitePool) -> Result<i64> {
         FOLDERS.iter().filter(|(folder, _)| *folder == "Warehouse" || *folder == "Microsoft 365")
     {
         for name in *names {
-            sqlx::query("UPDATE targets SET client_id = ? WHERE name = ?")
+            db::query("UPDATE targets SET client_id = ? WHERE name = ?")
                 .bind(office)
                 .bind(*name)
                 .execute(pool)
@@ -236,7 +236,7 @@ struct People {
     viewer: i64,
 }
 
-async fn seed_people(pool: &SqlitePool, office: i64) -> Result<People> {
+async fn seed_people(pool: &Db, office: i64) -> Result<People> {
     let mut ids = Vec::new();
     for (username, display_name, role) in [
         ("noe", "Demo Admin", Role::Admin),
@@ -253,25 +253,27 @@ async fn seed_people(pool: &SqlitePool, office: i64) -> Result<People> {
     }
     let people = People { noe: ids[0], sam: ids[1], viewer: ids[2] };
     // Le lecteur ne voit que l entrepôt.
-    sqlx::query("INSERT OR IGNORE INTO client_members (client_id, user_id) VALUES (?, ?)")
-        .bind(office)
-        .bind(people.viewer)
-        .execute(pool)
-        .await?;
+    db::query(
+        "INSERT INTO client_members (client_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
+    )
+    .bind(office)
+    .bind(people.viewer)
+    .execute(pool)
+    .await?;
     // Une équipe réseau, qui opère les dossiers réseau des deux clients.
-    let team: i64 = sqlx::query_scalar(
+    let team: i64 = db::query_scalar(
         "INSERT INTO teams (name, description) VALUES ('Network', ?) RETURNING id",
     )
     .bind("Firewalls, switches and Wi-Fi, at home and at the office.")
     .fetch_one(pool)
     .await?;
-    sqlx::query("INSERT INTO team_members (team_id, user_id) VALUES (?, ?)")
+    db::query("INSERT INTO team_members (team_id, user_id) VALUES (?, ?)")
         .bind(team)
         .bind(people.sam)
         .execute(pool)
         .await?;
     for (folder, level) in [("Network", "operate"), ("Warehouse", "read")] {
-        sqlx::query("INSERT INTO team_folder_grants (team_id, folder, level) VALUES (?, ?, ?)")
+        db::query("INSERT INTO team_folder_grants (team_id, folder, level) VALUES (?, ?, ?)")
             .bind(team)
             .bind(folder)
             .bind(level)
@@ -289,7 +291,7 @@ struct Channels {
 
 /// Canaux en plus des deux du semis : courriel, Teams, Telegram, Gotify,
 /// PagerDuty. Aucun secret n'est rangé, et rien ne partira jamais.
-async fn seed_channels(pool: &SqlitePool) -> Result<Channels> {
+async fn seed_channels(pool: &Db) -> Result<Channels> {
     let mut ids = Vec::new();
     for (name, kind, settings) in [
         (
@@ -302,7 +304,7 @@ async fn seed_channels(pool: &SqlitePool) -> Result<Channels> {
         ("Gotify (home)", "gotify", r#"{"server_url":"https://gotify.home.arpa"}"#),
         ("PagerDuty (MSP)", "pagerduty", r#"{"region":"eu","source":"dumbmonit-demo"}"#),
     ] {
-        let id: i64 = sqlx::query_scalar(
+        let id: i64 = db::query_scalar(
             "INSERT INTO notification_channels (name, kind, enabled, settings)
              VALUES (?, ?, 1, ?) RETURNING id",
         )
@@ -319,8 +321,8 @@ async fn seed_channels(pool: &SqlitePool) -> Result<Channels> {
 
 /// Le entrepôt sur la carte du monde : le site déclaré par le relais
 /// et le contrôleur de domaine. Le reste est affecté à la maison (Utrecht).
-async fn seed_locations(pool: &SqlitePool) -> Result<()> {
-    sqlx::query(
+async fn seed_locations(pool: &Db) -> Result<()> {
+    db::query(
         "INSERT INTO locations (name, address, latitude, longitude, site)
          VALUES ('Warehouse', '12 Dock Street, Rotterdam, Netherlands', 51.9225, 4.4792, ?)",
     )
@@ -328,27 +330,27 @@ async fn seed_locations(pool: &SqlitePool) -> Result<()> {
     .execute(pool)
     .await
     .context("demo office location")?;
-    sqlx::query(
+    db::query(
         "INSERT INTO locations (name, address, latitude, longitude, site)
          VALUES ('Offsite backups', 'Colo facility, Frankfurt, Germany', 50.1109, 8.6821, '')",
     )
     .execute(pool)
     .await?;
-    sqlx::query(
+    db::query(
         "UPDATE targets SET location_id = (SELECT id FROM locations WHERE name = 'Warehouse')
          WHERE client_id = (SELECT id FROM clients WHERE name = ?)",
     )
     .bind(OFFICE_CLIENT)
     .execute(pool)
     .await?;
-    sqlx::query(
+    db::query(
         "UPDATE targets SET location_id = (SELECT id FROM locations WHERE name = 'Offsite backups')
          WHERE name = 'pbs.home.arpa'",
     )
     .execute(pool)
     .await?;
     // Aucun site par défaut : le reste est affecté à la maison, explicitement.
-    sqlx::query(
+    db::query(
         "UPDATE targets SET location_id = (SELECT id FROM locations WHERE name = 'Home')
          WHERE location_id IS NULL AND (SELECT COUNT(*) FROM locations WHERE name = 'Home') > 0",
     )
@@ -359,7 +361,7 @@ async fn seed_locations(pool: &SqlitePool) -> Result<()> {
 
 /// Un silence hebdomadaire (le nettoyage du NAS le dimanche) et un silence
 /// ponctuel en cours (l'imprimante du bureau en réparation).
-async fn seed_silences(pool: &SqlitePool, targets: &[(TargetId, String, String)]) -> Result<()> {
+async fn seed_silences(pool: &Db, targets: &[(TargetId, String, String)]) -> Result<()> {
     let find = |name: &str| targets.iter().find(|(_, n, _)| n == name).map(|(id, _, _)| *id);
     let now = Utc::now();
     let ends = now + chrono::Duration::hours(3);
@@ -384,7 +386,7 @@ async fn seed_silences(pool: &SqlitePool, targets: &[(TargetId, String, String)]
         ),
     ];
     for (name, comment, target, schedule) in silences {
-        sqlx::query(
+        db::query(
             "INSERT INTO silences (name, comment, target_id, matchers, schedule, enabled)
              VALUES (?, ?, ?, '{}', ?, 1)",
         )
@@ -401,12 +403,7 @@ async fn seed_silences(pool: &SqlitePool, targets: &[(TargetId, String, String)]
 
 /// Astreinte : une rotation hebdomadaire à la maison (Noé et Sam), les heures
 /// de bureau du client PME, une politique d'escalade et un remplacement.
-async fn seed_oncall(
-    pool: &SqlitePool,
-    people: &People,
-    channels: &Channels,
-    office: i64,
-) -> Result<()> {
+async fn seed_oncall(pool: &Db, people: &People, channels: &Channels, office: i64) -> Result<()> {
     // La relève a eu lieu lundi dernier à 9 h, heure de Berlin.
     let monday = {
         let today = Utc::now().date_naive();
@@ -422,7 +419,7 @@ async fn seed_oncall(
         r#"{{"timezone":"Europe/Berlin","handoff_notifications":false,"layers":[{{"name":"Office hours","rotation":{{"kind":"daily","start":"{start}","length":1,"unit":"days"}},"participants":[{}],"restrictions":[{{"days":[0,1,2,3,4],"start_minute":480,"end_minute":1080}}]}}]}}"#,
         people.sam
     );
-    let home_id: i64 = sqlx::query_scalar(
+    let home_id: i64 = db::query_scalar(
         "INSERT INTO oncall_schedules (name, description, definition) VALUES (?, ?, ?)
          RETURNING id",
     )
@@ -432,7 +429,7 @@ async fn seed_oncall(
     .fetch_one(pool)
     .await
     .context("demo on-call schedule")?;
-    let office_id: i64 = sqlx::query_scalar(
+    let office_id: i64 = db::query_scalar(
         "INSERT INTO oncall_schedules (name, description, definition, client_id)
          VALUES (?, ?, ?, ?) RETURNING id",
     )
@@ -444,7 +441,7 @@ async fn seed_oncall(
     .await?;
     // L opérateur reprend la garde de l admin ce week-end.
     let saturday = Utc::now() + chrono::Duration::days(2);
-    sqlx::query(
+    db::query(
         "INSERT INTO oncall_overrides (schedule_id, user_id, replaces_user_id, starts_at, ends_at,
                                        note, created_by)
          VALUES (?, ?, ?, ?, ?, 'Admin away for the weekend', 'noe')",
@@ -461,7 +458,7 @@ async fn seed_oncall(
         r#"{{"repeat":1,"steps":[{{"delay_minutes":0,"targets":[{{"type":"schedule","id":{home_id}}}]}},{{"delay_minutes":15,"targets":[{{"type":"user","id":{}}},{{"type":"channel","id":{}}}]}}]}}"#,
         people.noe, channels.email
     );
-    sqlx::query("INSERT INTO oncall_policies (name, description, definition) VALUES (?, ?, ?)")
+    db::query("INSERT INTO oncall_policies (name, description, definition) VALUES (?, ?, ?)")
         .bind("Critical at home")
         .bind("The person on call, then Noé and the family mailbox after 15 minutes.")
         .bind(policy)
@@ -472,7 +469,7 @@ async fn seed_oncall(
         r#"{{"repeat":0,"steps":[{{"delay_minutes":0,"targets":[{{"type":"schedule","id":{office_id}}},{{"type":"channel","id":{}}}]}}]}}"#,
         channels.teams
     );
-    sqlx::query(
+    db::query(
         "INSERT INTO oncall_policies (name, description, definition, client_id) VALUES (?, ?, ?, ?)",
     )
     .bind("Larkspur office")
@@ -488,7 +485,7 @@ async fn seed_oncall(
 type Runbook = (&'static str, &'static str, &'static [(&'static str, &'static str)], Option<i64>);
 
 /// Consignes : ce qu'on fait quand telle alerte sonne.
-async fn seed_runbooks(pool: &SqlitePool, office: i64) -> Result<()> {
+async fn seed_runbooks(pool: &Db, office: i64) -> Result<()> {
     let runbooks: [Runbook; 4] = [
         (
             "A web service is down",
@@ -526,7 +523,7 @@ async fn seed_runbooks(pool: &SqlitePool, office: i64) -> Result<()> {
         ),
     ];
     for (title, body, links, client) in runbooks {
-        let id: i64 = sqlx::query_scalar(
+        let id: i64 = db::query_scalar(
             "INSERT INTO runbooks (title, body, updated_by, client_id) VALUES (?, ?, 'noe', ?)
              RETURNING id",
         )
@@ -537,7 +534,7 @@ async fn seed_runbooks(pool: &SqlitePool, office: i64) -> Result<()> {
         .await
         .context("demo runbook")?;
         for (scope, value) in links {
-            sqlx::query("INSERT INTO runbook_links (runbook_id, scope, value) VALUES (?, ?, ?)")
+            db::query("INSERT INTO runbook_links (runbook_id, scope, value) VALUES (?, ?, ?)")
                 .bind(id)
                 .bind(*scope)
                 .bind(*value)
@@ -549,12 +546,12 @@ async fn seed_runbooks(pool: &SqlitePool, office: i64) -> Result<()> {
 }
 
 /// Un résumé hebdomadaire pour la maison, le rapport SLA mensuel du bureau.
-async fn seed_reports(pool: &SqlitePool, channels: &Channels, office: i64) -> Result<()> {
+async fn seed_reports(pool: &Db, channels: &Channels, office: i64) -> Result<()> {
     let armed = (Utc::now() - chrono::Duration::days(20))
         .to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
     let last = (Utc::now() - chrono::Duration::days(3))
         .to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
-    sqlx::query(
+    db::query(
         "INSERT INTO report_schedules (name, enabled, frequency, weekday, hour, timezone,
              recipients, channel_id, armed_at, last_sent_at, kind)
          VALUES ('Weekly homelab digest', 1, 'weekly', 0, 8, 'Europe/Berlin', ?, ?, ?, ?, 'digest')",
@@ -566,7 +563,7 @@ async fn seed_reports(pool: &SqlitePool, channels: &Channels, office: i64) -> Re
     .execute(pool)
     .await
     .context("demo digest schedule")?;
-    sqlx::query(
+    db::query(
         "INSERT INTO report_schedules (name, enabled, frequency, day_of_month, hour, timezone,
              recipients, channel_id, armed_at, kind, attach_pdf, attach_csv, objective, client_id)
          VALUES ('Larkspur monthly SLA', 1, 'monthly', 1, 7, 'Europe/Berlin', ?, ?, ?, 'sla', 1, 1,
@@ -591,10 +588,7 @@ type Component = (&'static str, &'static str, &'static str, &'static str, Option
 /// Failles connues (CVE), comme les aurait trouvées le calcul quotidien : les
 /// verdicts sont écrits ici, aucune source n'est jamais téléchargée (le calcul
 /// ne tourne pas en démonstration, voir `vulns::spawn`).
-async fn seed_vulnerabilities(
-    pool: &SqlitePool,
-    targets: &[(TargetId, String, String)],
-) -> Result<()> {
+async fn seed_vulnerabilities(pool: &Db, targets: &[(TargetId, String, String)]) -> Result<()> {
     let find = |name: &str| targets.iter().find(|(_, n, _)| n == name).map(|(id, _, _)| *id);
     crate::vulns::set_enabled(pool, true).await?;
     let now = Utc::now();
@@ -606,7 +600,7 @@ async fn seed_vulnerabilities(
         ("CVE-2025-33073", "Windows SMB client: improper access control allows elevation of privilege.", 8.8, "2025-06-10"),
     ];
     for (id, summary, cvss, published) in infos {
-        sqlx::query(
+        db::query(
             "INSERT INTO cve_info (id, summary, cvss, published, scored_at) VALUES (?, ?, ?, ?, ?)",
         )
         .bind(*id)
@@ -626,14 +620,12 @@ async fn seed_vulnerabilities(
         ),
         ("CVE-2025-33073", "2025-10-20", "Microsoft Windows SMB Client Improper Access Control"),
     ] {
-        sqlx::query(
-            "INSERT INTO cve_kev (cve_id, date_added, ransomware, name) VALUES (?, ?, 0, ?)",
-        )
-        .bind(id)
-        .bind(added)
-        .bind(name)
-        .execute(pool)
-        .await?;
+        db::query("INSERT INTO cve_kev (cve_id, date_added, ransomware, name) VALUES (?, ?, 0, ?)")
+            .bind(id)
+            .bind(added)
+            .bind(name)
+            .execute(pool)
+            .await?;
     }
     #[rustfmt::skip]
     let findings: &[Component] = &[
@@ -651,9 +643,10 @@ async fn seed_vulnerabilities(
     ];
     for (host, component, version, origin, finding) in findings {
         let Some(target) = find(host) else { continue };
-        sqlx::query(
-            "INSERT OR IGNORE INTO cve_components (target_id, component, version, origin)
-             VALUES (?, ?, ?, ?)",
+        db::query(
+            "INSERT INTO cve_components (target_id, component, version, origin)
+             VALUES (?, ?, ?, ?)
+             ON CONFLICT DO NOTHING",
         )
         .bind(target)
         .bind(*component)
@@ -663,7 +656,7 @@ async fn seed_vulnerabilities(
         .await
         .context("demo CVE component")?;
         let Some((cve, fixed, state, reason, source, days)) = finding else { continue };
-        sqlx::query(
+        db::query(
             "INSERT INTO cve_findings (target_id, component, cve_id, installed_version,
                  fixed_version, state, reason, source, first_seen)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -682,7 +675,7 @@ async fn seed_vulnerabilities(
         .context("demo CVE finding")?;
     }
     for source in ["scan", "nvd", "debian", "osv", "kev"] {
-        sqlx::query("INSERT INTO cve_sources (name, last_attempt, last_success) VALUES (?, ?, ?)")
+        db::query("INSERT INTO cve_sources (name, last_attempt, last_success) VALUES (?, ?, ?)")
             .bind(source)
             .bind(db::timestamp(now - chrono::Duration::hours(5)))
             .bind(db::timestamp(now - chrono::Duration::hours(5)))

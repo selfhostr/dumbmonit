@@ -49,7 +49,7 @@
 >
 	<div class={inline ? 'min-w-0' : ''}>
 		<label for={htmlFor} class="block text-sm font-semibold text-ink">
-			{label}{#if required}<span class="ml-0.5 text-warning" aria-hidden="true">*</span>{/if}
+			{label}{#if required}<span class="ms-0.5 text-warning" aria-hidden="true">*</span>{/if}
 		</label>
 		{#if inline && help}<p class={`mt-0.5 ${helpClass}`}>{help}</p>{/if}
 	</div>

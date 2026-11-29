@@ -2,7 +2,7 @@
 //! sources HTTP, règles), le rapport, les noms uniques ; puis l'écriture du
 //! YAML et sa vérification par [`crate::Pack::parse`].
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::LazyLock;
 
 use regex::Regex;
@@ -75,9 +75,10 @@ pub(crate) struct Draft {
     pub profiles: Vec<ProfileDraft>,
     pub http: HttpDraft,
     pub rules: Vec<Value>,
-    names: BTreeSet<String>,
-    source_ids: BTreeSet<String>,
-    rule_names: BTreeSet<String>,
+    names: Taken,
+    source_ids: Taken,
+    rule_names: Taken,
+    option_keys: Taken,
     report: Vec<ReportEntry>,
     dropped: usize,
 }
@@ -92,9 +93,10 @@ impl Draft {
             profiles: Vec::new(),
             http: HttpDraft::default(),
             rules: Vec::new(),
-            names: BTreeSet::new(),
-            source_ids: BTreeSet::new(),
-            rule_names: BTreeSet::new(),
+            names: Taken::default(),
+            source_ids: Taken::default(),
+            rule_names: Taken::default(),
+            option_keys: Taken::default(),
             report: Vec::new(),
             dropped: 0,
         }
@@ -131,6 +133,14 @@ impl Draft {
             }
         };
         self.summary_text = clean_text(summary).chars().take(240).collect();
+    }
+
+    /// Préfixes `sysObjectID` tirés du fichier : seulement si l'utilisateur
+    /// n'en a pas donné lui-même.
+    pub fn suggest_sysobjectid(&mut self, prefixes: Vec<String>) {
+        if self.options.sysobjectid.is_empty() {
+            self.options.sysobjectid = prefixes;
+        }
     }
 
     pub fn prefix(&self) -> String {
@@ -218,8 +228,7 @@ impl Draft {
         if RESERVED.contains(&stem.as_str()) {
             stem = format!("template_{stem}");
         }
-        let mut keys: BTreeSet<String> = self.http.option_keys.values().cloned().collect();
-        let key = unique(&mut keys, stem.trim_end_matches('_'));
+        let key = unique(&mut self.option_keys, stem.trim_end_matches('_'));
         let numeric = default.trim().parse::<f64>().is_ok();
         self.http.options.push(json!({
             "key": key,
@@ -372,15 +381,30 @@ fn len(value: &Value) -> usize {
     value.as_array().map_or(0, Vec::len)
 }
 
-fn unique(taken: &mut BTreeSet<String>, base: &str) -> String {
+/// Noms déjà pris, et pour chaque base le prochain suffixe à essayer : la
+/// recherche d'un nom libre ne repart pas de 2 à chaque appel (sinon des
+/// milliers de noms identiques coûteraient un temps quadratique).
+#[derive(Debug, Default)]
+struct Taken {
+    taken: HashSet<String>,
+    next: HashMap<String, usize>,
+}
+
+fn unique(taken: &mut Taken, base: &str) -> String {
     let base = if base.is_empty() { "value" } else { base };
     let mut candidate = base.to_string();
-    let mut n = 2;
-    while taken.contains(&candidate) {
-        candidate = format!("{base}_{n}");
-        n += 1;
+    if taken.taken.contains(&candidate) {
+        let mut n = taken.next.get(base).copied().unwrap_or(2);
+        loop {
+            candidate = format!("{base}_{n}");
+            n += 1;
+            if !taken.taken.contains(&candidate) {
+                break;
+            }
+        }
+        taken.next.insert(base.to_string(), n);
     }
-    taken.insert(candidate.clone());
+    taken.taken.insert(candidate.clone());
     candidate
 }
 

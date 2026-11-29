@@ -115,7 +115,7 @@
 					{:else}
 						<button
 							type="button"
-							class="flex min-h-10 min-w-0 flex-1 items-center gap-3 rounded-md px-1 text-left hover:bg-surface-2/60 focus-visible:outline-2 focus-visible:outline-signal disabled:cursor-not-allowed disabled:opacity-60"
+							class="flex min-h-10 min-w-0 flex-1 items-center gap-3 rounded-md px-1 text-start hover:bg-surface-2/60 focus-visible:outline-2 focus-visible:outline-signal disabled:cursor-not-allowed disabled:opacity-60"
 							disabled={!usable(template)}
 							onclick={() => onuse(template)}
 						>

@@ -5,11 +5,11 @@
 use dumbmonit_server::backup::{Bundle, ExportOptions, RestoreReport, collect, restore};
 use dumbmonit_server::crypto::Cipher;
 use dumbmonit_server::db;
+use dumbmonit_server::db::Db;
 use serde_json::json;
-use sqlx::SqlitePool;
 
-async fn instance(dir: &tempfile::TempDir) -> (SqlitePool, Cipher) {
-    let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
+async fn instance(dir: &tempfile::TempDir) -> (crate::common::TestDb, Cipher) {
+    let pool = crate::common::open_db(&dir.path().join("dumbmonit.db")).await;
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("clé");
     (pool, cipher)
 }
@@ -19,8 +19,8 @@ fn counts(report: &RestoreReport, name: &str) -> (usize, usize, usize) {
     (section.created, section.updated, section.skipped)
 }
 
-async fn hidden(pool: &SqlitePool, slug: &str) -> bool {
-    let value: i64 = sqlx::query_scalar("SELECT hide_branding FROM status_pages WHERE slug = ?")
+async fn hidden(pool: &Db, slug: &str) -> bool {
+    let value: i64 = db::query_scalar("SELECT hide_branding FROM status_pages WHERE slug = ?")
         .bind(slug)
         .fetch_one(pool)
         .await
@@ -32,7 +32,7 @@ async fn hidden(pool: &SqlitePool, slug: &str) -> bool {
 async fn la_marque_blanche_est_sauvegardee_et_restauree() {
     let source_dir = tempfile::tempdir().unwrap();
     let (source, cipher) = instance(&source_dir).await;
-    sqlx::query(
+    db::query(
         "INSERT INTO status_pages (slug, title, published, hide_branding)
          VALUES ('acme', 'Acme', 1, 1), ('lab', 'Lab', 1, 0)",
     )
@@ -58,7 +58,7 @@ async fn la_marque_blanche_est_sauvegardee_et_restauree() {
     assert_eq!(counts(&again, "status_pages"), (0, 0, 2), "{again:#?}");
 
     // Le réglage changé ici est remis à la valeur du fichier.
-    sqlx::query("UPDATE status_pages SET hide_branding = 0 WHERE slug = 'acme'")
+    db::query("UPDATE status_pages SET hide_branding = 0 WHERE slug = 'acme'")
         .execute(&pool)
         .await
         .unwrap();
@@ -86,7 +86,7 @@ async fn une_ancienne_sauvegarde_garde_le_reglage_en_place() {
     restore(&pool, &cipher, &old, true).await.expect("restauration");
     assert!(!hidden(&pool, "vieille").await, "défaut : la marque reste");
 
-    sqlx::query("UPDATE status_pages SET hide_branding = 1 WHERE slug = 'vieille'")
+    db::query("UPDATE status_pages SET hide_branding = 1 WHERE slug = 'vieille'")
         .execute(&pool)
         .await
         .unwrap();

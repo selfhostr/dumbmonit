@@ -119,7 +119,7 @@
 				{#if data.settings.enabled && unassigned.length > 0}
 					<p class="text-sm font-semibold text-ink">
 						<Plate tone="advisory" label={m.settings_clients_unassigned({ count: unassigned.length })} />
-						<span class="ml-1 font-normal text-ink-2 [overflow-wrap:anywhere]">{unassigned.join(', ')}</span>
+						<span class="ms-1 font-normal text-ink-2 [overflow-wrap:anywhere]">{unassigned.join(', ')}</span>
 					</p>
 				{/if}
 			</div>

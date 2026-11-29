@@ -207,12 +207,12 @@
 							<span class="flex min-w-0 flex-1 flex-col">
 								<span class="flex min-w-0 items-center gap-2">
 									{#if line.kind}<KindIcon kind={line.kind} class="size-5 shrink-0 text-ink-2" />{/if}
-									<span class="row-name min-w-0 truncate font-semibold text-ink" title={title(line)}>{title(line)}</span>
+									<span class="row-name min-w-0 truncate font-semibold text-ink" dir="auto" title={title(line)}>{title(line)}</span>
 									{#if line.count > 1 && line.names.length === 1}
 										<span class="times tnum shrink-0">{m.wall_problems_times({ count: line.count })}</span>
 									{/if}
 									{#if line.since && line.rank < QUIET_RANK}
-										<span class="row-since tnum ml-auto shrink-0 pl-2 text-ink-3">{since(line)}</span>
+										<span class="row-since tnum ms-auto shrink-0 ps-2 text-ink-3">{since(line)}</span>
 									{/if}
 								</span>
 								<span class="row-what [overflow-wrap:anywhere] text-ink-2" class:line-clamp-1={compact} class:line-clamp-2={!compact} title={line.what}>{line.what}</span>

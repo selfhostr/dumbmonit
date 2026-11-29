@@ -2,23 +2,29 @@
 
 use super::*;
 
+use crate::db;
+
 pub(super) async fn restore_channels(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     cipher: &Cipher,
     bundle: &Bundle,
 ) -> Result<SectionReport> {
     let mut report = SectionReport::new("channels");
     for channel in &bundle.channels {
-        match upsert_channel(tx, cipher, channel).await {
+        tx.savepoint().await?;
+        let result = upsert_channel(tx, cipher, channel).await;
+        match tx.settle(result).await? {
             Ok(outcome) => report.count(outcome),
-            Err(error) => report.refused(&format!("Channel \"{}\"", channel.name), &error),
+            Err(error) => {
+                report.refused(&format!("Channel \"{}\"", channel.name), &error);
+            }
         }
     }
     Ok(report)
 }
 
 async fn upsert_channel(
-    tx: &mut Transaction<'_, Sqlite>,
+    tx: &mut db::Tx,
     cipher: &Cipher,
     channel: &BundleChannel,
 ) -> Result<RestoreOutcome> {
@@ -29,7 +35,7 @@ async fn upsert_channel(
         Some(value) => Some(cipher.encrypt(serde_json::to_vec(value)?.as_slice())?),
     };
 
-    let existing = sqlx::query(
+    let existing = db::query(
         "SELECT id, kind, enabled, settings, secret_enc, policy
                      FROM notification_channels WHERE name = ?",
     )
@@ -39,7 +45,7 @@ async fn upsert_channel(
     .context("recherche du canal")?;
 
     let Some(row) = existing else {
-        sqlx::query(
+        db::query(
             "INSERT INTO notification_channels (name, kind, enabled, settings, secret_enc, policy)
              VALUES (?, ?, ?, ?, ?, ?)",
         )
@@ -69,10 +75,10 @@ async fn upsert_channel(
         return Ok(RestoreOutcome::Skipped);
     }
 
-    sqlx::query(
+    db::query(
         "UPDATE notification_channels
          SET kind = ?, enabled = ?, settings = ?, secret_enc = COALESCE(?, secret_enc),
-             policy = ?, updated_at = datetime('now')
+             policy = ?, updated_at = ?
          WHERE id = ?",
     )
     .bind(&channel.kind)
@@ -80,6 +86,7 @@ async fn upsert_channel(
     .bind(&settings)
     .bind(secrets)
     .bind(&policy)
+    .bind(crate::db::now())
     .bind(id)
     .execute(&mut **tx)
     .await

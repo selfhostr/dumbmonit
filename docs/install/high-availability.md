@@ -66,6 +66,43 @@ database nor any port and probes nothing until it becomes active.
   released lease back at once; the standby waits for its takeover delay, so a
   simple restart of the primary does not move anything.
 
+## With PostgreSQL
+
+When both servers use the same [PostgreSQL](postgresql.md) database
+(`DUMBMONIT_DATABASE_URL`, same value on both), the database is already
+shared, so there is no replica:
+
+- the lease works as described above, and still decides which server is
+  active: only one server at a time uses the database;
+- the active server also holds a PostgreSQL session advisory lock, on a
+  connection of its own (shown as `dumbmonit-ha` in `pg_stat_activity`). A
+  server that took the lease does not start until it gets this lock: after
+  `ha promote --force`, it waits until the old active server sees the lease
+  taken and stops, so two servers never run probes and alerts on the same
+  database, not even for the few seconds before the old one notices. The
+  active server checks the lock at every heartbeat (10 seconds). If its
+  connection drops it reconnects once and takes the lock again if it is still
+  free; if another server holds it, or PostgreSQL does not answer, it logs
+  `the PostgreSQL active lock is lost` and stops at once (exit code 75), like
+  a lost lease. PostgreSQL frees the lock when the session ends. If the
+  dumbmonit process stops or crashes, its connection closes and the lock is
+  free at once. If the whole host goes down or is cut off from the network,
+  PostgreSQL cannot see it at once: the lock connection sets
+  `idle_session_timeout` (30 seconds) and TCP keepalives (25 seconds) so that
+  PostgreSQL ends the orphaned session, and frees the lock, within about
+  30 seconds;
+- the active server publishes no copy of the database, and the standby
+  installs none when it takes over: it simply opens the shared database.
+  `DUMBMONIT_HA_SNAPSHOT_SECS` has no effect;
+- nothing is lost on a switch-over: every change is in PostgreSQL;
+- the shared directory only holds the lease and the state files, so it no
+  longer needs protecting like `/data`;
+- making PostgreSQL itself highly available (replication, failover) is the
+  database's job, outside DumbMonit.
+
+The instance secret must still be the same on both servers: it decrypts the
+credentials stored in the database.
+
 ## Settings
 
 | Variable | Default | Meaning |
@@ -173,7 +210,9 @@ Run them in the container (`docker compose exec dumbmonit /dumbmonit ha …`):
 - `ha promote --force`: take over even though the active server renews its
   lease. It stops itself at its next renewal (within 10 seconds), but its
   changes since its last replica are lost. Use it when the active server is
-  cut off from you but not from the shared directory.
+  cut off from you but not from the shared directory. With PostgreSQL the
+  promoted server waits for the old one to release its advisory lock before
+  starting, and nothing is lost.
 
 The container health check reports a standby that is doing its job as
 healthy, although no port is open.

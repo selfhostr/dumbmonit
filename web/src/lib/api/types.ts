@@ -4,6 +4,7 @@
  */
 export * from './types/targets.js';
 export * from './types/webchange-netconfig.js';
+export * from './types/browser.js';
 export * from './types/alerts.js';
 export * from './types/collectors.js';
 export * from './types/auth.js';
@@ -29,3 +30,4 @@ export * from './types/storage-metrics.js';
 export * from './types/remediation-deadlines.js';
 export * from './types/overview.js';
 export * from './types/flows.js';
+export * from './types/telegraf.js';

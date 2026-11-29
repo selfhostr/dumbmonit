@@ -36,6 +36,7 @@ export const SECTION_TAB: Record<string, SettingsTab> = {
 	audit: 'team',
 	agents: 'monitoring',
 	packs: 'monitoring',
+	telegraf: 'monitoring',
 	'security-score': 'monitoring',
 	locations: 'monitoring',
 	notifications: 'notifications',

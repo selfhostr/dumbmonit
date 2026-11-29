@@ -2,7 +2,8 @@
 	/**
 	 * Settings → Integration packs → Import a template. The administrator
 	 * picks a Zabbix template export (YAML or XML) or a snmp_exporter
-	 * generator.yml / snmp.yml; the server converts it into a pack and answers
+	 * generator.yml / snmp.yml, or LibreNMS OS and discovery
+	 * definitions (several files at once); the server converts it into a pack and answers
 	 * with a report (converted, partly converted, ignored, each with its
 	 * reason). Nothing is stored until "Install pack": the server then converts
 	 * the same file again and installs it like any pack.
@@ -30,11 +31,14 @@
 	interface Props {
 		/** Called with the installed pack, so the list above can show it. */
 		oninstalled?: (pack: PackView) => void;
+		/** Shown inside a dialog (Add monitor): the body only, without its disclosure. */
+		embedded?: boolean;
 	}
 
-	let { oninstalled }: Props = $props();
+	let { oninstalled, embedded = false }: Props = $props();
 
-	let content = $state('');
+	/** Text of each chosen file (several only for LibreNMS: OS + discovery). */
+	let contents = $state<string[]>([]);
 	let fileName = $state('');
 	let fileError = $state<string | null>(null);
 	let packId = $state('');
@@ -57,17 +61,17 @@
 
 	async function pick(event: Event) {
 		const input = event.currentTarget as HTMLInputElement;
-		const file = input.files?.[0];
+		const files = Array.from(input.files ?? []);
 		fileError = null;
-		if (!file) return;
-		if (file.size > TEMPLATE_IMPORT_MAX_BYTES) {
+		if (files.length === 0) return;
+		if (files.reduce((total, file) => total + file.size, 0) > TEMPLATE_IMPORT_MAX_BYTES) {
 			fileError = m.settings_tplimport_file_too_big();
 			input.value = '';
 			return;
 		}
 		try {
-			content = await file.text();
-			fileName = file.name;
+			contents = await Promise.all(files.map((file) => file.text()));
+			fileName = files.map((file) => file.name).join(', ');
 			reset();
 		} catch {
 			fileError = m.settings_tplimport_file_unreadable();
@@ -81,7 +85,7 @@
 			.map((part) => part.trim())
 			.filter(Boolean);
 		return {
-			content,
+			...(contents.length === 1 ? { content: contents[0] } : { contents }),
 			...(fileName ? { filename: fileName } : {}),
 			...(packId.trim() ? { id: packId.trim() } : {}),
 			...(label.trim() ? { label: label.trim() } : {}),
@@ -91,7 +95,7 @@
 
 	async function runPreview(event: SubmitEvent) {
 		event.preventDefault();
-		if (!content) return;
+		if (contents.length === 0) return;
 		previewing = true;
 		reset();
 		try {
@@ -123,7 +127,8 @@
 		zabbix_yaml: () => m.settings_tplimport_format_zabbix_yaml(),
 		zabbix_xml: () => m.settings_tplimport_format_zabbix_xml(),
 		snmp_exporter_generator: () => m.settings_tplimport_format_generator(),
-		snmp_exporter_snmp: () => m.settings_tplimport_format_snmp()
+		snmp_exporter_snmp: () => m.settings_tplimport_format_snmp(),
+		librenms: () => m.settings_tplimport_format_librenms()
 	};
 
 	const OUTCOME: Record<TemplateImportEntry['outcome'], { tone: 'signal' | 'advisory' | 'ghost'; label: () => string }> = {
@@ -150,23 +155,33 @@
 	const metrics = $derived(preview ? preview.summary.snmp_metrics + preview.summary.http_metrics : 0);
 </script>
 
-<Disclosure title={m.settings_tplimport_title()}>
-	<div class="mt-4 grid gap-4">
+{#snippet sectionBody()}
+	<div class={embedded ? 'grid gap-4' : 'mt-4 grid gap-4'}>
 		<p class="max-w-[68ch] text-sm text-ink-2">{m.settings_tplimport_intro()}</p>
 		<p class="max-w-[68ch] text-[0.8125rem] text-ink-2">{m.settings_tplimport_rights()}</p>
 
 		<form class="grid gap-4" onsubmit={runPreview} novalidate>
-			<Field label={m.settings_tplimport_file_label()} for="tplimport-file" error={fileError}>
+			<Field
+				label={m.settings_tplimport_file_label()}
+				for="tplimport-file"
+				help={m.settings_tplimport_file_help()}
+				error={fileError}
+			>
 				<label
 					class="inline-flex min-h-10 w-fit max-w-full cursor-pointer items-center gap-2 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm font-semibold text-ink transition-colors hover:border-line-strong has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-signal"
 				>
 					<FileUp class="size-4 shrink-0" aria-hidden="true" />
 					<span class="min-w-0 truncate">
-						{fileName ? m.settings_tplimport_loaded({ name: fileName }) : m.settings_tplimport_choose()}
+						{contents.length > 1
+							? m.settings_tplimport_loaded_many({ count: contents.length })
+							: fileName
+								? m.settings_tplimport_loaded({ name: fileName })
+								: m.settings_tplimport_choose()}
 					</span>
 					<input
 						id="tplimport-file"
 						type="file"
+						multiple
 						accept=".yaml,.yml,.xml,application/yaml,application/x-yaml,text/yaml,application/xml,text/xml,text/plain"
 						class="sr-only"
 						onchange={pick}
@@ -200,7 +215,7 @@
 			{/if}
 
 			<div>
-				<Button type="submit" variant="secondary" loading={previewing} disabled={!content || applying}>
+				<Button type="submit" variant="secondary" loading={previewing} disabled={contents.length === 0 || applying}>
 					<ScanSearch class="size-4" aria-hidden="true" />
 					{m.settings_tplimport_preview_button()}
 				</Button>
@@ -320,4 +335,12 @@
 			</section>
 		{/if}
 	</div>
-</Disclosure>
+{/snippet}
+
+{#if embedded}
+	{@render sectionBody()}
+{:else}
+	<Disclosure title={m.settings_tplimport_title()}>
+		{@render sectionBody()}
+	</Disclosure>
+{/if}

@@ -171,7 +171,7 @@
 						</label>
 						<ul class="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface" role="list">
 							{#each pending as request (request.id)}
-								<li class="flex flex-wrap items-start gap-x-3 gap-y-2 border-l-4 border-l-advisory px-4 py-3">
+								<li class="flex flex-wrap items-start gap-x-3 gap-y-2 border-s-4 border-s-advisory px-4 py-3">
 									<label class="flex min-h-10 min-w-0 flex-1 basis-56 cursor-pointer items-start gap-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-signal">
 										<input
 											type="checkbox"

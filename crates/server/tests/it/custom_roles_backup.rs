@@ -8,10 +8,12 @@ use dumbmonit_server::auth::permissions::Permission;
 use dumbmonit_server::auth::users::{self, AccountChanges, NewUser, Role};
 use dumbmonit_server::backup::{Bundle, ExportOptions, RestoreReport, collect, restore};
 use dumbmonit_server::db;
-use sqlx::SqlitePool;
+use dumbmonit_server::db::Db;
 
-async fn instance(dir: &tempfile::TempDir) -> (SqlitePool, dumbmonit_server::crypto::Cipher) {
-    let pool = db::open(&dir.path().join("dumbmonit.db")).await.expect("base");
+async fn instance(
+    dir: &tempfile::TempDir,
+) -> (crate::common::TestDb, dumbmonit_server::crypto::Cipher) {
+    let pool = crate::common::open_db(&dir.path().join("dumbmonit.db")).await;
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("clé");
     (pool, cipher)
 }
@@ -21,13 +23,13 @@ fn counts(report: &RestoreReport, name: &str) -> (usize, usize, usize) {
     (section.created, section.updated, section.skipped)
 }
 
-async fn viewer(pool: &SqlitePool, username: &str) -> i64 {
+async fn viewer(pool: &Db, username: &str) -> i64 {
     let new =
         NewUser { username, display_name: "", role: Role::Viewer, password_hash: None, oidc: None };
     users::insert(pool, new).await.unwrap().expect("compte")
 }
 
-async fn editors(pool: &SqlitePool) -> i64 {
+async fn editors(pool: &Db) -> i64 {
     let input = RoleInput {
         name: "Monitor editors".into(),
         description: "Edit monitors, nothing else.".into(),

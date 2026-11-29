@@ -42,7 +42,7 @@ async fn setup() -> TestApp {
     config.setup_code = Some("test-setup-code".into());
     config.victoria_url = Some(UNREACHABLE_VICTORIA.to_string());
 
-    let pool = db::open(&config.database_path()).await.expect("ouverture de la base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long")
         .await
         .expect("initialisation du chiffrement");
@@ -50,7 +50,14 @@ async fn setup() -> TestApp {
     let sink = tsdb::spawn_writer(victoria.clone(), std::time::Duration::from_secs(60));
     let mut registry = collectors::Registry::new();
     registry.register(Arc::new(collectors::DummyCollector));
-    let state = AppState::new(Inner { config, pool, cipher, victoria, sink, collectors: registry });
+    let state = AppState::new(Inner {
+        config,
+        pool: pool.db(),
+        cipher,
+        victoria,
+        sink,
+        collectors: registry,
+    });
 
     let mut app =
         TestApp { router: api::router(state.clone()), state, cookie: String::new(), _dir: dir };

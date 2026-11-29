@@ -2,6 +2,8 @@
 
 use super::*;
 
+use crate::db::{self, Db};
+
 /// La machine telle que son agent la décrit, pour l'interface.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HostInfo {
@@ -71,8 +73,8 @@ impl HostInfo {
 }
 
 /// Description de la machine rattachée à une cible, si un agent s'y est présenté.
-pub async fn host(pool: &SqlitePool, target_id: TargetId) -> Result<Option<HostInfo>> {
-    let row = sqlx::query(
+pub async fn host(pool: &Db, target_id: TargetId) -> Result<Option<HostInfo>> {
+    let row = db::query(
         "SELECT hostname, os, os_version, arch, agent_version, commands_enabled, relay, site,
                 relay_wanted, relay_wanted_site, relay_control, relay_local, last_seen_at, secret_hash, bound_at, binding_supported, rebind_until,
                 relay_gateway_wanted, relay_gateway_port, relay_gateway_host, relay_gateway_check,
@@ -88,8 +90,8 @@ pub async fn host(pool: &SqlitePool, target_id: TargetId) -> Result<Option<HostI
 
 /// Toutes les machines à agent, avec le nom de leur cible : c'est ce que le
 /// formulaire d'équipement propose comme relais possibles.
-pub async fn list_hosts(pool: &SqlitePool) -> Result<Vec<(TargetId, String, HostInfo)>> {
-    let rows = sqlx::query(
+pub async fn list_hosts(pool: &Db) -> Result<Vec<(TargetId, String, HostInfo)>> {
+    let rows = db::query(
         "SELECT h.target_id, t.name, h.hostname, h.os, h.os_version, h.arch, h.agent_version,
                 h.commands_enabled, h.relay, h.site, h.relay_wanted, h.relay_wanted_site,
                 h.relay_control, h.relay_local, h.last_seen_at, h.secret_hash, h.bound_at,
@@ -106,7 +108,7 @@ pub async fn list_hosts(pool: &SqlitePool) -> Result<Vec<(TargetId, String, Host
         .collect()
 }
 
-pub(super) fn row_to_host(row: &sqlx::sqlite::SqliteRow) -> Result<HostInfo> {
+pub(super) fn row_to_host(row: &db::Row) -> Result<HostInfo> {
     let relay_wanted = row.try_get::<i64, _>("relay_wanted")? != 0;
     let relay_local = row.try_get::<i64, _>("relay_local")? != 0;
     let gateway_check = row
@@ -150,8 +152,8 @@ pub(super) fn row_to_host(row: &sqlx::sqlite::SqliteRow) -> Result<HostInfo> {
 }
 
 /// Instant du dernier lot reçu, en millisecondes depuis l'époque Unix.
-pub async fn last_seen_ms(pool: &SqlitePool, target_id: TargetId) -> Result<Option<i64>> {
-    let row = sqlx::query("SELECT last_seen_ms FROM agent_hosts WHERE target_id = ?")
+pub async fn last_seen_ms(pool: &Db, target_id: TargetId) -> Result<Option<i64>> {
+    let row = db::query("SELECT last_seen_ms FROM agent_hosts WHERE target_id = ?")
         .bind(target_id)
         .fetch_optional(pool)
         .await
@@ -166,13 +168,13 @@ pub async fn last_seen_ms(pool: &SqlitePool, target_id: TargetId) -> Result<Opti
 /// récente d'interrogation d'une cible, quelle qu'elle soit. C'est à peu près
 /// l'heure à laquelle le serveur s'est arrêté avant son démarrage en cours —
 /// indépendante des agents eux-mêmes, dont un seul muet fausserait l'estimation.
-pub async fn last_activity_before(pool: &SqlitePool, before_ms: i64) -> Result<Option<i64>> {
+pub async fn last_activity_before(pool: &Db, before_ms: i64) -> Result<Option<i64>> {
     const FORMAT: &str = "%Y-%m-%dT%H:%M:%SZ";
     let Some(before) = chrono::DateTime::from_timestamp_millis(before_ms) else {
         return Ok(None);
     };
     let latest: Option<String> =
-        sqlx::query_scalar("SELECT MAX(last_probe_at) FROM targets WHERE last_probe_at < ?")
+        db::query_scalar("SELECT MAX(last_probe_at) FROM targets WHERE last_probe_at < ?")
             .bind(before.format(FORMAT).to_string())
             .fetch_one(pool)
             .await

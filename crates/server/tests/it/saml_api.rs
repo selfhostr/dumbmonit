@@ -16,6 +16,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use common::{PASSWORD, Reply, TestApp, setup_with};
 use dumbmonit_server::auth::saml::TestHooks;
+use dumbmonit_server::db;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -213,10 +214,8 @@ async fn usernames(app: &TestApp, admin: &str) -> Vec<String> {
         .collect()
 }
 
-async fn pool(app: &TestApp) -> sqlx::SqlitePool {
-    dumbmonit_server::db::open(&app._dir.path().join(dumbmonit_server::db::DATABASE_FILE))
-        .await
-        .expect("base")
+async fn pool(app: &TestApp) -> crate::common::TestDb {
+    crate::common::open_db(&app._dir.path().join(dumbmonit_server::db::DATABASE_FILE)).await
 }
 
 // --- Configuration, métadonnées, statut --------------------------------------
@@ -395,7 +394,7 @@ async fn a_wall_group_signs_in_a_wall_display() {
 async fn keycloak_groups_give_the_role_and_the_teams() {
     let app = app_at(NOW).await;
     let db = pool(&app).await;
-    sqlx::query(
+    db::query(
         "INSERT INTO teams (name, idp_groups) VALUES ('ops', '[\"/ops\"]'), ('dev', '[\"/dev\"]')",
     )
     .execute(&db)
@@ -413,7 +412,7 @@ async fn keycloak_groups_give_the_role_and_the_teams() {
     assert_eq!(user["username"], "carol@kc.example");
     assert_eq!(user["role"], "admin");
 
-    let teams: Vec<(String, String)> = sqlx::query_as(
+    let teams: Vec<(String, String)> = db::query_as(
         "SELECT t.name, m.source FROM team_members m JOIN teams t ON t.id = m.team_id
          JOIN users u ON u.id = m.user_id WHERE u.username = 'carol@kc.example'",
     )
@@ -423,7 +422,7 @@ async fn keycloak_groups_give_the_role_and_the_teams() {
     assert_eq!(teams, vec![("ops".to_string(), "idp".to_string())]);
 
     // L'identité persistante est enregistrée : c'est elle qui retrouvera le compte.
-    let (subject, issuer): (Option<String>, Option<String>) = sqlx::query_as(
+    let (subject, issuer): (Option<String>, Option<String>) = db::query_as(
         "SELECT saml_subject, saml_issuer FROM users WHERE username = 'carol@kc.example'",
     )
     .fetch_one(&db)
@@ -621,7 +620,7 @@ async fn a_disabled_account_is_refused() {
         .await;
     assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
     let db = pool(&app).await;
-    sqlx::query("UPDATE users SET disabled = 1 WHERE username = 'alice@contoso.example'")
+    db::query("UPDATE users SET disabled = 1 WHERE username = 'alice@contoso.example'")
         .execute(&db)
         .await
         .unwrap();

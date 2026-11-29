@@ -43,15 +43,22 @@ async fn lab_configured<T>(
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let mut config = common::base_config(dir.path());
     configure(&mut config);
-    let pool = db::open(&config.database_path()).await.expect("base");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.expect("chiffre");
     common::accept_enrolments(&pool).await;
     let mut registry = collectors::Registry::new();
     registry.register(Arc::new(collectors::AgentCollector::new(pool.clone())));
     let victoria = tsdb::Victoria::new(common::UNREACHABLE_VICTORIA.to_string()).expect("client");
     let sink = tsdb::spawn_writer(victoria.clone(), std::time::Duration::from_secs(60));
-    let state = AppState::new(Inner { config, pool, cipher, victoria, sink, collectors: registry });
-    let app = TestApp { router: api::router(state.clone()), _dir: dir };
+    let state = AppState::new(Inner {
+        config,
+        pool: pool.db(),
+        cipher,
+        victoria,
+        sink,
+        collectors: registry,
+    });
+    let app = TestApp { router: api::router(state.clone()), db: pool, _dir: dir };
     app.create_admin().await;
     let admin = app.admin_cookie().await;
     let prepared = before_init(&app, &admin).await;
@@ -99,7 +106,7 @@ fn batch(machine_id: &str) -> Value {
 
 /// Autorité active, telle que la base la garde.
 async fn authority(lab: &Lab) -> Vec<u8> {
-    sqlx::query_scalar("SELECT cert_der FROM agent_ca WHERE state = 'active'")
+    db::query_scalar("SELECT cert_der FROM agent_ca WHERE state = 'active'")
         .fetch_one(&lab.state.pool)
         .await
         .expect("autorité")
@@ -245,7 +252,7 @@ async fn an_agent_enrols_then_reports_over_mtls_with_post_quantum_key_exchange()
     let offer = dumbmonit_proto::TlsOffer::parse(offer.to_str().unwrap()).expect("annonce lisible");
     assert_eq!(offer.pins, agent.pins);
 
-    let group: Option<String> = sqlx::query_scalar("SELECT tls_group FROM agent_hosts")
+    let group: Option<String> = db::query_scalar("SELECT tls_group FROM agent_hosts")
         .fetch_one(&lab.state.pool)
         .await
         .unwrap();
@@ -312,7 +319,7 @@ async fn a_machine_waiting_for_approval_gets_no_certificate_until_it_is_accepted
         let body: Value = response.json().await.unwrap();
         assert_eq!(body["error"], dumbmonit_proto::ENROLMENT_PENDING);
     }
-    let certificates: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM agent_hosts")
+    let certificates: i64 = db::query_scalar("SELECT COUNT(*) FROM agent_hosts")
         .fetch_one(&lab.state.pool)
         .await
         .unwrap();
@@ -615,7 +622,7 @@ async fn enrol_through(
 }
 
 async fn target_of(lab: &Lab, hostname: &str) -> i64 {
-    sqlx::query_scalar("SELECT target_id FROM agent_hosts WHERE hostname = ?")
+    db::query_scalar("SELECT target_id FROM agent_hosts WHERE hostname = ?")
         .bind(hostname)
         .fetch_one(&lab.state.pool)
         .await
@@ -623,7 +630,7 @@ async fn target_of(lab: &Lab, hostname: &str) -> i64 {
 }
 
 async fn via_agent(lab: &Lab, target: i64) -> Option<i64> {
-    sqlx::query_scalar("SELECT via_agent FROM targets WHERE id = ?")
+    db::query_scalar("SELECT via_agent FROM targets WHERE id = ?")
         .bind(target)
         .fetch_one(&lab.state.pool)
         .await
@@ -744,7 +751,7 @@ async fn a_relay_cannot_enrol_a_machine_for_another_client() {
     let relay = enrolled(&lab, &relay_token(&lab.app, &admin).await, "id-relais", None).await;
     let through = gateway(&lab, &relay).await;
 
-    let other: i64 = sqlx::query_scalar("INSERT INTO clients (name) VALUES ('Autre') RETURNING id")
+    let other: i64 = db::query_scalar("INSERT INTO clients (name) VALUES ('Autre') RETURNING id")
         .fetch_one(&lab.state.pool)
         .await
         .expect("client");
@@ -758,7 +765,7 @@ async fn a_relay_cannot_enrol_a_machine_for_another_client() {
     let (response, _) = enrol_through(&lab, through, &foreign, "id-intrus").await;
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
     let count: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM agent_hosts WHERE hostname = 'id-intrus'")
+        db::query_scalar("SELECT COUNT(*) FROM agent_hosts WHERE hostname = 'id-intrus'")
             .fetch_one(&lab.state.pool)
             .await
             .unwrap();
@@ -813,7 +820,7 @@ async fn install_commands_through_a_relay_point_at_its_gateway_and_open_it() {
 
     // La passerelle est demandée au relais, à son prochain accusé de réception.
     let wanted: Option<i64> =
-        sqlx::query_scalar("SELECT relay_gateway_wanted FROM agent_hosts WHERE target_id = ?")
+        db::query_scalar("SELECT relay_gateway_wanted FROM agent_hosts WHERE target_id = ?")
             .bind(relay_id)
             .fetch_one(&lab.state.pool)
             .await
@@ -1186,7 +1193,7 @@ async fn the_single_port_serves_agents_by_alpn_and_everything_else_as_the_interf
         .await
         .expect("lot par le port unique");
     assert_eq!(sent.status(), StatusCode::OK);
-    let channel: Option<String> = sqlx::query_scalar("SELECT tls_group FROM agent_hosts")
+    let channel: Option<String> = db::query_scalar("SELECT tls_group FROM agent_hosts")
         .fetch_one(&lab.state.pool)
         .await
         .unwrap();

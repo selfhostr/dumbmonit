@@ -181,7 +181,7 @@
 	</button>
 
 	{#if open}
-		<div id={`${prefix}-panel`} class="grid gap-3 pl-5">
+		<div id={`${prefix}-panel`} class="grid gap-3 ps-5">
 			{#if overrides.length === 0}
 				<p class="text-[0.8125rem] text-ink-2">
 					{m.alerts_over_none()}

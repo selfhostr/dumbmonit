@@ -131,7 +131,7 @@
 				{:else}
 					<ul class="mt-2 flex flex-wrap gap-2">
 						{#each form.links as link (link.scope + ':' + link.value)}
-							<li class="inline-flex min-h-10 max-w-full items-center gap-1 rounded-full border border-line bg-surface-2 py-1 pr-1 pl-3 text-[0.8125rem]">
+							<li class="inline-flex min-h-10 max-w-full items-center gap-1 rounded-full border border-line bg-surface-2 py-1 pe-1 ps-3 text-[0.8125rem]">
 								<span class="text-ink-3">{scopeLabel(link.scope)}</span>
 								<span class="min-w-0 truncate font-medium text-ink">{link.value}</span>
 								<button
@@ -174,7 +174,7 @@
 				<Button variant="ghost" onclick={() => (editing = false)}>{m.remediation_cancel()}</Button>
 				{#if form.id !== null}
 					{@const id = form.id}
-					<Confirm confirmLabel={m.remediation_delete_confirm()} onconfirm={() => remove(id)} class="ml-auto">
+					<Confirm confirmLabel={m.remediation_delete_confirm()} onconfirm={() => remove(id)} class="ms-auto">
 						{m.remediation_delete()}
 					</Confirm>
 				{/if}

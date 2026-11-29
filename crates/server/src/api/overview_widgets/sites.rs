@@ -12,6 +12,7 @@ use crate::alerting::{EffectivePhase, Schedule, Silence};
 use crate::auth::teams::Access;
 use crate::collectors::agent;
 use crate::db;
+use crate::db::Db;
 use crate::state::AppState;
 
 use super::category::{category_of, has_probe_state, kind_label};
@@ -234,7 +235,7 @@ pub fn status_of(
 /// Les moniteurs qui ont une alerte qui compte comme un problème : en cours,
 /// ni masquée par un parent, ni acquittée, ni écartée, d'une gravité autre
 /// qu'« info » (`countsAsProblem` de l'interface).
-async fn firing_targets(pool: &sqlx::SqlitePool, now: DateTime<Utc>) -> Result<HashSet<TargetId>> {
+async fn firing_targets(pool: &Db, now: DateTime<Utc>) -> Result<HashSet<TargetId>> {
     let severities: HashMap<String, Severity> = db::alerts::list_rules(pool)
         .await?
         .into_iter()

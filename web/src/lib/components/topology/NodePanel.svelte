@@ -63,7 +63,7 @@
 	}
 
 	const chip =
-		'inline-flex min-h-10 max-w-full items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-2.5 text-left text-sm text-ink hover:border-line-strong focus-visible:outline-2 focus-visible:outline-focus';
+		'inline-flex min-h-10 max-w-full items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-2.5 text-start text-sm text-ink hover:border-line-strong focus-visible:outline-2 focus-visible:outline-focus';
 </script>
 
 {#snippet nodeChip(other: string)}
@@ -85,7 +85,7 @@
 
 <section
 	data-topo-panel
-	class="absolute inset-x-2 bottom-2 z-10 flex max-h-[58%] flex-col overflow-hidden rounded-[var(--radius-card)] border border-line-strong bg-surface shadow-lift sm:inset-x-auto sm:top-3 sm:right-3 sm:bottom-3 sm:max-h-none sm:w-80"
+	class="absolute inset-x-2 bottom-2 z-10 flex max-h-[58%] flex-col overflow-hidden rounded-[var(--radius-card)] border border-line-strong bg-surface shadow-lift sm:inset-x-auto sm:top-3 sm:inset-e-3 sm:bottom-3 sm:max-h-none sm:w-80"
 	aria-label={m.topology_panel_label({ name: node.name })}
 >
 	<header class="flex items-start gap-3 border-b border-line px-4 py-3">
@@ -113,7 +113,7 @@
 		</button>
 		<button
 			type="button"
-			class="-mt-1 -mr-2 inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-ink-2 hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
+			class="-mt-1 -me-2 inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-ink-2 hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
 			aria-label={m.topology_panel_close()}
 			title={m.topology_panel_close()}
 			onclick={onclose}

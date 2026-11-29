@@ -23,11 +23,11 @@ use std::time::Duration;
 use anyhow::{Context, Result};
 use async_trait::async_trait;
 use dumbmonit_proto::{Collector, Credential, MetricKind, ProbeError, Sample, Target, TargetId};
-use sqlx::{Row, SqlitePool};
 
 use crate::alerting::model::{self, TargetSelector};
 use crate::crypto::Cipher;
 use crate::db;
+use crate::db::Db;
 
 /// Type des cibles nées d'un module d'agent.
 pub const SERVICE_KIND: &str = "agent_service";
@@ -113,8 +113,8 @@ impl ModuleState {
 }
 
 /// Les modules connus d'une machine, rangés par identifiant.
-pub async fn states(pool: &SqlitePool, host: TargetId) -> Result<BTreeMap<String, ModuleState>> {
-    let rows = sqlx::query(
+pub async fn states(pool: &Db, host: TargetId) -> Result<BTreeMap<String, ModuleState>> {
+    let rows = db::query(
         "SELECT module, enabled, target_id, last_seen_ms FROM agent_modules
          WHERE host_target_id = ?",
     )
@@ -136,8 +136,8 @@ pub async fn states(pool: &SqlitePool, host: TargetId) -> Result<BTreeMap<String
 }
 
 /// Note qu'un lot contenait des mesures de ce module.
-pub async fn mark_seen(pool: &SqlitePool, host: TargetId, module: &str, at_ms: i64) -> Result<()> {
-    sqlx::query(
+pub async fn mark_seen(pool: &Db, host: TargetId, module: &str, at_ms: i64) -> Result<()> {
+    db::query(
         "INSERT INTO agent_modules (host_target_id, module, last_seen_ms) VALUES (?, ?, ?)
          ON CONFLICT (host_target_id, module) DO UPDATE SET last_seen_ms = excluded.last_seen_ms",
     )
@@ -154,13 +154,13 @@ pub async fn mark_seen(pool: &SqlitePool, host: TargetId, module: &str, at_ms: i
 /// même avant toute détection. Renvoie l'état obtenu, et l'appareil supprimé
 /// s'il y en avait un (ses alertes et ses séries restent à oublier).
 pub async fn set_enabled(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     host: &Target,
     module: &'static Module,
     enabled: bool,
 ) -> Result<(ModuleState, Option<TargetId>)> {
-    sqlx::query(
+    db::query(
         "INSERT INTO agent_modules (host_target_id, module, enabled) VALUES (?, ?, ?)
          ON CONFLICT (host_target_id, module) DO UPDATE SET enabled = excluded.enabled",
     )
@@ -187,7 +187,7 @@ pub async fn set_enabled(
 
 /// L'appareil du module, créé s'il manque. Renvoie son identifiant.
 pub async fn ensure_device(
-    pool: &SqlitePool,
+    pool: &Db,
     cipher: &Cipher,
     host: &Target,
     module: &'static Module,
@@ -199,7 +199,7 @@ pub async fn ensure_device(
     let address = format!("{}#{}", host.address, module.id);
     // Une cible restée sans ligne (base restaurée à moitié) est adoptée plutôt
     // que de buter sur `UNIQUE (kind, address)`.
-    let existing = sqlx::query("SELECT id FROM targets WHERE kind = ? AND address = ?")
+    let existing = db::query("SELECT id FROM targets WHERE kind = ? AND address = ?")
         .bind(SERVICE_KIND)
         .bind(&address)
         .fetch_optional(pool)
@@ -225,7 +225,7 @@ pub async fn ensure_device(
             db::targets::create(pool, cipher, &input).await?
         }
     };
-    sqlx::query("UPDATE agent_modules SET target_id = ? WHERE host_target_id = ? AND module = ?")
+    db::query("UPDATE agent_modules SET target_id = ? WHERE host_target_id = ? AND module = ?")
         .bind(child)
         .bind(host.id)
         .bind(module.id)
@@ -245,15 +245,10 @@ pub async fn ensure_device(
 /// C'est ce qui fait passer une installation existante à la séparation sans
 /// qu'aucun réglage ne se perde : la première fois que le module est vu après
 /// la mise à jour, son appareil naît avec ce que l'hôte avait.
-async fn carry_over(
-    pool: &SqlitePool,
-    host: TargetId,
-    child: TargetId,
-    module: &Module,
-) -> Result<()> {
+async fn carry_over(pool: &Db, host: TargetId, child: TargetId, module: &Module) -> Result<()> {
     let mut tx = pool.begin().await?;
 
-    let rules = sqlx::query("SELECT id, uid, query, selector FROM alert_rules")
+    let rules = db::query("SELECT id, uid, query, selector FROM alert_rules")
         .fetch_all(&mut *tx)
         .await
         .context("reading the rules")?;
@@ -263,11 +258,12 @@ async fn carry_over(
             continue;
         }
         let uid: String = row.try_get("uid")?;
-        sqlx::query(
-            "INSERT OR IGNORE INTO rule_overrides
+        db::query(
+            "INSERT INTO rule_overrides
                  (rule_uid, target_id, threshold, clear_threshold, enabled)
              SELECT rule_uid, ?, threshold, clear_threshold, enabled
-             FROM rule_overrides WHERE rule_uid = ? AND target_id = ?",
+             FROM rule_overrides WHERE rule_uid = ? AND target_id = ?
+             ON CONFLICT DO NOTHING",
         )
         .bind(child)
         .bind(&uid)
@@ -282,7 +278,7 @@ async fn carry_over(
             && !ids.contains(&child)
         {
             ids.push(child);
-            sqlx::query("UPDATE alert_rules SET selector = ? WHERE id = ?")
+            db::query("UPDATE alert_rules SET selector = ? WHERE id = ?")
                 .bind(serde_json::to_string(&TargetSelector::Ids { ids })?)
                 .bind(row.try_get::<i64, _>("id")?)
                 .execute(&mut *tx)
@@ -293,7 +289,7 @@ async fn carry_over(
         reassign_alerts(&mut tx, &uid, host, child).await?;
     }
 
-    sqlx::query(
+    db::query(
         "INSERT INTO silences (name, comment, target_id, matchers, schedule, enabled)
          SELECT name, comment, ?, matchers, schedule, enabled FROM silences WHERE target_id = ?",
     )
@@ -309,12 +305,12 @@ async fn carry_over(
 
 /// Déplace les alertes d'une règle de l'hôte vers le service.
 async fn reassign_alerts(
-    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    tx: &mut db::Tx,
     rule_uid: &str,
     host: TargetId,
     child: TargetId,
 ) -> Result<()> {
-    let rows = sqlx::query(
+    let rows = db::query(
         "SELECT fingerprint, labels FROM alert_state WHERE rule_uid = ? AND target_id = ?",
     )
     .bind(rule_uid)
@@ -334,10 +330,13 @@ async fn reassign_alerts(
         }
         let series_key = model::series_key(&labels);
         let fingerprint = model::fingerprint(rule_uid, &model::identity_key(&labels));
-        sqlx::query(
-            "UPDATE OR IGNORE alert_state
-             SET fingerprint = ?, target_id = ?, labels = ?, series_key = ?
-             WHERE fingerprint = ?",
+        // Une ligne déjà présente sous la nouvelle empreinte l'emporte : l'ancienne
+        // reste, comme le faisait `UPDATE OR IGNORE` (propre à SQLite).
+        db::query(
+            "UPDATE alert_state
+             SET fingerprint = ?1, target_id = ?2, labels = ?3, series_key = ?4
+             WHERE fingerprint = ?5
+               AND NOT EXISTS (SELECT 1 FROM alert_state AS other WHERE other.fingerprint = ?1)",
         )
         .bind(&fingerprint)
         .bind(child)
@@ -348,10 +347,14 @@ async fn reassign_alerts(
         .await
         .context("moving an alert")?;
         for statement in [
-            "UPDATE OR IGNORE notify_queue SET fingerprint = ? WHERE fingerprint = ?",
-            "UPDATE OR IGNORE notify_flap SET fingerprint = ? WHERE fingerprint = ?",
+            "UPDATE notify_queue SET fingerprint = ?1 WHERE fingerprint = ?2
+               AND NOT EXISTS (SELECT 1 FROM notify_queue AS other
+                               WHERE other.channel_id = notify_queue.channel_id
+                                 AND other.fingerprint = ?1)",
+            "UPDATE notify_flap SET fingerprint = ?1 WHERE fingerprint = ?2
+               AND NOT EXISTS (SELECT 1 FROM notify_flap AS other WHERE other.fingerprint = ?1)",
         ] {
-            sqlx::query(statement)
+            db::query(statement)
                 .bind(&fingerprint)
                 .bind(&old)
                 .execute(&mut **tx)
@@ -363,8 +366,8 @@ async fn reassign_alerts(
 }
 
 /// Identifiants des appareils de service, chacun avec son hôte.
-pub async fn service_hosts(pool: &SqlitePool) -> Result<BTreeMap<TargetId, TargetId>> {
-    let rows = sqlx::query(
+pub async fn service_hosts(pool: &Db) -> Result<BTreeMap<TargetId, TargetId>> {
+    let rows = db::query(
         "SELECT target_id, host_target_id FROM agent_modules WHERE target_id IS NOT NULL",
     )
     .fetch_all(pool)
@@ -374,8 +377,8 @@ pub async fn service_hosts(pool: &SqlitePool) -> Result<BTreeMap<TargetId, Targe
 }
 
 /// L'hôte et le module d'un appareil de service.
-pub async fn owner(pool: &SqlitePool, child: TargetId) -> Result<Option<(TargetId, String)>> {
-    let row = sqlx::query("SELECT host_target_id, module FROM agent_modules WHERE target_id = ?")
+pub async fn owner(pool: &Db, child: TargetId) -> Result<Option<(TargetId, String)>> {
+    let row = db::query("SELECT host_target_id, module FROM agent_modules WHERE target_id = ?")
         .bind(child)
         .fetch_optional(pool)
         .await
@@ -395,11 +398,11 @@ pub fn disabled(states: &BTreeMap<String, ModuleState>) -> Vec<String> {
 /// injoignable. Si l'hôte lui-même se tait, l'alerte du service est supprimée
 /// par celle de son parent.
 pub struct AgentServiceCollector {
-    pool: SqlitePool,
+    pool: Db,
 }
 
 impl AgentServiceCollector {
-    pub fn new(pool: SqlitePool) -> Self {
+    pub fn new(pool: Db) -> Self {
         Self { pool }
     }
 }
@@ -411,7 +414,7 @@ impl Collector for AgentServiceCollector {
     }
 
     async fn probe(&self, target: &Target) -> Result<Vec<Sample>, ProbeError> {
-        let row = sqlx::query("SELECT last_seen_ms FROM agent_modules WHERE target_id = ?")
+        let row = db::query("SELECT last_seen_ms FROM agent_modules WHERE target_id = ?")
             .bind(target.id)
             .fetch_optional(&self.pool)
             .await

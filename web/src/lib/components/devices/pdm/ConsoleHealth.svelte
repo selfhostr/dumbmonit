@@ -59,7 +59,7 @@
 				<Plate tone={state.tone} label={state.word} />
 				<span class="font-mono text-[0.8125rem] break-all text-ink">{certificate.filename}</span>
 				{#if certificate.issuer}<span class="truncate text-[0.8125rem] text-ink-3">{certificate.issuer}</span>{/if}
-				<span class="tnum text-[0.75rem] text-ink-3 sm:ml-auto">{m.devicesb_pdm_console_expires({ date: formatUnix(certificate.not_after) })}</span>
+				<span class="tnum text-[0.75rem] text-ink-3 sm:ms-auto">{m.devicesb_pdm_console_expires({ date: formatUnix(certificate.not_after) })}</span>
 			</li>
 		{/each}
 

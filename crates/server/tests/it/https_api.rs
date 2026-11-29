@@ -23,15 +23,22 @@ use common::{PASSWORD, TestApp};
 async fn tls_app() -> (TestApp, AppState) {
     let dir = tempfile::tempdir().unwrap();
     let config = common::base_config(dir.path());
-    let pool = db::open(&config.database_path()).await.unwrap();
+    let pool = crate::common::open_db(&config.database_path()).await;
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long").await.unwrap();
     let victoria = tsdb::Victoria::new(common::UNREACHABLE_VICTORIA).unwrap();
     let sink = tsdb::spawn_writer(victoria.clone(), std::time::Duration::from_secs(60));
     let mut registry = collectors::Registry::new();
     registry.register(Arc::new(collectors::DummyCollector));
-    let state = AppState::new(Inner { config, pool, cipher, victoria, sink, collectors: registry });
+    let state = AppState::new(Inner {
+        config,
+        pool: pool.db(),
+        cipher,
+        victoria,
+        sink,
+        collectors: registry,
+    });
     web_tls::load(&state).await.expect("certificat autosigné");
-    let app = TestApp { router: api::router(state.clone()), _dir: dir };
+    let app = TestApp { router: api::router(state.clone()), db: pool, _dir: dir };
     app.create_admin().await;
     (app, state)
 }
@@ -223,7 +230,7 @@ async fn the_self_signed_certificate_survives_a_restart_with_its_key() {
     let second = state.web_tls().summary().unwrap();
     assert_eq!(first.fingerprint_sha256, second.fingerprint_sha256);
     // La clé n'est jamais rangée en clair.
-    let raw: Vec<u8> = sqlx::query_scalar("SELECT value FROM settings WHERE key = 'web_tls_key'")
+    let raw: Vec<u8> = db::query_scalar("SELECT value FROM settings WHERE key = 'web_tls_key'")
         .fetch_one(&state.pool)
         .await
         .unwrap();
@@ -234,7 +241,7 @@ async fn the_self_signed_certificate_survives_a_restart_with_its_key() {
 #[tokio::test]
 async fn the_backup_bundle_stays_sealed() {
     let source_dir = tempfile::tempdir().unwrap();
-    let source = db::open(&source_dir.path().join("dumbmonit.db")).await.unwrap();
+    let source = crate::common::open_db(&source_dir.path().join("dumbmonit.db")).await;
     let cipher = db::init_cipher(&source, "secret-de-test-suffisamment-long").await.unwrap();
     let lot = backup::collect(&source, &cipher, backup::ExportOptions::default()).await.unwrap();
 

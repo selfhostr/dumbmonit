@@ -367,7 +367,7 @@
 					<tr class="border-b border-line text-[0.75rem] uppercase tracking-wide text-ink-3">
 						{#each COLUMNS as column (column.key)}
 							{@const active = sortKey === column.key}
-							<th scope="col" class={`px-3 py-2 font-semibold first:pl-5 last:pr-5 ${column.align === 'right' ? 'text-right' : 'text-left'} ${column.class ?? ''}`} aria-sort={active ? (sortAsc ? 'ascending' : 'descending') : 'none'}>
+							<th scope="col" class={`px-3 py-2 font-semibold first:ps-5 last:pe-5 ${column.align === 'right' ? 'text-end' : 'text-start'} ${column.class ?? ''}`} aria-sort={active ? (sortAsc ? 'ascending' : 'descending') : 'none'}>
 								<button type="button" class={`inline-flex min-h-10 items-center gap-1 rounded hover:text-ink ${active ? 'text-ink' : ''}`} onclick={() => setSort(column.key)}>
 									{column.label()}
 									{#if active}
@@ -376,7 +376,7 @@
 								</button>
 							</th>
 						{/each}
-						<th scope="col" class="px-3 py-2 pr-5 text-right font-semibold" data-stack-hide>{m.devicesb_proxmox_guests_col_ha()}</th>
+						<th scope="col" class="px-3 py-2 pe-5 text-end font-semibold" data-stack-hide>{m.devicesb_proxmox_guests_col_ha()}</th>
 					</tr>
 				</thead>
 				{#each groups as [node, rows] (node)}
@@ -384,7 +384,7 @@
 					{@const running = rows.filter((g) => g.status === 'running').length}
 					<tbody class="border-b border-line last:border-b-0">
 						<tr class="bg-surface-2/60">
-							<th scope="rowgroup" colspan={COLUMNS.length + 1} class="px-5 py-1.5 text-left">
+							<th scope="rowgroup" colspan={COLUMNS.length + 1} class="px-5 py-1.5 text-start">
 								<button type="button" class="inline-flex min-h-10 items-center gap-2 text-[0.8125rem] font-semibold text-ink hover:text-signal-ink" aria-expanded={!closed} onclick={() => (closedNodes = { ...closedNodes, [node]: !closed })}>
 									<ChevronRight class={`size-3.5 shrink-0 text-ink-3 transition-transform duration-200 ease-out-expo ${closed ? '' : 'rotate-90'}`} aria-hidden="true" />
 									<span>{node}</span>
@@ -398,15 +398,15 @@
 								{@const open = openRow === g.vmid}
 								{@const backup = backupWord(g)}
 								<tr class={`rise-in border-t border-line/60 ${open ? 'bg-surface-2/40' : 'hover:bg-surface-2/40'}`} style="--rise-delay: {Math.min(i, 8) * 30}ms">
-									<td class="px-3 py-2 pl-5 align-middle">
-										<button type="button" class="inline-flex min-h-10 items-center gap-2 whitespace-nowrap text-left" aria-expanded={open} aria-controls={`guest-${target.id}-${g.vmid}`} onclick={() => toggleRow(g.vmid)}>
+									<td class="px-3 py-2 ps-5 align-middle">
+										<button type="button" class="inline-flex min-h-10 items-center gap-2 whitespace-nowrap text-start" aria-expanded={open} aria-controls={`guest-${target.id}-${g.vmid}`} onclick={() => toggleRow(g.vmid)}>
 											<ChevronRight class={`size-3.5 shrink-0 text-ink-3 transition-transform duration-200 ease-out-expo ${open ? 'rotate-90' : ''}`} aria-hidden="true" />
 											<Led tone={look.tone} blink={look.blink} label={look.word} size="sm" />
 											<Plate tone={look.tone} label={look.word} bare size="sm" />
 										</button>
 									</td>
 									<td class="px-3 py-2 align-middle">
-										<button type="button" class="flex min-h-10 min-w-0 flex-col justify-center text-left" onclick={() => toggleRow(g.vmid)}>
+										<button type="button" class="flex min-h-10 min-w-0 flex-col justify-center text-start" onclick={() => toggleRow(g.vmid)}>
 											<span class="flex min-w-0 items-center gap-1.5">
 												<span class="truncate font-semibold text-ink">{g.name}</span>
 												{#if g.lock}<Plate tone="advisory" label={m.devicesb_proxmox_guests_locked({ lock: g.lock })} bare size="sm" />{/if}
@@ -467,18 +467,18 @@
 											</div>
 										{/if}
 									</td>
-									<td class="tnum whitespace-nowrap px-3 py-2 text-right align-middle text-ink-2" data-label={m.devicesb_proxmox_guests_col_network()}>
+									<td class="tnum whitespace-nowrap px-3 py-2 text-end align-middle text-ink-2" data-label={m.devicesb_proxmox_guests_col_network()}>
 										{#if g.network_in_bps !== null || g.network_out_bps !== null}
 											<span>↓ {formatRate(g.network_in_bps, 'B/s')}<br />↑ {formatRate(g.network_out_bps, 'B/s')}</span>
 										{:else}
 											—
 										{/if}
 									</td>
-									<td class="tnum whitespace-nowrap px-3 py-2 text-right align-middle text-ink-2" data-label={m.devicesb_proxmox_guests_col_uptime()}>
+									<td class="tnum whitespace-nowrap px-3 py-2 text-end align-middle text-ink-2" data-label={m.devicesb_proxmox_guests_col_uptime()}>
 										{g.uptime_seconds !== null ? formatDuration(g.uptime_seconds) : '—'}
 									</td>
-									<td class={`tnum whitespace-nowrap px-3 py-2 text-right align-middle ${BACKUP_TONE[backup.tone]}`} data-label={m.devicesb_proxmox_guests_col_backup()}>{backup.text}</td>
-									<td class="whitespace-nowrap px-3 py-2 pr-5 text-right align-middle" data-label={m.devicesb_proxmox_guests_col_ha()}>
+									<td class={`tnum whitespace-nowrap px-3 py-2 text-end align-middle ${BACKUP_TONE[backup.tone]}`} data-label={m.devicesb_proxmox_guests_col_backup()}>{backup.text}</td>
+									<td class="whitespace-nowrap px-3 py-2 pe-5 text-end align-middle" data-label={m.devicesb_proxmox_guests_col_ha()}>
 										{#if g.ha_state}
 											<Plate tone={haTone(g.ha_state)} label={g.ha_state} bare size="sm" />
 										{:else}

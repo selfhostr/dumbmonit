@@ -8,14 +8,14 @@
 use async_trait::async_trait;
 use dumbmonit_collectors::activedirectory::{ProbeObserver, ProbeView};
 use dumbmonit_proto::Target;
-use sqlx::SqlitePool;
 use std::sync::Arc;
 use tracing::warn;
 
 use crate::db;
+use crate::db::Db;
 
 struct SqliteHistory {
-    pool: SqlitePool,
+    pool: Db,
 }
 
 #[async_trait]
@@ -31,6 +31,6 @@ impl ProbeObserver for SqliteHistory {
 
 /// L'observateur à donner au collecteur :
 /// `ActiveDirectoryCollector::new().with_observer(…)`.
-pub fn sqlite_observer(pool: SqlitePool) -> Arc<dyn ProbeObserver> {
+pub fn sqlite_observer(pool: Db) -> Arc<dyn ProbeObserver> {
     Arc::new(SqliteHistory { pool })
 }

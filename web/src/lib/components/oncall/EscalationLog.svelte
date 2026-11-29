@@ -102,7 +102,7 @@
 				<li class="rounded-lg border border-line bg-surface">
 					<button
 						type="button"
-						class="flex min-h-12 w-full items-start gap-2.5 px-3.5 py-3 text-left"
+						class="flex min-h-12 w-full items-start gap-2.5 px-3.5 py-3 text-start"
 						aria-expanded={!!open[item.id]}
 						aria-controls={`esc-${item.id}`}
 						onclick={() => (open[item.id] = !open[item.id])}

@@ -195,6 +195,10 @@ tags:
     description: Docker containers on agent machines, and the commands sent to them.
   - name: Heartbeats
     description: Push monitors — the secret URL a job calls.
+  - name: Browser scenarios
+    description: >-
+      Run, try and read the results of a `browser` monitor, played by the
+      browser sidecar.
   - name: Website changes
     description: Pages, changes and line diffs of a `webchange` device.
   - name: Websites
@@ -240,6 +244,10 @@ tags:
     description: Read access for an existing Prometheus or Grafana, outside `/api`.
   - name: OpenTelemetry
     description: OTLP/HTTP reception of metrics and logs, outside `/api`.
+  - name: Telegraf
+    description: >-
+      Reception of the InfluxDB line protocol sent by Telegraf, under an
+      ingestion token, and the management of those tokens and host mappings.
 
 paths:
   # ------------------------------------------------------------------ santé
@@ -3708,6 +3716,58 @@ paths:
               required: [yaml]
               properties:
                 yaml: { type: string }
+      responses:
+        "200":
+          description: Preview (dry run).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KumaImportReport" }
+        "201":
+          description: Import done.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KumaImportReport" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/targets/import/telegraf:
+    post:
+      operationId: importTelegraf
+      tags: [Devices]
+      summary: Import monitors from a telegraf.conf
+      description: >-
+        Body: `{"conf"}`, the content of `telegraf.conf` (2 MiB at most).
+        `inputs.ping`, `http_response`, `net_response` (tcp, udp), `dns_query`,
+        `x509_cert` (network sources) and `snmp` become native devices;
+        `cpu`, `mem`, `disk` and the other local inputs become one `telegraf`
+        host device that receives them through ingestion. Every other input is
+        listed as skipped, its series keep arriving through
+        `/api/telegraf/write`. Settings without an equivalent are named in the
+        row's message; credentials, community strings and headers are never
+        imported. Same preview / `rows` contract as `/api/targets/import/kuma`.
+      x-token-scope: write
+      x-permissions: [monitors.manage]
+      parameters:
+        - name: dry_run
+          in: query
+          schema: { type: boolean, default: false }
+        - name: via_agent
+          in: query
+          schema: { type: integer, format: int64 }
+          description: Relay agent that probes the imported monitors (a remote site). Ignored for kinds a relay cannot probe.
+        - name: rows
+          in: query
+          schema: { type: string, example: "1,4,5" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [conf]
+              properties:
+                conf: { type: string }
       responses:
         "200":
           description: Preview (dry run).
@@ -8841,6 +8901,134 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /api/targets/{id}/browser/run:
+    parameters:
+      - $ref: "#/components/parameters/TargetId"
+    post:
+      operationId: runBrowserScenario
+      tags: [Browser scenarios]
+      summary: Run the saved scenario now
+      description: >-
+        Plays the saved steps in the browser sidecar and stores the run as the
+        latest one (and its screenshot after a failure), like a scheduled run.
+        A failed run is not an HTTP error: `error.kind` is `assertion`,
+        `navigation`, `timeout` or `blocked` from the sidecar, or `config`,
+        `unreachable` or `error` when nothing was played (sidecar missing,
+        scenario refused, address refused by the network guard).
+      x-token-scope: write
+      x-permissions: [monitors.manage]
+      responses:
+        "200":
+          description: The run, or why it could not be played.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BrowserRun" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/targets/{id}/browser/last:
+    parameters:
+      - $ref: "#/components/parameters/TargetId"
+    get:
+      operationId: getBrowserLastRun
+      x-token-scope: read
+      tags: [Browser scenarios]
+      summary: Latest run of a browser monitor
+      description: The latest stored run, or `null` before the first one.
+      responses:
+        "200":
+          description: The latest run.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { $ref: "#/components/schemas/BrowserLastRun" }
+                  - { type: "null" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/targets/{id}/browser/screenshot:
+    parameters:
+      - $ref: "#/components/parameters/TargetId"
+    get:
+      operationId: getBrowserScreenshot
+      x-token-scope: read
+      tags: [Browser scenarios]
+      summary: Screenshot of the latest failure
+      description: >-
+        JPEG (or PNG) of the viewport at the failing step of the latest failed
+        run, 512 KiB at most. A later successful run keeps it. Password fields
+        and fields filled from secrets are masked. Sent with
+        `Cache-Control: private, no-store`.
+      responses:
+        "200":
+          description: The image.
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/browser/test:
+    post:
+      operationId: testBrowserScenario
+      tags: [Browser scenarios]
+      summary: Try a scenario from the form
+      description: >-
+        Plays unsaved steps without storing anything; the screenshot of a
+        failure comes back inline. With `target_id` and no `credential` (or
+        with secret fields left empty), the saved credential of that monitor
+        is used, but only if the address, the steps and `insecure_tls` are
+        unchanged: otherwise enter the credential again (`400`).
+      x-token-scope: write
+      x-permissions: [monitors.manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [address, steps]
+              properties:
+                address: { type: string, description: "http:// or https:// URL of the application." }
+                steps:
+                  type: array
+                  maxItems: 30
+                  description: The steps, as stored in the `steps` option (a JSON array, not a string).
+                  items: { type: object, additionalProperties: true }
+                credential:
+                  type: object
+                  additionalProperties: true
+                  description: "Same input as a monitor credential: `none`, `web_login` or `api_token`."
+                options:
+                  type: object
+                  additionalProperties: { type: [string, number, boolean, "null"] }
+                  description: Other options under their keys (`timeout_seconds`, `viewport`...).
+                target_id: { type: [integer, "null"], format: int64 }
+      responses:
+        "200":
+          description: The run, or why it could not be played.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/BrowserRun" }
+                  - type: object
+                    properties:
+                      screenshot:
+                        type: object
+                        required: [mime, base64]
+                        properties:
+                          mime: { type: string }
+                          base64: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /api/targets/{id}/netconfig:
     parameters:
       - $ref: "#/components/parameters/TargetId"
@@ -9300,7 +9488,8 @@ paths:
       description: >-
         Administrator session, or an API token with write scope. The file is a
         Zabbix template export (YAML or XML, 6.0/7.0) or a snmp_exporter
-        `generator.yml` / `snmp.yml`, at most 2 MiB. Nothing is stored: the
+        `generator.yml` / `snmp.yml`, or a LibreNMS OS and discovery definition
+        (YAML), at most 2 MiB. Nothing is stored: the
         answer holds the pack YAML, a summary and a report that lists every
         element as converted, partial or ignored, with its reason.
       x-token-scope: write
@@ -11735,6 +11924,273 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
 
+  /api/telegraf/write:
+    post:
+      operationId: telegrafWrite
+      summary: Receive Telegraf metrics (outputs.http, outputs.influxdb)
+      description: >-
+        InfluxDB line protocol. Each line is attached to the device named by its
+        `host` tag (host mapping first, then a Telegraf host device or an agent
+        whose address or name matches; other device types only through a host
+        mapping). At most 100 distinct hosts per request and 10,000 new series
+        per token per 10 minutes. Each numeric field becomes the series
+        `dumbmonit_telegraf_<measurement>_<field>` (`value` alone:
+        `dumbmonit_telegraf_<measurement>`) with the line's tags as labels;
+        string fields are skipped. The token is checked before the body is read.
+      tags: [Telegraf]
+      security: [{ telegrafToken: [] }]
+      x-token-scope: none
+      parameters:
+        - name: precision
+          in: query
+          description: Timestamp precision (`ns` by default; `us`, `ms`, `s`, `m`, `h`).
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          text/plain:
+            schema: { type: string, description: "InfluxDB line protocol, optionally gzip (Content-Encoding)." }
+      responses:
+        "204":
+          description: >-
+            At least one line was written. Refused lines, if any, are dropped and
+            logged by the server.
+        "400":
+          description: >-
+            No line could be written, or the body is unreadable: the message
+            counts the refused lines and quotes the first reason (unknown host,
+            syntax, timestamp out of range).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "413":
+          description: >-
+            Body over 1 MiB, decompressed body over 8 MiB, more than 10,000 lines
+            or 50,000 values: lower `metric_batch_size` (outputs.influxdb splits
+            the batch by itself).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "415":
+          description: Unsupported `Content-Encoding` (only gzip or none).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429":
+          description: >-
+            Too many requests for this token, or no line written because every
+            line would have created a new series over the token's limit. Retry
+            after `Retry-After` seconds.
+          headers:
+            Retry-After: { $ref: "#/components/headers/RetryAfter" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/telegraf/api/v2/write:
+    post:
+      operationId: telegrafWriteV2
+      summary: Receive Telegraf metrics (outputs.influxdb_v2)
+      description: >-
+        Same as `/api/telegraf/write`, at the path outputs.influxdb_v2 builds
+        from `urls = ["…/api/telegraf"]`. `org` and `bucket` are ignored.
+      tags: [Telegraf]
+      security: [{ telegrafToken: [] }]
+      x-token-scope: none
+      parameters:
+        - name: precision
+          in: query
+          description: Timestamp precision (`ns` by default; `us`, `ms`, `s`, `m`, `h`).
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          text/plain:
+            schema: { type: string, description: "InfluxDB line protocol, optionally gzip (Content-Encoding)." }
+      responses:
+        "204":
+          description: >-
+            At least one line was written. Refused lines, if any, are dropped and
+            logged by the server.
+        "400":
+          description: >-
+            No line could be written, or the body is unreadable: the message
+            counts the refused lines and quotes the first reason (unknown host,
+            syntax, timestamp out of range).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "413":
+          description: >-
+            Body over 1 MiB, decompressed body over 8 MiB, more than 10,000 lines
+            or 50,000 values: lower `metric_batch_size` (outputs.influxdb splits
+            the batch by itself).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "415":
+          description: Unsupported `Content-Encoding` (only gzip or none).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429":
+          description: >-
+            Too many requests for this token, or no line written because every
+            line would have created a new series over the token's limit. Retry
+            after `Retry-After` seconds.
+          headers:
+            Retry-After: { $ref: "#/components/headers/RetryAfter" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/telegraf/query:
+    get:
+      operationId: telegrafQuery
+      tags: [Telegraf]
+      summary: Answer the database creation of outputs.influxdb
+      description: Does nothing and answers like InfluxDB 1.x; `skip_database_creation = true` avoids the call.
+      security: [{ telegrafToken: [] }]
+      x-token-scope: none
+      responses:
+        "200": { description: "`{\"results\": [{\"statement_id\": 0}]}`" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    post:
+      operationId: telegrafQueryPost
+      tags: [Telegraf]
+      summary: Answer the database creation of outputs.influxdb
+      description: Same as `GET`.
+      security: [{ telegrafToken: [] }]
+      x-token-scope: none
+      responses:
+        "200": { description: "`{\"results\": [{\"statement_id\": 0}]}`" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /api/telegraf/tokens:
+    get:
+      operationId: listTelegrafTokens
+      tags: [Telegraf]
+      summary: List the Telegraf ingestion tokens
+      description: Name, prefix, author and last use. The token itself is never shown again. Admin only.
+      security: [{ cookieAuth: [] }]
+      x-token-scope: none
+      responses:
+        "200":
+          description: The tokens.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/TelegrafToken" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createTelegrafToken
+      tags: [Telegraf]
+      summary: Create a Telegraf ingestion token
+      description: >-
+        Returns the token in `secret`, this once only; only its SHA-256 is
+        kept. At most 200 tokens. Audited as `telegraf.token_created`. Admin only.
+      security: [{ cookieAuth: [] }]
+      x-token-scope: none
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 80, description: Empty for a dated default name. }
+      responses:
+        "201":
+          description: The token, with its secret.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/TelegrafToken" }
+                  - type: object
+                    required: [secret]
+                    properties:
+                      secret: { type: string, description: "`dmi_…`, shown once." }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/telegraf/tokens/{id}:
+    delete:
+      operationId: revokeTelegrafToken
+      tags: [Telegraf]
+      summary: Revoke a Telegraf ingestion token
+      description: The token stops working at once. Audited as `telegraf.token_revoked`. Admin only.
+      security: [{ cookieAuth: [] }]
+      x-token-scope: none
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "204": { description: Revoked. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/telegraf/hosts:
+    get:
+      operationId: getTelegrafHosts
+      tags: [Telegraf]
+      summary: Host mappings and unknown hosts
+      description: >-
+        The mappings from a Telegraf `host` tag to a device, and the hosts whose
+        lines were refused for want of a device since the server started. Admin only.
+      x-token-scope: read
+      responses:
+        "200":
+          description: Mappings and unknown hosts.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TelegrafHosts" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      operationId: putTelegrafHosts
+      tags: [Telegraf]
+      summary: Replace the host mappings
+      description: >-
+        Replaces the whole table (at most 1,000 entries; host names are
+        compared without case). Saved in backups. Audited as
+        `telegraf.hosts_updated`. Admin only.
+      x-token-scope: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hosts]
+              properties:
+                hosts:
+                  type: array
+                  items: { $ref: "#/components/schemas/TelegrafHostMapping" }
+      responses:
+        "200":
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TelegrafHosts" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
   /api/otlp/v1/metrics:
     post:
       operationId: receiveOtlpMetrics
@@ -12867,6 +13323,16 @@ components:
         `Authorization: Bearer dmt_…` (no cookie, no `X-Requested-With`). `read` scope: every
         `GET`; `write` scope: also `POST`, `PUT`, `DELETE`. Never valid on
         operations marked `x-token-scope: none`. 120 calls per minute per token.
+    telegrafToken:
+      type: http
+      scheme: bearer
+      bearerFormat: dmi_…
+      description: >-
+        Telegraf ingestion token created in Settings, sent as
+        `Authorization: Bearer dmi_…` (outputs.http), `Authorization: Token dmi_…`
+        (outputs.influxdb_v2) or as the password of HTTP Basic (outputs.influxdb).
+        Valid only on `/api/telegraf/write`, `/api/telegraf/api/v2/write` and
+        `/api/telegraf/query`. 600 requests per minute per token.
     scimBearer:
       type: http
       scheme: bearer
@@ -13261,6 +13727,64 @@ components:
         output: { type: [string, "null"], description: "Truncated to 4 KiB, end kept." }
         created_at: { type: string }
         finished_at: { type: [string, "null"] }
+    BrowserStepResult:
+      type: object
+      required: [index, action, ok, duration_ms]
+      properties:
+        index: { type: integer, description: "Rank of the step, from 1." }
+        action: { type: string }
+        ok: { type: [boolean, "null"], description: "null: not played." }
+        duration_ms: { type: integer }
+        name: { type: string }
+        url: { type: string }
+        status: { type: integer }
+        error: { type: string }
+    BrowserRun:
+      type: object
+      required: [ok, ran_at, duration_ms, failed_step, error, steps, blocked_requests, final_url, has_screenshot]
+      properties:
+        ok: { type: boolean }
+        ran_at: { type: string }
+        duration_ms: { type: integer }
+        failed_step: { type: [integer, "null"] }
+        error:
+          type: [object, "null"]
+          required: [kind, message]
+          properties:
+            kind:
+              type: string
+              enum: [assertion, navigation, timeout, blocked, config, unreachable, error]
+            message: { type: string }
+        steps:
+          type: array
+          items: { $ref: "#/components/schemas/BrowserStepResult" }
+        blocked_requests:
+          type: array
+          items:
+            type: object
+            required: [url, reason]
+            properties:
+              url: { type: string }
+              reason: { type: string, description: "deny_cidr, scheme or navigation_scheme." }
+        final_url: { type: [string, "null"] }
+        has_screenshot: { type: boolean }
+    BrowserLastRun:
+      type: object
+      required: [ran_at, ok, duration_ms, failed_step, error_kind, error, steps, final_url, has_screenshot, screenshot_taken_at, screenshot_step]
+      properties:
+        ran_at: { type: string }
+        ok: { type: boolean }
+        duration_ms: { type: integer }
+        failed_step: { type: [integer, "null"] }
+        error_kind: { type: [string, "null"] }
+        error: { type: [string, "null"] }
+        steps:
+          type: array
+          items: { $ref: "#/components/schemas/BrowserStepResult" }
+        final_url: { type: [string, "null"] }
+        has_screenshot: { type: boolean }
+        screenshot_taken_at: { type: [string, "null"] }
+        screenshot_step: { type: [integer, "null"] }
     Error:
       type: object
       required: [error]
@@ -14972,7 +15496,7 @@ components:
         setup_completed: { type: boolean }
         setup_completed_at: { type: [string, "null"], description: UTC without suffix. }
         name: { type: string, maxLength: 80, description: Empty shows "DumbMonit". }
-        language: { type: string, description: "Default interface language (`en`, `fr`, `de`, `es`, `it`, `pt`, `pt-BR`, `ru`, `zh-Hans`, `ja`, `ko`, `nl`, `pl`, `tr`); empty follows the browser." }
+        language: { type: string, description: "Default interface language (`en`, `fr`, `de`, `es`, `it`, `pt`, `pt-BR`, `ru`, `zh-Hans`, `zh-Hant`, `ja`, `ko`, `nl`, `pl`, `tr`, `ar`); empty follows the browser." }
         timezone: { type: string, description: IANA time zone; empty means UTC. }
         accent: { type: string, pattern: '^(#[0-9a-fA-F]{6})?$', description: "Accent colour of the interface (solid buttons, focus ring) as `#rrggbb`, stored in lower case; empty is the default look. Status colours never change. Included in the backup." }
         oncall_enabled: { type: boolean, description: "On-call schedules are turned on. Off by default (`false` also when the field is missing); turned on at upgrade for an instance that already has a schedule, an escalation policy or an on-call channel. Off, the schedules, policies and channels are kept but inactive: the alerting engine no longer starts escalations through on-call channels and the interface hides the feature." }
@@ -15027,7 +15551,7 @@ components:
         has_secret: { type: boolean, description: "A secret (community, passphrase, token, password) is stored. Leaving its field empty on `PUT` keeps it." }
         credential_public:
           type: object
-          description: "Non-secret parts of the credential, under the form's field keys (`username`, `token_id` for a Proxmox `user@realm!name` token, `auth_protocol`, `privacy_protocol`, `context`), to pre-fill the edit form. Never a secret; empty for a reader."
+          description: "Non-secret parts of the credential, under the form's field keys (`username`, `token_id` for a Proxmox `user@realm!name` token, `auth_protocol`, `privacy_protocol`, `context`), to pre-fill the edit form; a `web_login` credential also carries `has_totp` (`\"true\"` or `\"false\"`: a TOTP seed is stored). Never a secret; empty for a reader."
           additionalProperties: { type: string }
         group_name: { type: string, description: "Flat folder shown on `/targets`; empty: no folder." }
         note: { type: string, description: "Free-text note for humans (owner, location, what to do when it is down). Empty: none." }
@@ -15381,6 +15905,39 @@ components:
     NullableServerTimestamp:
       type: [string, "null"]
       description: UTC timestamp without suffix (`2026-08-31 20:15:00`), or `null`.
+    TelegrafToken:
+      type: object
+      required: [id, name, prefix, created_by, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        prefix: { type: string, description: "First characters, `dmi_1a2b3c4d`." }
+        created_by: { type: string }
+        created_at: { type: string, format: date-time }
+        last_used_at: { type: string, format: date-time, nullable: true }
+        last_used_ip: { type: string, nullable: true }
+    TelegrafHostMapping:
+      type: object
+      required: [host, target_id]
+      properties:
+        host: { type: string, maxLength: 253 }
+        target_id: { type: integer, format: int64 }
+    TelegrafHosts:
+      type: object
+      required: [hosts, unmatched]
+      properties:
+        hosts:
+          type: array
+          items: { $ref: "#/components/schemas/TelegrafHostMapping" }
+        unmatched:
+          type: array
+          items:
+            type: object
+            required: [host, last_seen_ms, lines]
+            properties:
+              host: { type: string }
+              last_seen_ms: { type: integer, format: int64 }
+              lines: { type: integer, description: Lines refused since the server started. }
     KumaImportReport:
       type: object
       required: [dry_run, total, created, skipped, errors, notifications_ignored, rows]
@@ -16913,14 +17470,14 @@ components:
         default_lang:
           type: string
           description: Default interface language of the page ("" means English).
-          enum: ["", en, de, es, fr, it, pt, pt-BR, ru, zh-Hans, ja, ko, nl, pl, tr]
+          enum: ["", en, de, es, fr, it, pt, pt-BR, ru, zh-Hans, zh-Hant, ja, ko, nl, pl, tr, ar]
         translations:
           type: array
           items:
             type: object
             required: [lang]
             properties:
-              lang: { type: string, enum: [en, de, es, fr, it, pt, pt-BR, ru, zh-Hans, ja, ko, nl, pl, tr] }
+              lang: { type: string, enum: [en, de, es, fr, it, pt, pt-BR, ru, zh-Hans, zh-Hant, ja, ko, nl, pl, tr, ar] }
               title: { type: string }
               description: { type: string }
               footer_text: { type: string }
@@ -17940,6 +18497,13 @@ components:
       additionalProperties: false
       properties:
         content: { type: string, description: The file's text, at most 2 MiB. }
+        contents:
+          type: array
+          description: >-
+            Several files converted together into one pack (LibreNMS: the OS
+            definition and its discovery file), instead of `content`. Send one of
+            the two. The total size is at most 2 MiB.
+          items: { type: string }
         filename: { type: string, description: Shown in the audit log only. }
         id: { type: string, description: Pack id; derived from the template name when omitted. }
         label: { type: string }
@@ -17963,7 +18527,7 @@ components:
       properties:
         format:
           type: string
-          enum: [zabbix_yaml, zabbix_xml, snmp_exporter_generator, snmp_exporter_snmp]
+          enum: [zabbix_yaml, zabbix_xml, snmp_exporter_generator, snmp_exporter_snmp, librenms]
         pack_id: { type: string }
         label: { type: string }
         yaml: { type: string, description: The pack that apply installs. }

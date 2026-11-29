@@ -7,12 +7,14 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use anyhow::{Context, Result};
-use sqlx::SqlitePool;
 use tokio::time::Instant;
 use tracing::{debug, error, info, warn};
 
+use super::pg_lock::{Check, PgLock};
 use super::shared::Shared;
 use super::{EXIT_FENCED, HaConfig, Lease, Manifest, Status, now_ms, standby};
+
+use crate::db::Db;
 
 /// Délai laissé au dernier instantané, à l'arrêt.
 const FINAL_SNAPSHOT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -38,6 +40,8 @@ struct Inner {
     stopping: AtomicBool,
     /// Un instantané à la fois ; garde l'empreinte de la base au dernier.
     snapshot: tokio::sync::Mutex<Option<Stamp>>,
+    /// Verrou de l'actif sur PostgreSQL ; `None` sur SQLite.
+    pg_lock: tokio::sync::Mutex<Option<PgLock>>,
 }
 
 /// Issue d'un renouvellement du bail.
@@ -52,18 +56,50 @@ pub(super) enum Renewal {
 
 impl Active {
     /// Prend son service : le battement part tout de suite, avant même
-    /// l'ouverture de la base.
+    /// l'ouverture de la base, et la garde du verrou PostgreSQL avec lui.
     pub(super) fn start(
         ha: HaConfig,
         shared: Shared,
         lease: Lease,
         work: PathBuf,
         database: PathBuf,
+        pg_lock: Option<PgLock>,
     ) -> Self {
         let active = Self::new(ha, shared, lease, work, database);
         let beating = active.clone();
         tokio::spawn(async move { beating.heartbeat().await });
+        if pg_lock.is_some() {
+            // Mutex tout neuf : jamais disputé ici.
+            if let Ok(mut slot) = active.0.pg_lock.try_lock() {
+                *slot = pg_lock;
+            }
+            let guard = active.clone();
+            tokio::spawn(async move { guard.guard_pg_lock().await });
+        }
         active
+    }
+
+    /// Vérifie à chaque battement que le verrou PostgreSQL de l'actif est
+    /// toujours tenu. Perdu, le serveur s'arrête net : il ne doit plus rien
+    /// planifier, un autre peut être actif sur la même base.
+    async fn guard_pg_lock(self) {
+        loop {
+            tokio::time::sleep(self.0.ha.timing.beat).await;
+            let mut held = self.0.pg_lock.lock().await;
+            if self.0.stopping.load(Ordering::SeqCst) {
+                return;
+            }
+            let Some(lock) = held.as_mut() else { return };
+            match lock.check().await {
+                Check::Held => {}
+                Check::Retaken => {
+                    warn!("high availability: PostgreSQL connection lost, active lock taken again")
+                }
+                Check::Lost(reason) => {
+                    fence(&format!("the PostgreSQL active lock is lost ({reason})"))
+                }
+            }
+        }
     }
 
     pub(super) fn new(
@@ -91,6 +127,7 @@ impl Active {
             status: Mutex::new(status),
             stopping: AtomicBool::new(false),
             snapshot: tokio::sync::Mutex::new(None),
+            pg_lock: tokio::sync::Mutex::new(None),
         }))
     }
 
@@ -167,7 +204,14 @@ impl Active {
 
     /// Publie la réplique de la base, toutes les `snapshot_every`, quand elle
     /// a changé. Le premier instantané part tout de suite.
-    pub fn spawn_replication(&self, pool: SqlitePool) {
+    pub fn spawn_replication(&self, pool: Db) {
+        if pool.sqlite().is_none() {
+            info!(
+                "high availability with PostgreSQL: both servers use the same database, \
+                 no replica is published"
+            );
+            return;
+        }
         let active = self.clone();
         tokio::spawn(async move {
             let mut failing = false;
@@ -197,7 +241,9 @@ impl Active {
     }
 
     /// Un instantané, s'il y a du nouveau : `None` sinon.
-    pub(super) async fn snapshot(&self, pool: &SqlitePool) -> Result<Option<Manifest>> {
+    pub(super) async fn snapshot(&self, pool: &Db) -> Result<Option<Manifest>> {
+        // PostgreSQL : la base est partagée, il n'y a rien à répliquer.
+        let Some(sqlite) = pool.sqlite() else { return Ok(None) };
         let mut last = self.0.snapshot.lock().await;
         let stamp = stamp(&self.0.database).await;
         if last.as_ref() == Some(&stamp) {
@@ -217,7 +263,7 @@ impl Active {
         let target = outgoing.to_string_lossy().to_string();
         sqlx::query("VACUUM INTO ?")
             .bind(&target)
-            .execute(pool)
+            .execute(sqlite)
             .await
             .with_context(|| format!("writing the database snapshot to {target}"))?;
         let published = self.0.shared.publish(&outgoing, held.epoch).await;
@@ -234,7 +280,7 @@ impl Active {
 
     /// Arrêt propre : dernier instantané, puis bail rendu — le serveur de rôle
     /// `primary` le reprend aussitôt, l'autre attend son délai.
-    pub async fn shutdown(&self, pool: &SqlitePool) {
+    pub async fn shutdown(&self, pool: &Db) {
         match tokio::time::timeout(FINAL_SNAPSHOT_TIMEOUT, self.snapshot(pool)).await {
             Ok(Ok(_)) => {}
             Ok(Err(cause)) => {
@@ -258,6 +304,12 @@ impl Active {
                 }
             }
         }
+        drop(held);
+        // Le verrou PostgreSQL après le bail : l'autre serveur, qui attend le
+        // verrou une fois le bail pris, démarre sans attendre la fin du processus.
+        if let Some(lock) = self.0.pg_lock.lock().await.take() {
+            lock.release().await;
+        }
     }
 
     fn status(&self, change: impl FnOnce(&mut Status)) {
@@ -276,7 +328,7 @@ impl Active {
 }
 
 /// Même détenteur, même processus, même époque.
-fn same_hold(current: &Lease, held: &Lease) -> bool {
+pub(super) fn same_hold(current: &Lease, held: &Lease) -> bool {
     current.holder == held.holder
         && current.instance == held.instance
         && current.epoch == held.epoch
@@ -341,7 +393,7 @@ mod tests {
         let taken = Lease::new("b", "process-b", 2);
         Shared::at(&shared_dir, "b").write_lease(&taken).await.unwrap();
         assert!(matches!(active.renew().await, Renewal::Lost(_)));
-        sqlx::query("INSERT INTO settings (key, value) VALUES ('ha-test', '1')")
+        crate::db::query("INSERT INTO settings (key, value) VALUES ('ha-test', '1')")
             .execute(&pool)
             .await
             .unwrap();

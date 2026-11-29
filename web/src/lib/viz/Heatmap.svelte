@@ -139,7 +139,7 @@
 				<div
 					role="rowheader"
 					title={rowLabels[r]}
-					class="flex items-center truncate pr-1 text-[0.6875rem] text-ink-2"
+					class="flex items-center truncate pe-1 text-[0.6875rem] text-ink-2"
 					style:height={`${rowHeight}px`}
 				>
 					<span class="truncate">{rowLabels[r]}</span>
@@ -174,7 +174,7 @@
 
 	<figcaption class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
 		<span class="min-h-4 text-xs text-ink" aria-live="polite" aria-atomic="true">{readout}</span>
-		<span class="ml-auto flex items-center gap-1.5 text-[0.6875rem] text-ink-2">
+		<span class="ms-auto flex items-center gap-1.5 text-[0.6875rem] text-ink-2">
 			<span>{lo}</span>
 			<span aria-hidden="true" class="flex gap-[2px]">
 				{#each [0.05, 0.25, 0.45, 0.65, 0.9] as t (t)}
@@ -189,7 +189,7 @@
 		<details class="mt-2 text-xs text-ink-2">
 			<summary class="min-h-10 cursor-pointer py-2 text-ink">{dataLabel}</summary>
 			<div class="max-h-64 overflow-auto">
-				<table class="w-full border-collapse text-left tabular-nums">
+				<table class="w-full border-collapse text-start tabular-nums">
 					<thead>
 						<tr>
 							<th scope="col" class="p-1"></th>

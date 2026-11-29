@@ -19,9 +19,9 @@ use std::time::Duration;
 use anyhow::Result;
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
-use sqlx::SqlitePool;
 
 use super::settings;
+use crate::db::Db;
 use crate::state::AppState;
 use crate::tsdb::rollup::{self, STEP_SECS};
 use crate::tsdb::{LongTerm, Victoria};
@@ -66,12 +66,12 @@ pub fn spawn(state: AppState) {
     });
 }
 
-async fn read_i64(pool: &SqlitePool, key: &str) -> Option<i64> {
+async fn read_i64(pool: &Db, key: &str) -> Option<i64> {
     settings::read(pool, key).await.ok().flatten().and_then(|v| v.trim().parse().ok())
 }
 
 /// Plus ancienne fenêtre déjà agrégée, d'après la base.
-pub async fn stored_backfill(pool: &SqlitePool) -> Option<i64> {
+pub async fn stored_backfill(pool: &Db) -> Option<i64> {
     read_i64(pool, BACKFILL_KEY).await
 }
 
@@ -199,7 +199,7 @@ pub fn estimate(samples: &[DiskSample], free: Option<u64>) -> super::GrowthView 
     super::GrowthView { bytes_per_day: Some(per_day), days_until_full: until_full, sampled_days }
 }
 
-async fn load_samples(pool: &SqlitePool) -> Vec<DiskSample> {
+async fn load_samples(pool: &Db) -> Vec<DiskSample> {
     settings::read(pool, SAMPLES_KEY)
         .await
         .ok()
@@ -208,7 +208,7 @@ async fn load_samples(pool: &SqlitePool) -> Vec<DiskSample> {
         .unwrap_or_default()
 }
 
-pub async fn growth(pool: &SqlitePool, free: Option<u64>) -> super::GrowthView {
+pub async fn growth(pool: &Db, free: Option<u64>) -> super::GrowthView {
     estimate(&load_samples(pool).await, free)
 }
 

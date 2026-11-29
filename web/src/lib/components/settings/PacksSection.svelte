@@ -182,7 +182,7 @@
 				href={withBase(PACKS_DOC_URL)}
 				target="_blank"
 				rel="noreferrer"
-				class="inline-flex items-center gap-1 text-sm font-semibold text-ink-2 hover:text-ink hover:underline"
+				class="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-ink-2 hover:text-ink hover:underline"
 			>
 				{m.settings_packs_docs()}
 				<ExternalLink class="size-3.5" aria-hidden="true" />

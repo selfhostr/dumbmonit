@@ -19,7 +19,6 @@ use dumbmonit_server::state::{AppState, Inner};
 use dumbmonit_server::{api, collectors, db, tsdb};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
-use sqlx::SqlitePool;
 use tower::ServiceExt;
 
 const UNREACHABLE_VICTORIA: &str = "http://127.0.0.1:1";
@@ -29,7 +28,7 @@ const VIEWER_PASSWORD: &str = "mot-de-passe-du-lecteur";
 
 struct TestApp {
     router: Router,
-    pool: SqlitePool,
+    pool: crate::common::TestDb,
     admin: String,
     _dir: tempfile::TempDir,
 }
@@ -41,7 +40,7 @@ async fn setup() -> TestApp {
     config.setup_code = Some("test-setup-code".into());
     config.victoria_url = Some(UNREACHABLE_VICTORIA.to_string());
 
-    let pool = db::open(&config.database_path()).await.expect("database opened");
+    let pool = crate::common::open_db(&config.database_path()).await;
     let cipher = db::init_cipher(&pool, SECRET).await.expect("cipher initialised");
     db::alerts::seed_builtin_rules(&pool).await.expect("built-in rules seeded");
 

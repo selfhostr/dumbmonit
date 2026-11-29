@@ -1,6 +1,6 @@
 /* DumbMonit status banner. Usage:
    <script async src="https://HOST/api/public/status/SLUG/banner.js"
-     data-position="top|bottom" data-show="issues|always" data-lang="en|fr|de|es|it|pt|pt-BR|ru|zh-Hans"></script> */
+     data-position="top|bottom" data-show="issues|always" data-lang="en|fr|de|es|it|pt|pt-BR|ru|zh-Hans|zh-Hant|ar"></script> */
 (function () {
   var s = document.currentScript;
   if (!s || !s.src) return;
@@ -18,8 +18,11 @@
     pt: ["Todos os sistemas estão operacionais", "Manutenção em curso", "1 serviço está em baixo", " serviços estão em baixo", "Incidente em curso", "Fechar", "Detalhes"],
     "pt-br": ["Todos os sistemas estão operacionais", "Manutenção em andamento", "1 serviço está fora do ar", " serviços estão fora do ar", "Incidente em andamento", "Fechar", "Detalhes"],
     ru: ["Все системы работают", "Идут технические работы", "1 сервис недоступен", " сервисов недоступны", "Идёт инцидент", "Закрыть", "Подробнее"],
-    zh: ["所有系统运行正常", "正在维护", "1 项服务已中断", " 项服务已中断", "正在处理事件", "关闭", "详情"]
+    "zh-hant": ["所有系統運作正常", "維護進行中", "1 項服務已中斷", " 項服務已中斷", "事件處理中", "關閉", "詳情"],
+    zh: ["所有系统运行正常", "正在维护", "1 项服务已中断", " 项服务已中断", "正在处理事件", "关闭", "详情"],
+    ar: ["جميع الأنظمة تعمل", "صيانة جارية", "خدمة واحدة متوقفة", " خدمات متوقفة", "حادث جارٍ", "إغلاق", "التفاصيل"]
   };
+  if (/^zh-(tw|hk|mo)$/.test(L) || L.indexOf("zh-hant") === 0) L = "zh-hant";
   var t = I[L] || I[L.slice(0, 2)] || I.en;
   var T = { ok: t[0], maint: t[1], one: t[2], many: t[3], deg: t[4], close: t[5], more: t[6] };
   function ruMany(n) {
@@ -64,6 +67,7 @@
       var bar = document.createElement("div");
       bar.className = "b " + tone;
       bar.setAttribute("role", "status");
+      if (L.slice(0, 2) === "ar") bar.dir = "rtl";
       var span = document.createElement("span");
       span.textContent = text;
       var a = document.createElement("a");
