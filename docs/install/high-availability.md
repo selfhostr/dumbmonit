@@ -84,8 +84,13 @@ shared, so there is no replica:
   connection drops it reconnects once and takes the lock again if it is still
   free; if another server holds it, or PostgreSQL does not answer, it logs
   `the PostgreSQL active lock is lost` and stops at once (exit code 75), like
-  a lost lease. PostgreSQL frees the lock as soon as the session ends, even
-  when the server crashes;
+  a lost lease. PostgreSQL frees the lock when the session ends. If the
+  dumbmonit process stops or crashes, its connection closes and the lock is
+  free at once. If the whole host goes down or is cut off from the network,
+  PostgreSQL cannot see it at once: the lock connection sets
+  `idle_session_timeout` (30 seconds) and TCP keepalives (25 seconds) so that
+  PostgreSQL ends the orphaned session, and frees the lock, within about
+  30 seconds;
 - the active server publishes no copy of the database, and the standby
   installs none when it takes over: it simply opens the shared database.
   `DUMBMONIT_HA_SNAPSHOT_SECS` has no effect;
