@@ -390,8 +390,8 @@ fn check_xml_depth(text: &str) -> Result<(), ImportError> {
             let end = skip_markup(bytes, i + 2, true).0;
             if declares_entities(&bytes[i..end]) {
                 return Err(ImportError(
-                    "invalid XML: entity declarations (<!ENTITY or a DOCTYPE internal subset) \
-                     are not accepted in a Zabbix export"
+                    "invalid XML: entity declarations (<!ENTITY or a DOCTYPE internal subset, which can \
+                     hide nested elements) are not accepted in a Zabbix export"
                         .into(),
                 ));
             }
@@ -523,11 +523,11 @@ mod tests {
     }
 
     #[test]
-    fn un_doctype_sans_sous_ensemble_reste_accepte() {
-        let text = "<!DOCTYPE zabbix_export SYSTEM \"zabbix[1].dtd\"><zabbix_export>\
+    fn un_doctype_externe_est_refuse_par_l_analyseur() {
+        // roxmltree refuse toute DTD par défaut : un export Zabbix n'en a jamais.
+        let text = "<!DOCTYPE zabbix_export SYSTEM \"zabbix.dtd\"><zabbix_export>\
                     <version>7.0</version></zabbix_export>";
-        let value = xml_to_value(text).expect("export lisible");
-        assert_eq!(value["zabbix_export"]["version"], "7.0");
+        assert!(xml_to_value(text).unwrap_err().0.contains("DTD"));
     }
 
     #[test]
