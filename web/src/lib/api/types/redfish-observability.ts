@@ -1,5 +1,5 @@
 // --- Redfish -------------------------------------------------------------------
-// Mirrors `crates/server/src/api/redfish.rs`: a server's hardware as its
+// Mirrors `crates/api/src/api/redfish.rs`: a server's hardware as its
 // management controller reports it, rebuilt from the last `dumbmonit_redfish_*`
 // series. Health values are 0 OK, 1 Warning, 2 Critical; `null` is unknown.
 
@@ -132,7 +132,7 @@ export interface RedfishOverview {
 }
 
 // --- Log and metrics servers ---------------------------------------------------
-// Mirrors `crates/server/src/api/observability.rs`: VictoriaMetrics,
+// Mirrors `crates/api/src/api/observability.rs`: VictoriaMetrics,
 // VictoriaLogs, Loki and Graylog, rebuilt from their last `dumbmonit_<kind>_*`
 // series. The server writes the verdicts; the panel only shows them.
 
@@ -179,7 +179,7 @@ export interface ObservabilityOverview {
 	breakdowns: ObservabilityBreakdown[];
 }
 
-// --- Integration packs (crates/server/src/api/packs.rs) ------------------------
+// --- Integration packs (crates/api/src/api/packs.rs) ------------------------
 
 /** What an install changed (`packs::Saved`). */
 export type PackSaved = 'created' | 'updated' | 'unchanged';
@@ -218,7 +218,7 @@ export interface PackInstallReport {
 	restart_required: boolean;
 }
 
-// --- Template import (crates/server/src/api/template_import.rs) ---------------
+// --- Template import (crates/api/src/api/template_import.rs) ---------------
 
 /** Format recognised in an imported file (`SourceFormat`). */
 export type TemplateFormat =

@@ -78,7 +78,7 @@ export interface LogTestResult {
 	message: string;
 }
 
-// --- CVE & vulnerabilities (mirrors `crates/server/src/api/cves.rs`) --------
+// --- CVE & vulnerabilities (mirrors `crates/api/src/api/cves.rs`) --------
 
 export type CveState = 'vulnerable' | 'patched' | 'unknown';
 export type CveSeverity = 'critical' | 'high' | 'medium' | 'low' | 'none';

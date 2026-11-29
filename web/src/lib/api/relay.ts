@@ -1,6 +1,6 @@
 /**
  * Relay agents: agents installed on another network that run probes for the
- * server. Mirrors `crates/server/src/api/relay.rs` (UI side only; the agent
+ * server. Mirrors `crates/api/src/api/relay.rs` (UI side only; the agent
  * side of the channel is not called from the browser).
  */
 import { ApiError, request } from './client';

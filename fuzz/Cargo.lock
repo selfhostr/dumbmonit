@@ -1313,6 +1313,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1aaf95b3e5c8f23aa320147307562d361db0ae0d51242340f558153b4eb2439b"
 
 [[package]]
+name = "dumbmonit-alert-rules"
+version = "0.23.0"
+dependencies = [
+ "dumbmonit-alerting-model",
+]
+
+[[package]]
+name = "dumbmonit-alerting-model"
+version = "0.23.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "dumbmonit-collectors"
 version = "0.23.0"
 dependencies = [
@@ -1359,12 +1373,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "dumbmonit-core"
+version = "0.23.0"
+dependencies = [
+ "aes-gcm 0.11.1",
+ "anyhow",
+ "argon2",
+ "chrono",
+ "hex",
+ "hmac 0.13.0",
+ "rand 0.10.3",
+ "serde",
+ "serde_json",
+ "sha2 0.11.0",
+]
+
+[[package]]
 name = "dumbmonit-fuzz"
 version = "0.0.0"
 dependencies = [
  "dumbmonit-collectors",
  "dumbmonit-server",
  "libfuzzer-sys",
+]
+
+[[package]]
+name = "dumbmonit-migrations"
+version = "0.23.0"
+dependencies = [
+ "sqlx",
 ]
 
 [[package]]
@@ -1412,9 +1449,14 @@ dependencies = [
  "base64 0.23.1",
  "chrono",
  "chrono-tz",
+ "dumbmonit-alert-rules",
+ "dumbmonit-alerting-model",
  "dumbmonit-collectors",
+ "dumbmonit-core",
+ "dumbmonit-migrations",
  "dumbmonit-pack",
  "dumbmonit-proto",
+ "dumbmonit-web-assets",
  "flate2",
  "futures",
  "hex",
@@ -1428,7 +1470,6 @@ dependencies = [
  "ldap3",
  "lettre",
  "libc",
- "mime_guess",
  "p256 0.13.2",
  "prost",
  "rand 0.10.3",
@@ -1437,7 +1478,6 @@ dependencies = [
  "reqwest",
  "roxmltree",
  "russh",
- "rust-embed",
  "rustix",
  "rustls",
  "saml-rs",
@@ -1453,11 +1493,17 @@ dependencies = [
  "tokio-rustls",
  "tokio-tungstenite",
  "tokio-util",
- "tower-http 0.7.1",
  "tracing",
  "tracing-subscriber",
  "web-push-native",
  "yamux",
+]
+
+[[package]]
+name = "dumbmonit-web-assets"
+version = "0.23.0"
+dependencies = [
+ "rust-embed",
 ]
 
 [[package]]
@@ -3824,7 +3870,7 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tower",
- "tower-http 0.6.11",
+ "tower-http",
  "tower-service",
  "url",
  "wasm-bindgen",
@@ -5345,27 +5391,6 @@ dependencies = [
  "tower-layer",
  "tower-service",
  "url",
-]
-
-[[package]]
-name = "tower-http"
-version = "0.7.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "08a05a66a4fdd61cbbe0a1d755ffe0ca6aba159dd4820936a0ff8a8278245b9c"
-dependencies = [
- "async-compression",
- "bitflags 2.13.2",
- "bytes",
- "futures-core",
- "http",
- "http-body",
- "percent-encoding",
- "pin-project-lite",
- "tokio",
- "tokio-util",
- "tower-layer",
- "tower-service",
- "tracing",
 ]
 
 [[package]]

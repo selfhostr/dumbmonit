@@ -1,5 +1,5 @@
 /**
- * Configuration in YAML files (GitOps). Mirrors `crates/server/src/api/gitops.rs`.
+ * Configuration in YAML files (GitOps). Mirrors `crates/api/src/api/gitops.rs`.
  *
  * A plan never writes anything; an apply is one transaction. The server only
  * resolves secret references (`${NAME}`) for its watched folder: a file pasted

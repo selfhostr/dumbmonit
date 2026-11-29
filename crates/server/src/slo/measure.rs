@@ -13,7 +13,7 @@ use chrono::{DateTime, Utc};
 
 use super::{Measures, MonitorRef, burndown, burndown_step};
 use crate::alerting::source::{MetricSource, SeriesPoint, SeriesRange};
-use crate::api::status_pages::{
+use crate::web::status_pages::{
     first_up_query, presence_slots, probe_uptime_query, rescale, selector,
 };
 

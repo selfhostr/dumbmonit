@@ -1,0 +1,16 @@
+[package]
+name = "dumbmonit-alerting-model"
+description = "Modèle des règles d'alerte DumbMonit : règles, sévérités, unités des seuils, familles de capacité."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# Distribué par image Docker, jamais sur crates.io.
+publish = false
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

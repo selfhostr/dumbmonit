@@ -234,10 +234,16 @@ fn allowed(path: &str, slug: &str) -> Allowed {
     // Fichiers à la racine du build : `favicon.svg`, `manifest.webmanifest`…
     // Seulement ceux qui existent : `/install.sh` n'en est pas un.
     let file = &path[1..];
-    if !file.contains('/') && crate::api::spa::is_build_asset(file) {
+    if !file.contains('/') && is_build_asset(file) {
         return Allowed::Asset;
     }
     Allowed::No
+}
+
+/// Vrai si `path` (sans `/` initial) est une ressource du build, hors pages
+/// HTML : ce qu'un domaine de page de statut peut servir à sa racine.
+pub fn is_build_asset(path: &str) -> bool {
+    !path.ends_with(".html") && dumbmonit_web_assets::get(path).is_some()
 }
 
 fn not_found(slug: &str) -> Response {

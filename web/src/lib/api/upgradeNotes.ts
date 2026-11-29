@@ -1,7 +1,7 @@
 /**
  * Configuration changes an update asks for (a port to publish in the Compose
  * file, a variable to add). Administrators only, session only. Mirrors
- * `crates/server/src/api/upgrade_notes.rs`.
+ * `crates/api/src/api/upgrade_notes.rs`.
  */
 import { request } from './client';
 import type { UpgradeNotes } from './types';

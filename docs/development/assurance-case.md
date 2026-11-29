@@ -40,15 +40,15 @@ File paths below are relative to the repository root.
 | Boundary | What crosses it | How it is guarded | Evidence |
 |---|---|---|---|
 | Browser to `/api/*` | Session cookie or API token, JSON | One authentication middleware, three roles, CSRF header on cookie-authenticated writes | `crates/server/src/auth/middleware.rs`; tests `auth_api.rs`, `operator_role_api.rs`, `api_open_security_api.rs`, `cors_policy_api.rs` |
-| Browser to served pages | HTML, script, style | Content Security Policy with a per-response nonce, `nosniff`, `Referrer-Policy: same-origin`, `X-Frame-Options: DENY` | `crates/server/src/api/mod.rs` (security headers layer) |
+| Browser to served pages | HTML, script, style | Content Security Policy with a per-response nonce, `nosniff`, `Referrer-Policy: same-origin`, `X-Frame-Options: DENY` | `crates/api/src/api/mod.rs` (security headers layer) |
 | Identity provider to server | OpenID Connect redirect and ID token | State, nonce and PKCE (S256); local account linking is explicit | `crates/server/src/auth/oidc/`; test `oidc_api.rs` |
-| Agent to `/api/ingest` | Measurements, command results | Per-agent token, stored as a SHA-256 hash (`dmon_` prefix) | `crates/server/src/api/ingest.rs`, `crates/server/src/collectors/agent/token.rs`; test `agent_binding_api.rs` |
-| Relay agent to server | Probe results from another network | Same agent token check (`agent_commands::authenticate`) | `crates/server/src/api/relay.rs`; test `relay_api.rs` |
+| Agent to `/api/ingest` | Measurements, command results | Per-agent token, stored as a SHA-256 hash (`dmon_` prefix) | `crates/api/src/api/ingest.rs`, `crates/server/src/collectors/agent/token.rs`; test `agent_binding_api.rs` |
+| Relay agent to server | Probe results from another network | Same agent token check (`agent_commands::authenticate`) | `crates/api/src/api/relay.rs`; test `relay_api.rs` |
 | Server to monitored systems | Probe requests, hostile responses | Redirects followed on the same host only, bounded redirect count, response parsers with unit tests, certificate verification on by default | `crates/collectors/src/http.rs` (`same_host_redirects`) |
 | Server to notification channels | Webhook and SMTP requests | Same redirect policy plus a guard that refuses the server's own addresses, checked before sending, on each redirect and at DNS resolution | `crates/server/src/notify/guard.rs`; test `notify_guard_api.rs` |
-| Server to VictoriaMetrics | Writes and read queries | Embedded child listens on `127.0.0.1:8428` by default; the Prometheus-compatible proxy relays only the read routes (query, query_range, series, labels) | `crates/server/src/config.rs` (`DUMBMONIT_VM_LISTEN`), `crates/server/src/api/prometheus.rs` (`readable_segments`) |
+| Server to VictoriaMetrics | Writes and read queries | Embedded child listens on `127.0.0.1:8428` by default; the Prometheus-compatible proxy relays only the read routes (query, query_range, series, labels) | `crates/server/src/config.rs` (`DUMBMONIT_VM_LISTEN`), `crates/api/src/api/prometheus.rs` (`readable_segments`) |
 | Server to SQLite | Configuration and state | Bound parameters through `sqlx` | `crates/server/src/db/` |
-| Server to `/data` | Database, secret key | Secrets encrypted with AES-256-GCM; the container user owns `/data` only | `crates/server/src/crypto.rs`, `Dockerfile` |
+| Server to `/data` | Database, secret key | Secrets encrypted with AES-256-GCM; the container user owns `/data` only | `crates/core/src/crypto.rs`, `Dockerfile` |
 
 ## Secure design argument
 
@@ -65,7 +65,7 @@ The argument follows the design principles of Saltzer and Schroeder.
   (`crates/collectors/src/http.rs`).
 - **Complete mediation.** The authentication middleware runs on every API route
   rather than each handler checking for itself.
-- **Open design.** The code, the API description (`crates/server/src/api/openapi.yaml`)
+- **Open design.** The code, the API description (`crates/api/src/api/openapi.yaml`)
   and this page are public. Security does not rely on secrecy of the design.
 - **Separation of privilege.** Sessions, API tokens and agent tokens are
   different credentials. API tokens carry a `read` or `write` scope
@@ -141,7 +141,7 @@ private key.
   `:edge` publication. Results appear in the repository Security tab, where
   GitHub code scanning (CodeQL) reports as well.
 - **Tests**: API, authentication, role, CORS, OIDC, guard and audit tests under
-  `crates/server/tests/`, unit tests next to the code, and web tests under
+  `crates/api/tests/`, unit tests next to the code, and web tests under
   `web/tests/`. Rust line coverage measured with `cargo-llvm-cov` is 91 %.
 - **Regression policy**: a fix comes with a test that fails without it
   (see the Test policy in `CONTRIBUTING.md`).

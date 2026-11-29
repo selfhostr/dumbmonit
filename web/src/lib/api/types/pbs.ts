@@ -1,4 +1,4 @@
-// --- Proxmox Backup Server (crates/server/src/api/pbs.rs) --------------------
+// --- Proxmox Backup Server (crates/api/src/api/pbs.rs) --------------------
 //
 // Times are Unix seconds, as PBS reports them (not server date strings).
 

@@ -1,6 +1,6 @@
 /**
  * Heartbeat (push) monitors: the URL a cron job or script calls, and its last
- * call. Mirrors `crates/server/src/api/push.rs` (UI side only; the public
+ * call. Mirrors `crates/api/src/api/push.rs` (UI side only; the public
  * `/api/push/<token>` route is what the job calls, never the browser).
  */
 import { request } from './client';

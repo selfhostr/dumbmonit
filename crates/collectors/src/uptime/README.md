@@ -22,7 +22,7 @@ Deux endroits à compléter en dehors de ce répertoire.
   pub use uptime::{DnsCollector, HttpCollector, PingCollector, TcpCollector, TlsCollector};
   ```
 
-* `crates/server/src/main.rs`, à côté des autres enregistrements :
+* `crates/server/src/collectors/mod.rs` (`collectors::builtin`), à côté des autres enregistrements :
 
   ```rust
   registry.register(Arc::new(collectors::HttpCollector::new()));

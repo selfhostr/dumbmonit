@@ -1,7 +1,7 @@
 /**
  * Types of the DumbMonit server API contract.
  *
- * They mirror exactly what the Rust backend returns (`crates/server/src/api`).
+ * They mirror exactly what the Rust backend returns (`crates/api/src/api`).
  * Any divergence here turns into a silent bug at runtime: these types are not
  * validated at runtime, they describe a promise kept by the server.
  */

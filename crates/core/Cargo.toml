@@ -1,0 +1,24 @@
+[package]
+name = "dumbmonit-core"
+description = "Briques feuilles du serveur DumbMonit : chiffrement, chiffres d'instance, JSON borné, horodatages."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# Distribué par image Docker, jamais sur crates.io.
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+# Mêmes versions que le serveur, qui s'en sert aussi : une seule compilation.
+aes-gcm = "0.11"
+argon2 = "0.6"
+rand = "0.10"
+hex = "0.4"
+sha2 = "0.11"
+hmac = "0.13"

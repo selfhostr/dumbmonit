@@ -1,7 +1,7 @@
 /**
  * Network flows (beta): the NetFlow / IPFIX / sFlow receiver settings
  * (administrators) and the top talkers of one exporting device. Mirrors
- * `crates/server/src/api/flows.rs`. The device read can answer 502 when
+ * `crates/api/src/api/flows.rs`. The device read can answer 502 when
  * VictoriaMetrics is unreachable.
  */
 import { request } from './client';

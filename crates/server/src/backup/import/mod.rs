@@ -27,12 +27,12 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::api::topology_edits::{self, CorrectionKind, RuleKind, RuleSpec, RuleStatus};
 use crate::backup::bundle::*;
 use crate::backup::monitor_templates as templates;
 use crate::collectors::agent;
 use crate::crypto::Cipher;
 use crate::db::{self, Db};
+use crate::web::topology_edits::{self, CorrectionKind, RuleKind, RuleSpec, RuleStatus};
 
 /// Sort d'une ligne du lot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

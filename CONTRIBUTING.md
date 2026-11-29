@@ -29,9 +29,10 @@ The first build takes about ten minutes; later ones reuse the dependency layers.
 docker build -t dumbmonit-devenv --target builder .
 alias devenv='docker run --rm -v "$PWD:/build" -w /build dumbmonit-devenv'
 
-devenv cargo test                                            # whole workspace
-devenv cargo test -p dumbmonit-server --test alerts_api       # one integration test file
-devenv cargo test -p dumbmonit-server name_of_the_test        # one test by name
+devenv cargo nextest run --all-features                      # whole workspace (CI and the build VPS use cargo-nextest)
+devenv cargo nextest run -p dumbmonit-api alerts_api::        # one integration test module
+devenv cargo nextest run -p dumbmonit-server name_of_the_test # one test by name (server library)
+devenv cargo test --doc                                      # doctests (not run by nextest)
 devenv cargo clippy --all-targets --all-features -- -D warnings
 devenv cargo fmt --all --check
 devenv cargo deny check licenses bans                        # needs cargo-deny in the image, see below
@@ -76,7 +77,7 @@ API calls. Never run two `vite build`s at once: they share `.svelte-kit/output`.
 
 1. `cargo fmt --all --check`
 2. `cargo clippy --all-targets --all-features -- -D warnings`
-3. `cargo test --all-features`
+3. `cargo nextest run --all-features` and `cargo test --doc`
 4. `cargo deny check licenses bans` and `cargo deny check advisories`
    (licences, banned crates, RustSec advisories)
 5. In `web/`: `npm run check` (svelte-check, which also compiles the Paraglide
@@ -107,11 +108,12 @@ every pull request.
   without automated tests for it in the same pull request. A change without
   tests that should have had some is sent back, not merged.
 - New behaviour comes with automated tests in the same pull request: unit tests
-  next to the code, Rust integration tests under `crates/server/tests/` for
+  next to the code, Rust integration tests under `crates/api/tests/` for
   anything with an API surface, `web/tests/*.test.mjs` for logic in the web UI.
 - Every bug fix SHOULD add a regression test that fails without the fix. If a
   fix cannot reasonably be tested, say why in the pull request.
-- Run them with `cargo test --all-features` (see above for Docker) and
+- Run them with `cargo nextest run --all-features` (see above for Docker; each test
+  runs in its own process, so tests may rely on process-global state) and
   `npm test` in `web/`. A pull request is not merged while CI is red.
 
 ## Coding standards
@@ -130,8 +132,8 @@ every pull request.
   `prefers-reduced-motion` is respected.
 - **Secrets:** never return a secret from the API; never log one.
 - **Database migrations:** every new migration is written twice, same number
-  and same name: SQLite in `crates/server/src/db/migrations/`, PostgreSQL in
-  `crates/server/src/db/migrations_pg/`. A test checks that both trees have the
+  and same name: SQLite in `crates/migrations/sqlite/`, PostgreSQL in
+  `crates/migrations/postgres/`. A test checks that both trees have the
   same versions, and the "Rust (PostgreSQL)" CI job compares the migrated
   schemas (set `DUMBMONIT_TEST_DATABASE_URL=postgres://...` to run it locally).
 
@@ -166,7 +168,11 @@ release notes list every fixed vulnerability with its CVE or GHSA identifier.
 
 ```
 crates/proto     shared types: Sample, Target, Credential, trait Collector (+ ProbeError)
-crates/server    the binary — api/, auth/, collectors/, scheduler.rs, tsdb/, db/, alerting/, notify/
+crates/server    the server library — auth/, collectors/, scheduler.rs, tsdb/, db/, alerting/, notify/
+crates/api       the HTTP API (axum handlers, router), compiled apart from the server library
+crates/dumbmonit the binary — sub-commands, startup, wiring of the API and the server
+crates/alerting-model  rule types, threshold units, capacity families (re-exported as alerting::model…)
+crates/alert-rules     built-in alert rules (re-exported as alerting::rules)
 crates/agent     Linux/Windows agent; install/ holds install.sh and install.ps1
 web/             SvelteKit UI (Svelte 5 runes, Tailwind 4, uPlot, Leaflet)
 profiles/        SNMP collection profiles (YAML), auto-applied by sysObjectID
@@ -187,17 +193,17 @@ dummy sources before the real ones.
 2. Return `ProbeError` carefully: `ProbeError::means_down()` decides whether a
    failure counts as "monitor unreachable" (an alert) or a configuration error
    (shown in the UI, never notified).
-3. Describe the kind for the UI in `crates/server/src/api/collectors/`
+3. Describe the kind for the UI in `crates/api/src/api/collectors/`
    (`CollectorView`): label, examples, accepted credential types, the setup
    notice, and typed `options` (stored as `Target.tags[key]`). This is what
    `GET /api/collectors` returns; the "Add a monitor" form is generated from it,
    so no UI change is needed.
-4. Register it in `crates/server/src/main.rs` (`registry.register(...)`). The
+4. Register it in `collectors::builtin` (`crates/server/src/collectors/mod.rs`). The
    scheduler and the API never know concrete types.
 5. Emit metrics named `dumbmonit_<kind>_*` with a `target` label; add default
-   alert rules in `alerting/` if the kind has obvious failure modes.
+   alert rules in `crates/alert-rules/` if the kind has obvious failure modes.
 6. Add tests: unit tests next to the parser, and an integration test under
-   `crates/server/tests/` if there is an API surface.
+   `crates/api/tests/` if there is an API surface.
 
 For an SNMP device that only needs a new profile, add a YAML file under
 `profiles/` with its `sysObjectID` prefix: no Rust needed.
@@ -283,7 +289,7 @@ discussions are in English.
 motion per page, `prefers-reduced-motion` respected.
 
 **Keep types in sync**: `web/src/lib/api/types.ts` mirrors the Rust structs in
-`crates/server/src/api/*.rs` exactly and is not validated at runtime.
+`crates/api/src/api/*.rs` exactly and is not validated at runtime.
 
 ## Releasing
 

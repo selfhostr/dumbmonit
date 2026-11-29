@@ -23,7 +23,7 @@
 
 use dumbmonit_proto::{AgentUpdateOffer, is_older};
 
-use crate::api::agent_files::ShippedBinary;
+use crate::web::agent_files::ShippedBinary;
 
 use super::selfupdate::{Gate, HostState, Settings, Verdict, evaluate};
 

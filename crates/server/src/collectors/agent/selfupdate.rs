@@ -24,12 +24,12 @@ use dumbmonit_proto::{AgentIdentity, AgentUpdateOffer, TargetId};
 use serde::Serialize;
 
 use crate::alerting::silence;
-use crate::api::agent_files::{self, ShippedBinary};
 use crate::collectors::agent::rollout::{self, Hold, Member, MemberState, Plan, Rollout};
 use crate::collectors::agent::selfupdate_compat as compat;
 use crate::db;
 use crate::db::Db;
 use crate::state::AppState;
+use crate::web::agent_files::{self, ShippedBinary};
 
 /// Réglage « mise à jour automatique des agents » : `on` / `off` (absent : `on`).
 pub const SETTING_ENABLED: &str = "agent_update_enabled";

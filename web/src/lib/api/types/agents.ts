@@ -137,7 +137,7 @@ export interface CreatedAgentToken extends AgentToken {
 	transport?: 'websocket' | null;
 }
 
-/** Channel an agent last reported through. Mirrors `AgentChannel` in `crates/server/src/api/agent_tls.rs`. */
+/** Channel an agent last reported through. Mirrors `AgentChannel` in `crates/api/src/api/agent_tls.rs`. */
 export interface AgentChannelEntry {
 	/** Id of the agent's target. */
 	id: TargetId;
@@ -149,7 +149,7 @@ export interface AgentChannelEntry {
 	legacy_seen_at: string | null;
 }
 
-/** `GET /api/agent/tls`. Mirrors `Overview` in `crates/server/src/api/agent_tls.rs`. */
+/** `GET /api/agent/tls`. Mirrors `Overview` in `crates/api/src/api/agent_tls.rs`. */
 export interface AgentChannelOverview {
 	/** The agent port is open (`DUMBMONIT_AGENT_LISTEN`). */
 	enabled: boolean;
@@ -214,7 +214,7 @@ export interface CreatedAdKit {
 
 /**
  * `GET /api/targets/{id}/agent`: the machine as its agent last described it.
- * Mirrors `AgentHostView` in `crates/server/src/api/agent_commands.rs`.
+ * Mirrors `AgentHostView` in `crates/api/src/api/agent_commands.rs`.
  */
 export interface AgentHost {
 	hostname: string;

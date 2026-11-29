@@ -115,7 +115,7 @@ impl Action {
     /// d'échéance — il dure autant que l'occurrence.
     pub fn duration(self) -> TimeDelta {
         match self {
-            Self::Ack => TimeDelta::seconds(crate::api::alerts::MAX_ACK_SECS),
+            Self::Ack => TimeDelta::seconds(crate::web::alerts::MAX_ACK_SECS),
             Self::Snooze => SNOOZE,
             Self::Dismiss => TimeDelta::zero(),
         }

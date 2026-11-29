@@ -1,7 +1,7 @@
 /**
  * Monitor templates: a type, its options and tags without any secret, an
  * interval and notification channels, to prefill the add form. Mirrors
- * `crates/server/src/api/monitor_templates.rs`. Writes are for administrators.
+ * `crates/api/src/api/monitor_templates.rs`. Writes are for administrators.
  */
 import { request } from './client';
 import type { TargetId } from './types';

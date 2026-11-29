@@ -228,7 +228,7 @@ export type ForecastStatus = 'growing' | 'stable' | 'full' | 'insufficient_data'
 /**
  * Fill-up forecast of one capacity entity of a device (mountpoint, datastore,
  * pool, volume, licence…), from `GET /api/targets/{id}/forecasts`. Mirrors
- * `ForecastView` in `crates/server/src/api/forecasts.rs`.
+ * `ForecastView` in `crates/api/src/api/forecasts.rs`.
  */
 export interface CapacityForecast {
 	/** Capacity family: `filesystem`, `pbs_datastore`, `truenas_pool`… */

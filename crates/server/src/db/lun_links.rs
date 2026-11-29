@@ -1,7 +1,7 @@
 //! Liens manuels entre un LUN d'un NAS et l'équipement qui l'utilise.
 //!
 //! Table `lun_links` (migration 0213), lue par `GET /targets/{id}/luns`
-//! ([`crate::api::luns`]) et voyageant dans la sauvegarde
+//! (`api::luns`, dans `dumbmonit-api`) et voyageant dans la sauvegarde
 //! ([`crate::backup`]).
 
 use anyhow::{Context, Result};

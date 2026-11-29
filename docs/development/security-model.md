@@ -109,7 +109,7 @@ SHA-1), signed offline by
 ## Verification
 
 Every push and pull request runs `clippy -D warnings`, the Rust test suite
-(including API, authentication and role tests under `crates/server/tests/`),
+(including API, authentication and role tests under `crates/api/tests/`),
 the web tests under `web/tests/`, dependency checks and CodeQL analysis. The
 OpenSSF Scorecard runs on a schedule. Security fixes come with a regression
 test and are listed, with their CVE or GHSA identifier, in the release notes.

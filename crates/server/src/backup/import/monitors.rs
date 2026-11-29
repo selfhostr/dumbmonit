@@ -211,8 +211,8 @@ pub(super) async fn restore_locations(
             continue;
         }
         // Un lot sans code (ancienne version) reçoit celui que le nom donne par défaut.
-        let code = match crate::api::locations::default_code(&entry.code) {
-            code if code.is_empty() => crate::api::locations::default_code(name),
+        let code = match crate::web::locations::default_code(&entry.code) {
+            code if code.is_empty() => crate::web::locations::default_code(name),
             code => code,
         };
         let existing = db::query(
