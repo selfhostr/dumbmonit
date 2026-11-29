@@ -41,7 +41,6 @@
 //! résolution.
 
 pub mod baseline;
-pub mod capacity;
 pub mod cycle;
 pub mod derived;
 pub mod drift;
@@ -52,16 +51,18 @@ pub mod group;
 pub mod log_source;
 pub mod machine;
 pub mod matcher;
-pub mod model;
 pub mod noise;
 pub mod notify_policy;
 pub mod overrides;
 pub mod replay;
-pub mod rules;
 pub mod silence;
 pub mod source;
 pub mod suppress;
-pub mod units;
+
+// Modèle et règles livrées, extraits dans leurs propres crates (compilées à part
+// et en parallèle), gardés à leurs anciens chemins.
+pub use dumbmonit_alert_rules as rules;
+pub use dumbmonit_alerting_model::{capacity, model, units};
 
 pub use engine::{AlertingConfig, EvalReport, evaluate_once, spawn};
 pub use group::{AlertGroup, AlertOutcome, NotifyReason};

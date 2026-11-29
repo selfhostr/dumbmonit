@@ -2,6 +2,8 @@
 resolver = "3"
 members = [
     "crates/agent",
+    "crates/alert-rules",
+    "crates/alerting-model",
     "crates/cli",
     "crates/collectors",
     "crates/core",

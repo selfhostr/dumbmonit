@@ -65,8 +65,9 @@ pub const WINDOW_1H: i64 = 3_600;
 pub const WINDOW_6H: i64 = 21_600;
 pub const BURN_WINDOWS: [i64; 4] = [WINDOW_5M, WINDOW_30M, WINDOW_1H, WINDOW_6H];
 
-/// `uid` de la règle livrée qui surveille la consommation des budgets.
-pub const RULE_SLO_BURN: &str = "slo_burn_rate";
+/// `uid` de la règle livrée qui surveille la consommation des budgets (défini avec
+/// le modèle des règles, que les règles livrées lisent sans dépendre du serveur).
+pub use crate::alerting::model::RULE_SLO_BURN;
 /// Nom de la série rendue au moteur d'alerting.
 pub const BURN_METRIC: &str = "dumbmonit_slo_burn";
 /// Étiquette de la série qui porte l'identifiant du SLO (masquée à l'écran,

@@ -167,6 +167,8 @@ release notes list every fixed vulnerability with its CVE or GHSA identifier.
 ```
 crates/proto     shared types: Sample, Target, Credential, trait Collector (+ ProbeError)
 crates/server    the binary — api/, auth/, collectors/, scheduler.rs, tsdb/, db/, alerting/, notify/
+crates/alerting-model  rule types, threshold units, capacity families (re-exported as alerting::model…)
+crates/alert-rules     built-in alert rules (re-exported as alerting::rules)
 crates/agent     Linux/Windows agent; install/ holds install.sh and install.ps1
 web/             SvelteKit UI (Svelte 5 runes, Tailwind 4, uPlot, Leaflet)
 profiles/        SNMP collection profiles (YAML), auto-applied by sysObjectID
@@ -195,7 +197,7 @@ dummy sources before the real ones.
 4. Register it in `crates/server/src/main.rs` (`registry.register(...)`). The
    scheduler and the API never know concrete types.
 5. Emit metrics named `dumbmonit_<kind>_*` with a `target` label; add default
-   alert rules in `alerting/` if the kind has obvious failure modes.
+   alert rules in `crates/alert-rules/` if the kind has obvious failure modes.
 6. Add tests: unit tests next to the parser, and an integration test under
    `crates/server/tests/` if there is an API surface.
 

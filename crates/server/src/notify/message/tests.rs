@@ -224,6 +224,19 @@ fn les_valeurs_sont_lisibles() {
 }
 
 #[test]
+fn les_messages_ecrivent_les_durees_et_taisent_les_drapeaux() {
+    // Un seuil en secondes ne s'écrit plus « 172800 s ».
+    assert_eq!(format_value(172_800.0, "s"), "2 d");
+    assert_eq!(format_value(30.0, "s"), "30 s");
+    // Un seuil en jours ou en heures garde son échelle.
+    assert_eq!(format_value(14.0, "d"), "14 d");
+    assert_eq!(format_value(4.0, "h"), "4 h");
+    // Un drapeau n'a pas de suffixe : « 1 bool » ne veut rien dire.
+    assert_eq!(format_value(1.0, "bool"), "1");
+    assert_eq!(format_value(95.0, "%"), "95 %");
+}
+
+#[test]
 fn les_durees_sont_lisibles() {
     assert_eq!(format_duration(TimeDelta::seconds(45)), "45 s");
     assert_eq!(format_duration(TimeDelta::seconds(90)), "1 min");
