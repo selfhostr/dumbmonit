@@ -24,9 +24,9 @@ pub const KEY: &str = "instance";
 pub const MAX_NAME_LEN: usize = 80;
 
 /// Langues de l'interface, telles que Paraglide les nomme.
-pub const LANGUAGES: [&str; 16] = [
+pub const LANGUAGES: [&str; 17] = [
     "en", "fr", "de", "es", "it", "pt", "pt-BR", "ru", "zh-Hans", "zh-Hant", "ja", "ko", "nl",
-    "pl", "tr", "ar",
+    "pl", "tr", "ar", "uk",
 ];
 
 /// Ce qui est écrit en base, et ce qui voyage dans la sauvegarde.
