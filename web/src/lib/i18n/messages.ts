@@ -34,7 +34,8 @@ const LOADERS: Record<string, () => Promise<unknown>> = {
 	nl: () => import('#lib/paraglide/messages/nl.js'),
 	pl: () => import('#lib/paraglide/messages/pl.js'),
 	tr: () => import('#lib/paraglide/messages/tr.js'),
-	ar: () => import('#lib/paraglide/messages/ar.js')
+	ar: () => import('#lib/paraglide/messages/ar.js'),
+	uk: () => import('#lib/paraglide/messages/uk.js')
 };
 
 const tables = new Map<string, LocaleTable>();
