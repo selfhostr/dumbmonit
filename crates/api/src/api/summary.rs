@@ -11,12 +11,18 @@ use axum::Json;
 use axum::extract::State;
 use serde_json::Value;
 
-use crate::api::mcp::{ToolError, dashboard_summary};
+use crate::api::mcp::{ToolError, dashboard_summary, with_access};
 use crate::api::{ApiError, ApiResult};
+use crate::auth::teams::TeamAccess;
 use crate::state::AppState;
 
-pub async fn get(State(state): State<AppState>) -> ApiResult<Json<Value>> {
-    match dashboard_summary(&state).await {
+/// Les compteurs couvrent ce que voit le porteur de la requête (équipes,
+/// clients), comme la liste des équipements.
+pub async fn get(
+    TeamAccess(access): TeamAccess,
+    State(state): State<AppState>,
+) -> ApiResult<Json<Value>> {
+    match with_access(access, dashboard_summary(&state)).await {
         Ok(summary) => Ok(Json(summary)),
         Err(ToolError::Internal(error)) => Err(ApiError::Internal(error)),
         Err(ToolError::Failed(why)) => Err(ApiError::BadGateway(why)),

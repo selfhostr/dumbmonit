@@ -79,7 +79,7 @@ async fn the_kit_is_a_domain_fleet_token_and_a_script_that_carries_it() {
     assert_eq!(body["filename"], "Deploy-DumbMonit.ps1");
     assert_eq!(body["folder"], "Active Directory corp.example.com");
     assert_eq!(body["token"]["ad_domain"], "corp.example.com");
-    assert_eq!(body["token"]["max_uses"], Value::Null, "un jeton de flotte");
+    assert_eq!(body["token"]["max_uses"], 100, "un jeton de flotte, plafonné par défaut");
     assert!(body["token"]["expires_at"].is_string(), "30 jours demandés");
 
     let script = body["script"].as_str().expect("script");
@@ -179,7 +179,8 @@ async fn a_kit_cannot_be_created_already_expired_or_capped_at_nothing() {
     // refuse une portée qui n'inscrirait rien.
     let app = TestApp::configured().await;
     let admin = app.admin_cookie().await;
-    // Une validité absente ou à 0 donne un jeton qui n'expire jamais (kit « tous les serveurs »).
+    // Une validité à 0 donne un jeton qui n'expire jamais, choisi explicitement
+    // (kit « tous les serveurs ») ; absente, c'est 14 jours.
     let never = kit(&app, &admin, json!({ "expires_in_days": 0 })).await;
     assert_eq!(never.status, StatusCode::CREATED, "{}", never.body);
     assert_eq!(never.body["token"]["expires_at"], Value::Null, "jamais");

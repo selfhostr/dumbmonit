@@ -81,12 +81,21 @@ steps are in [Verifying a release](https://dumbmonit.selfhostr.io/docs/install/v
 
 In scope, roughly in order of how much we care:
 
-- **Authentication and sessions** — the instance password, `/setup`, the login
-  rate limit, the session cookie, `DUMBMONIT_RESET_PASSWORD`, the OpenID
-  Connect flow (state, nonce, PKCE, which local account an identity is linked
-  to), the post-login redirect, and any way to reach `/api/*` without a
-  session — including on a fresh instance, where only `/api/auth/status`,
+- **Authentication and sessions** — local passwords, the first-run setup code,
+  the login rate limits, two-factor codes and passkeys, the session cookie and
+  its idle timeout, the password confirmation of sensitive actions,
+  `DUMBMONIT_RESET_PASSWORD`, the OpenID Connect, SAML and LDAP flows (state,
+  nonce, PKCE, signatures, which local account an identity is linked to), the
+  post-login redirect, and any way to reach `/api/*` without a session —
+  including on a fresh instance, where only `/api/auth/status`,
   `/api/auth/setup`, `/api/auth/login` and `/api/health` must answer.
+- **Public endpoints** — the routes that answer without a session, each
+  authorised by its own secret or limited to public data: status pages and
+  their subscriptions, calendars (iCal), heartbeats (`/api/push`), alert and
+  chat action links, account recovery and invitation links, the sign-in
+  routes (password, two-factor, passkeys, OIDC, SAML), SCIM, Telegraf
+  ingestion, agent ingestion and the agent channel (`/api/agent/ws`), the
+  install scripts and agent downloads, and `/api/health`.
 - **Secrets at rest** — the AES-256-GCM encryption of SNMP communities, API
   tokens and passwords, the derivation of the key from `/data/secret.key` or
   `DUMBMONIT_SECRET`, and any path by which a secret is returned by the API
@@ -111,35 +120,87 @@ itself (report those upstream), findings that require an attacker who already
 controls the host or the `/data` volume, and reports from automated scanners
 without a demonstrated impact.
 
+## Threat model
+
+Whoever controls the host, the container or the `/data` volume (database,
+`secret.key`) controls the instance; that is out of scope. Everything else is
+treated as hostile: the networks between the server, its users and its agents;
+the monitored devices, the services they expose and the content they return;
+and the agents themselves, which run on machines DumbMonit does not control.
+
+- **Agents.** A compromised agent may lie about its own measurements and
+  inventory, but must not reach another machine's data, commands or
+  certificate, nor the credentials of devices it does not relay.
+- **Server and administrators.** A compromised server, or an administrator,
+  can stop agents, restart containers and run the checks and remediation
+  actions that each machine's own administrator has allowed in `agent.yaml`.
+  It must not be able to make an agent run an arbitrary command, or install a
+  binary that is not signed by the release key (unless *Accept unsigned
+  builds* is explicitly on).
+- **Accounts and roles.** Roles are enforced on the server for every request.
+  Sensitive actions (backup export and restore, `write` API tokens, new or
+  promoted administrators, single sign-on settings, unsigned agent builds) ask
+  for the password again when the session's last sign-in is more than 10
+  minutes old, so a stolen or forgotten session is not enough. Sessions end
+  after 30 days, or 12 hours without activity.
+- **API tokens.** A token never manages accounts, tokens, sign-in methods,
+  backups or machines, and cannot send a stored secret to a new destination.
+- **Stored secrets.** A secret is sent only to the address, relay and
+  connection settings it was entered for, and is never returned by the API.
+- **Sign-in.** Password and two-factor attempts are limited per address and
+  per account, including an attack spread over many addresses, without letting
+  a stranger lock the owner out. An identity from single sign-on is linked to
+  an existing account with a password only on an address the provider vouches
+  for.
+- **Public endpoints** (listed in *Scope*) are each authorised by their own
+  secret.
+- **Transport.** The web interface is served over HTTPS only. Until the first
+  administrator exists, the API refuses everything except the setup routes,
+  and setup requires the one-time code printed in the server log.
+
 ## Hardening notes for operators
 
-- Put DumbMonit behind a reverse proxy with TLS if it is reachable from outside
-  the network it monitors; the built-in web server speaks plain HTTP. Agents on
-  other networks only need the encrypted agent port (TCP 8443, TLS 1.3 with
-  client certificates): publish that one, keep the web port private, and turn
-  on *Require the encrypted channel* in Settings → Agents once every agent
-  reports encrypted.
+- The web port serves HTTPS only (a self-signed certificate unless you give
+  one with `DUMBMONIT_TLS_CERT` / `DUMBMONIT_TLS_KEY`); a plain HTTP request
+  gets a redirect and nothing else. If DumbMonit is reachable from outside the
+  network it monitors, still prefer a reverse proxy with a trusted
+  certificate. Agents on other networks only need the encrypted agent port
+  (TCP 8443, TLS 1.3 with client certificates): publish that one, keep the web
+  port private, and turn on *Require the encrypted channel* in Settings →
+  Agents once every agent reports encrypted.
 - Create the first admin right after the first start (or after
-  `DUMBMONIT_RESET_PASSWORD=1`): until then the API refuses everything but
-  the setup routes, but whoever reaches the port first can create the account.
+  `DUMBMONIT_RESET_PASSWORD=1`): until then the API refuses everything but the
+  setup routes, and setup asks for the one-time code printed in the server log
+  (`docker compose logs dumbmonit`; it changes at every start until setup is
+  done, `DUMBMONIT_SETUP_CODE` fixes it for automated deployments).
 - With single sign-on, an identity is linked to an existing local account only
-  on a provider-verified email matching that account's username, and never to
-  a password-holding admin: if you want an SSO admin, put its group in *Admin
-  groups* rather than reusing the local admin's name.
+  through an e-mail matching that account's username, and never to a
+  password-holding admin. With OIDC the provider must mark the address
+  verified (`email_verified`). With SAML, which has no such flag, only accounts
+  created without a password are linked, unless *Trust the email attribute* is
+  on. If you want an SSO admin, put its group in *Admin groups* rather than
+  reusing the local admin's name.
 - Turn on two-factor authentication (Settings → Account & security) on every
   password account, admins first. The TOTP secret is encrypted with the
   instance secret; recovery codes are hashed and single-use; an admin can
   reset a user's second factor from *Users*, which also signs that user out.
-- Login attempts are counted per client address and per account. Behind a
+- Login and two-factor attempts are counted per client address (an IPv6 /64
+  as one), per account from that address, and per account across all
+  addresses. The last counter slows an account down (up to 15 minutes between
+  attempts) after failures spread over many addresses, but never from an
+  address where the account already signed in; an admin clears it with
+  **Clear slowdown** in Users, and it is logged as `login.throttled`. Behind a
   reverse proxy, set `DUMBMONIT_TRUSTED_PROXIES` to the proxy's address so
   the counters and the security log see the real client; `X-Forwarded-For` is
   ignored from anywhere else. The same goes for `X-Forwarded-Host` and
   `X-Forwarded-Proto`, which set status page links and mark the session
   cookie `Secure`.
-- The session cookie gets `Secure` whenever the browser is on an `https://`
-  page; set `DUMBMONIT_COOKIE_SECURE=1` to force it. Add
-  `Strict-Transport-Security` at your reverse proxy if the instance is only
-  ever reached over HTTPS.
+- Sessions last 30 days (`DUMBMONIT_SESSION_DAYS`) and close after 12 hours
+  without activity (`DUMBMONIT_SESSION_IDLE_HOURS`). Sensitive actions ask for
+  the password again when the last sign-in is more than 10 minutes old; a
+  wrong password there is logged as `reauth.failed`. The session cookie is
+  `Secure`, `HttpOnly` and `SameSite=Strict`, and the server sends
+  `Strict-Transport-Security`.
 - Put credentials in the credential or secret fields, never in device options
   or addresses: options are stored unencrypted. Options whose name looks like
   a secret, HTTP check headers and URL passwords are masked for viewers and
@@ -156,10 +217,14 @@ without a demonstrated impact.
   screenshots.
 - Prefer SNMP v3 on shared networks: a v2c community travels in clear text.
 - Give agent tokens one per machine so a leaked token can be revoked alone.
-- The container runs as an unprivileged user with no capability, a read-only
-  root file system and `no-new-privileges` — keep those lines when you adapt
-  the Compose file. ICMP ping goes through the `ping_group_range` sysctl, not
-  `NET_RAW`.
+- The provided Compose file starts the container as root with only `CHOWN`,
+  `DAC_READ_SEARCH`, `SETUID` and `SETGID`, to give `/data` to user 65532 (or
+  `PUID`/`PGID`), then drops root for good. On a named volume whose files
+  already belong to 65532, remove `user` and `cap_add` to run unprivileged
+  from the start. Either way keep the read-only root file system,
+  `cap_drop: [ALL]` and `no-new-privileges`. ICMP ping goes through the
+  `ping_group_range` sysctl, not `NET_RAW`. Behind a reverse proxy on the same
+  host, publish the web port on the loopback only (`127.0.0.1:8080:8080`).
 - The install scripts verify the downloaded agent binary against the SHA-256
   the server publishes at `/download/<file>.sha256`; the checksums are also
   shown next to the install command so you can compare them by hand when the

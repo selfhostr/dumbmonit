@@ -538,3 +538,28 @@ async fn an_old_windows_agent_is_asked_for_a_reinstall_and_offered_nothing() {
     assert_eq!(offer["file"], "dumbmonit-agent-windows-x86_64.exe", "{}", reply.body);
     assert!(offer["signature"].is_string(), "{}", reply.body);
 }
+
+#[tokio::test]
+async fn accepting_unsigned_builds_turns_itself_off_after_a_day() {
+    use dumbmonit_server::collectors::agent::selfupdate::{self, SettingsChange};
+
+    let dir = tempfile::tempdir().unwrap();
+    let pool = crate::common::open_db(&dir.path().join("dumbmonit.db")).await;
+    let on = SettingsChange { allow_unsigned: Some(true), ..SettingsChange::default() };
+    selfupdate::change_settings(&pool, &on).await.unwrap();
+    assert!(selfupdate::settings(&pool).await.unwrap().allow_unsigned, "allumé à l'instant");
+
+    // Allumé il y a plus d'un jour : éteint, sans que personne n'y touche.
+    let old = chrono::Utc::now().timestamp_millis() - selfupdate::UNSIGNED_FOR_MS - 1000;
+    dumbmonit_server::db::query("UPDATE app_settings SET value = ? WHERE key = ?")
+        .bind(old.to_string())
+        .bind(selfupdate::SETTING_RESET_MS)
+        .execute(&*pool)
+        .await
+        .unwrap();
+    assert!(!selfupdate::settings(&pool).await.unwrap().allow_unsigned, "éteint après 24 h");
+
+    // Le rallumer le réarme pour un jour.
+    selfupdate::change_settings(&pool, &on).await.unwrap();
+    assert!(selfupdate::settings(&pool).await.unwrap().allow_unsigned);
+}

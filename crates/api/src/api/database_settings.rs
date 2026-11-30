@@ -13,8 +13,7 @@
 //! Tout est réservé à une session d'administrateur (jamais un jeton d'API).
 //! Posée, `DUMBMONIT_DATABASE_URL` décide seule : la bascule est refusée.
 
-use std::net::IpAddr;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use axum::extract::{Extension, State};
 use axum::http::StatusCode;
@@ -24,12 +23,11 @@ use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::api::auth::{guard_attempt, limiter_keys};
+use crate::api::step_up::confirm_password;
 use crate::api::{ApiError, ApiResult};
 use crate::auth::client_ip::ClientIp;
 use crate::auth::middleware::AdminUser;
-use crate::auth::users::User;
-use crate::auth::{AuthError, AuthResult, AuthState, audit, password};
+use crate::auth::{AuthState, audit};
 use crate::db::copy::{self, Probe};
 use crate::db::postgres;
 use crate::db::switch::{self, Engine, LastSwitch, PendingState, advice};
@@ -159,7 +157,9 @@ async fn schedule(
     Json(body): Json<SwitchBody>,
 ) -> Result<(StatusCode, Json<DatabaseStatus>), Response> {
     let SwitchBody { to, url, password } = body;
-    confirm_password(&auth, &me, ip, password).await.map_err(IntoResponse::into_response)?;
+    confirm_password(&state, &auth, &me, ip, password)
+        .await
+        .map_err(IntoResponse::into_response)?;
     let subject = plan(&state, to, url).await.map_err(IntoResponse::into_response)?;
     let actor = Some(me.username.as_str());
     audit::record(&state.pool, actor, "database.switch_scheduled", Some(&subject), ip).await;
@@ -255,7 +255,9 @@ async fn restart(
     ClientIp(ip): ClientIp,
     Json(body): Json<RestartBody>,
 ) -> Result<(StatusCode, Json<Value>), Response> {
-    confirm_password(&auth, &me, ip, body.password).await.map_err(IntoResponse::into_response)?;
+    confirm_password(&state, &auth, &me, ip, body.password)
+        .await
+        .map_err(IntoResponse::into_response)?;
     if state.config.demo {
         let refused = ApiError::Forbidden("Not available in the public demo.".into());
         return Err(refused.into_response());
@@ -267,27 +269,4 @@ async fn restart(
         dumbmonit_server::lifecycle::request_restart();
     });
     Ok((StatusCode::ACCEPTED, Json(json!({ "restarting": true }))))
-}
-
-/// Redemande le mot de passe du compte, sous le compteur de tentatives.
-async fn confirm_password(
-    auth: &AuthState,
-    user: &User,
-    ip: Option<IpAddr>,
-    given: String,
-) -> AuthResult<()> {
-    let Some(stored) = user.password_hash.clone() else {
-        return Err(AuthError::Forbidden(
-            "This action asks for your password: sign in with a local administrator account."
-                .into(),
-        ));
-    };
-    let keys = limiter_keys(ip, Some(&user.username));
-    guard_attempt(auth, &keys).await?;
-    if !password::verify(given, stored).await? {
-        auth.limiter().lock().await.record_failure(&keys, Instant::now());
-        return Err(AuthError::Unauthorized("Wrong password.".into()));
-    }
-    auth.limiter().lock().await.record_success(&keys);
-    Ok(())
 }

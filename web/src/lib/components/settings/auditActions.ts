@@ -8,6 +8,8 @@ export const AUDIT_ACTION_LABEL: Record<string, () => string> = {
 	'action.created': () => m.w2ops_audit_action_action_created(),
 	'action.deleted': () => m.w2ops_audit_action_action_deleted(),
 	'action.updated': () => m.w2ops_audit_action_action_updated(),
+	'agent.rebind_opened': () => m.w2ops_audit_action_agent_rebind_opened(),
+	'agent.relay_changed': () => m.w2ops_audit_action_agent_relay_changed(),
 	'agent.uninstall_requested': () => m.w2ops_audit_action_agent_uninstall_requested(),
 	'agent_enrolment.approved': () => m.w2ops_audit_action_agent_enrolment_approved(),
 	'agent_enrolment.rejected': () => m.w2ops_audit_action_agent_enrolment_rejected(),
@@ -77,6 +79,7 @@ export const AUDIT_ACTION_LABEL: Record<string, () => string> = {
 	'login': () => m.w2ops_audit_action_login(),
 	'login.failed': () => m.w2ops_audit_action_login_failed(),
 	'login.passkey': () => m.w2ops_audit_action_login_passkey(),
+	'login.throttled': () => m.w8sec_audit_action_login_throttled(),
 	'logout': () => m.w2ops_audit_action_logout(),
 	'logs.destination.created': () => m.w2ops_audit_action_logs_destination_created(),
 	'logs.destination.deleted': () => m.w2ops_audit_action_logs_destination_deleted(),
@@ -113,6 +116,7 @@ export const AUDIT_ACTION_LABEL: Record<string, () => string> = {
 	'policy.deleted': () => m.w2ops_audit_action_policy_deleted(),
 	'policy.disabled': () => m.w2ops_audit_action_policy_disabled(),
 	'policy.updated': () => m.w2ops_audit_action_policy_updated(),
+	'reauth.failed': () => m.w8sec_audit_action_reauth_failed(),
 	'remediation.run': () => m.w2ops_audit_action_remediation_run(),
 	'runbook.created': () => m.w2ops_audit_action_runbook_created(),
 	'runbook.deleted': () => m.w2ops_audit_action_runbook_deleted(),
@@ -169,6 +173,7 @@ export const AUDIT_ACTION_LABEL: Record<string, () => string> = {
 	'user.created': () => m.w2ops_audit_action_user_created(),
 	'user.deleted': () => m.w2ops_audit_action_user_deleted(),
 	'user.signed_out': () => m.w3audit_action_user_signed_out(),
+	'user.unlocked': () => m.w8sec_audit_action_user_unlocked(),
 	'user.updated': () => m.w2ops_audit_action_user_updated(),
 	'wall.weather': () => m.w2ops_audit_action_wall_weather()
 };

@@ -155,3 +155,79 @@ async fn an_agent_too_old_to_follow_the_switch_is_reported_as_such() {
     assert_eq!(on.body["relay_wanted"], json!(true));
     assert_eq!(on.body["relay"], json!(false));
 }
+
+/// Requête portée par un jeton d'API, sans cookie.
+async fn as_token(app: &TestApp, method: &str, uri: &str, bearer: &str, body: Value) -> StatusCode {
+    let request = Request::builder()
+        .method(method)
+        .uri(uri)
+        .header(header::AUTHORIZATION, format!("Bearer {bearer}"))
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(body.to_string()))
+        .unwrap();
+    app.router.clone().oneshot(request).await.expect("réponse").status()
+}
+
+/// Actions du journal d'audit, dans l'ordre où l'API les rend.
+async fn audit_actions(app: &TestApp, admin: &str) -> Vec<String> {
+    let audit = app.get("/api/auth/audit", Some(admin)).await;
+    assert_eq!(audit.status, StatusCode::OK, "{}", audit.body);
+    let entries = audit.body.as_array().cloned().unwrap_or_default();
+    entries.iter().filter_map(|e| e["action"].as_str().map(str::to_string)).collect()
+}
+
+#[tokio::test]
+async fn a_relay_is_taken_over_neither_by_an_api_token_nor_by_a_fleet_token() {
+    let app = TestApp::configured().await;
+    let admin = app.admin_cookie().await;
+    let created = token(&app, &admin, json!({ "name": "Lyon", "relay": true })).await;
+    let enrolment = created["secret"].as_str().expect("jeton").to_string();
+    let first = push(&app, &enrolment, None, &batch(true, false, None)).await;
+    assert_eq!(first.status, StatusCode::OK, "{}", first.body);
+    let host = first.body["target_id"].as_i64().expect("hôte");
+    let rebind = format!("/api/targets/{host}/agent/rebind");
+    let relay = format!("/api/targets/{host}/agent/relay");
+
+    // Un jeton d'API, même `write`, n'ouvre pas la fenêtre et ne touche pas au relais.
+    let body = json!({ "name": "ci", "scope": "write" });
+    let api = app.post("/api/tokens", body, Some(&admin)).await;
+    assert_eq!(api.status, StatusCode::CREATED, "{}", api.body);
+    let bearer = api.body["secret"].as_str().expect("secret").to_string();
+    for (method, uri, body) in
+        [("POST", &rebind, json!({})), ("PUT", &relay, json!({ "enabled": false }))]
+    {
+        let status = as_token(&app, method, uri, &bearer, body).await;
+        assert!(
+            status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN,
+            "{method} {uri} : {status}"
+        );
+    }
+    let view = app.get(&format!("/api/targets/{host}/agent"), Some(&admin)).await;
+    assert_eq!(view.body["relay_wanted"], json!(true), "le jeton n'a rien changé");
+    assert!(view.body["rebind_until"].is_null(), "{}", view.body);
+
+    // En session, la fenêtre s'ouvre et le geste est inscrit au journal.
+    let opened = app.post(&rebind, json!({}), Some(&admin)).await;
+    assert_eq!(opened.status, StatusCode::OK, "{}", opened.body);
+    assert!(audit_actions(&app, &admin).await.iter().any(|a| a == "agent.rebind_opened"));
+
+    // Un jeton de flotte qui traîne ne suffit pas à endosser l'identité du relais.
+    let fleet = token(&app, &admin, json!({ "name": "parc", "reusable": true })).await;
+    let fleet = fleet["secret"].as_str().expect("jeton").to_string();
+    let stolen = push(&app, &fleet, None, &batch(true, true, None)).await;
+    assert_eq!(stolen.status, StatusCode::FORBIDDEN, "{}", stolen.body);
+    let error = stolen.body["error"].as_str().unwrap_or("");
+    assert!(error.contains("single-use"), "{}", stolen.body);
+
+    // Un jeton à usage unique neuf, créé pour l'occasion, le relie — une fois.
+    let fresh = token(&app, &admin, json!({ "name": "relais" })).await;
+    let fresh = fresh["secret"].as_str().expect("jeton").to_string();
+    let rebound = push(&app, &fresh, None, &batch(true, true, None)).await;
+    assert_eq!(rebound.status, StatusCode::OK, "{}", rebound.body);
+    assert!(rebound.body["agent_secret"].is_string(), "{}", rebound.body);
+
+    // Le mode relais réglé en session est lui aussi inscrit.
+    let off = set_relay(&app, &admin, host, json!({ "enabled": false })).await;
+    assert_eq!(off.status, StatusCode::OK, "{}", off.body);
+    assert!(audit_actions(&app, &admin).await.iter().any(|a| a == "agent.relay_changed"));
+}

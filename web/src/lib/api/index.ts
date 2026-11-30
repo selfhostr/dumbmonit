@@ -25,6 +25,8 @@ export {
 	setUnauthorizedHandler,
 	setTotpSetupHandler,
 	TOTP_SETUP_REQUIRED,
+	REAUTH_REQUIRED,
+	setReauthHandler,
 	setDemoRefusalHandler,
 	setClientView,
 	getClientView

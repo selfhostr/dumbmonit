@@ -30,7 +30,7 @@
 
 mod tools;
 
-pub(crate) use tools::{ToolError, dashboard_summary};
+pub(crate) use tools::{ToolError, dashboard_summary, with_access};
 
 use std::sync::Arc;
 

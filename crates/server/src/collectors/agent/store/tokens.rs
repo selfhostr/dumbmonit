@@ -80,6 +80,9 @@ pub enum EnrolmentDenied {
     /// Jeton de flotte mis en veille faute d'enrôlement récent (voir
     /// [`super::enrolment`]). Les machines déjà enrôlées continuent de remonter.
     Dormant,
+    /// Reliaison d'un relais avec un autre jeton que celui qui l'a enrôlé, et
+    /// qui n'est pas un jeton à usage unique neuf.
+    RelayToken,
 }
 
 impl EnrolmentDenied {
@@ -111,6 +114,11 @@ impl EnrolmentDenied {
                 "This fleet enrollment token enrolled no machine for a long time and was put to \
                  sleep. An administrator can reactivate it in DumbMonit (Settings > Agents > \
                  Enrolment tokens); machines already enrolled keep reporting."
+            }
+            Self::RelayToken => {
+                "This machine is a relay: it re-enrolls only with the enrollment token that \
+                 enrolled it, or with a new single-use token. Create a single-use token in \
+                 DumbMonit (Settings > Agents) and install the agent with it."
             }
         }
     }

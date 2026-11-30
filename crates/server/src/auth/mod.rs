@@ -254,8 +254,20 @@ pub enum AuthError {
     /// 403 avec le code [`policy::TOTP_SETUP_REQUIRED`] : la politique de
     /// l'instance exige d'abord l'enrôlement du second facteur.
     TotpSetupRequired,
+    /// 403 avec le code [`REAUTH_REQUIRED`] : geste sensible, le mot de passe
+    /// (ou un code) doit être ressaisi. Voir `api::step_up`.
+    ReauthRequired(String),
     /// 500 : le détail est journalisé, jamais renvoyé.
     Internal(anyhow::Error),
+}
+
+/// Code du 403 qui demande de confirmer un geste sensible par le mot de passe.
+pub const REAUTH_REQUIRED: &str = "reauth_required";
+
+/// Le corps du 403 [`REAUTH_REQUIRED`], partagé avec `web::ApiError`.
+pub fn reauth_response(message: String) -> Response {
+    (StatusCode::FORBIDDEN, Json(json!({ "error": message, "code": REAUTH_REQUIRED })))
+        .into_response()
 }
 
 impl IntoResponse for AuthError {
@@ -282,6 +294,7 @@ impl IntoResponse for AuthError {
                 })),
             )
                 .into_response(),
+            Self::ReauthRequired(message) => reauth_response(message),
             Self::Internal(error) => {
                 tracing::error!(?error, "erreur interne d'authentification");
                 body(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error.".to_string())

@@ -26,6 +26,9 @@ pub enum ApiError {
     /// Une page privée demande un mot de passe (`"password"`) ou un compte
     /// connecté (`"users"`) : 401, avec le mode demandé dans `access`.
     AccessRequired(&'static str, String),
+    /// Geste sensible : 403 avec le code `reauth_required`, l'interface
+    /// redemande le mot de passe et rejoue la requête.
+    ReauthRequired(String),
     Internal(anyhow::Error),
 }
 
@@ -48,6 +51,7 @@ impl ApiError {
             Self::TooManyRequests(why) => (StatusCode::TOO_MANY_REQUESTS, why),
             Self::BadGateway(why) => (StatusCode::BAD_GATEWAY, why),
             Self::AccessRequired(_, why) => (StatusCode::UNAUTHORIZED, why),
+            Self::ReauthRequired(why) => (StatusCode::FORBIDDEN, why),
             Self::Internal(error) => {
                 tracing::error!(?error, "internal error");
                 (StatusCode::INTERNAL_SERVER_ERROR, "Internal server error.".to_string())
@@ -61,6 +65,9 @@ impl IntoResponse for ApiError {
         if let Self::AccessRequired(access, message) = self {
             let body = json!({ "error": message, "access": access });
             return (StatusCode::UNAUTHORIZED, Json(body)).into_response();
+        }
+        if let Self::ReauthRequired(message) = self {
+            return crate::auth::reauth_response(message);
         }
         let (status, message) = self.into_parts();
         (status, Json(json!({ "error": message }))).into_response()

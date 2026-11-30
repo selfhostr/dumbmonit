@@ -591,9 +591,10 @@ async fn without_auto_create_an_unknown_person_is_refused() {
 }
 
 #[tokio::test]
-async fn an_existing_account_is_linked_by_email() {
+async fn an_existing_account_is_linked_by_email_when_the_idp_is_trusted() {
     let app = app_at(NOW).await;
-    let admin = configure_ok(&app, ENTRA, "entra-cert.pem", json!({ "auto_create": false })).await;
+    let extra = json!({ "auto_create": false, "trust_email": true });
+    let admin = configure_ok(&app, ENTRA, "entra-cert.pem", extra).await;
     let reply = app
         .post(
             "/api/users",
@@ -608,10 +609,47 @@ async fn an_existing_account_is_linked_by_email() {
     assert_eq!(user["id"], reply.body["id"]);
 }
 
+/// SAML n'a pas d'`email_verified` : sans `trust_email`, un compte à mot de
+/// passe n'est jamais pris par une adresse que l'IdP laisse peut-être modifier.
+#[tokio::test]
+async fn a_password_account_is_not_taken_over_by_an_unverified_email() {
+    let app = app_at(NOW).await;
+    let admin = configure_ok(&app, ENTRA, "entra-cert.pem", json!({ "auto_create": false })).await;
+    let reply = app
+        .post(
+            "/api/users",
+            json!({ "username": "alice@contoso.example", "role": "viewer", "password": PASSWORD }),
+            Some(&admin),
+        )
+        .await;
+    assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
+    assert_eq!(sign_in(&app, "entra-response.xml").await, Err("no_account".to_string()));
+}
+
+/// Un compte créé sans mot de passe attend sa première connexion SSO : il est
+/// rattaché, même sans `trust_email`.
+#[tokio::test]
+async fn an_account_waiting_for_sso_is_linked_by_email() {
+    let app = app_at(NOW).await;
+    let admin = configure_ok(&app, ENTRA, "entra-cert.pem", json!({ "auto_create": false })).await;
+    let reply = app
+        .post(
+            "/api/users",
+            json!({ "username": "alice@contoso.example", "role": "viewer" }),
+            Some(&admin),
+        )
+        .await;
+    assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
+    let session = sign_in(&app, "entra-response.xml").await.expect("connexion");
+    let user = me(&app, &session).await;
+    assert_eq!(user["id"], reply.body["id"]);
+}
+
 #[tokio::test]
 async fn a_disabled_account_is_refused() {
     let app = app_at(NOW).await;
-    let admin = configure_ok(&app, ENTRA, "entra-cert.pem", json!({ "auto_create": false })).await;
+    let extra = json!({ "auto_create": false, "trust_email": true });
+    let admin = configure_ok(&app, ENTRA, "entra-cert.pem", extra).await;
     let reply = app
         .post(
             "/api/users",
