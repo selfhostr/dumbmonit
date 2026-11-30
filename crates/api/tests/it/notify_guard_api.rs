@@ -234,5 +234,5 @@ async fn une_integration_ne_joint_pas_les_services_internes_mais_garde_le_reseau
         .await;
     let error = metadata.expect_err("métadonnées jamais jointes");
     let refused = refusal_in(&error);
-    assert!(refused.is_none_or(|r| r.reason == Reason::Metadata), "{refused:?}");
+    assert!(refused.as_ref().is_none_or(|r| r.reason == Reason::Metadata), "{refused:?}");
 }

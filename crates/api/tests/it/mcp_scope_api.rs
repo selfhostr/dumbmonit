@@ -62,9 +62,7 @@ async fn the_assistant_of_a_client_operator_never_reaches_another_client() {
     let beta = created_id(&app, &admin, "/api/clients", json!({ "name": "Beta" })).await;
     let reply = app.put("/api/clients/settings", json!({ "enabled": true }), Some(&admin)).await;
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
-    let device = |name: &str, address: &str, client: i64| {
-        json!({ "name": name, "address": address, "kind": "dummy", "client_id": client })
-    };
+    let device = |name: &str, address: &str, client: i64| json!({ "name": name, "address": address, "kind": "dummy", "client_id": client });
     let a1 = device("acme-router", "10.1.0.1", acme);
     let a1 = created_id(&app, &admin, "/api/targets", a1).await;
     let b1 = device(SECRET_NAME, "10.77.77.77", beta);

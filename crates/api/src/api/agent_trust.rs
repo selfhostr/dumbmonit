@@ -54,8 +54,7 @@ pub(super) async fn allow_rebind(
         .await?
         .ok_or_else(|| ApiError::NotFound(format!("No agent has reported for device {id} yet.")))?;
     let subject = format!("{id} ({})", info.hostname);
-    audit::record(&state.pool, Some(&me.username), "agent.rebind_opened", Some(&subject), ip)
-        .await;
+    audit::record(&state.pool, Some(&me.username), "agent.rebind_opened", Some(&subject), ip).await;
     Ok(Json(RebindWindow { rebind_until: until, minutes: agent::REBIND_WINDOW_MINUTES }))
 }
 
@@ -131,7 +130,6 @@ pub(super) async fn set_relay(
         _ => String::new(),
     };
     let subject = format!("{id} ({hostname}): relay {mode}{place}");
-    audit::record(&state.pool, Some(&me.username), "agent.relay_changed", Some(&subject), ip)
-        .await;
+    audit::record(&state.pool, Some(&me.username), "agent.relay_changed", Some(&subject), ip).await;
     agent_host(State(state), Path(id)).await
 }

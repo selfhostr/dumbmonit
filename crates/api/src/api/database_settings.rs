@@ -157,7 +157,9 @@ async fn schedule(
     Json(body): Json<SwitchBody>,
 ) -> Result<(StatusCode, Json<DatabaseStatus>), Response> {
     let SwitchBody { to, url, password } = body;
-    confirm_password(&state, &auth, &me, ip, password).await.map_err(IntoResponse::into_response)?;
+    confirm_password(&state, &auth, &me, ip, password)
+        .await
+        .map_err(IntoResponse::into_response)?;
     let subject = plan(&state, to, url).await.map_err(IntoResponse::into_response)?;
     let actor = Some(me.username.as_str());
     audit::record(&state.pool, actor, "database.switch_scheduled", Some(&subject), ip).await;
