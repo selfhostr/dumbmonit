@@ -25,7 +25,7 @@ pub(super) async fn query_metrics(state: &AppState, args: &Args) -> ToolResult {
     let step = args.i64("step_secs").filter(|s| *s > 0).map_or(floor, |s| (s as u64).max(floor));
 
     let Json(series) = metrics::query_range(
-        crate::auth::teams::TeamAccess(crate::auth::teams::Access::All),
+        team_access(),
         State(state.clone()),
         Query(RangeQuery { query: query.clone(), start, end, step: Some(step) }),
     )

@@ -183,7 +183,17 @@ The enrolment token never appears in these logs.
   use.**
 - The SYSVOL folder `\\<domain>\SYSVOL\<domain>\DumbMonit` is readable only by
   Domain Computers (or the `-SecurityGroup`), Domain Controllers and
-  administrators.
+  administrators. **Without a security group, this means every computer of the
+  domain**: anyone who is local administrator of one workstation can read the
+  token there. Prefer `-SecurityGroup` when workstations are not fully trusted,
+  and close the token once the servers are in.
+- The token has a **deadline (14 days by default)** and a **maximum number of
+  servers (100 by default)**, so a copy left in SYSVOL does not enrol machines
+  forever. Raise the maximum in the wizard for a larger domain.
+- With the *AD domain* approval mode, a new machine is accepted on the name it
+  declares. A name already used by an enrolled machine is **not** accepted
+  automatically: it waits for an administrator in **Settings → Agents**, so a
+  leaked token cannot be used to take over or duplicate the name of a server.
 - **Stop new enrolments** (button in the wizard and on the token) closes the
   token: servers already enrolled keep reporting. **Revoke** (Settings →
   Agents) cuts off every agent that uses the token. Stop enrolments once the
@@ -223,10 +233,25 @@ shipped by your server (otherwise servers refuse the binary, Event ID 1002).
 
 ## 6. The token
 
-The wizard offers a validity of **30 days**, **1 year** or **Never expires**.
-With *all servers* the default is *Never expires*, because servers added to the
-domain later must still be able to enrol; otherwise the default is 30 days.
-Machines already enrolled keep reporting after the token expires.
+The wizard offers a validity of **14 days** (the default), **30 days**,
+**1 year** or **Never expires**, and a maximum number of servers (**100** when
+left empty). The token sits in clear text in the script and in SYSVOL, so the
+defaults are short on purpose. Machines already enrolled keep reporting after
+the token expires.
+
+### Rotating the token
+
+To let servers added later enrol, do not pick *Never expires*: rotate the
+token instead.
+
+1. Create a new kit in the wizard (same domain and scope) and run its
+   `Deploy-DumbMonit.ps1` on a domain controller. It updates the GPO in place
+   and replaces the token in the SYSVOL kit.
+2. In **Settings → Agents**, use **Stop new enrolments** on the old token.
+   Servers it enrolled keep reporting; only **Revoke** would cut them off.
+
+Do this whenever the deadline is near, when someone who could read SYSVOL
+leaves, or if you suspect the token was copied.
 
 Two more safeguards apply to a fleet token (see
 [Protecting enrolment](../install/agent-security.md#protecting-enrolment)):
@@ -240,7 +265,7 @@ Two more safeguards apply to a fleet token (see
   add servers later. Machines already enrolled are not affected.
 
 A token that never expires keeps its safeguards: it only enrols machines **of
-your domain**, it is reusable up to the optional maximum number of servers, and
+your domain**, it is reusable up to its maximum number of servers, and
 you can revoke it at any time in **Settings, Agents**. Keep the script like a
 password, and revoke the token there (or use **Stop new enrolments**) once all
 your servers are in.

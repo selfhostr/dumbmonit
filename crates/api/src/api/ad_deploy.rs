@@ -43,12 +43,25 @@ const WINDOWS_BINARY: &str = "dumbmonit-agent-windows-x86_64.exe";
 /// Longueur maximale d'un nom distinctif d'OU ou de groupe saisi.
 const MAX_FIELD_LEN: usize = 512;
 
-/// Validité d'un jeton de flotte selon `expires_in_days` : absent, `null` ou 0
-/// (ou moins) veut dire « n'expire jamais », pour que les serveurs ajoutés plus
-/// tard au domaine puissent encore s'inscrire. Le jeton reste limité à son
-/// domaine, réutilisable et révocable depuis Réglages › Agents.
+/// Validité par défaut d'un jeton de flotte AD, en jours. Le jeton est en clair
+/// dans SYSVOL, lisible par les ordinateurs du domaine : il ne doit pas y rester
+/// valable indéfiniment sans que personne ne l'ait voulu.
+pub const DEFAULT_VALIDITY_DAYS: i64 = 14;
+
+/// Nombre de serveurs inscrits par défaut, quand le kit n'en dit rien : de quoi
+/// couvrir un parc ordinaire, pas d'enrôler à volonté qui a lu le jeton.
+pub const DEFAULT_MAX_USES: i64 = 100;
+
+/// Validité d'un jeton de flotte selon `expires_in_days` : absent ou `null`,
+/// [`DEFAULT_VALIDITY_DAYS`] ; 0 (ou moins), « n'expire jamais », choisi
+/// explicitement pour que les serveurs ajoutés plus tard au domaine puissent
+/// encore s'inscrire. Le jeton reste limité à son domaine, réutilisable et
+/// révocable depuis Réglages › Agents.
 fn token_validity(expires_in_days: Option<i64>) -> Option<i64> {
-    expires_in_days.filter(|days| *days > 0)
+    match expires_in_days {
+        None => Some(DEFAULT_VALIDITY_DAYS),
+        Some(days) => (days > 0).then_some(days),
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -58,11 +71,11 @@ pub struct AdKitPayload {
     /// URL par laquelle les serveurs joindront DumbMonit (voir [`TokenPayload`]).
     #[serde(default)]
     pub base_url: Option<String>,
-    /// Nombre maximal de serveurs inscrits. Absent : sans limite.
+    /// Nombre maximal de serveurs inscrits. Absent : [`DEFAULT_MAX_USES`].
     #[serde(default)]
     pub max_uses: Option<i64>,
-    /// Jours pendant lesquels le jeton inscrit. Absent, `null` ou 0 : n'expire
-    /// jamais (voir [`token_validity`]).
+    /// Jours pendant lesquels le jeton inscrit. Absent ou `null` :
+    /// [`DEFAULT_VALIDITY_DAYS`] ; 0 : n'expire jamais (voir [`token_validity`]).
     #[serde(default)]
     pub expires_in_days: Option<i64>,
     /// Couvrir tous les serveurs Windows du domaine, y compris ceux ajoutés plus
@@ -350,7 +363,7 @@ pub async fn create_kit(
         "name": agent::ad_folder(&domain),
         "base_url": base_url,
         "reusable": true,
-        "max_uses": payload.max_uses,
+        "max_uses": payload.max_uses.unwrap_or(DEFAULT_MAX_USES),
         "expires_in_days": expires_in_days,
         "relay_id": payload.relay_id,
         "relay_host": payload.relay_host,
@@ -564,20 +577,21 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_validity_means_the_token_never_expires() {
-        assert_eq!(token_validity(None), None);
+    fn a_missing_validity_gets_the_default_and_zero_means_never() {
+        assert_eq!(token_validity(None), Some(DEFAULT_VALIDITY_DAYS));
         assert_eq!(token_validity(Some(0)), None);
         assert_eq!(token_validity(Some(-5)), None);
         assert_eq!(token_validity(Some(30)), Some(30));
         assert_eq!(token_validity(Some(365)), Some(365));
         let payload: AdKitPayload =
             serde_json::from_str(r#"{"domain": "corp.example.com"}"#).unwrap();
-        assert_eq!(token_validity(payload.expires_in_days), None);
+        assert_eq!(token_validity(payload.expires_in_days), Some(DEFAULT_VALIDITY_DAYS));
         assert!(!payload.all_servers);
+        assert_eq!(payload.max_uses, None, "le plafond par défaut est posé à la création");
         let null: AdKitPayload =
             serde_json::from_str(r#"{"domain": "corp.example.com", "expires_in_days": null}"#)
                 .unwrap();
-        assert_eq!(token_validity(null.expires_in_days), None);
+        assert_eq!(token_validity(null.expires_in_days), Some(DEFAULT_VALIDITY_DAYS));
     }
 
     #[test]

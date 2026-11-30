@@ -62,11 +62,7 @@ fn zone_text(timezone: Option<&str>, utc_offset_minutes: i32) -> String {
 pub(super) async fn list_silences(state: &AppState) -> ToolResult {
     let devices = load_devices(state).await?;
     let parents = parent_names(&devices);
-    let Json(silences) = alerts::list_silences(
-        crate::auth::teams::TeamAccess(crate::auth::teams::Access::All),
-        State(state.clone()),
-    )
-    .await?;
+    let Json(silences) = alerts::list_silences(team_access(), State(state.clone())).await?;
 
     let text = if silences.is_empty() {
         "No maintenance window.".to_string()
@@ -137,7 +133,7 @@ pub(super) async fn silence_device(state: &AppState, args: &Args) -> ToolResult 
     let ends_at = starts_at + TimeDelta::milliseconds((hours * 3_600_000.0) as i64);
 
     let (_, Json(silence)) = alerts::create_silence(
-        crate::auth::teams::TeamAccess(crate::auth::teams::Access::All),
+        team_access(),
         State(state.clone()),
         Json(SilencePayload {
             name: format!("{} — silenced by assistant", device.name()),
@@ -220,7 +216,7 @@ pub(super) async fn schedule_maintenance(state: &AppState, args: &Args) -> ToolR
         args.str("name").map(str::to_string).unwrap_or_else(|| format!("Maintenance — {scope}"));
 
     let (_, Json(silence)) = alerts::create_silence(
-        crate::auth::teams::TeamAccess(crate::auth::teams::Access::All),
+        team_access(),
         State(state.clone()),
         Json(SilencePayload {
             name: name.clone(),

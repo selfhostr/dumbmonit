@@ -3,11 +3,7 @@
 use super::*;
 
 pub(super) async fn list_rules(state: &AppState) -> ToolResult {
-    let Json(rules) = alerts::list_rules(
-        crate::auth::teams::TeamAccess(crate::auth::teams::Access::All),
-        State(state.clone()),
-    )
-    .await?;
+    let Json(rules) = alerts::list_rules(team_access(), State(state.clone())).await?;
     let text = if rules.is_empty() {
         "No alert rule.".to_string()
     } else {
@@ -65,11 +61,7 @@ pub(super) async fn list_rules(state: &AppState) -> ToolResult {
 
 pub(super) async fn set_rule_enabled(state: &AppState, args: &Args) -> ToolResult {
     let enabled = args.required_bool("enabled")?;
-    let Json(rules) = alerts::list_rules(
-        crate::auth::teams::TeamAccess(crate::auth::teams::Access::All),
-        State(state.clone()),
-    )
-    .await?;
+    let Json(rules) = alerts::list_rules(team_access(), State(state.clone())).await?;
     let rule = if let Some(id) = args.i64("id") {
         rules.iter().find(|r| r.id == id)
     } else if let Some(uid) = args.str("uid") {

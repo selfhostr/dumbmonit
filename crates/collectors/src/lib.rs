@@ -57,6 +57,7 @@ pub mod omada;
 pub mod openvpn;
 pub mod opnsense;
 pub mod oracle;
+pub mod outbound;
 pub mod ovh;
 pub mod pbs;
 pub mod pdm;
