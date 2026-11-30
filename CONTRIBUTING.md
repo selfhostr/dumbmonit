@@ -349,3 +349,10 @@ drop it, delete the draft and the tag (`gh release delete v0.9.0-rc.1
 
 By contributing you agree that your contribution is licensed under the
 [MIT License](LICENSE), like the rest of the project.
+
+## How this is built
+
+DumbMonit is written with the help of AI coding assistants. Every change is
+reviewed and tested by the maintainers before it is merged. CI runs rustfmt,
+clippy with warnings as errors, the full test suite on SQLite and PostgreSQL,
+cargo-deny, fuzzing and CodeQL. Security reports go through [SECURITY.md](SECURITY.md).
