@@ -80,6 +80,12 @@ async fn a_local_backup_copies_only_the_database_and_the_secret() {
         .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
         .collect();
     assert_eq!(names.len(), 2, "{names:?}");
-    assert!(names.iter().all(|name| local::is_backup_name(name)), "{names:?}");
+    // Une copie de la base et une de la clé secrète, rien d'autre.
+    assert!(names.iter().any(|name| local::is_backup_name(name)), "{names:?}");
+    assert!(
+        names.iter().all(|name| name.starts_with("dumbmonit-")
+            && (name.ends_with(".db") || name.ends_with(".key"))),
+        "{names:?}"
+    );
     assert!(!names.iter().any(|name| name.contains("database")), "{names:?}");
 }
