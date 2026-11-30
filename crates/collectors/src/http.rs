@@ -82,6 +82,11 @@ pub(crate) fn map_transport(
     if error.is_timeout() {
         return ProbeError::Timeout(timeout);
     }
+    // Une destination refusée par la garde est une erreur de configuration : ni
+    // panne de l'équipement, ni nouvel essai utile.
+    if let Some(refused) = crate::outbound::refusal_in(error) {
+        return ProbeError::Config(refused.to_string());
+    }
     if is_certificate_error(error) {
         return ProbeError::Config(certificate_message.to_string());
     }
@@ -210,6 +215,9 @@ fn build(accept_invalid_certs: bool) -> Result<reqwest::Client, ProbeError> {
         .pool_max_idle_per_host(2)
         .user_agent(concat!("DumbMonit/", env!("CARGO_PKG_VERSION")))
         .redirect(same_host_redirects())
+        // Ni métadonnées de cloud, ni services internes de DumbMonit : jugé sur
+        // l'adresse réellement jointe, avant l'envoi (`outbound`).
+        .connector_layer(crate::outbound::OutboundGuard)
         .build()
         .map_err(|error| ProbeError::Config(format!("HTTP client unavailable: {error}")))
 }

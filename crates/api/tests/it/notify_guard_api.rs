@@ -190,3 +190,49 @@ async fn un_contact_perso_ne_joint_pas_le_serveur() {
     assert!(report.error.is_some_and(|e| e.contains("DumbMonit itself")));
     assert!(!interne.touche(), "a personal contact must never reach the internal address");
 }
+
+#[tokio::test]
+async fn un_canal_ne_joint_ni_le_lien_local_ni_les_metadonnees_du_cloud() {
+    let http = http_client();
+    for url in [
+        "http://169.254.169.254/latest/meta-data/iam/security-credentials/",
+        "http://[fd00:ec2::254]/latest/meta-data/",
+        "http://100.100.100.200/latest/meta-data/",
+    ] {
+        let resultat = send(&http, Request::post(url).json(serde_json::json!({}))).await;
+        let refus = matches!(&resultat, Err(NotifyError::Config(m)) if m.contains("link-local"));
+        assert!(refus, "{url}: {resultat:?}");
+    }
+}
+
+#[tokio::test]
+async fn une_integration_ne_joint_pas_les_services_internes_mais_garde_le_reseau_local() {
+    use dumbmonit_collectors::outbound::{Reason, refusal_in};
+
+    // « interne » joue le VictoriaLogs embarqué ; « homelab » un service de la
+    // même machine qu'une intégration surveille légitimement.
+    let interne = serveur(ok).await;
+    let homelab = serveur(ok).await;
+    guard::protect([interne.address]);
+    let client = dumbmonit_collectors::http::client(false).expect("client partagé");
+
+    let url = format!("http://127.0.0.1:{}/insert/jsonline", interne.port());
+    let error = client.get(&url).send().await.expect_err("adresse interne refusée");
+    let refused = refusal_in(&error).expect("refus de la garde dans la chaîne des causes");
+    assert_eq!(refused.reason, Reason::Internal);
+
+    let url = format!("http://localhost:{}/api/health", homelab.port());
+    let reply = client.get(&url).send().await.expect("service du homelab joignable");
+    assert!(reply.status().is_success());
+
+    // Sans instance cloud, la connexion échoue souvent avant d'être jugée : seul
+    // compte qu'aucune réponse ne revienne.
+    let metadata = client
+        .get("http://169.254.169.254/latest/meta-data/")
+        .timeout(std::time::Duration::from_secs(3))
+        .send()
+        .await;
+    let error = metadata.expect_err("métadonnées jamais jointes");
+    let refused = refusal_in(&error);
+    assert!(refused.as_ref().is_none_or(|r| r.reason == Reason::Metadata), "{refused:?}");
+}

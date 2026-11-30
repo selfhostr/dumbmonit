@@ -686,7 +686,8 @@ async fn a_legacy_instance_password_becomes_the_admin_account() {
     let config = common::base_config(dir.path());
 
     // Une base telle que la version précédente la laissait : un mot de passe
-    // d'instance et une session ouverte.
+    // d'instance et une session ouverte (récente : au-delà de 12 h sans activité,
+    // une session est fermée).
     {
         let old = dumbmonit_server::db::open_up_to(&config.database_path(), 6)
             .await
@@ -699,7 +700,7 @@ async fn a_legacy_instance_password_becomes_the_admin_account() {
             .unwrap();
         db::query(
             "INSERT INTO auth_sessions (id, token_hash, created_at, expires_at)
-             VALUES ('legacy', ?, '2026-01-01T00:00:00Z', '2999-01-01T00:00:00Z')",
+             VALUES ('legacy', ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), '2999-01-01T00:00:00Z')",
         )
         .bind(Sha256::digest(b"secret-de-session").to_vec())
         .execute(&old)

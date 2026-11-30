@@ -18,6 +18,7 @@ use axum::routing::{get, post, put};
 use axum::{Extension, Router};
 use serde::{Deserialize, Serialize};
 
+use crate::api::step_up::StepUp;
 use crate::api::{ApiError, ApiResult};
 use crate::auth::audit;
 use crate::auth::client_ip::ClientIp;
@@ -131,9 +132,13 @@ pub async fn create(
     State(state): State<AppState>,
     Extension(CurrentPrincipal(principal)): Extension<CurrentPrincipal>,
     ClientIp(ip): ClientIp,
+    step_up: StepUp,
     Json(payload): Json<ExportPayload>,
 ) -> ApiResult<Response> {
     let me = admin(&principal)?.username.clone();
+    // Le lot contient tous les identifiants du parc : le mot de passe est
+    // redemandé, une session volée ne suffit pas (voir `api::step_up`).
+    step_up.check_api(&state).await?;
     bundle::check_passphrase(&payload.passphrase)
         .map_err(|e| ApiError::BadRequest(e.to_string()))?;
 
@@ -191,9 +196,15 @@ pub async fn restore(
     State(state): State<AppState>,
     Extension(CurrentPrincipal(principal)): Extension<CurrentPrincipal>,
     ClientIp(ip): ClientIp,
+    step_up: StepUp,
     Json(payload): Json<RestorePayload>,
 ) -> ApiResult<Json<import::RestoreReport>> {
     let me = admin(&principal)?.username.clone();
+    // Appliquer remplace comptes et secrets : même confirmation que l'export.
+    // La simulation n'écrit rien et n'en demande pas.
+    if payload.apply {
+        step_up.check_api(&state).await?;
+    }
 
     let envelope: bundle::Envelope =
         crate::untrusted::from_value(payload.bundle).map_err(|_| {

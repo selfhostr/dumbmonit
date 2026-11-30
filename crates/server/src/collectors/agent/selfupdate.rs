@@ -48,6 +48,11 @@ pub const DEFAULT_CANARY_MINUTES: u32 = 60;
 /// Plafond du réglage : une semaine.
 pub const MAX_CANARY_MINUTES: u32 = 7 * 24 * 60;
 
+/// Durée de « Accepter les builds non signés » : le réglage s'éteint seul
+/// 24 h après avoir été allumé. Il sert à rattraper un vieil agent, pas à
+/// laisser tout le parc ouvert à un binaire non signé.
+pub const UNSIGNED_FOR_MS: i64 = 24 * 3600 * 1000;
+
 /// Une offre faite il y a moins que cela, sans réponse, est « en cours ».
 const UPDATING_FOR_MS: i64 = 15 * 60 * 1000;
 
@@ -351,12 +356,14 @@ pub async fn settings(pool: &Db) -> Result<Settings> {
     {
         settings.canary_minutes = minutes.min(MAX_CANARY_MINUTES);
     }
-    settings.allow_unsigned =
-        read_setting(pool, SETTING_ALLOW_UNSIGNED).await?.as_deref() == Some("on");
+    let unsigned_on = read_setting(pool, SETTING_ALLOW_UNSIGNED).await?.as_deref() == Some("on");
     settings.reset_ms = read_setting(pool, SETTING_RESET_MS)
         .await?
         .and_then(|ms| ms.parse::<i64>().ok())
         .unwrap_or(0);
+    // `reset_ms` date le dernier changement de ce réglage, donc son allumage.
+    settings.allow_unsigned =
+        unsigned_on && Utc::now().timestamp_millis() - settings.reset_ms < UNSIGNED_FOR_MS;
     Ok(settings)
 }
 

@@ -9,7 +9,11 @@
 //! La règle est volontairement étroite : la boucle locale et les plages privées
 //! restent permises — c'est là que vivent les services d'un homelab — et seules
 //! sont refusées les adresses `IP:port` que ce processus sait être les siennes
-//! (voir [`protect`]). La vérification a lieu à trois endroits :
+//! (voir [`protect`]), plus, quel que soit le port, le lien local et les
+//! services de métadonnées des fournisseurs de cloud (`169.254.169.254`,
+//! `fd00:ec2::254`…), qui rendent les identifiants de l'instance à qui les
+//! demande. La liste des adresses internes est celle des intégrations
+//! (`dumbmonit_collectors::outbound`). La vérification a lieu à trois endroits :
 //!
 //! - avant l'envoi, sur l'URL saisie, après résolution du nom ([`vet_url`]) ;
 //! - à chaque redirection, sur l'adresse de destination ([`redirects`]) ;
@@ -27,17 +31,16 @@ use std::cell::Cell;
 use std::fmt;
 use std::future::Future;
 use std::net::{IpAddr, SocketAddr};
-use std::sync::RwLock;
 use std::time::Duration;
 
+use dumbmonit_collectors::outbound::{self, same_host};
 use reqwest::Url;
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use reqwest::redirect::Policy;
 
 use crate::notify::error::NotifyError;
 
-/// Adresses internes à ne jamais contacter, renseignées au démarrage.
-static INTERNAL: RwLock<Vec<SocketAddr>> = RwLock::new(Vec::new());
+pub use dumbmonit_collectors::outbound::reaches;
 
 /// Délai maximal de la résolution préalable : au-delà, l'envoi lui-même
 /// échouera et le dira, et le résolveur du client reste en faction.
@@ -53,37 +56,42 @@ tokio::task_local! {
 /// Une adresse non spécifiée (`0.0.0.0`, `::`) ou de boucle locale couvre toute
 /// la boucle locale sur ce port : un serveur à l'écoute sur `0.0.0.0:8080` se
 /// joint aussi bien par `127.0.0.1:8080` que par `[::1]:8080` ou `0.0.0.0:8080`.
+///
+/// Partagée avec les intégrations : la même liste garde leurs connexions.
 pub fn protect(addresses: impl IntoIterator<Item = SocketAddr>) {
-    let mut internal = INTERNAL.write().unwrap_or_else(|poisoned| poisoned.into_inner());
-    for address in addresses {
-        if !internal.contains(&address) {
-            internal.push(address);
-        }
-    }
+    outbound::protect(addresses);
 }
 
-/// Protège l'adresse d'écoute du serveur et celle de VictoriaMetrics.
+/// Protège les services internes de ce serveur : son adresse d'écoute, le port
+/// des agents, VictoriaMetrics (court et long terme), le VictoriaLogs embarqué
+/// et le conteneur du navigateur.
 ///
-/// L'instance externe (`DUMBMONIT_VM_URL`) est protégée elle aussi : aucun canal
-/// de notification n'a de raison légitime d'écrire dans la base de métriques. Son
-/// nom est résolu une fois, ici ; une résolution impossible au démarrage n'est
-/// pas une erreur, la base pouvant démarrer après le serveur.
+/// Les instances externes (`DUMBMONIT_VM_URL`, `DUMBMONIT_VM_LONG_URL`) sont
+/// protégées elles aussi : aucun canal de notification ni aucune intégration
+/// n'a de raison légitime d'écrire dans la base de métriques. Leurs noms sont
+/// résolus une fois, ici ; une résolution impossible au démarrage n'est pas
+/// une erreur, le service pouvant démarrer après le serveur.
 pub async fn protect_config(config: &crate::config::Config) {
     protect([config.bind]);
-    let victoria = config.effective_victoria_url();
-    if let Ok(url) = Url::parse(&victoria)
-        && let (Some(host), Some(port)) = (host_of(&url), url.port_or_known_default())
-    {
-        protect(lookup(host, port).await);
+    protect(config.agent_listen);
+    let mut urls = vec![config.effective_victoria_url(), config.vlogs_url()];
+    urls.extend(config.effective_long_url());
+    urls.extend(config.browser.url.clone());
+    for url in urls {
+        if let Ok(url) = Url::parse(&url)
+            && let (Some(host), Some(port)) = (host_of(&url), url.port_or_known_default())
+        {
+            protect(lookup(host, port).await);
+        }
     }
     tracing::debug!(
         internal = ?internal(),
-        "outbound notifications kept away from these addresses"
+        "outbound notifications and integrations kept away from these addresses"
     );
 }
 
 fn internal() -> Vec<SocketAddr> {
-    INTERNAL.read().unwrap_or_else(|poisoned| poisoned.into_inner()).clone()
+    outbound::internal()
 }
 
 /// Refus d'une destination interne.
@@ -95,14 +103,24 @@ fn internal() -> Vec<SocketAddr> {
 pub struct Refused {
     host: String,
     address: SocketAddr,
+    /// Lien local ou service de métadonnées, plutôt que DumbMonit lui-même.
+    link_local: bool,
 }
 
 impl fmt::Display for Refused {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.link_local {
+            return write!(
+                f,
+                "\"{}\" resolves to {}, a link-local address such as a cloud metadata \
+                 service; notifications cannot be sent there",
+                self.host, self.address
+            );
+        }
         write!(
             f,
-            "\"{}\" resolves to {}, which is DumbMonit itself (its web interface or its \
-             metrics database); notifications cannot be sent there",
+            "\"{}\" resolves to {}, which is DumbMonit itself (its web interface, agent \
+             port, metrics or logs database); notifications cannot be sent there",
             self.host, self.address
         )
     }
@@ -116,30 +134,13 @@ impl From<Refused> for NotifyError {
     }
 }
 
-/// Ramène les adresses IPv4 encapsulées dans IPv6 (`::ffff:127.0.0.1`) à leur
-/// forme IPv4, pour qu'elles ne passent pas à côté de la comparaison.
-fn canonical(ip: IpAddr) -> IpAddr {
-    match ip {
-        IpAddr::V6(v6) => v6.to_ipv4_mapped().map_or(ip, IpAddr::V4),
-        IpAddr::V4(_) => ip,
+/// Lien local (`169.254.0.0/16`, `fe80::/10`) ou service de métadonnées de
+/// cloud : jamais une destination de notification, quel que soit le port.
+fn is_link_local(ip: IpAddr) -> bool {
+    match outbound::canonical(ip) {
+        IpAddr::V4(v4) => v4.is_link_local(),
+        IpAddr::V6(v6) => v6.is_unicast_link_local(),
     }
-}
-
-/// Boucle locale ou adresse non spécifiée : une connexion vers `0.0.0.0` aboutit
-/// sur la boucle locale.
-fn is_local(ip: IpAddr) -> bool {
-    ip.is_loopback() || ip.is_unspecified()
-}
-
-/// Vrai si `target` désigne la même machine que l'adresse interne `internal`.
-fn same_host(internal: IpAddr, target: IpAddr) -> bool {
-    let (internal, target) = (canonical(internal), canonical(target));
-    if is_local(internal) { is_local(target) } else { internal == target }
-}
-
-/// Vrai si se connecter à `target` revient à joindre l'adresse interne `internal`.
-pub fn reaches(internal: SocketAddr, target: SocketAddr) -> bool {
-    internal.port() == target.port() && same_host(internal.ip(), target.ip())
 }
 
 /// Juge les adresses résolues d'un nom. Sans port connu, toute adresse qui
@@ -151,13 +152,17 @@ fn vet(
     internal: &[SocketAddr],
 ) -> Result<(), Refused> {
     for address in addresses {
+        if is_link_local(address.ip()) || outbound::is_metadata(address.ip()) {
+            let address = SocketAddr::new(address.ip(), port.unwrap_or(address.port()));
+            return Err(Refused { host: host.to_string(), address, link_local: true });
+        }
         let hit = internal.iter().find(|endpoint| match port {
             Some(port) => reaches(**endpoint, SocketAddr::new(address.ip(), port)),
             None => same_host(endpoint.ip(), address.ip()),
         });
         if hit.is_some() {
             let address = SocketAddr::new(address.ip(), port.unwrap_or(address.port()));
-            return Err(Refused { host: host.to_string(), address });
+            return Err(Refused { host: host.to_string(), address, link_local: false });
         }
     }
     Ok(())
@@ -185,9 +190,6 @@ async fn lookup(host: &str, port: u16) -> Vec<SocketAddr> {
 /// avec un message plus juste que celui qu'on pourrait écrire ici.
 pub async fn vet_host(host: &str, port: u16) -> Result<(), NotifyError> {
     let internal = internal();
-    if internal.is_empty() {
-        return Ok(());
-    }
     let host = host.trim().trim_matches(|c| c == '[' || c == ']');
     vet(host, Some(port), &lookup(host, port).await, &internal)?;
     Ok(())
@@ -313,6 +315,24 @@ mod tests {
     }
 
     #[test]
+    fn le_lien_local_et_les_metadonnees_sont_refuses_sur_tout_port() {
+        for target in [
+            "169.254.169.254:80",
+            "169.254.10.1:443",
+            "[fe80::1]:80",
+            "[fd00:ec2::254]:80",
+            "100.100.100.200:80",
+            "[::ffff:169.254.169.254]:80",
+        ] {
+            let address = addr(target);
+            let refused = vet("imds", Some(address.port()), &[address], &[]).unwrap_err();
+            assert!(refused.to_string().contains("link-local"), "{target}");
+            assert!(vet("imds", None, &[address], &[]).is_err(), "{target} sans port");
+        }
+        assert!(vet("nas.lan", Some(80), &[addr("192.168.1.10:80")], &[]).is_ok());
+    }
+
+    #[test]
     fn sans_port_connu_le_resolveur_est_strict() {
         let internal = [addr("127.0.0.1:8428")];
         assert!(vet("localhost", None, &[addr("127.0.0.1:0")], &internal).is_err());
@@ -333,7 +353,11 @@ mod tests {
                 Some(&self.0)
             }
         }
-        let refused = Refused { host: "localhost".into(), address: addr("127.0.0.1:8428") };
+        let refused = Refused {
+            host: "localhost".into(),
+            address: addr("127.0.0.1:8428"),
+            link_local: false,
+        };
         let found = refusal_in(&Enveloppe(refused.clone())).expect("found in the chain");
         assert_eq!(found, refused);
         let error = NotifyError::from(found);

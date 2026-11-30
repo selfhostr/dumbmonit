@@ -543,7 +543,7 @@ cannot change these settings). The same settings are available through
 | Window | **Any time** (default), **only during a maintenance window** (an active silence on the device) or **manual only** (Update now). |
 | Progressive rollout | Agents marked **canary** get the update first. The others wait until every eligible canary has run the new build for N minutes (default 60, maximum 10080) without failure; a failed canary holds the rollout. With no canary, everyone updates at once. |
 | Update now / Update all now | Per agent, or for all of them: ignores the window and the rollout, and retries a failed build once. |
-| Accept unsigned builds (development) | Off by default, with a warning in the UI. See [Security](#automatic-updates-security). |
+| Accept unsigned builds (development) | Off by default, with a warning in the UI. Turns itself off 24 hours after being turned on: turn it on again if older agents still need it. See [Security](#automatic-updates-security). |
 
 The agent list shows the version and an update status for each agent: up to
 date, pending, updating, failed (with the reason), refused, disabled, manual,
@@ -1286,6 +1286,18 @@ binds that machine again, with a fresh secret; the old secret stops working,
 and the window closes as soon as it is used. The agent retries on its own in
 the meantime, so there is nothing to restart on the machine — and nothing is
 lost, since its readings stay buffered until the link is accepted again.
+
+Opening the window takes a confirmation click, needs an administrator signed in
+to the web interface (an API token cannot open it, even with the `write`
+scope), and is recorded in the audit log. The same goes for switching relay
+mode on or off.
+
+A **relay** receives the credentials of the devices it carries, so its window
+is stricter: it binds again only with the enrollment token that enrolled it, or
+with a new single-use token. A fleet token (reusable, or from the Active
+Directory kit) is refused. If the original token is used up or gone, create a
+single-use token in **Settings → Agents** and re-run the install command with
+it.
 
 Until someone opens that window, the agent's log says what to do:
 
