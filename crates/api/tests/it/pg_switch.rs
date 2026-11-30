@@ -191,7 +191,12 @@ async fn round_trip(app: TestApp, pool: SqlitePool, path: &Path, url: &str) {
         .filter(|name| !name.ends_with("-wal") && !name.ends_with("-shm"))
         .collect();
     assert_eq!(kept.len(), 1, "{kept:?}");
-    assert_eq!(counts(&dir.path().join(&kept[0])).await, before, "ancien fichier intact");
+    // L'ancien fichier est intact, au journal d'audit près : la bascule y est inscrite avant la copie.
+    let sans_audit = |all: Vec<(String, i64)>| -> Vec<(String, i64)> {
+        all.into_iter().filter(|(t, _)| t != "audit_log").collect()
+    };
+    let old = sans_audit(counts(&dir.path().join(&kept[0])).await);
+    assert_eq!(old, sans_audit(before.clone()), "ancien fichier intact");
     let now = counts(path).await;
     let targets = |all: &[(String, i64)]| all.iter().find(|(t, _)| t == "targets").unwrap().1;
     assert_eq!(targets(&now), targets(&before) + 1, "la cible ajoutée sur PostgreSQL revient");
