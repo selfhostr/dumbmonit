@@ -3374,6 +3374,127 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
+  /api/settings/database:
+    get:
+      operationId: getDatabaseSettings
+      tags: [Storage]
+      summary: Database engine, recommendation and scheduled switch
+      description: Administrators, in a session only. The PostgreSQL URL is never returned. `managed_by_env` is true when `DUMBMONIT_DATABASE_URL` chooses the database, and the web interface then offers no switch.
+      security: [{ cookieAuth: [] }]
+      x-token-scope: none
+      responses:
+        "200":
+          description: The database settings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DatabaseSettings" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/settings/database/test:
+    post:
+      operationId: testDatabase
+      tags: [Storage]
+      summary: Try a PostgreSQL database before switching to it
+      description: Connects, then checks the version (15 or later), the UTF8 encoding, ICU and that the database is empty. Nothing is written. A failed check is a `200` with `ok` false; the message never repeats the URL or the password.
+      security: [{ cookieAuth: [] }]
+      x-token-scope: none
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: { type: string, writeOnly: true, description: "`postgres://USER:PASSWORD@HOST:PORT/DATABASE[?sslmode=…]`" }
+      responses:
+        "200":
+          description: The outcome of the checks.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DatabaseProbe" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/settings/database/switch:
+    post:
+      operationId: scheduleDatabaseSwitch
+      tags: [Storage]
+      summary: Schedule a switch to the other database engine
+      description: >-
+        Asks for the account password again. The switch is made at the next
+        start (see the restart operation): the current database is copied to
+        the target with the checks of `dumbmonit db copy`, then used; on
+        failure the server keeps the current database and the error shows in
+        `pending`. To PostgreSQL, the URL is checked as by the test operation
+        first and stored encrypted. Refused (`409`) when
+        `DUMBMONIT_DATABASE_URL` is set, with high availability, or towards
+        the engine already in use.
+      security: [{ cookieAuth: [] }]
+      x-token-scope: none
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatabaseSwitchRequest" }
+      responses:
+        "202":
+          description: Switch scheduled; the database settings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DatabaseSettings" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    delete:
+      operationId: cancelDatabaseSwitch
+      tags: [Storage]
+      summary: Cancel the scheduled switch, or clear a failed one
+      security: [{ cookieAuth: [] }]
+      x-token-scope: none
+      responses:
+        "200":
+          description: The database settings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DatabaseSettings" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/settings/database/restart:
+    post:
+      operationId: restartServer
+      tags: [Storage]
+      summary: Stop the server cleanly so that its restart policy starts it again
+      description: >-
+        Asks for the account password again. Answers `202`, then the server
+        stops as on `SIGTERM`. It comes back only under a restart policy
+        (`restart: unless-stopped` in the Compose files, `always` also works);
+        a scheduled database switch is made at that start.
+      security: [{ cookieAuth: [] }]
+      x-token-scope: none
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PasswordConfirmation" }
+      responses:
+        "202":
+          description: The server is stopping.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [restarting]
+                properties:
+                  restarting: { type: boolean }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
   /api/targets:
     get:
       operationId: listTargets
@@ -14198,6 +14319,67 @@ components:
       type: object
       required: [password]
       properties:
+        password: { type: string, writeOnly: true }
+    DatabaseSettings:
+      type: object
+      required: [engine, managed_by_env, sqlite_size_bytes, monitors, recommendation, pending, last_switch]
+      properties:
+        engine: { type: string, enum: [sqlite, postgres] }
+        managed_by_env:
+          type: boolean
+          description: True when `DUMBMONIT_DATABASE_URL` chooses the database; no switch from the web interface then.
+        sqlite_size_bytes:
+          type: [integer, "null"]
+          description: Size of the SQLite file and its write-ahead log; null on PostgreSQL.
+        monitors: { type: integer }
+        recommendation:
+          type: object
+          required: [suggest_postgres, reasons]
+          properties:
+            suggest_postgres: { type: boolean }
+            reasons:
+              type: array
+              description: Stable codes, never on PostgreSQL. `database_size` (file over 2 GiB), `monitor_count` (over 500 monitors), `lock_contention` (50 or more SQLite lock waits given up since the start), `high_availability` (high availability configured).
+              items: { type: string }
+        pending:
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [to, state, error, requested_at]
+              properties:
+                to: { type: string, enum: [sqlite, postgres] }
+                state:
+                  type: string
+                  enum: [scheduled, failed]
+                  description: "`scheduled`: made at the next start. `failed`: tried, the previous database stays in use."
+                error: { type: [string, "null"] }
+                requested_at: { type: string, description: UTC, without suffix. }
+        last_switch:
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [from, to, at, rows]
+              properties:
+                from: { type: string, enum: [sqlite, postgres] }
+                to: { type: string, enum: [sqlite, postgres] }
+                at: { type: string, description: UTC, without suffix. }
+                rows: { type: integer, description: Rows copied. }
+    DatabaseProbe:
+      type: object
+      required: [ok, server_version, error]
+      properties:
+        ok: { type: boolean }
+        server_version: { type: [string, "null"], description: "For instance `17.2`, once it could be read." }
+        error: { type: [string, "null"] }
+    DatabaseSwitchRequest:
+      type: object
+      required: [to, password]
+      properties:
+        to: { type: string, enum: [sqlite, postgres] }
+        url:
+          type: string
+          writeOnly: true
+          description: Required towards PostgreSQL, ignored towards SQLite.
         password: { type: string, writeOnly: true }
     TotpStatus:
       type: object

@@ -131,17 +131,23 @@ pub(super) async fn open(path: &Path) -> Result<SqlitePool> {
 /// dernière version.
 pub(super) async fn ensure_migrated(pool: &SqlitePool) -> Result<i64> {
     let expected: BTreeSet<i64> = super::super::MIGRATOR.iter().map(|m| m.version).collect();
-    let latest = *expected.last().context("no embedded migration")?;
     let applied: Vec<(i64, bool)> =
         sqlx::query_as("SELECT version, success FROM _sqlx_migrations ORDER BY version")
             .fetch_all(pool)
             .await
             .context("not a dumbmonit database (no migration table)")?;
+    check_versions(&expected, applied)
+}
+
+/// Compare les migrations appliquées à une base (`(version, succès)`) à
+/// celles du binaire : toutes et rien qu'elles. Rend la dernière version.
+pub(super) fn check_versions(expected: &BTreeSet<i64>, applied: Vec<(i64, bool)>) -> Result<i64> {
+    let latest = *expected.last().context("no embedded migration")?;
     if let Some((version, _)) = applied.iter().find(|(_, success)| !success) {
         bail!("migration {version} failed on this database: start the server to repair it");
     }
     let applied: BTreeSet<i64> = applied.into_iter().map(|(version, _)| version).collect();
-    if let Some(newer) = applied.difference(&expected).last() {
+    if let Some(newer) = applied.difference(expected).last() {
         bail!(
             "the database was migrated by a newer release (migration {newer}, this binary \
              stops at {latest}): run the copy with the matching release"

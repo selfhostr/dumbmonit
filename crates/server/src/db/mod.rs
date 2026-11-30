@@ -15,6 +15,7 @@ pub mod postgres;
 pub mod relay_backlog;
 pub mod status_lang;
 pub mod status_pages;
+pub mod switch;
 pub mod target_channels;
 pub mod targets;
 pub mod truenas;

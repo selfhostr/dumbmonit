@@ -18,6 +18,7 @@ export * from './types/proxmox.js';
 export * from './types/synology.js';
 export * from './types/pdm-pmg.js';
 export * from './types/settings.js';
+export * from './types/database.js';
 export * from './types/opnsense-truenas.js';
 export * from './types/redfish-observability.js';
 export * from './types/directory-security.js';
