@@ -7,9 +7,6 @@
 
 [![CI](https://github.com/selfhostr/dumbmonit/actions/workflows/ci.yml/badge.svg)](https://github.com/selfhostr/dumbmonit/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-<sub>Our thoughts are with every family and every country living through war.</sub><br>
-<span aria-label="Flags of the countries currently at war">:afghanistan: :burkina_faso: :colombia: :congo_kinshasa: :ethiopia: :haiti: :iran: :israel: :lebanon: :mali: :mexico: :myanmar: :nigeria: :pakistan: :palestinian_territories: :ru: :somalia: :sudan: :syria: :ukraine: :us: :yemen:</span>
-
 <img src="docs/assets/readme/hero.gif" alt="dumbmonit: overview, a monitor and the wall mode" width="900">
 </div>
 
