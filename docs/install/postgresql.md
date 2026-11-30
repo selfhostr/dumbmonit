@@ -78,6 +78,75 @@ A database collation other than C only logs a warning.
 The `/data` volume is still needed: it holds `secret.key`, the server logs
 and the embedded VictoriaMetrics data.
 
+### When to consider PostgreSQL
+
+Settings, Database shows the engine in use and suggests PostgreSQL only for a
+measured reason:
+
+| Reason | Threshold |
+| --- | --- |
+| Database size | the SQLite file and its write-ahead log exceed 2 GiB |
+| Monitors | more than 500 monitors |
+| Lock contention | 50 or more SQLite lock waits given up (`database is locked`, after five seconds) since the server started |
+| High availability | high availability is configured: with PostgreSQL both servers use the same database instead of a file replica |
+
+Below these, SQLite is the better choice.
+
+## Switching from the web interface
+
+Settings, Database switches between SQLite and PostgreSQL, in both
+directions, without a terminal. It is the same copy as `dumbmonit db copy`
+(see below), with the same checks, made by the server itself at its next
+start.
+
+1. Create an empty PostgreSQL database and its owner (see
+   [Requirements](#requirements)), and back up `/data`.
+2. In Settings, Database, enter the URL
+   (`postgres://USER:PASSWORD@HOST:PORT/DATABASE`) and test it: the server
+   connects, checks the version, the encoding, ICU and that the database is
+   empty. Nothing is written.
+3. Schedule the switch, confirming with your password. The URL is stored in
+   `/data/database.json`, encrypted with the instance secret; the API never
+   returns it.
+4. Restart from the same page (your password again). The server stops
+   cleanly and comes back through the container's restart policy. At that
+   start it copies the current database to the target, checks row counts and
+   key checksums, then uses the target.
+
+If the copy fails, the server keeps the previous database, and the page
+shows the error until you clear it or schedule again. A server stopped in the
+middle of the copy also keeps the previous database and does not retry by
+itself. The source is never modified: after a switch to PostgreSQL, the
+SQLite file stays in `/data` as it was.
+
+Switching back to SQLite works the same way. The server copies PostgreSQL
+into a new file, moves the existing `/data/dumbmonit.db` (the one from before
+the switch, now out of date) aside as `dumbmonit.db.before-switch-<date>`,
+and puts the new file in its place. The PostgreSQL database is left as it
+is, and the URL is forgotten.
+
+Things to know:
+
+- **The restart needs a restart policy.** The Compose files use
+  `restart: unless-stopped` (`always` works too), and Kubernetes restarts
+  the container by itself. With `docker run` and no `--restart`, the server
+  stops and stays stopped: start it again by hand.
+- **`DUMBMONIT_DATABASE_URL` wins.** When it is set, the environment chooses
+  the database: the page says so and offers no switch, and a switch
+  scheduled earlier is marked as failed at the next start. To go back to
+  the web interface's choice, remove the variable.
+- Not available with [high availability](high-availability.md) or in the
+  public demo: use `dumbmonit db copy` on the active node instead.
+- A large database takes a while to copy; the web interface is unavailable
+  until the server has started.
+- **Backups.** `/data/database.json` describes where this installation's
+  database lives, with a credential encrypted for it. It is not part of the
+  configuration export nor of the scheduled local backups, and a restore
+  never creates or changes it: a restored installation keeps its own
+  engine. When you move `/data` to another machine, check the database
+  choice there, or delete `database.json` to start on the SQLite file
+  (deleting it forgets a switch made in the web interface).
+
 ## Moving an existing installation to PostgreSQL
 
 `dumbmonit db copy` copies everything in `/data/dumbmonit.db` into a new,
@@ -155,9 +224,38 @@ back.
    that row counts and key checksums match.
 
 5. Set `DUMBMONIT_DATABASE_URL` (and `DUMBMONIT_DATABASE_PASSWORD_FILE` if
-   needed) on the server and start it. Keep the SQLite file for a while: going
-   back is a matter of removing the variable, but changes made on PostgreSQL
-   in the meantime stay there (the copy goes from SQLite to PostgreSQL only).
+   needed) on the server and start it. Keep the SQLite file for a while:
+   removing the variable goes back to it, but without the changes made on
+   PostgreSQL in the meantime. To bring those back, copy in the other
+   direction (below).
+
+## Moving back to SQLite
+
+`dumbmonit db copy --to sqlite:PATH` copies a PostgreSQL database into a new
+SQLite file, with the same guarantees as the other direction:
+
+- the PostgreSQL database must be migrated exactly to the version of the
+  binary; it is read in a single consistent snapshot (`REPEATABLE READ`,
+  read-only) and never modified;
+- the target file must not exist (or be empty): the tool never overwrites a
+  database;
+- the copy runs in a single SQLite transaction, then compares row counts and
+  primary key checksums for every table before committing; on failure the
+  new file is deleted.
+
+The source is `--from postgres://…`, or else `DUMBMONIT_DATABASE_URL`, or
+else the database chosen in the web interface. Stop the server first, then
+copy next to the current file and swap:
+
+```sh
+docker compose stop dumbmonit
+docker compose run --rm --no-deps dumbmonit \
+  db copy --to sqlite:/data/dumbmonit-from-postgres.db
+```
+
+Then move the old `/data/dumbmonit.db` away, rename the new file to
+`dumbmonit.db`, remove `DUMBMONIT_DATABASE_URL` and start the server.
+`--batch-size N` works as in the other direction.
 
 ## Backups
 
