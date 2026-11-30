@@ -149,6 +149,8 @@ async fn try_database(_: AdminUser, Json(body): Json<TestBody>) -> Json<Probe> {
 }
 
 /// `POST /settings/database/switch` — 202 avec l'état, la bascule programmée.
+// `Response` en erreur : réponse axum directe, la taille de la variante est sans enjeu ici.
+#[allow(clippy::result_large_err)]
 async fn schedule(
     State(state): State<AppState>,
     Extension(auth): Extension<AuthState>,
@@ -244,6 +246,8 @@ async fn cancel(
 }
 
 /// `POST /settings/database/restart` — 202, puis arrêt propre.
+// `Response` en erreur : réponse axum directe, la taille de la variante est sans enjeu ici.
+#[allow(clippy::result_large_err)]
 async fn restart(
     State(state): State<AppState>,
     Extension(auth): Extension<AuthState>,
