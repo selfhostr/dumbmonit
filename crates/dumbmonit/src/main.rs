@@ -106,6 +106,10 @@ async fn run(mut config: Config, startup: Startup) -> Result<()> {
     ensure_data_dir_writable(&config.data_dir, startup).await?;
 
     let secret = resolve_secret(&config).await?;
+    // Base choisie dans l'interface (`/data/database.json`, sauf si
+    // `DUMBMONIT_DATABASE_URL` est posée) : une bascule programmée y est faite
+    // maintenant, avant toute ouverture de la base.
+    let switched = db::switch::prepare(&mut config, &secret).await?;
     // Serveur de secours (`DUMBMONIT_HA_DIR`) : en attente, on reste ici — ni
     // base ouverte, ni VictoriaMetrics, ni port, ni sonde — jusqu'à la
     // promotion ; actif, le bail est tenu et la base locale est la bonne.
@@ -134,6 +138,9 @@ async fn run(mut config: Config, startup: Startup) -> Result<()> {
         demo::truncate_tables(&pool).await?;
     }
     let cipher = db::init_cipher(&pool, &secret).await?;
+    if let Some(outcome) = &switched {
+        db::switch::record_outcome(&pool, outcome).await;
+    }
     // Réplique de la base vers le répertoire partagé, pour le serveur en attente
     // (SQLite seulement : avec PostgreSQL, les deux serveurs visent la même base).
     if let Some(ha) = &ha {
@@ -556,7 +563,9 @@ async fn write_secret_file(path: &std::path::Path, secret: &str) -> Result<()> {
     Ok(())
 }
 
-/// Attend `SIGTERM` (arrêt de conteneur) ou `Ctrl+C`.
+/// Attend `SIGTERM` (arrêt de conteneur), `Ctrl+C`, ou un redémarrage demandé
+/// depuis l'interface : la politique de redémarrage du conteneur relance
+/// alors le serveur.
 async fn shutdown_signal() {
     let ctrl_c = async {
         let _ = tokio::signal::ctrl_c().await;
@@ -578,5 +587,8 @@ async fn shutdown_signal() {
     tokio::select! {
         _ = ctrl_c => info!("interrupt received"),
         _ = terminate => info!("SIGTERM received"),
+        () = dumbmonit_server::lifecycle::wait_for_restart() => {
+            info!("restart requested from the web interface, stopping")
+        }
     }
 }

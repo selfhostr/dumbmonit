@@ -102,12 +102,7 @@ pub(super) fn ensure_same_schema(tables: &[Table], columns: &Columns) -> Result<
 pub(super) async fn ensure_empty(pool: &PgPool, tables: &[Table]) -> Result<()> {
     let mut filled = Vec::new();
     for table in tables {
-        let seed = SEEDED.iter().find(|(name, _)| *name == table.name).map(|(_, cond)| *cond);
-        // Noms lus dans le schéma et cités, conditions constantes ci-dessus.
-        let sql = match seed {
-            Some(cond) => format!("SELECT count(*) FROM {} WHERE NOT ({cond})", ident(&table.name)),
-            None => format!("SELECT count(*) FROM {}", ident(&table.name)),
-        };
+        let sql = count_unseeded(&table.name);
         let rows: i64 = sqlx::query_scalar(AssertSqlSafe(sql)).fetch_one(pool).await?;
         if rows > 0 {
             filled.push(format!("{} ({rows})", table.name));
@@ -120,6 +115,16 @@ pub(super) async fn ensure_empty(pool: &PgPool, tables: &[Table]) -> Result<()> 
         );
     }
     Ok(())
+}
+
+/// Requête qui compte les lignes d'une table, hors celles de ses migrations.
+pub(super) fn count_unseeded(table: &str) -> String {
+    let seed = SEEDED.iter().find(|(name, _)| *name == table).map(|(_, cond)| *cond);
+    // Noms lus dans le schéma et cités, conditions constantes ci-dessus.
+    match seed {
+        Some(cond) => format!("SELECT count(*) FROM {} WHERE NOT ({cond})", ident(table)),
+        None => format!("SELECT count(*) FROM {}", ident(table)),
+    }
 }
 
 /// Ce qu'une table a donné : lignes lues et somme de contrôle de leurs clés.

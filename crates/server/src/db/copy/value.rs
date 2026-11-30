@@ -7,8 +7,8 @@ use anyhow::{Result, bail};
 use sha2::{Digest, Sha256};
 use sqlx::postgres::{PgArguments, PgRow};
 use sqlx::query::Query;
-use sqlx::sqlite::SqliteRow;
-use sqlx::{Postgres, Row, TypeInfo, ValueRef};
+use sqlx::sqlite::{SqliteArguments, SqliteRow};
+use sqlx::{Postgres, Row, Sqlite, TypeInfo, ValueRef};
 
 /// Les quatre types du schéma PostgreSQL de référence.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -131,6 +131,21 @@ impl Value {
             (PgType::Float8, _) => query.bind(None::<f64>),
             (PgType::Text, _) => query.bind(None::<String>),
             (PgType::Bytea, _) => query.bind(None::<Vec<u8>>),
+        }
+    }
+
+    /// Lie la valeur dans une requête SQLite, avec la classe de stockage qui
+    /// correspond à son type PostgreSQL (sens PostgreSQL → SQLite).
+    pub(super) fn bind_sqlite<'q>(
+        self,
+        query: Query<'q, Sqlite, SqliteArguments>,
+    ) -> Query<'q, Sqlite, SqliteArguments> {
+        match self {
+            Self::Null => query.bind(None::<i64>),
+            Self::Int(n) => query.bind(n),
+            Self::Float(f) => query.bind(f),
+            Self::Text(text) => query.bind(text),
+            Self::Bytes(bytes) => query.bind(bytes),
         }
     }
 

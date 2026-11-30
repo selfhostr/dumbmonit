@@ -24,11 +24,11 @@ use sqlx::{AssertSqlSafe, Connection, PgConnection, PgPool, Row, SqlitePool};
 
 use crate::common::{self, TestApp};
 
-const SECRET: &str = "secret-de-test-suffisamment-long";
+pub(crate) const SECRET: &str = "secret-de-test-suffisamment-long";
 
 /// Une instance réaliste, montée par l'API puis complétée en SQL ; rend
 /// l'application (qui garde le répertoire), le pool et le chemin du fichier.
-async fn seeded() -> (TestApp, SqlitePool, PathBuf) {
+pub(crate) async fn seeded() -> (TestApp, SqlitePool, PathBuf) {
     let dir = tempfile::tempdir().unwrap();
     let config = common::base_config(dir.path());
     let path = config.database_path();
@@ -91,7 +91,7 @@ async fn seeded() -> (TestApp, SqlitePool, PathBuf) {
 }
 
 /// Base PostgreSQL au nom unique ; `None` sans serveur de test.
-async fn fresh_pg() -> Option<(PgConnection, PgConnectOptions, String)> {
+pub(crate) async fn fresh_pg() -> Option<(PgConnection, PgConnectOptions, String)> {
     let Ok(url) = std::env::var("DUMBMONIT_TEST_DATABASE_URL") else {
         println!("DUMBMONIT_TEST_DATABASE_URL absente : copie vers PostgreSQL ignorée");
         return None;
@@ -110,7 +110,7 @@ async fn fresh_pg() -> Option<(PgConnection, PgConnectOptions, String)> {
     Some((conn, target, name))
 }
 
-async fn drop_pg(mut conn: PgConnection, name: &str) {
+pub(crate) async fn drop_pg(mut conn: PgConnection, name: &str) {
     sqlx::query(AssertSqlSafe(format!("DROP DATABASE {name} WITH (FORCE)")))
         .execute(&mut conn)
         .await

@@ -3,6 +3,23 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Added
+
+- **Database switch from the web interface, both ways.** Settings, Database shows the engine
+  in use and suggests PostgreSQL only for a measured reason (file over 2 GiB, more than 500
+  monitors, repeated SQLite lock waits, high availability). Test a PostgreSQL URL, schedule the
+  switch with your password, then restart from the same page: at that start the server copies
+  the database with the checks of `dumbmonit db copy` and uses the target; on failure it keeps
+  the previous database and shows the error. Switching back to SQLite keeps the old file aside.
+  The choice lives in `/data/database.json` (URL encrypted, never returned by the API, not part
+  of backups); `DUMBMONIT_DATABASE_URL` still wins when set. The restart relies on the
+  container's restart policy (`restart: unless-stopped` in the Compose files).
+- `dumbmonit db copy --to sqlite:PATH` copies a PostgreSQL database back into a new SQLite file,
+  with the same guarantees as the other direction (consistent read-only snapshot, new target,
+  one transaction, row counts and key checksums compared).
+
 ## 0.23.0 — 2026-11-29
 
 ### Added

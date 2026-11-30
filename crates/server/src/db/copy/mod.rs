@@ -1,13 +1,24 @@
-//! `dumbmonit db copy --to postgres://…` : copie d'une base SQLite vers une base
-//! PostgreSQL neuve, serveur arrêté (docs/install/postgresql.md).
+//! `dumbmonit db copy` : copie de la base d'un moteur à l'autre, serveur
+//! arrêté (docs/install/postgresql.md).
 //!
-//! Le fichier SQLite n'est qu'ouvert en lecture et reste le chemin du retour.
-//! Toute la copie tient dans une transaction PostgreSQL : un échec, à
-//! n'importe quelle étape, ne laisse dans la cible que le schéma migré.
+//! * `--to postgres://…` : du fichier SQLite vers une base PostgreSQL neuve.
+//!   Le fichier n'est qu'ouvert en lecture et reste le chemin du retour.
+//!   Toute la copie tient dans une transaction PostgreSQL : un échec, à
+//!   n'importe quelle étape, ne laisse dans la cible que le schéma migré.
+//! * `--to sqlite:/data/dumbmonit.db` : d'une base PostgreSQL vers un fichier
+//!   SQLite neuf ([`reverse`]), avec les mêmes vérifications.
+//!
+//! La bascule demandée depuis l'interface ([`super::switch`]) passe par ces
+//! mêmes fonctions au démarrage suivant.
 
+mod probe;
+mod reverse;
 mod source;
 mod target;
 mod value;
+
+pub use probe::{Probe, probe, redact};
+pub use reverse::{copy_to_sqlite, sqlite_files};
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -19,13 +30,15 @@ use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 pub const DEFAULT_BATCH: usize = 500;
 
 const USAGE: &str = "usage: dumbmonit db copy --to postgres://USER[:PASSWORD]@HOST[:PORT]/DATABASE \
-                     [--from PATH] [--batch-size N]";
+                     [--from PATH] [--batch-size N]\n       \
+                     dumbmonit db copy --to sqlite:PATH [--from postgres://…] [--batch-size N]";
 
 /// Ce que la copie a fait, table par table.
 #[derive(Debug, Clone)]
 pub struct Report {
-    pub source: PathBuf,
-    /// Hôte, port et base de la cible, sans identifiants.
+    /// Fichier SQLite, ou hôte, port et base PostgreSQL sans identifiants.
+    pub source: String,
+    /// Hôte, port et base de la cible sans identifiants, ou fichier SQLite.
     pub target: String,
     /// Dernière migration, la même des deux côtés.
     pub version: i64,
@@ -51,7 +64,7 @@ impl Report {
 
 impl std::fmt::Display for Report {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        writeln!(f, "source    {}", self.source.display())?;
+        writeln!(f, "source    {}", self.source)?;
         writeln!(f, "target    {}", self.target)?;
         writeln!(f, "schema    migration {}", self.version)?;
         let width = self.tables.iter().map(|t| t.name.len()).max().unwrap_or(5).max(5);
@@ -84,6 +97,14 @@ pub fn target_options(url: &str) -> Result<PgConnectOptions> {
         bail!("--to expects a postgres:// URL");
     }
     super::postgres::connect_options(url)
+}
+
+/// Chemin d'une URL `sqlite:PATH` (`sqlite:/data/dumbmonit.db` ou
+/// `sqlite:///data/dumbmonit.db`) ; `None` pour toute autre URL.
+pub fn sqlite_path(url: &str) -> Option<PathBuf> {
+    let rest = url.trim().strip_prefix("sqlite:")?;
+    let rest = rest.strip_prefix("//").unwrap_or(rest);
+    (!rest.is_empty()).then(|| PathBuf::from(rest))
 }
 
 fn describe(options: &PgConnectOptions) -> String {
@@ -158,7 +179,7 @@ async fn copy_from(
         // Statistiques du planificateur, absentes d'une base tout juste remplie.
         sqlx::query("ANALYZE").execute(&pg).await.context("analysing the copied tables")?;
         Ok(Report {
-            source: path.to_path_buf(),
+            source: path.display().to_string(),
             target: target_name.clone(),
             version,
             tables: reports,
@@ -189,7 +210,7 @@ pub fn cli(args: &[String]) -> i32 {
         let mut value = || inline.clone().or_else(|| rest.next().cloned());
         match flag {
             "--to" => to = value(),
-            "--from" => from = value().map(PathBuf::from),
+            "--from" => from = value(),
             "--batch-size" => match value().and_then(|v| v.parse::<usize>().ok()) {
                 Some(n) if n > 0 => batch = n,
                 _ => {
@@ -211,19 +232,22 @@ pub fn cli(args: &[String]) -> i32 {
         eprintln!("{USAGE}");
         return 2;
     };
-    let source = from.unwrap_or_else(|| data_dir().join(super::DATABASE_FILE));
-    let options = match target_options(&to) {
-        Ok(options) => options,
-        Err(error) => {
-            eprintln!("db copy: {error:#}");
-            return 2;
-        }
-    };
     let runtime = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
         Ok(runtime) => runtime,
         Err(error) => {
             eprintln!("db copy: cannot start the async runtime: {error}");
             return 1;
+        }
+    };
+    if let Some(target) = sqlite_path(&to) {
+        return cli_to_sqlite(&runtime, from, &target, batch);
+    }
+    let source = from.map_or_else(|| data_dir().join(super::DATABASE_FILE), PathBuf::from);
+    let options = match target_options(&to) {
+        Ok(options) => options,
+        Err(error) => {
+            eprintln!("db copy: {error:#} (or sqlite:PATH to copy back to SQLite)");
+            return 2;
         }
     };
     println!("copying {} to {} …", source.display(), describe(&options));
@@ -240,10 +264,71 @@ pub fn cli(args: &[String]) -> i32 {
     }
 }
 
+/// `--to sqlite:PATH` : la source est `--from`, sinon la base en service
+/// (`DUMBMONIT_DATABASE_URL`, puis le choix fait dans l'interface).
+fn cli_to_sqlite(
+    runtime: &tokio::runtime::Runtime,
+    from: Option<String>,
+    target: &Path,
+    batch: usize,
+) -> i32 {
+    let url = match from {
+        Some(url) => Some(url),
+        None => match crate::config::env_var("DUMBMONIT_DATABASE_URL") {
+            Some(url) => Some(url),
+            None => match super::switch::persisted_url(&data_dir()) {
+                Ok(url) => url,
+                Err(error) => {
+                    eprintln!("db copy: {error:#}");
+                    return 2;
+                }
+            },
+        },
+    };
+    let Some(url) = url.filter(|url| !url.trim().is_empty()) else {
+        eprintln!("db copy: nothing to copy from: pass --from postgres://…\n{USAGE}");
+        return 2;
+    };
+    let options = match super::postgres::connect_options(&url) {
+        Ok(options) => options,
+        Err(error) => {
+            eprintln!("db copy: --from: {}", redact(&format!("{error:#}"), &url));
+            return 2;
+        }
+    };
+    println!("copying {} to {} …", describe(&options), target.display());
+    match runtime.block_on(copy_to_sqlite(options, target, batch)) {
+        Ok(report) => {
+            print!("{report}");
+            println!("the PostgreSQL database was left untouched");
+            0
+        }
+        Err(error) => {
+            let error = redact(&format!("{error:#}"), &url);
+            eprintln!("db copy failed, the SQLite file was not created: {error}");
+            1
+        }
+    }
+}
+
 fn data_dir() -> PathBuf {
     PathBuf::from(
         crate::config::env_var("DUMBMONIT_DATA_DIR")
             .map(|dir| dir.trim().to_string())
             .unwrap_or_else(|| "/data".into()),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sqlite_targets_are_recognised() {
+        let expected = Some(PathBuf::from("/data/dumbmonit.db"));
+        assert_eq!(sqlite_path("sqlite:/data/dumbmonit.db"), expected);
+        assert_eq!(sqlite_path("sqlite:///data/dumbmonit.db"), expected);
+        assert_eq!(sqlite_path("sqlite:"), None);
+        assert_eq!(sqlite_path("postgres://h/db"), None);
+    }
 }

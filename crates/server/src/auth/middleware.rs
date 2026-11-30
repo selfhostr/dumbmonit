@@ -181,6 +181,8 @@ pub const TOKEN_DENIED: &[&str] = &[
     "/security/https",
     // Agir sur une machine (remédiation) reste un geste fait dans l'interface.
     "/remediation",
+    // Moteur de la base, bascule et redémarrage : mot de passe redemandé en session.
+    "/settings/database",
 ];
 
 const TOKEN_DENIED_MESSAGE: &str = "API tokens cannot manage accounts, sessions, two-factor \
