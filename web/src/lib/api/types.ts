@@ -33,35 +33,6 @@ export * from './types/overview.js';
 export * from './types/flows.js';
 export * from './types/telegraf.js';
 
-/** Settings → Database (administrators). Mirrors `crates/api/src/api/database.rs`. */
-export type DatabaseEngine = 'sqlite' | 'postgres';
-
-export interface DatabaseStatus {
-	engine: DatabaseEngine;
-	/** The engine is fixed by `DUMBMONIT_DATABASE_URL`: no switch from the UI. */
-	managed_by_env: boolean;
-	sqlite_size_bytes: number | null;
-	monitors: number;
-	recommendation: {
-		suggest_postgres: boolean;
-		/** Codes: `sqlite_size`, `monitors`, `lock_contention`, `ha`; unknown ones may come. */
-		reasons: string[];
-	};
-	pending: {
-		to: DatabaseEngine;
-		state: 'scheduled' | 'failed';
-		error: string | null;
-		requested_at: string;
-	} | null;
-	last_switch: { from: string; to: string; at: string; rows: number } | null;
-}
-
-export interface DatabaseTestResult {
-	ok: boolean;
-	server_version: string | null;
-	error: string | null;
-}
-
-export type DatabaseSwitchRequest =
-	| { to: 'postgres'; url: string; password: string }
-	| { to: 'sqlite'; password: string };
+/** Settings → Database: names used by the settings section (types in `types/database.ts`). */
+export type DatabaseStatus = import('./types/database.js').DatabaseSettings;
+export type DatabaseTestResult = import('./types/database.js').DatabaseProbe;

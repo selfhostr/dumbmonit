@@ -52,13 +52,13 @@
 
 	function reasonText(code: DatabaseReason): string {
 		switch (code) {
-			case 'sqlite_size':
+			case 'database_size':
 				return m.database_reason_sqlite_size();
-			case 'monitors':
+			case 'monitor_count':
 				return m.database_reason_monitors();
 			case 'lock_contention':
 				return m.database_reason_lock_contention();
-			case 'ha':
+			case 'high_availability':
 				return m.database_reason_ha();
 		}
 	}
