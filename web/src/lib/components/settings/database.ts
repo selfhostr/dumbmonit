@@ -3,7 +3,7 @@
  */
 
 /** Reason codes the server sends, in display order. */
-export const KNOWN_REASONS = ['sqlite_size', 'monitors', 'lock_contention', 'ha'] as const;
+export const KNOWN_REASONS = ['database_size', 'monitor_count', 'lock_contention', 'high_availability'] as const;
 export type DatabaseReason = (typeof KNOWN_REASONS)[number];
 
 export function isKnownReason(code: string): code is DatabaseReason {
