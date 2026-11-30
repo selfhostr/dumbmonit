@@ -560,7 +560,11 @@ pub async fn current_session_details(
     let Some(token) = cookie::extract(headers) else { return Ok(None) };
     let Some(verified) = session::authenticate(pool, &token).await? else { return Ok(None) };
     match users::get(pool, verified.user_id).await? {
-        Some(user) if !user.disabled => Ok(Some((token, user, verified))),
+        // Inactive trop longtemps (`DUMBMONIT_SESSION_IDLE_HOURS`) : fermée.
+        Some(user) if !user.disabled => {
+            let idle = session::close_if_idle(pool, token.id(), &verified, user.role.is_wall());
+            Ok((!idle.await?).then_some((token, user, verified)))
+        }
         _ => {
             session::delete(pool, token.id()).await?;
             Ok(None)

@@ -90,6 +90,12 @@ interface RequestOptions {
 	 * the page they are on.
 	 */
 	allowUnauthorized?: boolean;
+	/**
+	 * Password (or authenticator code) typed again to confirm a sensitive
+	 * action, already encoded for `X-DumbMonit-Confirm`. Set by the client
+	 * itself when it replays a request refused with `reauth_required`.
+	 */
+	confirm?: string;
 }
 
 /**
@@ -119,6 +125,33 @@ let totpSetupHandler: (() => void) | null = null;
 
 export function setTotpSetupHandler(handler: (() => void) | null): void {
 	totpSetupHandler = handler;
+}
+
+/**
+ * Code of the 403 the server answers when a sensitive action (backup export,
+ * write token, new administrator, sign-in settings…) needs the password again.
+ */
+export const REAUTH_REQUIRED = 'reauth_required';
+
+/**
+ * Asks the user to confirm a sensitive action. Resolves to what they typed
+ * (password, or authenticator code), or `null` when they give up. `retry` is
+ * true when the previous secret was refused; `message` is the server's.
+ */
+export type ReauthHandler = (message: string, retry: boolean) => Promise<string | null>;
+
+let reauthHandler: ReauthHandler | null = null;
+
+/** Installs the confirmation dialog. Called once, by the dialog mounted in the root layout. */
+export function setReauthHandler(handler: ReauthHandler | null): void {
+	reauthHandler = handler;
+}
+
+/** Encodes a secret for `X-DumbMonit-Confirm`: base64 of its UTF-8 bytes. */
+export function encodeConfirm(secret: string): string {
+	let binary = '';
+	for (const byte of new TextEncoder().encode(secret)) binary += String.fromCharCode(byte);
+	return btoa(binary);
 }
 
 const BASE = '/api';
@@ -235,7 +268,8 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 		query,
 		signal,
 		anticipated = false,
-		allowUnauthorized = false
+		allowUnauthorized = false,
+		confirm
 	} = options;
 
 	const url = buildUrl(path, query);
@@ -244,6 +278,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 		// third-party page cannot add this header without CORS consent.
 		'x-requested-with': 'DumbMonit',
 		...clientViewHeaders(),
+		...(confirm === undefined ? {} : { 'x-dumbmonit-confirm': confirm }),
 		...(body === undefined
 			? {}
 			: { 'content-type': body instanceof Blob ? 'application/octet-stream' : 'application/json' })
@@ -289,6 +324,12 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 		const refusedByDemo = demo && response.status === 403;
 		if (refusedByDemo) demoRefusalHandler?.(message);
 		if (response.status === 403 && code === TOTP_SETUP_REQUIRED) totpSetupHandler?.();
+		// A sensitive action: ask for the password, then replay the same request
+		// with it. A wrong one asks again; giving up throws the refusal below.
+		if (response.status === 403 && code === REAUTH_REQUIRED && reauthHandler) {
+			const secret = await reauthHandler(message, confirm !== undefined);
+			if (secret !== null) return request<T>(path, { ...options, confirm: encodeConfirm(secret) });
+		}
 		const failure = new ApiError(message, response.status, anticipated && response.status === 404, refusedByDemo);
 		failure.access = access;
 		failure.code = code;

@@ -1419,6 +1419,8 @@ paths:
       tags: [Accounts]
       summary: Store single sign-on settings
       description: An absent or empty `client_secret` keeps the stored one.
+      parameters:
+        - $ref: "#/components/parameters/StepUpConfirm"
       security: [{ cookieAuth: [] }]
       x-token-scope: none
       requestBody:
@@ -1434,18 +1436,20 @@ paths:
               schema: { $ref: "#/components/schemas/OidcConfig" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ReauthRequired" }
     delete:
       operationId: deleteOidcConfig
       tags: [Accounts]
       summary: Forget the stored single sign-on settings
       description: Environment variables, if any, apply again.
+      parameters:
+        - $ref: "#/components/parameters/StepUpConfirm"
       security: [{ cookieAuth: [] }]
       x-token-scope: none
       responses:
         "204": { description: Settings forgotten. }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ReauthRequired" }
 
   /api/auth/oidc/test:
     post:
@@ -1493,6 +1497,8 @@ paths:
         server URL and bind DN are unchanged. An empty `bind_dn` (anonymous
         search) clears it. A plain `ldap://` URL without StartTLS is refused
         unless `DUMBMONIT_LDAP_ALLOW_PLAIN` is set.
+      parameters:
+        - $ref: "#/components/parameters/StepUpConfirm"
       security: [{ cookieAuth: [] }]
       x-token-scope: none
       requestBody:
@@ -1508,12 +1514,14 @@ paths:
               schema: { $ref: "#/components/schemas/LdapConfig" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ReauthRequired" }
     delete:
       operationId: deleteLdapConfig
       tags: [Accounts]
       summary: Forget the stored LDAP settings
       description: Environment variables (`DUMBMONIT_LDAP_*`), if any, apply again.
+      parameters:
+        - $ref: "#/components/parameters/StepUpConfirm"
       security: [{ cookieAuth: [] }]
       x-token-scope: none
       responses:
@@ -1523,7 +1531,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/LdapConfig" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ReauthRequired" }
 
   /api/auth/ldap/test:
     post:
@@ -1596,6 +1604,8 @@ paths:
         Absent fields take their default. When `enabled`, the identity provider
         entity ID, sign-in URL and at least one signing certificate are required:
         unsigned assertions are always refused.
+      parameters:
+        - $ref: "#/components/parameters/StepUpConfirm"
       security: [{ cookieAuth: [] }]
       x-token-scope: none
       requestBody:
@@ -1611,7 +1621,7 @@ paths:
               schema: { $ref: "#/components/schemas/SamlConfig" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ReauthRequired" }
 
   /api/auth/saml/metadata/import:
     post:
@@ -1984,6 +1994,8 @@ paths:
       tags: [Accounts]
       summary: Create an account
       description: "`password` may be omitted only when SSO is enabled."
+      parameters:
+        - $ref: "#/components/parameters/StepUpConfirm"
       security: [{ cookieAuth: [] }]
       x-token-scope: none
       requestBody:
@@ -1999,7 +2011,7 @@ paths:
               schema: { $ref: "#/components/schemas/User" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ReauthRequired" }
         "409": { $ref: "#/components/responses/Conflict" }
 
   /api/users/{id}:
@@ -2010,6 +2022,8 @@ paths:
       tags: [Accounts]
       summary: Update an account
       description: An omitted field keeps its value. The last administrator can be neither demoted nor disabled.
+      parameters:
+        - $ref: "#/components/parameters/StepUpConfirm"
       security: [{ cookieAuth: [] }]
       x-token-scope: none
       requestBody:
@@ -2025,7 +2039,7 @@ paths:
               schema: { $ref: "#/components/schemas/User" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ReauthRequired" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
     delete:
@@ -2041,6 +2055,27 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/users/{id}/unlock:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      operationId: unlockUser
+      tags: [Accounts]
+      summary: Clear the sign-in slowdown of an account
+      description: >-
+        After repeated failures from many addresses, password and two-factor
+        attempts on an account are slowed down (up to 15 minutes between
+        attempts) for every address it has not signed in from before. This
+        clears that slowdown; per-address limits stay. Administrator session
+        only, recorded in the audit log (`user.unlocked`).
+      security: [{ cookieAuth: [] }]
+      x-token-scope: none
+      responses:
+        "204": { description: Slowdown cleared. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /api/roles:
     get:
@@ -2686,6 +2721,8 @@ paths:
       description: >-
         Administrator session only. The response is the only time the secret is
         shown. The token is tied to the account that creates it.
+      parameters:
+        - $ref: "#/components/parameters/StepUpConfirm"
       security: [{ cookieAuth: [] }]
       x-token-scope: none
       requestBody:
@@ -2706,7 +2743,7 @@ paths:
               schema: { $ref: "#/components/schemas/CreatedApiToken" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ReauthRequired" }
 
   /api/tokens/{id}:
     parameters:
@@ -7671,6 +7708,8 @@ paths:
       description: >-
         Omitted fields are unchanged. `allow_unsigned` lets agents install
         unsigned builds (development), over the encrypted agent channel only.
+      parameters:
+        - $ref: "#/components/parameters/StepUpConfirm"
       security: [{ cookieAuth: [] }]
       x-token-scope: none
       requestBody:
@@ -7686,7 +7725,7 @@ paths:
               schema: { $ref: "#/components/schemas/AgentUpdates" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ReauthRequired" }
 
   /api/agent/updates/all:
     post:
@@ -10060,6 +10099,8 @@ paths:
         encrypted with AES-256-GCM under a key derived from the passphrase by
         Argon2id (at least 16 characters). It carries every credential of the
         instance, which is why tokens are refused.
+      parameters:
+        - $ref: "#/components/parameters/StepUpConfirm"
       security: [{ cookieAuth: [] }]
       x-token-scope: none
       requestBody:
@@ -10078,13 +10119,15 @@ paths:
               schema: { type: object, additionalProperties: true }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ReauthRequired" }
 
   /api/backup/restore:
     post:
       operationId: restoreBackup
       tags: [Backup]
       summary: Restore a backup bundle (dry run unless `apply`)
+      parameters:
+        - $ref: "#/components/parameters/StepUpConfirm"
       security: [{ cookieAuth: [] }]
       x-token-scope: none
       requestBody:
@@ -10100,7 +10143,7 @@ paths:
               schema: { $ref: "#/components/schemas/RestoreReport" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ReauthRequired" }
 
   /api/backup/local:
     post:
@@ -13471,6 +13514,16 @@ components:
         also carry `X-Requested-With: DumbMonit`.
 
   parameters:
+    StepUpConfirm:
+      name: X-DumbMonit-Confirm
+      in: header
+      required: false
+      description: >-
+        The account password (or authenticator code for an account without a
+        password), base64-encoded UTF-8, to confirm a sensitive action. Needed
+        only when the session's last sign-in or confirmation is more than 10
+        minutes old.
+      schema: { type: string }
     ScimId:
       name: id
       in: path
@@ -13590,6 +13643,22 @@ components:
           schema: { $ref: "#/components/schemas/ScimPatch" }
 
   responses:
+    ReauthRequired:
+      description: >-
+        Not allowed (see `Forbidden`), or a sensitive action that needs the
+        password again: `code` is `reauth_required`. Send the password (or, for
+        an account without one, a code of its authenticator app) in
+        `X-DumbMonit-Confirm`, base64-encoded UTF-8. A sign-in or a confirmation
+        less than 10 minutes old in the same session counts. Wrong secrets go
+        through the sign-in rate limiter.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: { type: string }
+              code: { type: string, enum: [reauth_required] }
     ScimResource:
       description: A SCIM resource (RFC 7643).
       content:
@@ -14198,6 +14267,12 @@ components:
           type: array
           description: What the account may do, in the terms of the permission catalog.
           items: { $ref: "#/components/schemas/Permission" }
+        sign_in_wait_secs:
+          type: integer
+          description: >-
+            Only in `GET /api/users`, when sign-in to this account is slowed down
+            after failures from many addresses: seconds left. Cleared by
+            `POST /api/users/{id}/unlock` or a successful sign-in.
     AuthStatus:
       type: object
       required: [configured, authenticated, oidc, demo]
@@ -14555,6 +14630,14 @@ components:
         sp_entity_id: { type: string, description: "DumbMonit's entity ID (the expected audience). Empty: `sp_metadata_url`." }
         allow_idp_initiated: { type: boolean, description: Accept responses the identity provider sends without a request. Off by default. }
         auto_create: { type: boolean, description: Create an account on first sign-in. Off by default. }
+        trust_email:
+          type: boolean
+          description: >-
+            Link an identity to an existing account that already signs in another
+            way (password, directory) by the e-mail the identity provider sends.
+            Off by default: SAML has no `email_verified`. Accounts created without
+            a password, waiting for their first SSO sign-in, are always linked;
+            administrators with a password never are.
         button_label: { type: string, description: "Sign-in button label. Empty: `SAML`." }
         attr_email: { type: string, description: E-mail attribute name. Empty tries the usual names (Entra ID, Okta, Keycloak). }
         attr_name: { type: string, description: Display name attribute. Empty tries the usual names. }

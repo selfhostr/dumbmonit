@@ -16,7 +16,7 @@ use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 
-use crate::api::auth::{guard_attempt, limiter_keys, open_session};
+use crate::api::auth::{guard_attempt, limiter_keys, open_session, record_failure};
 use crate::auth::client_ip::ClientIp;
 use crate::auth::middleware::{AdminUser, Authenticated};
 use crate::auth::session::{SignIn, UserAgent, Via};
@@ -100,7 +100,7 @@ pub async fn enroll(
                 .into(),
         ));
     }
-    check_password(&auth, &user, ip, payload.password).await?;
+    check_password(&state, &auth, &user, ip, payload.password).await?;
 
     let secret = totp::generate_secret();
     let encrypted = state.cipher.encrypt(&secret)?;
@@ -144,7 +144,7 @@ pub async fn verify(
     guard_attempt(&auth, &keys).await?;
     let secret = state.cipher.decrypt(encrypted)?;
     let Some(step) = totp::matching_step(&secret, &payload.code) else {
-        auth.limiter().lock().await.record_failure(&keys, Instant::now());
+        record_failure(&state, &auth, &keys, ip).await;
         return Err(AuthError::Unauthorized(
             "That code is not valid. Check the clock of your device and try the next code.".into(),
         ));
@@ -210,14 +210,14 @@ pub async fn regenerate_recovery_codes(
                 None => false,
             };
             if !accepted {
-                auth.limiter().lock().await.record_failure(&keys, Instant::now());
+                record_failure(&state, &auth, &keys, ip).await;
                 audit::record(&state.pool, Some(&user.username), "totp.failed", None, ip).await;
                 return Err(AuthError::Unauthorized("Wrong code.".into()));
             }
             auth.limiter().lock().await.record_success(&keys);
         }
         (None, Some(password)) if !password.is_empty() => {
-            check_password(&auth, &user, ip, password).await?;
+            check_password(&state, &auth, &user, ip, password).await?;
         }
         _ => {
             return Err(AuthError::Invalid(
@@ -242,7 +242,7 @@ pub async fn disable(
     ClientIp(ip): ClientIp,
     Json(payload): Json<PasswordPayload>,
 ) -> AuthResult<StatusCode> {
-    check_password(&auth, &user, ip, payload.password).await?;
+    check_password(&state, &auth, &user, ip, payload.password).await?;
     users::clear_totp(&state.pool, user.id).await?;
     auth.totp_replay().lock().await.forget(user.id);
     audit::record(&state.pool, Some(&user.username), "totp.disabled", None, ip).await;
@@ -274,6 +274,7 @@ pub async fn admin_reset(
 
 /// Vérifie le mot de passe du compte courant, sous le compteur de tentatives.
 async fn check_password(
+    state: &AppState,
     auth: &AuthState,
     user: &User,
     ip: Option<std::net::IpAddr>,
@@ -289,7 +290,7 @@ async fn check_password(
     let keys = limiter_keys(ip, Some(&user.username));
     guard_attempt(auth, &keys).await?;
     if !password::verify(given, stored).await? {
-        auth.limiter().lock().await.record_failure(&keys, Instant::now());
+        record_failure(state, auth, &keys, ip).await;
         return Err(AuthError::Unauthorized("Wrong password.".into()));
     }
     auth.limiter().lock().await.record_success(&keys);
@@ -353,7 +354,7 @@ pub async fn login_step(
     };
 
     if !accepted {
-        auth.limiter().lock().await.record_failure(&keys, Instant::now());
+        record_failure(&state, &auth, &keys, ip).await;
         let worn_out = auth.pending_totp().lock().await.record_failure(&payload.pending);
         audit::record(&state.pool, Some(&user.username), "totp.failed", None, ip).await;
         return Err(if worn_out {

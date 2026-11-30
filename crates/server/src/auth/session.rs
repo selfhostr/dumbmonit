@@ -36,6 +36,16 @@ pub const MAX_LIFETIME_DAYS: i64 = 365;
 /// Variable d'environnement qui règle la durée de vie.
 pub const LIFETIME_ENV: &str = "DUMBMONIT_SESSION_DAYS";
 
+/// Délai d'inactivité par défaut, en heures : au-delà, la session se ferme,
+/// même loin de son échéance. Un poste resté ouvert la nuit, un cookie volé
+/// puis laissé dormir ne valent plus rien le lendemain. Un onglet ouvert sur un
+/// tableau de bord interroge l'API, et reste donc actif.
+pub const DEFAULT_IDLE_HOURS: i64 = 12;
+/// Borne haute de `DUMBMONIT_SESSION_IDLE_HOURS` (un an) ; `0` coupe le délai.
+pub const MAX_IDLE_HOURS: i64 = 8_760;
+/// Variable d'environnement qui règle le délai d'inactivité.
+pub const IDLE_ENV: &str = "DUMBMONIT_SESSION_IDLE_HOURS";
+
 /// Délai minimal entre deux mises à jour de la dernière activité d'une session.
 pub const TOUCH_INTERVAL_SECS: i64 = 300;
 
@@ -63,6 +73,40 @@ static LIFETIME: LazyLock<i64> = LazyLock::new(|| {
 /// Durée de vie des nouvelles sessions, en jours (`DUMBMONIT_SESSION_DAYS`).
 pub fn lifetime_days() -> i64 {
     *LIFETIME
+}
+
+static IDLE: LazyLock<i64> = LazyLock::new(|| {
+    let raw = crate::config::env_var(IDLE_ENV);
+    let hours = parse_idle(raw.as_deref());
+    if let Some(raw) = raw.as_deref().map(str::trim).filter(|raw| !raw.is_empty())
+        && raw != hours.to_string()
+    {
+        tracing::warn!(
+            value = raw,
+            hours,
+            "{IDLE_ENV}: expected a number of hours between 0 (off) and {MAX_IDLE_HOURS}; \
+             using {hours}"
+        );
+    }
+    hours
+});
+
+/// Délai d'inactivité des sessions, en heures (`DUMBMONIT_SESSION_IDLE_HOURS`) ;
+/// `0` : pas de délai, seule l'échéance compte.
+pub fn idle_hours() -> i64 {
+    *IDLE
+}
+
+/// Lit le délai voulu : absent ou illisible, le défaut ; négatif, `0` ; trop
+/// grand, la borne haute.
+pub fn parse_idle(raw: Option<&str>) -> i64 {
+    match raw.map(str::trim).filter(|raw| !raw.is_empty()) {
+        None => DEFAULT_IDLE_HOURS,
+        Some(raw) => raw
+            .parse::<i64>()
+            .map(|hours| hours.clamp(0, MAX_IDLE_HOURS))
+            .unwrap_or(DEFAULT_IDLE_HOURS),
+    }
 }
 
 /// Lit la durée voulue : absente ou illisible, le défaut ; hors bornes, la
@@ -221,10 +265,13 @@ pub async fn create(pool: &Db, user_id: i64, origin: &SignIn<'_>) -> Result<Sess
     let user_agent: Option<String> =
         origin.user_agent.map(|ua| ua.chars().take(USER_AGENT_MAX).collect());
 
+    // La connexion qui ouvre la session vaut confirmation : `reauth_at` part
+    // de maintenant (voir `api::step_up`).
     db::query(
         "INSERT INTO auth_sessions
-             (id, token_hash, created_at, expires_at, user_id, last_seen_at, ip, user_agent, via)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+             (id, token_hash, created_at, expires_at, user_id, last_seen_at, ip, user_agent, via,
+              reauth_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&token.id)
     .bind(token.secret_hash())
@@ -235,6 +282,7 @@ pub async fn create(pool: &Db, user_id: i64, origin: &SignIn<'_>) -> Result<Sess
     .bind(origin.ip.map(|ip| ip.to_canonical().to_string()))
     .bind(user_agent)
     .bind(origin.via.as_str())
+    .bind(to_sql(now))
     .execute(pool)
     .await
     .context("ouverture de session")?;
@@ -251,6 +299,58 @@ pub struct Verified {
     /// `None` pour une session ouverte avant que la façon ne soit retenue.
     pub via: Option<Via>,
     pub last_seen_at: Option<String>,
+    /// Inactive depuis plus de [`idle_hours`] : à fermer, sauf pour un écran
+    /// mural (le délai d'inactivité de celui-ci est sa durée de vie).
+    pub idle: bool,
+}
+
+/// Vrai quand la dernière activité (à défaut, l'ouverture) date de plus de
+/// `hours` heures. `hours = 0` : jamais. Une date illisible vaut inactivité.
+pub fn is_idle(last_active: Option<&str>, now: DateTime<Utc>, hours: i64) -> bool {
+    if hours <= 0 {
+        return false;
+    }
+    last_active
+        .and_then(|raw| DateTime::parse_from_rfc3339(raw).ok())
+        .is_none_or(|at| now - at.with_timezone(&Utc) > Duration::hours(hours))
+}
+
+/// Ferme la session si elle est restée inactive trop longtemps. Vrai si elle
+/// vient d'être fermée : la requête est alors traitée comme sans session.
+pub async fn close_if_idle(pool: &Db, id: &str, verified: &Verified, wall: bool) -> Result<bool> {
+    if !verified.idle || wall {
+        return Ok(false);
+    }
+    delete(pool, id).await?;
+    tracing::info!(user_id = verified.user_id, "session closed after inactivity");
+    Ok(true)
+}
+
+/// Vrai quand le compte de la session a prouvé son identité (connexion, ou
+/// mot de passe ressaisi) il y a moins de `seconds` secondes.
+pub async fn reauthenticated_within(pool: &Db, id: &str, seconds: i64) -> Result<bool> {
+    let at = db::query_scalar::<Option<String>>(
+        "SELECT COALESCE(reauth_at, created_at) FROM auth_sessions WHERE id = ?",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await
+    .context("dernière confirmation de la session")?
+    .flatten();
+    let Some(raw) = at else { return Ok(false) };
+    let Ok(at) = DateTime::parse_from_rfc3339(&raw) else { return Ok(false) };
+    Ok(Utc::now() - at.with_timezone(&Utc) < Duration::seconds(seconds))
+}
+
+/// Note que le compte vient de ressaisir son mot de passe dans cette session.
+pub async fn mark_reauthenticated(pool: &Db, id: &str) -> Result<()> {
+    db::query("UPDATE auth_sessions SET reauth_at = ? WHERE id = ?")
+        .bind(to_sql(Utc::now()))
+        .bind(id)
+        .execute(pool)
+        .await
+        .context("confirmation de la session")?;
+    Ok(())
 }
 
 impl Verified {
@@ -272,7 +372,8 @@ impl Verified {
 /// migration — vaut « pas authentifié ».
 pub async fn authenticate(pool: &Db, token: &SessionToken) -> Result<Option<Verified>> {
     let row = db::query(
-        "SELECT token_hash, expires_at, user_id, via, last_seen_at FROM auth_sessions WHERE id = ?",
+        "SELECT token_hash, expires_at, user_id, via, last_seen_at, created_at
+         FROM auth_sessions WHERE id = ?",
     )
     .bind(&token.id)
     .fetch_optional(pool)
@@ -302,10 +403,14 @@ pub async fn authenticate(pool: &Db, token: &SessionToken) -> Result<Option<Veri
 
     let Some(user_id) = user_id else { return Ok(None) };
     let via: Option<String> = row.try_get("via")?;
+    let last_seen_at: Option<String> = row.try_get("last_seen_at")?;
+    let created_at: String = row.try_get("created_at")?;
+    let last_active = last_seen_at.as_deref().unwrap_or(&created_at);
     Ok(Some(Verified {
         user_id,
         via: via.as_deref().and_then(Via::parse),
-        last_seen_at: row.try_get("last_seen_at")?,
+        idle: is_idle(Some(last_active), Utc::now(), idle_hours()),
+        last_seen_at,
     }))
 }
 
@@ -537,12 +642,30 @@ mod tests {
     }
 
     #[test]
+    fn the_idle_timeout_defaults_to_twelve_hours_and_can_be_turned_off() {
+        assert_eq!(parse_idle(None), 12);
+        assert_eq!(parse_idle(Some(" 2 ")), 2);
+        assert_eq!(parse_idle(Some("0")), 0);
+        assert_eq!(parse_idle(Some("-3")), 0);
+        assert_eq!(parse_idle(Some("100000")), MAX_IDLE_HOURS);
+        assert_eq!(parse_idle(Some("douze")), 12);
+
+        let now = Utc::now();
+        let at = |hours: i64| to_sql(now - Duration::hours(hours));
+        assert!(!is_idle(Some(&at(1)), now, 12));
+        assert!(is_idle(Some(&at(13)), now, 12));
+        assert!(!is_idle(Some(&at(1000)), now, 0), "0 coupe le délai");
+        assert!(is_idle(Some("hier"), now, 12), "une date illisible ne prolonge rien");
+    }
+
+    #[test]
     fn the_last_activity_is_written_at_most_every_five_minutes() {
         let now = Utc::now();
         let seen = |at: Option<DateTime<Utc>>| Verified {
             user_id: 1,
             via: Some(Via::Password),
             last_seen_at: at.map(to_sql),
+            idle: false,
         };
         assert!(seen(None).needs_touch(now));
         assert!(!seen(Some(now - Duration::seconds(30))).needs_touch(now));

@@ -22,7 +22,7 @@ use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::api::auth::{guard_attempt, limiter_keys, open_session};
+use crate::api::auth::{guard_attempt, limiter_keys, open_session, record_failure};
 use crate::auth::client_ip::ClientIp;
 use crate::auth::middleware::Authenticated;
 use crate::auth::passkeys::{self, Ceremony, MAX_NAME_CHARS, MAX_PER_USER, NewPasskey};
@@ -65,7 +65,7 @@ async fn relying_party(state: &AppState, headers: &HeaderMap) -> AuthResult<Rely
 /// Seaux du compteur de tentatives d'une connexion sans nom : l'adresse seule.
 fn anonymous_keys(ip: Option<std::net::IpAddr>) -> Vec<Key> {
     match ip {
-        Some(ip) => vec![Key::Ip(ip)],
+        Some(ip) => vec![Key::ip(ip)],
         None => vec![Key::User("\u{0}passkey".to_string(), None)],
     }
 }
@@ -127,7 +127,7 @@ pub async fn register_begin(
     let keys = limiter_keys(ip, Some(&user.username));
     guard_attempt(&auth, &keys).await?;
     if !password::verify(payload.password, stored).await? {
-        auth.limiter().lock().await.record_failure(&keys, Instant::now());
+        record_failure(&state, &auth, &keys, ip).await;
         return Err(AuthError::Unauthorized("Wrong password.".into()));
     }
     auth.limiter().lock().await.record_success(&keys);

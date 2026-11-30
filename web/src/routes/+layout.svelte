@@ -37,6 +37,7 @@
 	import { hostedStatusSlug } from '#lib/status-host.js';
 	import PublicStatusPage from '#lib/components/status/PublicStatusPage.svelte';
 	import TotpSetupGate from '#lib/components/security/TotpSetupGate.svelte';
+	import ReauthDialog from '#lib/components/security/ReauthDialog.svelte';
 	import { wallDestination } from '#lib/wall/route.js';
 
 	let { children } = $props();
@@ -345,6 +346,8 @@
 		{#if !onWall}
 			<DismissToast />
 		{/if}
+		<!-- Password asked again before a sensitive action (403 `reauth_required`). -->
+		<ReauthDialog />
 		{#if !onWall}
 			{#if !auth.demo}
 				<WhatsNew />

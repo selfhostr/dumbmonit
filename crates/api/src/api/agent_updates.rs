@@ -19,6 +19,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::agent_tls::AgentCert;
+use crate::api::step_up::StepUp;
 use crate::api::{ApiError, ApiResult};
 use crate::auth::audit;
 use crate::auth::client_ip::ClientIp;
@@ -88,8 +89,14 @@ async fn update_settings(
     AdminIdentity(me): AdminIdentity,
     ClientIp(ip): ClientIp,
     State(state): State<AppState>,
+    step_up: StepUp,
     Json(payload): Json<SettingsPayload>,
 ) -> ApiResult<Json<Overview>> {
+    // Accepter des builds non signés ouvre tout le parc à un binaire arbitraire :
+    // le mot de passe est redemandé (voir `api::step_up`).
+    if payload.allow_unsigned == Some(true) {
+        step_up.check_api(&state).await?;
+    }
     let window = match payload.window.as_deref() {
         None => None,
         Some(text) => Some(Window::parse(text).ok_or_else(|| {

@@ -15,6 +15,7 @@ use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 
 use super::oidc::{Origin, is_internal_path};
+use crate::api::step_up::StepUp;
 use crate::auth::client_ip::ClientIp;
 use crate::auth::middleware::AdminUser;
 use crate::auth::oidc::pkce;
@@ -316,9 +317,12 @@ pub async fn put_config(
     State(state): State<AppState>,
     AdminUser(admin): AdminUser,
     ClientIp(ip): ClientIp,
+    step_up: StepUp,
     origin: Origin,
     Json(payload): Json<SamlConfig>,
 ) -> AuthResult<Json<ConfigView>> {
+    // Réglage de connexion : le mot de passe est redemandé (`api::step_up`).
+    step_up.check(&state).await?;
     let config = payload.validated().map_err(AuthError::Invalid)?;
     saml::save(&state.pool, &config).await?;
     audit::record(&state.pool, Some(&admin.username), "settings.saml", None, ip).await;

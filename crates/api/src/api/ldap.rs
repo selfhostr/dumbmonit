@@ -9,6 +9,7 @@ use axum::Json;
 use axum::extract::State;
 use serde::{Deserialize, Serialize};
 
+use crate::api::step_up::StepUp;
 use crate::auth::client_ip::ClientIp;
 use crate::auth::ldap::client::{self, TestReport};
 use crate::auth::ldap::{self, GroupMode, LdapConfig};
@@ -160,8 +161,11 @@ pub async fn put_config(
     State(state): State<AppState>,
     AdminUser(me): AdminUser,
     ClientIp(ip): ClientIp,
+    step_up: StepUp,
     Json(payload): Json<ConfigPayload>,
 ) -> AuthResult<Json<ConfigView>> {
+    // Réglage de connexion : le mot de passe est redemandé (`api::step_up`).
+    step_up.check(&state).await?;
     let config = payload.into_config();
     config.validate(state.config.ldap_allow_plain).map_err(AuthError::Invalid)?;
     // Le mot de passe enregistré n'est conservé que pour le même compte sur le
@@ -197,7 +201,10 @@ pub async fn delete_config(
     State(state): State<AppState>,
     AdminUser(me): AdminUser,
     ClientIp(ip): ClientIp,
+    step_up: StepUp,
 ) -> AuthResult<Json<ConfigView>> {
+    // Réglage de connexion : le mot de passe est redemandé (`api::step_up`).
+    step_up.check(&state).await?;
     ldap::clear(&state.pool).await?;
     tracing::info!("LDAP settings cleared");
     audit::record(&state.pool, Some(&me.username), "settings.ldap.cleared", None, ip).await;
