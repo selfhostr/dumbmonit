@@ -21,10 +21,11 @@ dumbmonit watches servers, network gear, hypervisors, storage, applications and 
 - **Yours.** Data stays in your volume. Sign in with TOTP, passkeys, OIDC, SAML or LDAP. API and MCP server included. Native mobile apps are coming soon; the console is an installable PWA today.
 
 <p align="center">
-<img src="docs/assets/readme/wall.webp" alt="Wall mode on a spare screen" width="49%">
-<img src="docs/assets/readme/overview.webp" alt="Overview" width="49%">
-<br>
-<img src="docs/assets/readme/mobile.webp" alt="Overview on a phone" width="180">
+<img src="docs/assets/readme/wall.webp" alt="Wall mode on a spare screen" width="900">
+</p>
+
+<p align="center">
+<img src="docs/assets/readme/overview.webp" alt="Overview" width="900">
 </p>
 
 ## Quick start
