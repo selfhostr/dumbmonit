@@ -609,16 +609,43 @@ async fn a_token_inherits_the_teams_of_its_owner() {
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     let response = lab.app.router.clone().oneshot(bearer("/api/logs")).await.unwrap();
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
-    // Les outils de l'assistant lisent toute l'instance : refusés.
-    let mcp = Request::builder()
+    // Par l'assistant, les mêmes équipements et pas un de plus ; les outils qui
+    // couvrent toute l'instance sont refusés.
+    let listed = mcp_tool(&lab.app, &token, "list_devices", json!({})).await;
+    assert_eq!(listed["isError"], false, "{listed}");
+    let text = listed.to_string();
+    assert!(text.contains("paris-router") && text.contains("paris-switch"), "{text}");
+    assert!(!text.contains(SECRET_NAME) && !text.contains("loose-box"), "{text}");
+    let status = mcp_tool(&lab.app, &token, "get_status", json!({})).await.to_string();
+    assert!(!status.contains(SECRET_NAME), "{status}");
+    let alerts = mcp_tool(&lab.app, &token, "list_alerts", json!({})).await.to_string();
+    assert!(!alerts.contains("fp-lyon"), "{alerts}");
+    let hidden = json!({ "id": lab.lyon });
+    let hidden = mcp_tool(&lab.app, &token, "get_device", hidden).await;
+    assert_eq!(hidden["isError"], true, "{hidden}");
+    assert!(!hidden.to_string().contains(SECRET_NAME), "{hidden}");
+    let agents = mcp_tool(&lab.app, &token, "list_agents", json!({})).await;
+    assert_eq!(agents["isError"], true, "{agents}");
+}
+
+/// Appelle un outil du serveur MCP avec un jeton ; rend le résultat.
+async fn mcp_tool(app: &TestApp, token: &str, name: &str, arguments: Value) -> Value {
+    let body = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                       "params": { "name": name, "arguments": arguments } });
+    let request = Request::builder()
         .method("POST")
         .uri("/api/mcp")
         .header(header::AUTHORIZATION, format!("Bearer {token}"))
         .header(header::CONTENT_TYPE, "application/json")
-        .body(Body::from(json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }).to_string()))
+        .header(header::ACCEPT, "application/json, text/event-stream")
+        .body(Body::from(body.to_string()))
         .unwrap();
-    let response = lab.app.router.clone().oneshot(mcp).await.unwrap();
-    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    let response = app.router.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK, "{name}");
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    let reply: Value = serde_json::from_slice(&bytes).expect("réponse JSON-RPC");
+    assert!(reply.get("error").is_none(), "{name}: {reply}");
+    reply["result"].clone()
 }
 
 #[tokio::test]

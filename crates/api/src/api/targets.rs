@@ -833,7 +833,7 @@ async fn check_client_links(
 /// où partent les secrets qu'elles citent (`{{secret.…}}`).
 /// `allow_private_targets` : lever le filtre réseau ouvre le réseau local et les
 /// métadonnées de cloud comme destinations possibles.
-const DESTINATION_TAGS: &[&str] = &[
+pub(crate) const DESTINATION_TAGS: &[&str] = &[
     "scheme",
     "port",
     "insecure_tls",

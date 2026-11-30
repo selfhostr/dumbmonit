@@ -60,16 +60,12 @@ pub(super) async fn alert_history(state: &AppState, args: &Args) -> ToolResult {
     // large et on filtre ici, borné pour ne pas rapatrier des mois.
     let fetch = if only.is_some() { (limit * 10).min(5_000) } else { limit };
     let Json(entries) = alerts::history(
-        crate::auth::teams::TeamAccess(crate::auth::teams::Access::All),
+        team_access(),
         State(state.clone()),
         Query(HistoryQuery { since: Some(since.clone()), limit: Some(fetch), dismissed: None }),
     )
     .await?;
-    let Json(rules) = alerts::list_rules(
-        crate::auth::teams::TeamAccess(crate::auth::teams::Access::All),
-        State(state.clone()),
-    )
-    .await?;
+    let Json(rules) = alerts::list_rules(team_access(), State(state.clone())).await?;
     let rule_names: HashMap<&str, &str> =
         rules.iter().map(|r| (r.uid.as_str(), r.name.as_str())).collect();
 
@@ -152,6 +148,7 @@ pub(super) async fn acknowledge_alert(state: &AppState, args: &Args) -> ToolResu
     };
     let request = payload.validate(Utc::now())?;
     let lifted = request == alerts::AckRequest::Clear;
+    require_alert(state, &fingerprint).await?;
     let alert = alerts::acknowledge(state, &fingerprint, request, "assistant").await?;
 
     let devices = load_devices(state).await?;
@@ -180,6 +177,7 @@ pub(super) async fn dismiss_alert(state: &AppState, args: &Args) -> ToolResult {
         .ok_or_else(|| failed("\"fingerprint\" (see list_alerts) is required."))?
         .to_string();
     let undo = args.bool("undo").unwrap_or(false);
+    require_alert(state, &fingerprint).await?;
     let alert = alerts::dismiss(state, &fingerprint, !undo, "assistant").await?;
 
     let devices = load_devices(state).await?;

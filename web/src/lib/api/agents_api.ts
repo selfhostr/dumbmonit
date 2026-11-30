@@ -65,6 +65,7 @@ export async function getAgentHost(id: TargetId, signal?: AbortSignal): Promise<
 /**
  * Lets this machine bind itself again at its next batch, for a limited window.
  * The way back in after a reinstall took the agent's own secret with it.
+ * Administrator session only, recorded in the audit log.
  */
 export function allowAgentRebind(id: TargetId): Promise<RebindWindow> {
 	return request<RebindWindow>(`/targets/${id}/agent/rebind`, { method: 'POST' });
@@ -115,7 +116,7 @@ export interface RelayGatewayChoice {
 	host?: string | null;
 }
 
-/** Switches the agent's relay mode on or off; the agent applies it at its next report. */
+/** Switches the agent's relay mode on or off; the agent applies it at its next report. Administrator session only, audited. */
 export function setAgentRelay(
 	id: TargetId,
 	enabled: boolean,
