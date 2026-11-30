@@ -56,6 +56,7 @@ export const SECTION_TAB: Record<string, SettingsTab> = {
 	https: 'system',
 	ports: 'system',
 	storage: 'system',
+	database: 'system',
 	assistant: 'system',
 	about: 'system'
 };
@@ -142,6 +143,7 @@ export function searchIndex(): SearchEntry[] {
 		entry('https', m.settings_https_title(), m.settings_https_search_kw()),
 		entry('ports', m.settings_ports_title(), m.settings_ports_search_kw()),
 		entry('storage', m.storage_title(), m.storage_search_kw()),
+		entry('database', m.database_title(), m.database_search_kw()),
 		entry('assistant', m['settings.section.assistant'](), m.settings_search_kw_assistant()),
 		entry('about', m['settings.section.about'](), m.settings_search_kw_about())
 	];

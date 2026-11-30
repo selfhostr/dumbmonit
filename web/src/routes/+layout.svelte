@@ -17,6 +17,7 @@
 	import Logo from '#lib/components/Logo.svelte';
 	import DemoBanner from '#lib/components/demo/DemoBanner.svelte';
 	import CleartextBanner from '#lib/components/security/CleartextBanner.svelte';
+	import DatabaseBanner from '#lib/components/settings/DatabaseBanner.svelte';
 	import DemoNotice from '#lib/components/demo/DemoNotice.svelte';
 	import Tour from '#lib/components/demo/Tour.svelte';
 	import WhatsNew from '#lib/components/WhatsNew.svelte';
@@ -325,6 +326,7 @@
 			{/if}
 			{#if !onWall}
 				<CleartextBanner />
+				<DatabaseBanner />
 			{/if}
 		{/snippet}
 		{#if onWelcome}

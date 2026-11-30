@@ -56,6 +56,7 @@
 	import ConfigFilesSection from '#lib/components/settings/ConfigFilesSection.svelte';
 	import SelfMonitoringSection from '#lib/components/settings/SelfMonitoringSection.svelte';
 	import StorageSection from '#lib/components/settings/StorageSection.svelte';
+	import DatabaseSection from '#lib/components/settings/DatabaseSection.svelte';
 	import LogsSection from '#lib/components/settings/LogsSection.svelte';
 	import FlowsSection from '#lib/components/settings/FlowsSection.svelte';
 	import PacksSection from '#lib/components/settings/PacksSection.svelte';
@@ -103,7 +104,7 @@
 		monitoring: [AgentsSection, PacksSection, ...(auth.isAdmin ? [TelegrafSection] : []), SecurityScoreSection, ...(auth.isAdmin ? [LocationsSection] : [])],
 		notifications: [ChannelsSection, ...(auth.isAdmin ? [MailServerSection] : []), NotificationPolicySection],
 		wall: [WallModeSection, WallWeatherSection],
-		system: [...(auth.isAdmin ? [GeneralSection, ModulesSection] : []), BackupSection, ...(auth.isAdmin ? [ConfigFilesSection] : []), SelfMonitoringSection, ...(auth.isAdmin ? [HttpsSection, PortsSection, StorageSection, LogsSection, FlowsSection] : []), AssistantSection, AboutSection]
+		system: [...(auth.isAdmin ? [GeneralSection, ModulesSection] : []), BackupSection, ...(auth.isAdmin ? [ConfigFilesSection] : []), SelfMonitoringSection, ...(auth.isAdmin ? [HttpsSection, PortsSection, StorageSection, DatabaseSection, LogsSection, FlowsSection] : []), AssistantSection, AboutSection]
 	});
 
 	const sections = $derived(SECTIONS[tab]);
