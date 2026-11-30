@@ -187,6 +187,8 @@ async fn round_trip(app: TestApp, pool: SqlitePool, path: &Path, url: &str) {
         .unwrap()
         .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
         .filter(|name| name.starts_with("dumbmonit.db.before-switch-"))
+        // Les fichiers -wal et -shm de SQLite suivent le fichier principal.
+        .filter(|name| !name.ends_with("-wal") && !name.ends_with("-shm"))
         .collect();
     assert_eq!(kept.len(), 1, "{kept:?}");
     assert_eq!(counts(&dir.path().join(&kept[0])).await, before, "ancien fichier intact");
