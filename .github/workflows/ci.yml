@@ -253,7 +253,12 @@ jobs:
       - uses: taiki-e/install-action@b80e2bb2635f28eb98b9fce1e2f0887e1535c6b2 # v2.90.0
         with:
           tool: cargo-llvm-cov@0.9.1
-      - run: cargo llvm-cov --workspace --all-features --no-report
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-nextest
+      # nextest : un processus par test, comme les autres jobs (les tests
+      # d'intégration modifient un état global au processus).
+      - run: cargo llvm-cov nextest --workspace --all-features --no-report --profile ci
       - run: cargo llvm-cov report --lcov --output-path lcov.info
       - name: Summary
         run: |
