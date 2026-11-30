@@ -45,6 +45,10 @@ pub struct UserView {
     /// Ce que le compte peut faire, dans les termes du catalogue
     /// (`GET /api/roles/permissions`) : l'interface masque le reste.
     pub permissions: Vec<Permission>,
+    /// Connexion ralentie après des échecs venus de plusieurs adresses :
+    /// secondes d'attente restantes. Seulement dans `GET /api/users`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sign_in_wait_secs: Option<u64>,
 }
 
 /// Le rôle personnalisé d'un compte, désigné.
@@ -62,6 +66,7 @@ impl From<User> for UserView {
         Self {
             custom_role,
             permissions,
+            sign_in_wait_secs: None,
             auth: user.auth_method(),
             totp_enabled: user.totp_enabled,
             id: user.id,
@@ -179,7 +184,7 @@ const SETUP_BUCKET: &str = "\u{0}setup";
 /// reste le seul recours.
 fn setup_keys(ip: Option<std::net::IpAddr>) -> Vec<Key> {
     match ip {
-        Some(ip) => vec![Key::Ip(ip)],
+        Some(ip) => vec![Key::ip(ip)],
         None => vec![Key::User(SETUP_BUCKET.to_string(), None)],
     }
 }
@@ -464,7 +469,7 @@ pub async fn login(
     let verified = password::verify(payload.password, stored).await?;
     let Some(user) = user.filter(|user| !user.disabled && user.password_hash.is_some() && verified)
     else {
-        auth.limiter().lock().await.record_failure(&keys, Instant::now());
+        record_failure(&state, &auth, &keys, ip).await;
         audit::record(&state.pool, username, "login.failed", None, ip).await;
         return Err(AuthError::Unauthorized(if username.is_some() {
             "Wrong username or password.".into()
@@ -515,7 +520,7 @@ async fn ldap_login(
     let entry = match verdict {
         Ok(ldap::client::Verdict::Accepted(entry)) => entry,
         Ok(ldap::client::Verdict::Rejected(rejection)) => {
-            auth.limiter().lock().await.record_failure(&keys, Instant::now());
+            record_failure(state, auth, &keys, ip).await;
             audit::record(&state.pool, Some(username), "login.failed", None, ip).await;
             return Err(refuse(rejection.as_str()));
         }
@@ -561,17 +566,35 @@ pub async fn open_session(
     Ok((StatusCode::NO_CONTENT, [(header::SET_COOKIE, cookie::set(&token))]).into_response())
 }
 
-/// Seaux du compteur de tentatives : l'adresse du client, et le compte visé
-/// depuis cette adresse (voir `auth::rate_limit`).
+/// Seaux du compteur de tentatives : l'adresse du client (son /64 en IPv6), le
+/// compte visé depuis cette adresse, et le compte seul, toutes adresses
+/// confondues (voir `auth::rate_limit`).
 pub fn limiter_keys(ip: Option<std::net::IpAddr>, username: Option<&str>) -> Vec<Key> {
-    let mut keys = Vec::with_capacity(2);
+    let mut keys = Vec::with_capacity(3);
     if let Some(ip) = ip {
-        keys.push(Key::Ip(ip));
+        keys.push(Key::ip(ip));
     }
     // Sans identifiant (ancien formulaire), c'est le compte local unique qui est
     // visé : une clé vide le désigne aussi bien.
     keys.push(Key::user(username.unwrap_or(""), ip));
+    keys.push(Key::account(username.unwrap_or("")));
     keys
+}
+
+/// Compte un échec dans les seaux de la tentative. Quand le seau du compte se
+/// ferme (attaque répartie sur plusieurs adresses), l'inscrit au journal
+/// d'audit — une fois par fermeture, pas à chaque essai.
+pub async fn record_failure(
+    state: &AppState,
+    auth: &AuthState,
+    keys: &[Key],
+    ip: Option<std::net::IpAddr>,
+) {
+    let throttled = auth.limiter().lock().await.record_failure(keys, Instant::now());
+    if let Some(account) = throttled {
+        tracing::warn!(%account, "sign-in slowed down for this account after repeated failures");
+        audit::record(&state.pool, None, "login.throttled", Some(&account), ip).await;
+    }
 }
 
 /// Empreinte d'un mot de passe inconnu, vérifiée quand le compte n'existe pas,
@@ -621,7 +644,7 @@ pub async fn change_password(
     guard_attempt(&auth, &keys).await?;
 
     if !password::verify(payload.current_password, stored).await? {
-        auth.limiter().lock().await.record_failure(&keys, Instant::now());
+        record_failure(&state, &auth, &keys, ip).await;
         return Err(AuthError::Unauthorized("Current password is wrong.".into()));
     }
     auth.limiter().lock().await.record_success(&keys);

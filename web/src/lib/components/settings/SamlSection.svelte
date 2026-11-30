@@ -30,6 +30,7 @@
 		sp_entity_id: '',
 		allow_idp_initiated: false,
 		auto_create: false,
+		trust_email: false,
 		button_label: '',
 		attr_email: '',
 		attr_name: '',
@@ -56,6 +57,7 @@
 			sp_entity_id: next.sp_entity_id,
 			allow_idp_initiated: next.allow_idp_initiated,
 			auto_create: next.auto_create,
+			trust_email: next.trust_email ?? false,
 			button_label: next.button_label,
 			attr_email: next.attr_email,
 			attr_name: next.attr_name,
@@ -160,6 +162,7 @@
 					sp_entity_id: form.sp_entity_id.trim(),
 					allow_idp_initiated: form.allow_idp_initiated,
 					auto_create: form.auto_create,
+					trust_email: form.trust_email,
 					button_label: form.button_label.trim(),
 					attr_email: form.attr_email.trim(),
 					attr_name: form.attr_name.trim(),
@@ -289,6 +292,11 @@
 					<div class="sm:col-span-2">
 						<Field label={m.settings_saml_idp_initiated()} for="saml-idp-initiated" inline help={m.settings_saml_idp_initiated_help()}>
 							<Toggle id="saml-idp-initiated" bind:checked={form.allow_idp_initiated} disabled={saving} />
+						</Field>
+					</div>
+					<div class="sm:col-span-2">
+						<Field label={m.settings_saml_trust_email()} for="saml-trust-email" inline help={m.settings_saml_trust_email_help()}>
+							<Toggle id="saml-trust-email" bind:checked={form.trust_email} disabled={saving} />
 						</Field>
 					</div>
 				</div>

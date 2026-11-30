@@ -176,6 +176,8 @@ export interface SamlConfig {
 	sp_entity_id: string;
 	allow_idp_initiated: boolean;
 	auto_create: boolean;
+	/** Link an existing account that already signs in another way by the email the IdP sends. Off by default. */
+	trust_email: boolean;
 	button_label: string;
 	attr_email: string;
 	attr_name: string;
@@ -269,6 +271,8 @@ export interface SamlConfig {
 	sp_entity_id: string;
 	allow_idp_initiated: boolean;
 	auto_create: boolean;
+	/** Link an existing account that already signs in another way by the email the IdP sends. Off by default. */
+	trust_email: boolean;
 	button_label: string;
 	attr_email: string;
 	attr_name: string;

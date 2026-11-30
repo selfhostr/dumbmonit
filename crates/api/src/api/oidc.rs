@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 
+use crate::api::step_up::StepUp;
 use crate::auth::client_ip::ClientIp;
 use crate::auth::middleware::AdminUser;
 use crate::auth::oidc::flow::{self, CallbackParams, FlowError};
@@ -336,9 +337,12 @@ pub async fn put_config(
     Extension(auth): Extension<AuthState>,
     AdminUser(me): AdminUser,
     ClientIp(ip): ClientIp,
+    step_up: StepUp,
     origin: Origin,
     Json(payload): Json<ConfigPayload>,
 ) -> AuthResult<Json<ConfigView>> {
+    // Réglage de connexion : le mot de passe est redemandé (`api::step_up`).
+    step_up.check(&state).await?;
     let config = OidcConfig {
         issuer: payload.issuer,
         client_id: payload.client_id,
@@ -390,8 +394,11 @@ pub async fn delete_config(
     Extension(auth): Extension<AuthState>,
     AdminUser(me): AdminUser,
     ClientIp(ip): ClientIp,
+    step_up: StepUp,
     origin: Origin,
 ) -> AuthResult<Json<ConfigView>> {
+    // Réglage de connexion : le mot de passe est redemandé (`api::step_up`).
+    step_up.check(&state).await?;
     oidc::clear(&state.pool).await?;
     *auth.discovery_cache().lock().await = None;
     tracing::info!("OIDC settings cleared");

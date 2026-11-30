@@ -12,6 +12,7 @@ use axum::http::StatusCode;
 use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Deserializer, Serialize};
 
+use crate::api::step_up::StepUp;
 use crate::api::{ApiError, ApiResult};
 use crate::auth::audit;
 use crate::auth::client_ip::ClientIp;
@@ -119,6 +120,7 @@ pub async fn create(
     State(state): State<AppState>,
     Authenticated(me): Authenticated,
     ClientIp(ip): ClientIp,
+    step_up: StepUp,
     Json(payload): Json<TokenPayload>,
 ) -> ApiResult<(StatusCode, Json<CreatedToken>)> {
     let name = api_token_name(&payload.name, chrono::Utc::now().date_naive());
@@ -129,6 +131,11 @@ pub async fn create(
             ApiError::BadRequest(format!("Unknown scope \"{raw}\" (expected: read, write)."))
         })?,
     };
+    // Un jeton `write` vaut un administrateur qui ne se déconnecte jamais : le
+    // mot de passe est redemandé (voir `api::step_up`).
+    if scope.allows(Scope::Write) {
+        step_up.check_api(&state).await?;
+    }
     let expires_at = expiry_from_days(payload.expires_in_days, Utc::now())?;
     let allowed_networks =
         token::parse_networks(&payload.allowed_networks).map_err(ApiError::BadRequest)?;

@@ -30,6 +30,7 @@ mod api;
 mod api_open_security_api;
 mod api_tokens_api;
 mod auth_api;
+mod auth_hardening_api;
 mod auth_policy_backup;
 mod backup_api;
 mod backup_offsite;

@@ -93,6 +93,7 @@ mod skipped_features;
 mod slos;
 pub(crate) mod spa;
 pub(crate) mod status_pages;
+mod step_up;
 pub use status_pages::delivery::spawn as spawn_status_deliveries;
 mod storage;
 mod summary;
@@ -213,6 +214,7 @@ pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> 
         .route("/auth/scim/token", post(scim::create_token).delete(scim::delete_token))
         .route("/users", get(users::list).post(users::create))
         .route("/users/{id}", put(users::update).delete(users::delete))
+        .route("/users/{id}/unlock", post(users::unlock))
         // Rôles personnalisés et catalogue des permissions (`roles.rs`).
         .merge(roles::routes())
         // Liens de réinitialisation, réglages des liens de compte, invitations et

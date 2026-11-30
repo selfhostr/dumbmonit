@@ -20,6 +20,31 @@ All notable changes to this project are documented here. The format follows
   with the same guarantees as the other direction (consistent read-only snapshot, new target,
   one transaction, row counts and key checksums compared).
 
+### Security
+
+- **Sign-in attempts are also limited per account, across addresses.** Password and two-factor
+  failures spread over many addresses (an IPv6 /64, a botnet) now slow the account down: after
+  ten failures, 1 minute between attempts, doubling up to 15 minutes. An address where the
+  account already signed in is never slowed down, so a stranger cannot keep the owner out; the
+  slowdown ends at the next successful sign-in, is shown in Users (**Clear slowdown**,
+  `POST /api/users/{id}/unlock`) and logged (`login.throttled`, `user.unlocked`). The per-address
+  limits stay, and an IPv6 /64 now counts as one address.
+- **Sensitive actions ask for the password again.** Exporting or restoring a backup, creating a
+  `write` API token, creating or promoting an admin (or resetting another admin's password),
+  changing OIDC, SAML or LDAP settings and accepting unsigned agent builds need a sign-in or a
+  password confirmation less than 10 minutes old. The interface asks for it in a dialog
+  (accounts without a password: an authenticator code, or sign in again); the API answers
+  `403` with `code: reauth_required` and takes the password in `X-DumbMonit-Confirm`. Wrong
+  passwords are rate-limited and logged (`reauth.failed`).
+- **Sessions close after 12 hours without activity**, on top of their 30-day lifetime
+  (`DUMBMONIT_SESSION_IDLE_HOURS`, `0` turns it off; wall displays are exempt).
+- **SAML no longer links an identity to an account that has a password by its e-mail alone.**
+  SAML has no "verified e-mail" flag: only accounts created without a password, waiting for
+  their first single sign-on, are linked, unless the new **Trust the email attribute** setting
+  is on (off by default). OIDC keeps requiring `email_verified`.
+- `SECURITY.md`: corrected (HTTPS-only web port, first-run setup code, Compose privileges) and
+  a threat model added.
+
 ## 0.23.0 — 2026-11-29
 
 ### Added
