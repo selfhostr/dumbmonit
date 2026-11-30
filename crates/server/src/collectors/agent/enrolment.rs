@@ -638,13 +638,12 @@ pub async fn admit(
 /// casse). Appelée pour une clé d'identité inconnue : c'est donc une autre
 /// machine qui le porte.
 async fn hostname_taken(pool: &Db, hostname: &str) -> Result<bool> {
-    let hit = db::query(
-        "SELECT 1 AS hit FROM agent_hosts WHERE LOWER(hostname) = LOWER(?) LIMIT 1",
-    )
-    .bind(hostname)
-    .fetch_optional(pool)
-    .await
-    .context("looking for a machine of the same name")?;
+    let hit =
+        db::query("SELECT 1 AS hit FROM agent_hosts WHERE LOWER(hostname) = LOWER(?) LIMIT 1")
+            .bind(hostname)
+            .fetch_optional(pool)
+            .await
+            .context("looking for a machine of the same name")?;
     Ok(hit.is_some())
 }
 
