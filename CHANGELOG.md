@@ -44,6 +44,31 @@ All notable changes to this project are documented here. The format follows
   is on (off by default). OIDC keeps requiring `email_verified`.
 - `SECURITY.md`: corrected (HTTPS-only web port, first-run setup code, Compose privileges) and
   a threat model added.
+- **Re-enrolment window and relay mode need an administrator signed in.** An API token, even
+  `write`, can no longer open a machine's re-enrolment window or switch relay mode; both take a
+  confirmation in the interface and are written to the audit log (`agent.rebind_opened`,
+  `agent.relay_changed`). A relay re-enrols only with the token that enrolled it or a new
+  single-use token, never with a fleet token, since it receives the credentials of the devices
+  it carries.
+- **Active Directory kit: default deadline and cap.** A kit's fleet token now enrols for 14
+  days and at most 100 servers unless set otherwise (0 days still means never expires). With
+  the *AD domain* approval mode, a machine declaring the name of an already enrolled machine
+  waits for approval instead of being accepted. The wizard warns that without a security group
+  every computer of the domain can read the token in SYSVOL; the docs explain how to rotate it.
+- **Outbound guard.** Notification channels refuse link-local addresses and cloud metadata
+  services (`169.254.169.254`, `fd00:ec2::254`, …). Integrations (REST, Proxmox, Prometheus and
+  the other API collectors) never connect to a cloud metadata service or to DumbMonit's own
+  services (web port, agent port, VictoriaMetrics, VictoriaLogs, browser container), checked on
+  the address actually reached; the rest of the LAN stays reachable.
+- **Assistant (MCP) follows teams and clients.** The tools apply the team and client scope of
+  the token's owner, like the REST API: a restricted account sees only its own monitors,
+  alerts and metrics, and the tools that cover the whole instance are refused to it.
+- Bulk edit no longer changes undeclared connection settings (`scheme`, `insecure_tls`,
+  `allow_private_targets`…) as tags.
+- *Accept unsigned builds* for agent updates turns itself off 24 hours after being turned on.
+- `install.sh` checks the values it writes to `agent.yaml` and quotes them, so a crafted
+  install command cannot add configuration keys.
+- The community pack registry must be served over HTTPS (plain HTTP only for a private IP).
 
 ## 0.23.0 — 2026-11-29
 

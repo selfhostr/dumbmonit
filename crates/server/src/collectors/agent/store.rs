@@ -78,6 +78,10 @@ struct HostRow {
     token_id: Option<i64>,
     /// Vrai si une fenêtre de reliaison est ouverte et encore valide.
     rebind_open: bool,
+    /// Vrai si la machine est un relais (demandé ou déclaré) : elle reçoit les
+    /// identifiants des équipements qu'elle porte, sa reliaison est donc plus
+    /// stricte (voir [`relay_rebind_token`]).
+    relay: bool,
 }
 
 /// Retrouve la cible d'un agent, ou l'enregistre si elle n'existe pas encore.
@@ -253,8 +257,12 @@ async fn claim(
                     return Err(RegisterError::EnrolmentDenied(denied));
                 }
                 same_client(pool, target_id, token_id).await?;
+                let single_use = relay_rebind_token(pool, &host, token_id).await?;
                 let secret = token::generate_secret();
                 bind_host(pool, target_id, &secret, token_id).await?;
+                if single_use {
+                    consume_enrolment(pool, token_id).await?;
+                }
                 update_host(pool, target_id, identity).await?;
                 tracing::info!(cible = target_id, "machine reliée pendant sa fenêtre de reliaison");
                 return Ok(Registration {
@@ -297,8 +305,12 @@ async fn claim(
             {
                 return Err(RegisterError::EnrolmentDenied(denied));
             }
+            let single_use = relay_rebind_token(pool, &host, token_id).await?;
             let secret = token::generate_secret();
             bind_host(pool, target_id, &secret, token_id).await?;
+            if single_use {
+                consume_enrolment(pool, token_id).await?;
+            }
             update_host(pool, target_id, identity).await?;
             tracing::info!(
                 cible = target_id,
@@ -322,10 +334,49 @@ async fn same_client(pool: &Db, target_id: TargetId, token_id: i64) -> Result<()
     Ok(())
 }
 
+/// Un relais reçoit les identifiants déchiffrés des équipements qu'il porte :
+/// pendant sa fenêtre de reliaison, il ne se relie qu'avec le jeton qui l'a
+/// enrôlé, ou avec un jeton à usage unique encore neuf — qu'un administrateur
+/// crée pour l'occasion, en session. Un jeton de flotte qui traîne (SYSVOL,
+/// wiki) ne suffit donc pas à endosser l'identité d'un relais.
+///
+/// Rend vrai quand c'est le jeton à usage unique qui sert : il est alors
+/// décompté, pour ne pas resservir.
+async fn relay_rebind_token(
+    pool: &Db,
+    host: &HostRow,
+    token_id: i64,
+) -> Result<bool, RegisterError> {
+    if !host.relay || host.token_id == Some(token_id) {
+        return Ok(false);
+    }
+    let single_use = db::query(
+        "SELECT CAST(COALESCE(max_uses, 0) = 1 AND uses = 0 AS INTEGER) AS single
+         FROM agent_tokens WHERE id = ?",
+    )
+    .bind(token_id)
+    .fetch_optional(pool)
+    .await
+    .context("reading the enrollment token")?
+    .map(|row| row.try_get::<i64, _>("single"))
+    .transpose()
+    .context("reading the enrollment token")?
+    .is_some_and(|single| single != 0);
+    if single_use {
+        return Ok(true);
+    }
+    tracing::warn!(
+        cible = host.target_id,
+        "reliaison d'un relais refusée : ni son jeton d'origine, ni un jeton à usage unique"
+    );
+    Err(RegisterError::EnrolmentDenied(EnrolmentDenied::RelayToken))
+}
+
 async fn find_host(pool: &Db, key: &str) -> Result<Option<HostRow>> {
     let row = db::query(
         "SELECT target_id, secret_hash, token_id,
-                CAST(rebind_until IS NOT NULL AND rebind_until > ? AS INTEGER) AS rebind_open
+                CAST(rebind_until IS NOT NULL AND rebind_until > ? AS INTEGER) AS rebind_open,
+                CAST(relay = 1 OR relay_wanted = 1 AS INTEGER) AS is_relay
          FROM agent_hosts WHERE agent_key = ?",
     )
     .bind(crate::db::now_iso_z())
@@ -339,6 +390,7 @@ async fn find_host(pool: &Db, key: &str) -> Result<Option<HostRow>> {
             secret_hash: row.try_get("secret_hash")?,
             token_id: row.try_get("token_id")?,
             rebind_open: row.try_get::<i64, _>("rebind_open")? != 0,
+            relay: row.try_get::<i64, _>("is_relay")? != 0,
         })
     })
     .transpose()

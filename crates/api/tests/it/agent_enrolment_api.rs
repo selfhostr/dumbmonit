@@ -189,6 +189,36 @@ async fn the_ad_domain_mode_admits_hosts_of_the_domain_and_asks_for_the_rest() {
 }
 
 #[tokio::test]
+async fn the_ad_domain_mode_asks_for_a_name_already_enrolled() {
+    let (app, _pool, admin) = fresh_install().await;
+    configure(
+        &app,
+        &admin,
+        json!({ "fleet_approval": "ad_domain", "single_use_approval": "auto",
+                "rate_per_hour": 60, "dormant_days": 30 }),
+    )
+    .await;
+    let kit = json!({ "domain": "corp.example.com", "base_url": "https://dm.example.com" });
+    let kit = app.post("/api/agent/ad-kit", kit, Some(&admin)).await;
+    assert_eq!(kit.status, StatusCode::CREATED, "{}", kit.body);
+    // Plafond et terme par défaut : le jeton lu dans SYSVOL ne vaut pas pour toujours.
+    assert_eq!(kit.body["token"]["max_uses"], 100);
+    assert!(kit.body["token"]["expires_at"].is_string(), "{}", kit.body);
+    let fleet = kit.body["secret"].as_str().expect("secret").to_string();
+
+    // Un serveur du domaine entre d'office…
+    let (status, body) = push(&app, &fleet, "srv01.corp.example.com", None).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    // … mais une autre machine qui se déclare sous le même nom attend.
+    let (status, body) = push(&app, &fleet, "SRV01.corp.example.com", None).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    assert_eq!(body["error"], dumbmonit_proto::ENROLMENT_PENDING);
+    let waiting = pending(&app, &admin).await;
+    assert_eq!(waiting.len(), 1, "{waiting:?}");
+    assert_eq!(waiting[0]["hostname"], "SRV01.corp.example.com");
+}
+
+#[tokio::test]
 async fn a_token_over_its_hourly_rate_gets_429() {
     let (app, _pool, admin) = fresh_install().await;
     configure(

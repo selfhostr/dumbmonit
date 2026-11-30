@@ -172,9 +172,9 @@ export interface AgentChannelOverview {
 export interface AdKitPayload {
 	domain: string;
 	base_url?: string;
-	/** Servers allowed to enrol. `null` or left out: no limit. */
+	/** Servers allowed to enrol. `null` or left out: 100. */
 	max_uses?: number | null;
-	/** Days the token may enrol servers. `null`, `0` or left out: never expires. */
+	/** Days the token may enrol servers. `null` or left out: 14; `0`: never expires. */
 	expires_in_days?: number | null;
 	/** Cover every Windows Server of the domain, future ones included (script default `-AllServers`). Not with `security_group`. */
 	all_servers?: boolean;

@@ -210,9 +210,9 @@ async fn report(
 pub fn ui_routes() -> Router<AppState> {
     Router::new()
         .route("/targets/{id}/agent", get(agent_host))
-        .route("/targets/{id}/agent/rebind", post(allow_rebind))
+        .route("/targets/{id}/agent/rebind", post(super::agent_trust::allow_rebind))
         .route("/targets/{id}/agent/uninstall", post(uninstall))
-        .route("/targets/{id}/agent/relay", put(set_relay))
+        .route("/targets/{id}/agent/relay", put(super::agent_trust::set_relay))
         .route("/targets/{id}/agent/modules", get(list_modules))
         .route("/targets/{id}/agent/modules/{module}", put(set_module))
         .route("/targets/{id}/containers", get(list_containers))
@@ -480,7 +480,10 @@ fn to_view(
 }
 
 /// Charge une cible de type `agent`, ou 404.
-async fn agent_target(state: &AppState, id: TargetId) -> ApiResult<dumbmonit_proto::Target> {
+pub(super) async fn agent_target(
+    state: &AppState,
+    id: TargetId,
+) -> ApiResult<dumbmonit_proto::Target> {
     let target = db::targets::get(&state.pool, &state.cipher, id)
         .await?
         .ok_or_else(|| ApiError::monitor_not_found(&id))?;
@@ -797,7 +800,7 @@ async fn cancel_command(
 
 /// `GET /api/targets/{id}/agent` : la machine telle que son agent la décrit.
 /// `404` tant qu'aucun agent ne s'est présenté pour cette cible.
-async fn agent_host(
+pub(super) async fn agent_host(
     State(state): State<AppState>,
     Path(id): Path<TargetId>,
 ) -> ApiResult<Json<AgentHostView>> {
@@ -808,34 +811,6 @@ async fn agent_host(
     let relayed = db::targets::relayed_counts(&state.pool).await?.get(&id).copied().unwrap_or(0);
     let tunnels = state.agent_tls().tunnels_of(id);
     Ok(Json(AgentHostView::new(info, relayed, tunnels)))
-}
-
-/// Réponse à l'ouverture d'une fenêtre de reliaison.
-#[derive(Debug, Serialize)]
-pub struct RebindWindow {
-    /// Fin de la fenêtre, en UTC sans suffixe comme partout ailleurs.
-    pub rebind_until: String,
-    /// Durée de la fenêtre, pour que l'interface n'ait pas à la recalculer.
-    pub minutes: i64,
-}
-
-/// `POST /api/targets/{id}/agent/rebind` : autorise cette machine à se relier.
-///
-/// La seule issue prévue quand le secret d'une machine est perdu — disque
-/// refait, conteneur d'agent recréé sans son volume. Volontairement manuelle et
-/// datée : une machine liée doit le rester tant que personne n'a décidé
-/// autrement, sans quoi la liaison ne protégerait de rien.
-async fn allow_rebind(
-    State(state): State<AppState>,
-    Path(id): Path<TargetId>,
-    who: Option<Extension<CurrentPrincipal>>,
-) -> ApiResult<Json<RebindWindow>> {
-    agent_target(&state, id).await?;
-    let until = agent::allow_rebind(&state.pool, id)
-        .await?
-        .ok_or_else(|| ApiError::NotFound(format!("No agent has reported for device {id} yet.")))?;
-    tracing::info!(cible = id, par = requester(who.as_deref()), "fenêtre de reliaison ouverte");
-    Ok(Json(RebindWindow { rebind_until: until, minutes: agent::REBIND_WINDOW_MINUTES }))
 }
 
 /// Lit l'instant de dernier passage d'un agent, avec ou sans `Z`.
@@ -910,76 +885,6 @@ async fn uninstall(
     let subject = format!("{id} ({})", info.hostname);
     audit::record(&state.pool, Some(&by), "agent.uninstall_requested", Some(&subject), ip).await;
     Ok(reply)
-}
-
-/// Corps de `PUT /api/targets/{id}/agent/relay`.
-#[derive(Debug, Deserialize)]
-pub struct RelayChoice {
-    pub enabled: bool,
-    /// Site de ce relais ; vide ou absent : aucun.
-    #[serde(default)]
-    pub site: Option<String>,
-    /// Passerelle des agents du site. Absente : inchangée.
-    #[serde(default)]
-    pub gateway: Option<GatewayChoice>,
-}
-
-/// Passerelle d'un relais, telle que l'interface la règle.
-#[derive(Debug, Deserialize)]
-pub struct GatewayChoice {
-    pub enabled: bool,
-    /// Port d'écoute sur le relais. Absent : 8443.
-    #[serde(default)]
-    pub port: Option<u16>,
-    /// Adresse par laquelle les machines du site joignent le relais.
-    #[serde(default)]
-    pub host: Option<String>,
-}
-
-/// `PUT /api/targets/{id}/agent/relay` : allume ou éteint le mode relais de la
-/// machine depuis l'interface. L'agent l'applique à chaud à son prochain lot ;
-/// un relais déjà en marche, aussitôt (voir [`crate::collectors::relay::RelayHub::nudge`]).
-async fn set_relay(
-    State(state): State<AppState>,
-    Path(id): Path<TargetId>,
-    who: Option<Extension<CurrentPrincipal>>,
-    Json(choice): Json<RelayChoice>,
-) -> ApiResult<Json<AgentHostView>> {
-    agent_target(&state, id).await?;
-    let site = agent::clean_site(choice.site.as_deref());
-    let max = agent::MAX_SITE_LEN;
-    if site.as_ref().is_some_and(|s| s.chars().count() > max) {
-        return Err(ApiError::BadRequest(format!("Site name is limited to {max} characters.")));
-    }
-    let gateway = match &choice.gateway {
-        Some(gateway) => {
-            let host = agent::clean_gateway_host(gateway.host.as_deref())
-                .map_err(|e| ApiError::BadRequest(e.into()))?;
-            let port = gateway.port.unwrap_or(dumbmonit_proto::DEFAULT_RELAY_GATEWAY_PORT);
-            if port == 0 {
-                return Err(ApiError::BadRequest("The gateway port must be 1 to 65535.".into()));
-            }
-            Some((gateway.enabled.then_some(port), host))
-        }
-        None => None,
-    };
-    if !agent::set_relay_wanted(&state.pool, id, choice.enabled, site.as_deref()).await? {
-        return Err(ApiError::NotFound(format!("No agent has reported for device {id} yet.")));
-    }
-    if let Some((port, host)) = gateway {
-        agent::set_relay_gateway(&state.pool, id, port, host.as_deref()).await?;
-    }
-    // Un relais en attente de sondes reçoit le réglage tout de suite, sans
-    // attendre son prochain lot.
-    state.relay().nudge(id);
-    tracing::info!(
-        cible = id,
-        relais = choice.enabled,
-        site = site.as_deref().unwrap_or(""),
-        par = requester(who.as_deref()),
-        "mode relais réglé depuis l'interface"
-    );
-    agent_host(State(state), Path(id)).await
 }
 
 /// Un module d'agent tel que le panneau de la machine le liste.

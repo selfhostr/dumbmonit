@@ -6,6 +6,7 @@ mod agent_events;
 mod agent_logs;
 mod agent_sentinel;
 mod agent_tls;
+mod agent_trust;
 mod agent_updates;
 mod alert_actions;
 mod alert_backtest;

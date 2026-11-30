@@ -29,6 +29,8 @@
 	let { onchange, class: className = '' }: Props = $props();
 
 	const POLL_MS = 5000;
+	/** Servers a kit enrols when the field is left empty (`DEFAULT_MAX_USES` on the server). */
+	const AD_DEFAULT_MAX = 100;
 	const RECENT = 8;
 
 	let open = $state(false);
@@ -45,9 +47,9 @@
 	let securityGroup = $state('');
 	let includeDcs = $state(false);
 	let sysvol = $state(false);
-	/** `null`: not chosen yet, so the default follows the scope (never expires for the whole domain). */
-	let validityChoice = $state<'30' | '365' | 'never' | null>(null);
-	const validity = $derived(validityChoice ?? (scope === 'all' ? 'never' : '30'));
+	/** `null`: not chosen yet, so the server default applies (14 days: the token sits in SYSVOL). */
+	let validityChoice = $state<'14' | '30' | '365' | 'never' | null>(null);
+	const validity = $derived(validityChoice ?? '14');
 	let scopeError = $state<string | null>(null);
 	let serverHost = $state('');
 	/** Relay agents of a remote site the domain may install through. */
@@ -210,8 +212,8 @@
 				...(relay ? { relay_id: relay.id, relay_host: relayHost.trim() || null } : {}),
 				dns_server: dnsServer.trim() || null,
 				max_uses: uses_,
-				// `null`: the token never expires (still limited to this domain, revocable).
-				expires_in_days: validity === 'never' ? null : Number(validity),
+				// `0`: the token never expires (still limited to this domain, revocable).
+				expires_in_days: validity === 'never' ? 0 : Number(validity),
 				all_servers: scope === 'all',
 				target_ou: scope === 'ou' ? targetOu.trim() : null,
 				include_domain_controllers: scope !== 'all' && includeDcs,
@@ -423,11 +425,12 @@
 						</Field>
 					</div>
 					<div class="flex flex-col gap-3 sm:flex-row">
-						<Field label={m.settings_agents_ad_max()} for="ad-max" class="flex-1" help={m.settings_agents_ad_max_help()}>
-							<input id="ad-max" type="number" min="1" step="1" inputmode="numeric" class="input" bind:value={maxUses} placeholder={m.settings_agents_ad_unlimited()} disabled={creating} />
+						<Field label={m.settings_agents_ad_max()} for="ad-max" class="flex-1" help={m.settings_agents_ad_max_default_help({ count: AD_DEFAULT_MAX })}>
+							<input id="ad-max" type="number" min="1" step="1" inputmode="numeric" class="input" bind:value={maxUses} placeholder={String(AD_DEFAULT_MAX)} disabled={creating} />
 						</Field>
 						<Field label={m.settings_agents_ad_validity()} for="ad-validity" class="flex-1" help={m.settings_agents_ad_days_help()}>
-							<select id="ad-validity" class="input" value={validity} onchange={(e) => (validityChoice = e.currentTarget.value as '30' | '365' | 'never')} disabled={creating}>
+							<select id="ad-validity" class="input" value={validity} onchange={(e) => (validityChoice = e.currentTarget.value as '14' | '30' | '365' | 'never')} disabled={creating}>
+								<option value="14">{m.settings_agents_ad_validity_14()}</option>
 								<option value="30">{m.settings_agents_ad_validity_30()}</option>
 								<option value="365">{m.settings_agents_ad_validity_365()}</option>
 								<option value="never">{m.settings_agents_ad_validity_never()}</option>
@@ -470,6 +473,10 @@
 							{/if}
 						</div>
 						{#if scopeError}<p class="text-sm text-warning" role="alert">{scopeError}</p>{/if}
+						{#if scope !== 'group'}
+							<!-- Without a group, the script lets every computer of the domain read the kit in SYSVOL. -->
+							<p class="rounded-lg border border-advisory/40 bg-surface-2 px-3.5 py-2.5 text-sm text-ink">{m.settings_agents_ad_sysvol_exposure()}</p>
+						{/if}
 					</fieldset>
 
 					<div>

@@ -51,8 +51,14 @@ server enforces this on every request, not the interface:
 
 The following are **refused to restricted accounts**, and to the API tokens of
 those accounts: logs, relays, backup, notification channels, scheduled reports,
-incidents, the wall, self-monitoring, the Prometheus and federate API, and the
-MCP endpoint. An API token inherits the teams of its owner.
+incidents, the wall, self-monitoring, and the Prometheus and federate API. An
+API token inherits the teams of its owner.
+
+Through the MCP endpoint (the assistant), the API token of a restricted account
+sees the same monitors, alerts, silences and metrics as through the REST API,
+and nothing else. The tools that cover the whole instance (agents, heartbeats,
+status pages, notification channels, packs, network discovery, alert rule
+changes) answer with a refusal.
 
 A restricted operator can only set a maintenance on one specific monitor, not
 on everything.
