@@ -46,8 +46,21 @@ pub async fn save(pool: &Db, value: &Settings) -> Result<()> {
     settings::set(pool, SETTINGS_KEY, value).await
 }
 
-/// Contrôle l'adresse saisie : vide (registre coupé) ou une URL http(s) sans
-/// identifiants. Renvoie l'adresse nettoyée.
+/// `http://` n'est admis que vers une adresse IP privée écrite en clair (un
+/// registre interne) : ailleurs, un intermédiaire remplacerait l'index et ses
+/// empreintes, et donc les paquets installés.
+fn plain_http_allowed(url: &Url) -> bool {
+    let host = url.host_str().unwrap_or_default().trim_matches(|c| c == '[' || c == ']');
+    match host.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(ip)) => ip.is_private() || ip.is_loopback(),
+        Ok(std::net::IpAddr::V6(ip)) => ip.is_loopback() || ip.is_unique_local(),
+        Err(_) => false,
+    }
+}
+
+/// Contrôle l'adresse saisie : vide (registre coupé) ou une URL https sans
+/// identifiants (`http` vers une adresse IP privée seulement). Renvoie
+/// l'adresse nettoyée.
 pub fn validate_url(raw: &str) -> Result<String, String> {
     let raw = raw.trim();
     if raw.is_empty() {
@@ -63,6 +76,9 @@ pub fn validate_url(raw: &str) -> Result<String, String> {
     }
     if !url.username().is_empty() || url.password().is_some() {
         return Err("The registry address must not contain a user name or password.".into());
+    }
+    if url.scheme() == "http" && !plain_http_allowed(&url) {
+        return Err("The registry address must use https:// (http only for a private IP).".into());
     }
     Ok(url.to_string())
 }
@@ -180,12 +196,19 @@ pub fn resolve(index_url: &str, entry_url: &str) -> Result<Url, String> {
     if !matches!(url.scheme(), "http" | "https") {
         return Err("The pack address must use http or https.".into());
     }
+    if url.scheme() == "http" && !plain_http_allowed(&url) {
+        return Err("The pack address must use https (http only for a private IP address).".into());
+    }
     Ok(url)
 }
 
 /// Télécharge une adresse, bornée en taille et en durée, sans jamais joindre le
 /// serveur lui-même (garde des envois sortants, redirections comprises).
 pub async fn fetch(url: &Url, max_bytes: usize) -> Result<Vec<u8>, String> {
+    // Une adresse enregistrée avant l'exigence de HTTPS est refusée ici aussi.
+    if url.scheme() == "http" && !plain_http_allowed(url) {
+        return Err("The registry must be reached over https (http only for a private IP).".into());
+    }
     guard::vet_url(url).await.map_err(|error| error.to_string())?;
     let client = crate::notify::http_client();
     let port = url.port_or_known_default();
@@ -277,6 +300,12 @@ mod tests {
         assert!(validate_url("https://user:pw@x/index.json").is_err());
         assert!(validate_url("nope").is_err());
         assert!(validate_url("https://x.github.io/reg/index.json").is_ok());
+        // En clair, seulement vers une adresse IP privée.
+        assert!(validate_url("http://x.github.io/reg/index.json").is_err());
+        assert!(validate_url("http://192.168.1.5:8080/index.json").is_ok());
+        assert!(validate_url("http://127.0.0.1:9000/index.json").is_ok());
+        assert!(resolve("https://x.io/reg/index.json", "http://x.io/a.yaml").is_err());
+        assert!(resolve("http://10.0.0.2/index.json", "packs/a.yaml").is_ok());
         let url = resolve("https://x.io/reg/index.json", "packs/a.yaml").unwrap();
         assert_eq!(url.as_str(), "https://x.io/reg/packs/a.yaml");
         assert!(resolve("https://x.io/reg/index.json", "file:///etc/passwd").is_err());

@@ -28,7 +28,7 @@ fn alert_word(alert: &ActiveAlertView) -> &'static str {
 
 pub(super) async fn active_alerts(state: &AppState) -> Result<Vec<ActiveAlertView>, ToolError> {
     let Json(alerts) = alerts::list_active(
-        crate::auth::teams::TeamAccess(crate::auth::teams::Access::All),
+        team_access(),
         State(state.clone()),
         Query(alerts::ActiveQuery::default()),
     )

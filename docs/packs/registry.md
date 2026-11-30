@@ -90,8 +90,10 @@ Any other static host works the same way, including an internal web server.
   you trust, and read a pack before installing it, as with any pack.
 - **Integrity.** DumbMonit installs a pack only if the downloaded file matches
   the `sha256` of the index, so a file swapped on the host without the index
-  being changed is refused. The index itself is trusted: use HTTPS and protect
-  the repository that holds it.
+  being changed is refused. The index itself is trusted: protect the repository
+  that holds it. The index and the packs must be served over **HTTPS**; plain
+  `http://` is accepted only for a private IP address written as such (an
+  internal registry, `http://192.168.1.5/index.json`).
 - **Same checks as a manual install.** The file goes through the usual pack
   validation, and a pack cannot use the id of a built-in monitor type.
 - **Outbound requests.** The index and the packs are fetched by the server,

@@ -27,6 +27,7 @@ use crate::api::{
     ApiError, agent_commands, channels, collectors, discovery, packs, status_pages, targets,
 };
 use crate::auth::middleware::{AdminIdentity, CurrentPrincipal, Principal};
+use crate::auth::teams::Level;
 use crate::auth::token::{ApiToken, Scope};
 use crate::collectors::push::{self, Verdict};
 use crate::db;
@@ -40,6 +41,7 @@ mod notify;
 mod overview;
 mod pages;
 mod rules;
+mod scope;
 mod series;
 mod silences;
 mod spec;
@@ -57,6 +59,8 @@ pub use overview::dashboard_summary;
 use overview::*;
 use pages::*;
 use rules::*;
+pub use scope::with_access;
+use scope::*;
 use series::*;
 use silences::*;
 use spec::*;
@@ -194,8 +198,18 @@ impl Args {
     }
 }
 
+/// Appelle un outil avec les droits d'équipe et de client du propriétaire du
+/// jeton, comme l'API REST (voir [`scope`]).
 pub async fn call(state: &AppState, token: &ApiToken, name: &str, arguments: Value) -> ToolResult {
-    let args = Args(arguments);
+    let principal = Principal::Token(token.clone());
+    let access = crate::auth::teams::access_for(&state.pool, &principal).await?;
+    if access.is_scoped() && !SCOPED_TOOLS.contains(&name) {
+        return Err(instance_wide(name));
+    }
+    with_access(access, dispatch(state, token, name, Args(arguments))).await
+}
+
+async fn dispatch(state: &AppState, token: &ApiToken, name: &str, args: Args) -> ToolResult {
     match name {
         "get_status" => get_status(state).await,
         "list_devices" => list_devices(state, &args).await,

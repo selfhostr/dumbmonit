@@ -8,6 +8,8 @@ export const AUDIT_ACTION_LABEL: Record<string, () => string> = {
 	'action.created': () => m.w2ops_audit_action_action_created(),
 	'action.deleted': () => m.w2ops_audit_action_action_deleted(),
 	'action.updated': () => m.w2ops_audit_action_action_updated(),
+	'agent.rebind_opened': () => m.w2ops_audit_action_agent_rebind_opened(),
+	'agent.relay_changed': () => m.w2ops_audit_action_agent_relay_changed(),
 	'agent.uninstall_requested': () => m.w2ops_audit_action_agent_uninstall_requested(),
 	'agent_enrolment.approved': () => m.w2ops_audit_action_agent_enrolment_approved(),
 	'agent_enrolment.rejected': () => m.w2ops_audit_action_agent_enrolment_rejected(),

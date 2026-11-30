@@ -8323,8 +8323,12 @@ paths:
       operationId: allowAgentRebind
       tags: [Agents]
       summary: Let this machine bind itself again for one hour
-      description: The way back in after a reinstall lost the agent's secret. The window closes as soon as it is used.
-      x-token-scope: write
+      description: >-
+        The way back in after a reinstall lost the agent's secret. The window closes as
+        soon as it is used. A relay binds again only with the enrollment token that
+        enrolled it or with an unused single-use token, never with a fleet token.
+        Administrator session only, recorded in the audit log.
+      x-token-scope: none
       responses:
         "200":
           description: The window.
@@ -8370,8 +8374,8 @@ paths:
       operationId: setAgentRelay
       tags: [Agents]
       summary: Switch this agent's relay mode on or off
-      description: "The agent applies it on the fly at its next report, without a restart. `relay: true` in its agent.yaml wins (`relay_local`); an agent too old to follow it says `relay_control: false`."
-      x-token-scope: write
+      description: "The agent applies it on the fly at its next report, without a restart. `relay: true` in its agent.yaml wins (`relay_local`); an agent too old to follow it says `relay_control: false`. A relay receives the credentials of the devices it carries: administrator session only, recorded in the audit log."
+      x-token-scope: none
       requestBody:
         required: true
         content:
@@ -15218,8 +15222,8 @@ components:
       properties:
         domain: { type: string, description: 'DNS name of the domain, e.g. corp.example.com.' }
         base_url: { type: string, description: The URL servers will use; the listen address by default. }
-        max_uses: { type: [integer, "null"], minimum: 1, description: Servers it may enrol; unlimited when absent. }
-        expires_in_days: { type: [integer, "null"], minimum: 0, description: "Days the token may enrol servers. Absent, null or 0: never expires (the token stays limited to the domain, reusable and revocable in Settings > Agents)." }
+        max_uses: { type: [integer, "null"], minimum: 1, description: "Servers it may enrol; 100 when absent." }
+        expires_in_days: { type: [integer, "null"], minimum: 0, description: "Days the token may enrol servers. Absent or null: 14, since the token sits in SYSVOL; 0: never expires (the token stays limited to the domain, reusable and revocable in Settings > Agents)." }
         all_servers: { type: boolean, default: false, description: "Make -AllServers the default of the script: link the policy to the domain root, filtered on Windows Server (domain controllers included), so servers added later are covered. Not combinable with security_group." }
         target_ou: { type: [string, "null"], maxLength: 512, description: Distinguished name of the OU to link the group policy to. }
         include_domain_controllers: { type: boolean, default: false }

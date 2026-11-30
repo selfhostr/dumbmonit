@@ -179,7 +179,11 @@ async fn probe_results(state: &AppState) -> HashMap<TargetId, (bool, Option<Stri
 }
 
 pub(super) async fn load_devices(state: &AppState) -> Result<Vec<Device>, ToolError> {
-    let targets = db::targets::list(&state.pool, &state.cipher).await?;
+    let mut targets = db::targets::list(&state.pool, &state.cipher).await?;
+    // Ceux que le propriétaire du jeton voit, et eux seuls (équipes, clients).
+    if let Some(visible) = access().visible_targets(&state.pool).await? {
+        targets.retain(|target| visible.contains(&target.id));
+    }
     let mut statuses = db::targets::statuses(&state.pool).await?;
     let has_services = targets.iter().any(|t| UPTIME_KINDS.contains(&t.kind.as_str()));
     let probes = if has_services { probe_results(state).await } else { HashMap::new() };
@@ -427,6 +431,7 @@ pub(super) async fn get_device(state: &AppState, args: &Args) -> ToolResult {
 pub(super) async fn probe_device(state: &AppState, args: &Args) -> ToolResult {
     let devices = load_devices(state).await?;
     let device = resolve_arg(&devices, args)?;
+    require_device(state, device.id(), Level::Operate).await?;
     match targets::probe_now(State(state.clone()), Path(device.id())).await {
         Ok(Json(report)) => {
             let shown: Vec<&str> = report.series.iter().take(25).map(String::as_str).collect();
@@ -460,6 +465,7 @@ pub(super) async fn set_device_enabled(state: &AppState, args: &Args) -> ToolRes
     let enabled = args.required_bool("enabled")?;
     let devices = load_devices(state).await?;
     let device = resolve_arg(&devices, args)?;
+    require_device(state, device.id(), Level::Manage).await?;
     db::targets::set_enabled(&state.pool, device.id(), enabled).await?;
     Ok(ToolOutput::new(
         format!(
@@ -553,7 +559,7 @@ pub(super) async fn add_device(state: &AppState, args: &Args) -> ToolResult {
     })?;
 
     let (_, Json(view)) = targets::create(
-        crate::auth::teams::TeamAccess(crate::auth::teams::Access::All),
+        team_access(),
         State(state.clone()),
         Json(crate::api::targets_bulk::WithChannels { target: payload, channels: None }),
     )

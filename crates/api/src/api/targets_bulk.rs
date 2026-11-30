@@ -184,6 +184,14 @@ struct Planned {
     channels: Vec<i64>,
 }
 
+/// Vrai pour une clé que le lot ne touche pas : une option du type, ou un
+/// réglage de connexion lu par les collecteurs sans être déclaré comme option
+/// (`targets::DESTINATION_TAGS`). Changer l'un d'eux en lot enverrait un
+/// secret conservé vers une nouvelle destination sans qu'il soit ressaisi.
+fn is_setting(key: &str, options: &HashSet<String>) -> bool {
+    options.contains(key) || crate::api::targets::DESTINATION_TAGS.contains(&key)
+}
+
 /// Le lot appliqué à un moniteur, ou la raison de son refus. `options` : les
 /// clés d'options de son type.
 fn plan_one(
@@ -195,13 +203,13 @@ fn plan_one(
     if let Some(change) = &patch.tags {
         for key in &change.remove {
             let key = key.trim();
-            if !options.contains(key) {
+            if !is_setting(key, options) {
                 tags.remove(key);
             }
         }
         for (key, value) in &change.add {
             let key = key.trim();
-            if options.contains(key) {
+            if is_setting(key, options) {
                 return Err(format!("\"{key}\" is a setting of this monitor type, not a tag."));
             }
             tags.insert(key.to_string(), value.trim().to_string());
@@ -514,6 +522,18 @@ mod tests {
             ..BulkPatch::default()
         };
         assert!(plan_one(&refused, &current(), &options()).is_err());
+
+        // Un réglage de connexion non déclaré reste hors de portée d'un lot.
+        for key in ["insecure_tls", "allow_private_targets", "scheme"] {
+            let sneaky = BulkPatch {
+                tags: Some(TagsPatch {
+                    add: BTreeMap::from([(key.to_string(), "true".to_string())]),
+                    remove: Vec::new(),
+                }),
+                ..BulkPatch::default()
+            };
+            assert!(plan_one(&sneaky, &current(), &options()).is_err(), "{key}");
+        }
     }
 
     #[test]

@@ -130,11 +130,13 @@ A member of a client is a restricted account, like a member of a team: the
 server only opens to it a closed list of pages — monitors, metrics, alerts,
 maintenance on its own monitors, the map, status pages, vulnerabilities, its
 clients' logos and reports — and refuses everything else (settings, logs,
-backups, tokens, the assistant endpoint, raw metrics, log search, runbooks and
+backups, tokens, raw metrics, log search, runbooks and
 remediation, on-call, configuration files, status page subscribers). The
 metrics explorer stays open, filtered to their monitors. Every list is filtered
 on the server; a monitor of another client answers *not found*, as if it did not
-exist. API tokens of a member inherit the same limits.
+exist. API tokens of a member inherit the same limits, also through the
+assistant endpoint (MCP): its tools only see the member's clients, and those
+that cover the whole instance are refused.
 
 When the MSP administrator picks a client in the header, lists follow that
 client: on-call schedules and policies, runbooks, actions and their

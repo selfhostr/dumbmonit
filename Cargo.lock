@@ -1448,6 +1448,7 @@ dependencies = [
  "h2",
  "hickory-resolver",
  "http",
+ "hyper-util",
  "ipmi-rs",
  "ipnet",
  "ldap3",
