@@ -18,6 +18,7 @@ export * from './types/proxmox.js';
 export * from './types/synology.js';
 export * from './types/pdm-pmg.js';
 export * from './types/settings.js';
+export * from './types/database.js';
 export * from './types/opnsense-truenas.js';
 export * from './types/redfish-observability.js';
 export * from './types/directory-security.js';
@@ -31,3 +32,7 @@ export * from './types/remediation-deadlines.js';
 export * from './types/overview.js';
 export * from './types/flows.js';
 export * from './types/telegraf.js';
+
+/** Settings → Database: names used by the settings section (types in `types/database.ts`). */
+export type DatabaseStatus = import('./types/database.js').DatabaseSettings;
+export type DatabaseTestResult = import('./types/database.js').DatabaseProbe;

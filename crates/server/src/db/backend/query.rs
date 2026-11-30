@@ -135,6 +135,10 @@ impl<'q> Query<'q> {
 
     /// Exécute une écriture.
     pub async fn execute<'c>(self, executor: impl Executor<'c>) -> sqlx::Result<QueryResult> {
+        self.run_execute(executor).await.inspect_err(note)
+    }
+
+    async fn run_execute<'c>(self, executor: impl Executor<'c>) -> sqlx::Result<QueryResult> {
         let target = executor.target();
         let rows_affected = match (self.native(&target)?, target) {
             (Native::Sqlite(sql, args), Target::SqlitePool(pool)) => {
@@ -156,6 +160,10 @@ impl<'q> Query<'q> {
 
     /// Toutes les lignes du résultat.
     pub async fn fetch_all<'c>(self, executor: impl Executor<'c>) -> sqlx::Result<Vec<Row>> {
+        self.run_fetch_all(executor).await.inspect_err(note)
+    }
+
+    async fn run_fetch_all<'c>(self, executor: impl Executor<'c>) -> sqlx::Result<Vec<Row>> {
         let target = executor.target();
         Ok(match (self.native(&target)?, target) {
             (Native::Sqlite(sql, args), Target::SqlitePool(pool)) => {
@@ -176,6 +184,13 @@ impl<'q> Query<'q> {
 
     /// La première ligne du résultat, `None` s'il est vide.
     pub async fn fetch_optional<'c>(
+        self,
+        executor: impl Executor<'c>,
+    ) -> sqlx::Result<Option<Row>> {
+        self.run_fetch_optional(executor).await.inspect_err(note)
+    }
+
+    async fn run_fetch_optional<'c>(
         self,
         executor: impl Executor<'c>,
     ) -> sqlx::Result<Option<Row>> {
@@ -203,6 +218,12 @@ impl<'q> Query<'q> {
     }
 }
 
+/// Compte les attentes de verrou SQLite abandonnées, pour le conseil de
+/// passer à PostgreSQL (`switch::advice`).
+fn note(error: &sqlx::Error) {
+    crate::db::switch::advice::note_error(error);
+}
+
 fn wrap<R: Into<Row>>(rows: Vec<R>) -> Vec<Row> {
     rows.into_iter().map(Into::into).collect()
 }
@@ -226,6 +247,10 @@ where
 
     /// Toutes les lignes du résultat, lues en `O`.
     pub async fn fetch_all<'c>(self, executor: impl Executor<'c>) -> sqlx::Result<Vec<O>> {
+        self.run_fetch_all(executor).await.inspect_err(note)
+    }
+
+    async fn run_fetch_all<'c>(self, executor: impl Executor<'c>) -> sqlx::Result<Vec<O>> {
         let target = executor.target();
         match (self.inner.native(&target)?, target) {
             (Native::Sqlite(sql, args), Target::SqlitePool(pool)) => {
@@ -246,6 +271,10 @@ where
 
     /// La première ligne lue en `O`, `None` si le résultat est vide.
     pub async fn fetch_optional<'c>(self, executor: impl Executor<'c>) -> sqlx::Result<Option<O>> {
+        self.run_fetch_optional(executor).await.inspect_err(note)
+    }
+
+    async fn run_fetch_optional<'c>(self, executor: impl Executor<'c>) -> sqlx::Result<Option<O>> {
         let target = executor.target();
         match (self.inner.native(&target)?, target) {
             (Native::Sqlite(sql, args), Target::SqlitePool(pool)) => {

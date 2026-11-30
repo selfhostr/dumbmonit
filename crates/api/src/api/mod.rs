@@ -24,6 +24,7 @@ mod chat_actions;
 pub(crate) mod clients;
 mod collectors;
 mod cves;
+mod database_settings;
 mod deadlines;
 pub(crate) mod discovery;
 mod features;
@@ -445,6 +446,8 @@ pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> 
         .merge(remediation::routes())
         // Réglages d'instance : mode produit, assistant de démarrage (`instance.rs`).
         .merge(instance::routes())
+        // Base de données : moteur, conseil, bascule et redémarrage (`database_settings.rs`).
+        .merge(database_settings::routes())
         // Modules facultatifs (`features.rs`).
         .merge(features::routes())
         // Mode multi-clients (MSP) : clients, appartenance, logo (`clients.rs`).
