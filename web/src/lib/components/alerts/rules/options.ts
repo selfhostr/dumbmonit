@@ -92,7 +92,8 @@ export function payloadFrom(rule: AlertRule): AlertRulePayload {
 		name: rule.name,
 		description: rule.description,
 		kind: rule.kind,
-		query: rule.query,
+		// A guided rule sends its condition only: the server writes the query from it.
+		query: rule.condition ? '' : rule.query,
 		operator: rule.operator,
 		threshold: rule.threshold,
 		clear_threshold: rule.clear_threshold,

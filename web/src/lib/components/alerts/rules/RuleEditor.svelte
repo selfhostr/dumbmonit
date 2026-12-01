@@ -211,6 +211,7 @@
 				...payloadFrom(rule),
 				name: trimmedName,
 				description: description.trim(),
+				query: '',
 				condition: built.condition,
 				clear_threshold: null,
 				for_secs: null,

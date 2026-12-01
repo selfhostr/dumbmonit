@@ -36,6 +36,9 @@ use tracing::{info, warn};
 use self::discover::{ROOT_KINDS, Seen};
 use self::plan::{Existing, Step};
 use crate::api::{ApiError, ApiResult};
+use crate::auth::audit;
+use crate::auth::client_ip::ClientIp;
+use crate::auth::middleware::Identity;
 use crate::db;
 use crate::db::auto_children::{self as store, Rules};
 use crate::state::AppState;
@@ -175,12 +178,17 @@ pub async fn get_settings(
 /// Désactiver laisse les moniteurs déjà créés tels quels.
 pub async fn put_settings(
     State(state): State<AppState>,
+    Identity(who): Identity,
+    ClientIp(ip): ClientIp,
     Path(id): Path<TargetId>,
     Json(body): Json<SettingsBody>,
 ) -> ApiResult<Json<SettingsView>> {
     let kind = supported_kind(&state, id).await?;
     let rules = body.rules.validated().map_err(ApiError::BadRequest)?;
     store::save(&state.pool, id, body.enabled, &rules).await?;
+    let action = if body.enabled { "auto_children.enabled" } else { "auto_children.disabled" };
+    let subject = format!("target {id}");
+    audit::record(&state.pool, Some(&who.label()), action, Some(&subject), ip).await;
     Ok(Json(view(&state, id, &kind).await?))
 }
 

@@ -3668,11 +3668,13 @@ paths:
       tags: [Devices]
       summary: Probe a device once without saving it
       description: >-
-        Reads the identity of an SNMP device once with the submitted address and
-        credentials and reports the result; nothing is stored. The device answers
-        with its `sysName` / `sysDescr`. A failed probe is a `200` with `ok: false`
-        and the probe's message. SNMP only (other kinds are a `400`), and not
-        available through a relay.
+        Probes once with the submitted address, options and credentials and
+        reports the result; nothing is stored. An SNMP device answers with its
+        `sysName` / `sysDescr`; any other kind runs its ordinary probe. A failed
+        probe is a `200` with `ok: false` and the probe's message. Kinds without
+        an active probe (agent, push, OTLP, Telegraf, script checks, business
+        services, configuration backups, website crawls) are a `400`, and the
+        test is not available through a relay.
       x-token-scope: write
       x-permissions: [monitors.manage]
       requestBody:

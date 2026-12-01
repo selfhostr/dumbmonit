@@ -411,6 +411,16 @@ async fn les_regles_trient_et_les_reglages_invalides_sont_refuses() {
     let rules = json!({ "nodes": false, "vms": false, "containers": false });
     let none = app.put(&uri, json!({ "enabled": true, "rules": rules }), Some(&admin)).await;
     assert_eq!(none.status, StatusCode::BAD_REQUEST);
+    // Un motif vide ne veut pas dire « tous » : refusé à l'enregistrement.
+    let blank = json!({ "enabled": true, "rules": { "include": [""] } });
+    let reply = app.put(&uri, blank, Some(&admin)).await;
+    assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{}", reply.body);
+    // Un réglage enregistré laisse une trace d'audit.
+    let saved = json!({ "enabled": true, "rules": { "include": ["web*"] } });
+    let reply = app.put(&uri, saved, Some(&admin)).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    let audit = app.get("/api/auth/audit", Some(&admin)).await;
+    assert!(audit.body.to_string().contains("auto_children.enabled"), "{}", audit.body);
 
     let other = insert(&pool, "site", "https://example.com", "http").await;
     let other_uri = format!("/api/targets/{other}/auto-children");

@@ -43,11 +43,14 @@ async fn unreachable_device_reports_the_probe_error_and_saves_nothing() {
 }
 
 #[tokio::test]
-async fn only_snmp_devices_can_be_tested() {
+async fn any_probing_kind_can_be_tested_not_only_snmp() {
     let (app, cookie) = app().await;
     let body = json!({ "name": "d", "address": "demo", "kind": "dummy" });
     let reply = app.post("/api/targets/test", body, Some(&cookie)).await;
-    assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{}", reply.body);
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(reply.body["ok"], true, "{}", reply.body);
+    let list = app.get("/api/targets", Some(&cookie)).await;
+    assert_eq!(list.body.as_array().map(Vec::len), Some(0), "rien n'est enregistré");
 }
 
 #[tokio::test]
