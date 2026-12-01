@@ -27,6 +27,7 @@ use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, Server
 use rustls::crypto::CryptoProvider;
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::{ClientConfig, DigitallySignedStruct, RootCertStore, SignatureScheme};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio_rustls::TlsConnector;
 
@@ -102,7 +103,79 @@ pub async fn inspect(
         .map_err(|_| HandshakeError::Timeout)?
         .map_err(|error| HandshakeError::Connect(format!("{address}: {error}")))?;
     let connect = connect_started.elapsed();
+    negotiate(stream, name, connect, timeout).await
+}
 
+/// En-tête de réponse du mandataire lu au plus.
+const MAX_PROXY_HEAD: usize = 16 * 1024;
+
+/// Le même relevé à travers le mandataire local d'un tunnel SSH
+/// (`uptime::tunnel`, adresse `http://127.0.0.1:port`) : `CONNECT hôte:port`,
+/// puis la poignée de main dans le canal ouvert par le bastion. La résolution
+/// du nom et le choix de l'adresse sont ceux du bastion, comme pour la requête
+/// HTTP elle-même ; le mandataire ne relaie que l'origine de l'URL sondée.
+/// `connect` couvre l'ouverture du canal (aller-retour jusqu'au service).
+pub async fn inspect_via(
+    proxy: &str,
+    host: &str,
+    port: u16,
+    server_name: &str,
+    timeout: Duration,
+) -> Result<Handshake, HandshakeError> {
+    let name = ServerName::try_from(server_name.to_string()).map_err(|_| {
+        HandshakeError::Tls(format!("invalid server name for SNI: \"{server_name}\""))
+    })?;
+    let local = proxy.trim().trim_start_matches("http://").trim_end_matches('/');
+    let authority =
+        if host.contains(':') { format!("[{host}]:{port}") } else { format!("{host}:{port}") };
+
+    let connect_started = Instant::now();
+    let opened = async {
+        let mut stream = TcpStream::connect(local)
+            .await
+            .map_err(|error| HandshakeError::Connect(format!("SSH tunnel proxy: {error}")))?;
+        let request = format!("CONNECT {authority} HTTP/1.1\r\nHost: {authority}\r\n\r\n");
+        stream
+            .write_all(request.as_bytes())
+            .await
+            .map_err(|error| HandshakeError::Connect(format!("SSH tunnel proxy: {error}")))?;
+        // Rien ne suit la réponse avant notre ClientHello : lire par blocs
+        // jusqu'à la ligne vide ne mange aucun octet de la négociation.
+        let mut head = Vec::with_capacity(128);
+        let mut chunk = [0u8; 512];
+        while !head.windows(4).any(|w| w == b"\r\n\r\n") {
+            let read = stream
+                .read(&mut chunk)
+                .await
+                .map_err(|error| HandshakeError::Connect(format!("SSH tunnel proxy: {error}")))?;
+            if read == 0 || head.len() > MAX_PROXY_HEAD {
+                return Err(HandshakeError::Connect(format!(
+                    "the SSH tunnel closed before reaching {authority}"
+                )));
+            }
+            head.extend_from_slice(&chunk[..read]);
+        }
+        let status = String::from_utf8_lossy(&head);
+        let line = status.lines().next().unwrap_or_default().trim().to_string();
+        if line.split_whitespace().nth(1) != Some("200") {
+            return Err(HandshakeError::Connect(format!(
+                "the SSH tunnel could not reach {authority}: {line}"
+            )));
+        }
+        Ok::<TcpStream, HandshakeError>(stream)
+    };
+    let stream = tokio::time::timeout(timeout, opened).await.map_err(|_| HandshakeError::Timeout)??;
+    let connect = connect_started.elapsed();
+    negotiate(stream, name, connect, timeout).await
+}
+
+/// La négociation TLS sur une connexion déjà ouverte, jusqu'au certificat.
+async fn negotiate(
+    stream: TcpStream,
+    name: ServerName<'static>,
+    connect: Duration,
+    timeout: Duration,
+) -> Result<Handshake, HandshakeError> {
     // Nagle nuit à une poignée de main, faite de petits messages successifs.
     let _ = stream.set_nodelay(true);
 
@@ -271,5 +344,90 @@ mod tests {
         );
         assert!(result.is_ok(), "la poignée de main doit aboutir malgré le refus");
         assert!(verifier.verdict().is_some(), "le refus doit être retenu");
+    }
+
+    /// Un faux service TLS (certificat autosigné de `app.internal`) et un faux
+    /// mandataire de tunnel qui ne relaie que `CONNECT app.internal:443`.
+    async fn tunnel_and_service() -> (String, Arc<Mutex<Vec<String>>>) {
+        use rcgen::{CertificateParams, DnType, KeyPair, PKCS_ECDSA_P256_SHA256};
+        use rustls::pki_types::{PrivateKeyDer, PrivatePkcs8KeyDer};
+        use tokio::net::TcpListener;
+
+        let key = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).expect("clé");
+        let mut params = CertificateParams::new(vec!["app.internal".to_string()]).expect("nom");
+        params.distinguished_name.push(DnType::CommonName, "Tunnel test authority");
+        let cert = params.self_signed(&key).expect("certificat");
+        let private = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key.serialize_der()));
+        let config = rustls::ServerConfig::builder_with_provider(provider())
+            .with_safe_default_protocol_versions()
+            .expect("versions")
+            .with_no_client_auth()
+            .with_single_cert(vec![cert.der().clone()], private)
+            .expect("configuration");
+        let acceptor = tokio_rustls::TlsAcceptor::from(Arc::new(config));
+        let service = TcpListener::bind("127.0.0.1:0").await.expect("port");
+        let service_address = service.local_addr().expect("adresse");
+        tokio::spawn(async move {
+            while let Ok((socket, _)) = service.accept().await {
+                let acceptor = acceptor.clone();
+                tokio::spawn(async move {
+                    if let Ok(mut tls) = acceptor.accept(socket).await {
+                        let mut sink = [0u8; 64];
+                        let _ = tls.read(&mut sink).await;
+                    }
+                });
+            }
+        });
+
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let proxy = TcpListener::bind("127.0.0.1:0").await.expect("port");
+        let proxy_address = proxy.local_addr().expect("adresse");
+        let record = seen.clone();
+        tokio::spawn(async move {
+            while let Ok((mut socket, _)) = proxy.accept().await {
+                let record = record.clone();
+                tokio::spawn(async move {
+                    let mut head = Vec::new();
+                    let mut chunk = [0u8; 256];
+                    while !head.windows(4).any(|w| w == b"\r\n\r\n") {
+                        match socket.read(&mut chunk).await {
+                            Ok(0) | Err(_) => return,
+                            Ok(read) => head.extend_from_slice(&chunk[..read]),
+                        }
+                    }
+                    let line = String::from_utf8_lossy(&head).lines().next().unwrap().to_string();
+                    record.lock().unwrap().push(line.clone());
+                    if !line.starts_with("CONNECT app.internal:443 ") {
+                        let _ = socket.write_all(b"HTTP/1.1 403 Forbidden\r\n\r\n").await;
+                        return;
+                    }
+                    let Ok(mut remote) = TcpStream::connect(service_address).await else { return };
+                    let _ = socket.write_all(b"HTTP/1.1 200 Connection established\r\n\r\n").await;
+                    let _ = tokio::io::copy_bidirectional(&mut socket, &mut remote).await;
+                });
+            }
+        });
+        (format!("http://{proxy_address}"), seen)
+    }
+
+    #[tokio::test]
+    async fn le_certificat_se_releve_a_travers_le_mandataire_dun_tunnel() {
+        let (proxy, seen) = tunnel_and_service().await;
+        let timeout = Duration::from_secs(5);
+        let observed = inspect_via(&proxy, "app.internal", 443, "app.internal", timeout)
+            .await
+            .expect("relevé");
+        let info = super::super::cert::parse_der(&observed.leaf_der).expect("certificat lisible");
+        assert!(info.issuer.contains("Tunnel test authority"), "{}", info.issuer);
+        assert!(!observed.trusted, "autosigné : relevé, mais pas digne de confiance");
+        assert!(observed.version.is_some());
+        assert_eq!(seen.lock().unwrap()[0], "CONNECT app.internal:443 HTTP/1.1");
+
+        // Une autre origine est refusée par le mandataire : une erreur de connexion.
+        let refused = inspect_via(&proxy, "other.internal", 443, "other.internal", timeout).await;
+        match refused {
+            Err(HandshakeError::Connect(detail)) => assert!(detail.contains("403"), "{detail}"),
+            other => panic!("refus attendu : {:?}", other.map(|h| h.version)),
+        }
     }
 }
