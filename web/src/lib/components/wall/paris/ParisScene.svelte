@@ -13,16 +13,21 @@
 	 *
 	 * The network's state is woven in: clouds gather with advisories, a storm
 	 * brings a soft drizzle and a slightly darker sky, the pigeon in the beret
-	 * stops strolling and holds up a sign with the number of problems while
-	 * looking at the list, the croissant pigeon opens an umbrella, the napper
-	 * wakes up. A new problem startles everyone once.
+	 * stops strolling and turns to the list, the croissant pigeon opens an
+	 * umbrella, the napper wakes up. A new problem startles everyone once.
 	 *
 	 * Motion is constant and gentle: drifting clouds, chimney smoke, a stroll,
-	 * pecks, blinks, a snore. Every 40–80 s one small moment plays (a fly-by,
-	 * a baguette delivery that drops a crumb, a red balloon, a hat tip, the
-	 * napper waking for a look around, the tower sparkling at night). All of
-	 * it is transform and opacity on small layers; nothing flashes. Hidden
-	 * tabs pause everything; reduced motion freezes the scene in a still pose.
+	 * Mimi nibbling her croissant (crumbs fly at each peck), blinks, a snore.
+	 * Every 40–80 s one small moment plays (a fly-by with a loop-the-loop, a
+	 * baguette delivery that drops a crumb on the croissant, a red balloon, a
+	 * hat tip, the napper waking for a look around, the tower sparkling at
+	 * night). All of it is transform and opacity on small layers; nothing
+	 * flashes. Hidden tabs pause everything; reduced motion freezes the scene
+	 * in a still pose.
+	 *
+	 * The board covers the left of the stage and the clock the top right: the
+	 * landmarks, the cast and every flight keep to the middle and the lower
+	 * right (see `geometry.ts`). The wall only ever paints it dark.
 	 */
 	import { tick, untrack } from 'svelte';
 	import { reducedMotion } from '#lib/ui/index.js';
@@ -33,13 +38,22 @@
 		LEDGE_Y,
 		FAR_BACK,
 		FAR_FRONT,
-		MONTMARTRE,
-		INVALIDES,
+		BUTTE,
+		SACRE_COEUR,
+		SACRE_COEUR_SHADE,
+		ARC,
+		ARC_RELIEFS,
+		OPERA,
 		TOWER,
 		TOWER_LATTICE,
 		TOWER_SPARKS,
 		TOWER_TOP,
 		HAUSSMANN,
+		SMOKE_AT,
+		CROISSANT,
+		CROISSANT_AT,
+		PLANTER,
+		LAMP_POST,
 		ZINC_SEAMS,
 		STARS,
 		RAIN,
@@ -165,9 +179,10 @@
 	let gastonPeck = $state(false);
 	let gastonTip = $state(false);
 
-	/** Mimi pecks at her croissant by the chimney. */
+	/** Mimi nibbles the croissant at her feet. */
 	let mimiLookY = $state(0);
-	let mimiLookX = $state(0.3);
+	let mimiLookX = $state(0.5);
+	const mimiNibbling = $derived(!trouble && mimiLookY === 0);
 
 	/** Jules naps on the lamp post. */
 	let julesAwake = $state(false);
@@ -256,6 +271,32 @@
 		);
 	}
 
+	/**
+	 * The fly-by, in stage units: in from the right under the clock, a
+	 * loop-the-loop in the free sky between the board's columns (left of the
+	 * tower), then away over the top. `y` is the height of the way in.
+	 */
+	const LOOP_X = 1020;
+	const LOOP_R = 125;
+	/** Share of the flight spent coming in: the crumb drops over Mimi at a fifth of it. */
+	const FLIGHT_IN = 0.4;
+	function flightFrames(y: number): Keyframe[] {
+		const frame = (x: number, top: number, deg: number, offset: number): Keyframe => ({
+			transform: `translate(${Math.round(x)}px, ${Math.round(top)}px) rotate(${Math.round(deg)}deg)`,
+			offset
+		});
+		const frames = [frame(2160, y, -4, 0), frame(1600, y - 6, 2, FLIGHT_IN / 2), frame(LOOP_X, y - 10, 0, FLIGHT_IN)];
+		// Once round the circle, from its bottom, left then up: the pigeon turns with it.
+		const cy = y - 10 - LOOP_R;
+		for (let i = 1; i <= 12; i++) {
+			const t = i / 12;
+			const a = Math.PI / 2 + t * Math.PI * 2;
+			frames.push(frame(LOOP_X + LOOP_R * Math.cos(a), cy + LOOP_R * Math.sin(a), 360 * t, FLIGHT_IN + t * 0.34));
+		}
+		frames.push(frame(LOOP_X - 150, y - 70, 354, 0.84), frame(LOOP_X - 190, -320, 350, 1));
+		return frames;
+	}
+
 	type Moment = 'flyby' | 'baguette' | 'balloon' | 'beret' | 'wake' | 'sparkle';
 	let deck: Moment[] = [];
 	function nextMoment(): Moment | null {
@@ -272,36 +313,29 @@
 		if (moment === 'flyby' || moment === 'baguette') {
 			flyer = { baguette: moment === 'baguette' };
 			await tick();
-			const y = between(230, 380);
+			// Below the clock on the way in (the pigeon's body sits ~80 units under `y`).
+			const y = between(300, 350);
 			const duration = 19000;
 			if (moment === 'baguette') {
 				// The crumb leaves the baguette right above Mimi, who looks up, then eats it.
+				const drop = duration * (FLIGHT_IN / 2);
 				later(() => {
 					crumbOn = true;
 					mimiLookY = -1;
 					void tick().then(() =>
 						animate(crumbEl, [
-							{ transform: `translate(1600px, ${y + 120}px) rotate(0deg)` },
-							{ transform: `translate(1654px, ${LEDGE_Y - 14}px) rotate(220deg)` }
+							{ transform: `translate(1660px, ${y + 114}px) rotate(0deg)` },
+							{ transform: `translate(${CROISSANT_AT.x - 30}px, ${CROISSANT_AT.y - 40}px) rotate(220deg)` }
 						], { duration: 2600, easing: 'cubic-bezier(0.45, 0, 0.85, 0.6)', fill: 'forwards' })
 					);
-				}, duration * 0.78);
-				later(() => (mimiLookY = 0.7), duration * 0.78 + 2600);
+				}, drop);
+				later(() => (mimiLookY = 0.7), drop + 2600);
 				later(() => {
 					crumbOn = false;
 					mimiLookY = 0;
-				}, duration * 0.78 + 5200);
+				}, drop + 5200);
 			}
-			await animate(
-				flyerEl,
-				[
-					{ transform: `translate(-260px, ${y + 40}px) rotate(4deg)` },
-					{ transform: `translate(500px, ${y - 20}px) rotate(-2deg)`, offset: 0.3 },
-					{ transform: `translate(1200px, ${y + 30}px) rotate(3deg)`, offset: 0.62 },
-					{ transform: `translate(2160px, ${y - 60}px) rotate(-4deg)` }
-				],
-				{ duration, easing: 'linear', fill: 'forwards' }
-			);
+			await animate(flyerEl, flightFrames(y), { duration, easing: 'linear', fill: 'forwards' });
 			if (mine === epoch) flyer = null;
 		} else if (moment === 'balloon') {
 			balloonOn = true;
@@ -309,9 +343,9 @@
 			await animate(
 				balloonEl,
 				[
-					{ transform: 'translate(1560px, 980px)' },
-					{ transform: 'translate(1680px, 520px)', offset: 0.45 },
-					{ transform: 'translate(1880px, -260px)' }
+					{ transform: 'translate(1420px, 980px)' },
+					{ transform: 'translate(1360px, 520px)', offset: 0.45 },
+					{ transform: 'translate(1290px, -260px)' }
 				],
 				{ duration: 52000, easing: 'cubic-bezier(0.3, 0, 0.6, 1)', fill: 'forwards' }
 			);
@@ -351,7 +385,7 @@
 	function startAll() {
 		julesAwake = trouble;
 		julesLook = trouble ? -0.8 : 0;
-		mimiLookX = trouble ? -0.8 : 0.3;
+		mimiLookX = trouble ? -0.8 : 0.5;
 		if (!motion) {
 			gastonX = trouble ? SIGN_SPOT : 1040;
 			gastonLook = trouble ? -0.8 : 0;
@@ -471,12 +505,27 @@
 				<div class="glow beacon" style:left="{TOWER_TOP.x - 60}px" style:top="{TOWER_TOP.y - 60}px"></div>
 			{/if}
 
-			<!-- The city: far roofs, Montmartre, the Invalides, the tower, the Haussmann row. -->
+			<!-- The city: Montmartre in the haze, far roofs, the Arc, the Opéra, the tower, the Haussmann row. -->
 			<svg class="layer" viewBox="0 0 {STAGE_W} {STAGE_H}">
+				<path d={BUTTE} fill="var(--mist-hill)" />
+				<path d={SACRE_COEUR} fill="var(--mist)" />
+				<path d={SACRE_COEUR_SHADE} fill="var(--mist-shade)" />
 				<path d={FAR_BACK} fill="var(--far-2)" />
-				<path d={MONTMARTRE} fill="var(--far-2)" />
-				<path d={INVALIDES} fill="var(--dome)" />
 				<path d={FAR_FRONT} fill="var(--far)" />
+				<path d={ARC} fill="var(--mist)" fill-rule="evenodd" />
+				<path d={ARC_RELIEFS} fill="var(--mist-shade)" />
+
+				<path d={OPERA.gable} fill="var(--copper-dark)" />
+				<path d={OPERA.dome} fill="var(--copper)" />
+				<path d={OPERA.ribs} fill="none" stroke="var(--copper-rib)" stroke-width="2" />
+				<path d={OPERA.facade} fill="var(--dome)" />
+				<path d={OPERA.shade} fill="var(--opera-shade)" />
+				<path d={OPERA.columns} fill="var(--opera-light)" />
+				<path d={OPERA.windows} fill="var(--window)" />
+				{#if lit}
+					<path class="lit" d={OPERA.windows} fill="var(--window-lit)" />
+				{/if}
+				<path d={OPERA.gilt} fill="var(--gilt)" />
 
 				<path d={TOWER} fill="var(--tower)" fill-rule="evenodd" />
 				<path d={TOWER_LATTICE} fill="none" stroke="var(--tower-line)" stroke-width="2.4" stroke-linecap="round" />
@@ -539,7 +588,7 @@
 
 			{#if flyer}
 				<div class="mover" bind:this={flyerEl}>
-					<WallPigeon flap baguette={flyer.baguette} lookX={0.8} class="flyer" blinkOffset={2} />
+					<WallPigeon flap baguette={flyer.baguette} lookX={-0.8} class="flyer" blinkOffset={2} />
 				</div>
 			{/if}
 
@@ -547,58 +596,40 @@
 				<div class="glow lamp-glow" style:left="1690px" style:top="668px"></div>
 			{/if}
 
-			<!-- Our rooftop: chimney stack, flower box, the parapet, the lamp post. -->
+			<!-- Our rooftop: the parapet, the flower box, Mimi's croissant, the lamp post. -->
 			<svg class="layer" viewBox="0 0 {STAGE_W} {STAGE_H}">
-				<!-- chimney stack and its pots -->
-				<rect x="1440" y="872" width="84" height="84" fill="var(--brick)" />
-				<rect x="1434" y="866" width="96" height="10" fill="var(--near-top)" />
-				<rect x="1446" y="842" width="18" height="26" rx="3" fill="var(--pot)" />
-				<rect x="1472" y="836" width="20" height="32" rx="3" fill="var(--pot)" />
-				<rect x="1500" y="846" width="18" height="22" rx="3" fill="var(--pot)" />
-
-				<!-- flower box: geraniums -->
-				<rect x="1262" y="930" width="120" height="24" rx="4" fill="var(--pot)" />
-				<g fill="var(--pg-chest, #4c9d6f)">
-					<ellipse cx="1280" cy="924" rx="18" ry="11" />
-					<ellipse cx="1310" cy="918" rx="20" ry="13" />
-					<ellipse cx="1342" cy="921" rx="19" ry="12" />
-					<ellipse cx="1368" cy="925" rx="15" ry="10" />
-				</g>
-				<g fill="var(--balloon)">
-					<circle cx="1288" cy="908" r="7" />
-					<circle cx="1318" cy="902" r="8" />
-					<circle cx="1346" cy="907" r="7" />
-					<circle cx="1366" cy="913" r="6" />
-				</g>
-
 				<!-- the parapet and the zinc below it -->
 				<rect x="0" y={LEDGE_Y - 10} width={STAGE_W} height="16" fill="var(--near-top)" />
 				<rect x="0" y={LEDGE_Y + 6} width={STAGE_W} height={STAGE_H - LEDGE_Y} fill="var(--near)" />
 				<path d={ZINC_SEAMS} stroke="var(--seam)" stroke-width="3" />
 
-				<!-- Mimi's croissant -->
-				<path
-					d="M1662 960 C1660 936 1690 922 1712 930 C1734 922 1764 936 1762 960 C1748 950 1734 952 1724 958 C1716 950 1706 950 1700 958 C1690 952 1676 950 1662 960 Z"
-					fill="var(--pastry, #d9a35b)"
-					stroke="var(--pg-line, #1e2640)"
-					stroke-width="4"
-					stroke-linejoin="round"
-				/>
-				<path d="M1690 936 l6 18 M1712 930 l0 22 M1734 936 l-6 18" stroke="var(--pastry-crust, #b07a3a)" stroke-width="4" stroke-linecap="round" />
-				<g fill="var(--pastry, #d9a35b)">
-					<circle cx="1640" cy="958" r="3.5" />
-					<circle cx="1776" cy="957" r="3" />
-				</g>
+				<!-- flower box: geraniums in a slatted planter -->
+				<path d={PLANTER.stems} fill="none" stroke="var(--leaf)" stroke-width="3.5" stroke-linecap="round" />
+				<path d={PLANTER.leaves} fill="var(--leaf)" />
+				<path d={PLANTER.petals} fill="var(--bloom)" />
+				<path d={PLANTER.hearts} fill="var(--bloom-heart)" />
+				<path d={PLANTER.box} fill="var(--pot)" />
+				<path d={PLANTER.slats} fill="none" stroke="var(--pot-line)" stroke-width="2.5" />
+				<path d={PLANTER.rim} fill="var(--pot-rim)" />
 
-				<!-- lamp post, lantern lit after dark -->
-				<path d="M1794 1080 L1796 800 L1804 800 L1806 1080 Z" fill="var(--lamp)" />
+				<!-- Mimi's croissant -->
+				<g fill="var(--pastry, #d9a35b)" stroke="var(--pg-line, #1e2640)" stroke-width="3.5" stroke-linejoin="round">
+					{#each CROISSANT.lobes as lobe, i (i)}
+						<path d={lobe} />
+					{/each}
+				</g>
+				<path d={CROISSANT.shine} fill="none" stroke="var(--pastry-shine, #f1c983)" stroke-width="3" stroke-linecap="round" />
+				<path d={CROISSANT.crumbs} fill="var(--pastry, #d9a35b)" />
+
+				<!-- lamp post on the parapet, lantern lit after dark -->
+				<path d={LAMP_POST} fill="var(--lamp)" />
 				<path d="M1786 806 L1814 806 L1810 796 L1790 796 Z" fill="var(--lamp)" />
 				<path d="M1782 796 L1818 796 L1824 758 L1776 758 Z" fill={lit ? 'var(--window-lit)' : 'var(--window)'} stroke="var(--lamp)" stroke-width="5" stroke-linejoin="round" />
 				<path d="M1770 760 L1830 760 L1800 744 Z" fill="var(--lamp)" />
 			</svg>
 
-			<!-- Chimney smoke, slow and pale. -->
-			<div class="smoke" style:left="1472px" style:top="790px">
+			<!-- Smoke from a chimney of the row, slow and pale. -->
+			<div class="smoke" style:left="{SMOKE_AT.x - 8}px" style:top="{SMOKE_AT.y - 48}px">
 				<span></span><span></span><span></span>
 			</div>
 
@@ -608,19 +639,26 @@
 				</div>
 			{/if}
 
-			<!-- Mimi, by her croissant (an umbrella when it rains). -->
-			<div class="cast" style:left="1540px" style:top="{LEDGE_Y + 6 - 175}px">
-				<div class="pecker" class:pecker--busy={!trouble && mimiLookY === 0}>
+			<!-- Mimi, nibbling her croissant (an umbrella when it rains). -->
+			<div class="cast" style:left="1520px" style:top="{LEDGE_Y + 6 - 175}px">
+				<div class="pecker" class:pecker--busy={mimiNibbling}>
 					<WallPigeon
 						class="mimi"
 						lookX={mimiLookX}
-						lookY={mimiLookY}
+						lookY={mimiNibbling ? 0.6 : mimiLookY}
 						eyes={startled ? 'startled' : 'open'}
 						umbrella={raining}
 						blinkOffset={3.1}
 					/>
 				</div>
 			</div>
+
+			<!-- Crumbs fly off the croissant at each of Mimi's pecks. -->
+			{#if mimiNibbling && motion}
+				<div class="nibbles" style:left="{CROISSANT_AT.x - 58}px" style:top="{CROISSANT_AT.y - 24}px">
+					<span style:--dx="-14px"></span><span style:--dx="4px"></span><span style:--dx="-26px"></span>
+				</div>
+			{/if}
 
 			<!-- Jules, on the lamp: asleep, unless something is wrong. -->
 			<div class="cast" style:left="1745px" style:top="{744 + 4 - 137}px">
@@ -950,16 +988,72 @@
 			transform: none;
 		}
 		68% {
-			transform: rotate(18deg) translate(8px, 12px);
+			transform: rotate(26deg) translate(12px, 12px);
 		}
 		73% {
 			transform: none;
 		}
 		79% {
-			transform: rotate(18deg) translate(8px, 12px);
+			transform: rotate(26deg) translate(12px, 12px);
 		}
 		84% {
 			transform: none;
+		}
+	}
+	/* Crumbs hop off the croissant in step with the pecks (68 % and 79 % of peck-loop). */
+	.nibbles {
+		position: absolute;
+		width: 10px;
+		height: 10px;
+	}
+	.nibbles span {
+		position: absolute;
+		left: 0;
+		top: 0;
+		width: 6px;
+		height: 6px;
+		border-radius: 2px;
+		background: var(--pastry, #d9a35b);
+		opacity: 0;
+		animation: nibble 8s ease-out infinite;
+	}
+	.nibbles span:nth-child(2) {
+		width: 5px;
+		height: 5px;
+		animation-delay: 60ms;
+	}
+	.nibbles span:nth-child(3) {
+		width: 4px;
+		height: 4px;
+		animation-delay: 120ms;
+	}
+	@keyframes nibble {
+		0%,
+		67% {
+			opacity: 0;
+			transform: translate(0, 0);
+		}
+		69.5% {
+			opacity: 1;
+			transform: translate(var(--dx), -20px);
+		}
+		73.5% {
+			opacity: 0;
+			transform: translate(calc(var(--dx) * 1.7), 8px);
+		}
+		76%,
+		78% {
+			opacity: 0;
+			transform: translate(0, 0);
+		}
+		80.5% {
+			opacity: 1;
+			transform: translate(calc(var(--dx) * -0.6), -18px);
+		}
+		84.5%,
+		100% {
+			opacity: 0;
+			transform: translate(calc(var(--dx) * -1.1), 8px);
 		}
 	}
 	/* Asleep: a slow breath, the chest rising. */

@@ -126,6 +126,15 @@ All notable changes to this project are documented here. The format follows
   read by a Prometheus exporter monitor, with alert rules for heap, garbage collection, deadlocks
   and scrape errors.
 
+### Changed
+
+- **Wall: Paris scene polished.** The landmarks now stand where the board never covers them: the
+  Sacré-Cœur on its hill and the Arc de Triomphe in the haze, a detailed Opéra Garnier (green copper
+  dome, gilded winged groups, columned loggia lit in the evening) and an Eiffel Tower with truer
+  proportions whose great arch shows over a lower row of roofs. Mimi nibbles a real croissant (crumbs
+  fly at each peck), the lamp post stands on the parapet, the flower box is a planter of geraniums, the
+  chimney block is gone and the fly-by loops in open sky between the columns.
+
 ### Security
 
 - **Sign-in attempts are also limited per account, across addresses.** Password and two-factor

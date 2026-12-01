@@ -130,7 +130,23 @@ const LAND: Record<SceneTheme, Record<string, string>> = {
 		'--sun': '#e9c98a',
 		'--sun-halo': 'rgb(233 201 138 / 0.22)',
 		'--moon': '#e8e4d6',
-		'--balloon': '#d9733a'
+		'--balloon': '#d9733a',
+		// The landmarks and the rooftop props drawn since the wall went dark-only
+		// (the wall always paints the scene with `theme="dark"`).
+		'--mist': '#2a3656',
+		'--mist-hill': '#1b2541',
+		'--mist-shade': '#1f2a47',
+		'--opera-shade': '#3b3323',
+		'--opera-light': '#695a3c',
+		'--copper': '#2c5a4e',
+		'--copper-dark': '#213f39',
+		'--copper-rib': '#3f7b6a',
+		'--gilt': '#c99a45',
+		'--pot-rim': '#5d3e2b',
+		'--pot-line': '#2e1f17',
+		'--leaf': '#2f6a4b',
+		'--bloom': '#c4493c',
+		'--bloom-heart': '#efc35a'
 	}
 };
 
