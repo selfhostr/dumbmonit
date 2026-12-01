@@ -228,6 +228,11 @@ async fn run(state: AppState) -> anyhow::Result<()> {
 }
 
 async fn probe_once(state: AppState, target: dumbmonit_proto::Target) {
+    // Un service métier se calcule depuis la base, sans collecteur ni réseau.
+    if target.kind == crate::business::KIND {
+        crate::business::engine::probe(&state, &target).await;
+        return;
+    }
     let result = state.collectors.probe(&target, state.config.probe_timeout).await;
     stats().probe(&target.kind, result.is_err());
 

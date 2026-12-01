@@ -856,6 +856,16 @@ tokens need the `write` scope for changes. See [Email reports](../using/reports.
 | `PUT` | `/api/slos/{id}` | admin | Full replacement. |
 | `DELETE` | `/api/slos/{id}` | admin | `204`. |
 
+## Business services
+
+| Method | Route | Auth | Purpose |
+|---|---|---|---|
+| `GET` | `/api/business-services` | session | Every business service with its computed state: `id`, `target_id` (the service's monitor, usable in SLO scopes, SLA reports and status pages), `name`, `description`, `group`, `aggregation` (`all`, `at_least`, `worst`), `min_ok`, `alert`, `components` (monitor ids), `state` (`ok`, `warning`, `down`, `unknown`, `paused`), `cause`, `state_since`, `total`, `healthy`. See [Business services](../using/business-services.md). |
+| `POST` | `/api/business-services` | admin | `{"name", "description", "group", "aggregation", "min_ok", "alert", "components"}`. `components` are monitor ids, which may be another service's `target_id`; at most 100. `201`; `400` for an unknown component, a loop or a tree deeper than 8 levels; `409` on a name already taken. |
+| `GET` | `/api/business-services/{id}` | session | One service, plus `tree` (the state of each component, nested, with the `reason` of what is not healthy) and `history` (the last 50 state changes, newest first). |
+| `PUT` | `/api/business-services/{id}` | admin | Replaces the service; same body and errors as `POST`. |
+| `DELETE` | `/api/business-services/{id}` | admin | Deletes the service and its monitor. `204`. |
+
 ## Change markers
 
 Markers drawn on the charts. See [Change markers](../using/annotations.md).
