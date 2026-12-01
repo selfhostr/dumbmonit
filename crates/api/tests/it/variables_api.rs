@@ -90,6 +90,20 @@ async fn a_secret_variable_is_never_returned_and_is_expanded_when_probing() {
     let probed = db::targets::list_enabled(&app.db, &cipher).await.unwrap();
     assert_eq!(probed.iter().find(|t| t.id == target_id).unwrap().tags["api_token"], "s3cret");
 
+    // Le secret d'un tunnel SSH ne s'écrit que comme référence de variable.
+    let tunnel = |secret: &str| {
+        json!({
+            "name": format!("app-{}", secret.len()),
+            "address": format!("https://app{}.internal/health", secret.len()),
+            "kind": "http",
+            "tags": { "ssh_tunnel": "monitor@bastion", "ssh_tunnel_password": secret }
+        })
+    };
+    let reply = app.post("/api/targets", tunnel("hunter2-plain"), Some(&admin)).await;
+    assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{}", reply.body);
+    let reply = app.post("/api/targets", tunnel("{$SNMP_COMMUNITY}"), Some(&admin)).await;
+    assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
+
     // Lecteur : rien.
     let viewer = app.viewer_cookie(&admin).await;
     assert_eq!(app.get("/api/variables", Some(&viewer)).await.status, StatusCode::FORBIDDEN);

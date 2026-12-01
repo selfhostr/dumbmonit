@@ -51,6 +51,15 @@ All notable changes to this project are documented here. The format follows
   expression on the message (`_msg:~"…"`) and a deduplication key — monitor, sender, source,
   SNMP trap OID or message text: within the window, lines sharing the value are one alert
   (labelled with it), another value another alert. Works on syslog, traps and agent logs.
+- **Game server monitor.** New *Game server* type: the Steam/Source query (A2S_INFO, challenge
+  included, over UDP) and the Minecraft Java Server List Ping (TCP), written natively: players
+  online, slots, bots, latency and the server's name, game and version
+  (`probe_gameserver_*`), down when the server does not answer its query.
+- **SSH tunnel per check.** TCP, TLS, SSH, HTTP and Minecraft checks can go through an SSH
+  bastion (`ssh_tunnel` = `user@bastion[:port]`): the password or the Ed25519/ECDSA key is the
+  reference of a secret global variable (encrypted, refused in clear), the bastion's host key is
+  pinned (`ssh_tunnel_fingerprint`, never trusted on first use), and HTTP checks keep their URL,
+  name and certificate through a local proxy limited to the URL's host.
 
 ### Security
 
