@@ -115,6 +115,7 @@ pub(crate) mod topology_edits;
 mod topology_l2;
 mod topology_traffic;
 mod totp;
+mod trap_users;
 mod truenas;
 mod update;
 mod upgrade_notes;
@@ -462,6 +463,8 @@ pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> 
         // Variables globales (`{$NOM}`) et tables de valeurs (`variables.rs`, `value_maps.rs`).
         .merge(variables::routes())
         .merge(value_maps::routes())
+        // Utilisateurs SNMPv3 du récepteur de traps (`trap_users.rs`).
+        .merge(trap_users::routes())
         // `route_layer` plutôt que `layer` : le garde ne s'applique qu'aux routes
         // effectivement déclarées ici, jamais au repli qui sert l'interface.
         // Objets « gérés par fichier » : refus de les modifier à la main. Posé avant

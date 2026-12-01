@@ -164,6 +164,7 @@ mod template_import_api;
 mod tickets_notify;
 mod topology_api;
 mod topology_backup;
+mod trap_users_api;
 mod update_api;
 mod upgrade_notes_api;
 mod upgrade_notes_backup;

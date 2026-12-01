@@ -429,6 +429,10 @@ struct AnomalyParamsPayload {
     /// Règle « motif de journal » : une alerte par cible, ou une seule.
     #[serde(alias = "log_per_target")]
     per_target: Option<bool>,
+    /// Règle « motif de journal » : clé de dédoublonnage (`host`, `origin`,
+    /// `trap_oid`, `message`), absente ou `none` : aucune.
+    #[serde(alias = "log_group_by")]
+    group_by: Option<crate::alerting::model::LogGroupBy>,
     forecast_window_days: Option<u32>,
     forecast_warning_days: Option<f64>,
     forecast_critical_days: Option<f64>,

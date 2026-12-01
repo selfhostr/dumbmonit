@@ -20,6 +20,7 @@ export * from './alert_insights';
 export * from './telegraf';
 export * from './database';
 export * from './variables';
+export * from './trap_users';
 export {
 	ApiError,
 	toApiError,

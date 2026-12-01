@@ -286,6 +286,10 @@ pub struct Bundle {
     /// par la phrase de passe), et tables de valeurs (migration 0382).
     #[serde(default, skip_serializing_if = "crate::backup::variables::BundleVariables::is_empty")]
     pub variables: crate::backup::variables::BundleVariables,
+    /// Utilisateurs SNMPv3 du récepteur de traps (migration 0384), leurs mots
+    /// de passe en clair dans le lot, lui-même chiffré par la phrase de passe.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub snmp_trap_users: Vec<crate::backup::trap_users::BundleTrapUser>,
 }
 
 /// Serveur de courriel enregistré et son mot de passe.
@@ -339,6 +343,7 @@ impl Bundle {
             ("notification_prefs".to_string(), self.accounts.notification_prefs.len()),
             ("custom_roles".to_string(), self.accounts.roles.len()),
             ("variables".to_string(), self.variables.count()),
+            ("snmp_trap_users".to_string(), self.snmp_trap_users.len()),
         ])
     }
 }

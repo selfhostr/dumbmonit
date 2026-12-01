@@ -27,7 +27,9 @@ pub mod ship;
 pub mod sinks;
 pub mod store;
 pub mod syslog;
+pub mod trap_users;
 pub mod traps;
+pub mod usm;
 
 use std::cell::Cell;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
