@@ -363,6 +363,7 @@ mod tests {
             enabled,
             unreachable: false,
             service_down: false,
+            misconfigured: false,
         }
     }
 

@@ -94,4 +94,8 @@ and deleting are administrator gestures, like corrections on the automatic
 map. API: `GET/POST /api/network-maps`, `GET/PUT/DELETE /api/network-maps/{id}`,
 `GET /api/network-maps/{id}/view`, and `GET/PUT/DELETE
 /api/network-maps/{id}/background`; see the
-[API reference](../reference/api.md).
+[API reference](../reference/api.md). Positions (`x`, `y`) are fractions of
+the plan from 0 to 1: a value outside is refused (400), never moved to the
+edge. `PUT /api/network-maps/{id}/background` takes the image in base64
+(`data`) **and** its pixel size, `width` and `height` (100 to 8192, both
+required): they set the plan's proportions.

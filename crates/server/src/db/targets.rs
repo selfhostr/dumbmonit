@@ -328,6 +328,14 @@ pub fn error_means_service_down(message: &str) -> bool {
     message.starts_with(SERVICE_DOWN_PREFIX)
 }
 
+/// Vrai si le message enregistré est une erreur de configuration : ni
+/// injoignable ni service en échec (même partage que `ProbeError::means_down`,
+/// et que le `error_kind` « config » de l'API). Affichée, jamais notifiée par
+/// « Monitor unreachable » (voir `TargetNode::misconfigured`).
+pub fn error_means_config(message: &str) -> bool {
+    !message.trim().is_empty() && !error_means_down(message) && !error_means_service_down(message)
+}
+
 /// Verdict à enregistrer pour une sonde de disponibilité qui a tourné mais
 /// dont le résultat est négatif (`probe_success = 0`).
 ///

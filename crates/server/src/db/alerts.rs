@@ -440,6 +440,8 @@ pub async fn list_target_nodes(pool: &Db) -> Result<Vec<TargetNode>> {
                     && last_error
                         .as_deref()
                         .is_some_and(crate::db::targets::error_means_service_down),
+                misconfigured: enabled
+                    && last_error.as_deref().is_some_and(crate::db::targets::error_means_config),
             })
         })
         .collect()

@@ -20,6 +20,8 @@
 	import type { DashboardWidget } from '#lib/api/dashboards.js';
 	import { COLUMNS, moveTo, resizeTo, rows, shift, stackOrder } from '#lib/dashboards/grid.js';
 	import { MIN_SIZE, OVERVIEW_LINKS, isFlush } from '#lib/dashboards/widgets.js';
+	import { COLUMNS, GAP_PX, ROW_PX, moveTo, phoneStyle, resizeTo, rows, shift, stackOrder } from '#lib/dashboards/grid.js';
+	import { MIN_SIZE } from '#lib/dashboards/widgets.js';
 
 	interface Props {
 		widgets: DashboardWidget[];
@@ -33,10 +35,10 @@
 
 	let { widgets, editing, item, onchange, onedit, onremove, titleOf }: Props = $props();
 
-	const GAP = 12;
+	const GAP = GAP_PX;
 	/** A kind this version does not know (a newer export) resizes freely. */
 	const minOf = (w: DashboardWidget) => MIN_SIZE[w.type] ?? { w: 1, h: 1 };
-	const ROW = 56;
+	const ROW = ROW_PX;
 	const PHONE_MAX = 640;
 
 	let width = $state(0);
@@ -69,7 +71,7 @@
 	}
 
 	function style(w: DashboardWidget): string {
-		if (phone) return `min-height:${w.h * (ROW + GAP) - GAP}px`;
+		if (phone) return phoneStyle(w);
 		const b = box(w);
 		if (drag && drag.id === w.id) {
 			const s = box(drag.start);

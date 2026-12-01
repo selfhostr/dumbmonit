@@ -82,6 +82,8 @@ recovery**: a bundle whose passphrase is lost is lost.
 | `calculated_metrics` | Metrics you defined from other metrics (ratio, sum, change, average). |
 | `dashboards` | Each account's dashboards: widgets, time range and sharing, by owner and name, and each account's and the instance's home page. A dashboard whose account is missing is skipped. |
 | `auto_children` | Automatic child monitors: each parent's settings, and the children it already knows with their origin keys, so none is created twice after a restore. |
+| `variables` | Global variables, secret ones included, with their value (the bundle itself is encrypted by your passphrase). |
+| `value_maps` | Value maps: the word and tone given to each code a metric reports, and the metric families they describe. |
 | `users` | Accounts: username, display name, email address, role, SSO link, enabled or not. |
 | `auth_policy` | The authentication policy: whether admins and operators must use two-factor authentication. |
 | `agent_tokens` | Agent enrolment tokens, as hashes. Installed agents keep pushing after a restore. Tokens from an older backup are renamed to opaque `tok_…` identifiers. |

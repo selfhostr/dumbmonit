@@ -1268,7 +1268,8 @@ pub fn sections() -> BTreeMap<&'static str, &'static str> {
             "netscan_schedules",
             "Scheduled network scans, with the devices you marked as known or ignored.",
         ),
-        ("variables", "Global variables (secret ones included, with their value) and value maps."),
+        ("variables", "Global variables, secret ones included, with their value."),
+        ("value_maps", "Value maps: the word and tone given to each code a metric reports."),
         ("snmp_trap_users", "SNMPv3 users of the trap receiver, with their passwords."),
     ])
 }
