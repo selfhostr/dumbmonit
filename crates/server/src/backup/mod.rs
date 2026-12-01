@@ -31,6 +31,7 @@ pub mod monitor_templates;
 pub mod offsite;
 pub mod oncall;
 pub mod telegraf;
+pub mod trap_users;
 pub mod variables;
 
 pub use bundle::{Bundle, Envelope, FORMAT, MIN_PASSPHRASE_LEN, VERSION};

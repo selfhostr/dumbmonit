@@ -63,6 +63,7 @@
 	import TelegrafSection from '#lib/components/settings/TelegrafSection.svelte';
 	import VariablesSection from '#lib/components/settings/VariablesSection.svelte';
 	import ValueMapsSection from '#lib/components/settings/ValueMapsSection.svelte';
+	import TrapUsersSection from '#lib/components/settings/TrapUsersSection.svelte';
 	import AboutSection from '#lib/components/settings/AboutSection.svelte';
 	import WallModeSection from '#lib/components/settings/WallModeSection.svelte';
 	import WallWeatherSection from '#lib/components/settings/WallWeatherSection.svelte';
@@ -106,7 +107,7 @@
 		monitoring: [AgentsSection, PacksSection, ...(auth.isAdmin ? [TelegrafSection] : []), SecurityScoreSection, ...(auth.isAdmin ? [LocationsSection, VariablesSection, ValueMapsSection] : [])],
 		notifications: [ChannelsSection, ...(auth.isAdmin ? [MailServerSection] : []), NotificationPolicySection],
 		wall: [WallModeSection, WallWeatherSection],
-		system: [...(auth.isAdmin ? [GeneralSection, ModulesSection] : []), BackupSection, ...(auth.isAdmin ? [ConfigFilesSection] : []), SelfMonitoringSection, ...(auth.isAdmin ? [HttpsSection, PortsSection, StorageSection, DatabaseSection, LogsSection, FlowsSection] : []), AssistantSection, AboutSection]
+		system: [...(auth.isAdmin ? [GeneralSection, ModulesSection] : []), BackupSection, ...(auth.isAdmin ? [ConfigFilesSection] : []), SelfMonitoringSection, ...(auth.isAdmin ? [HttpsSection, PortsSection, StorageSection, DatabaseSection, LogsSection, TrapUsersSection, FlowsSection] : []), AssistantSection, AboutSection]
 	});
 
 	const sections = $derived(SECTIONS[tab]);

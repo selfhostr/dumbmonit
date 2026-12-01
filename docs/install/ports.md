@@ -150,7 +150,9 @@ redirect from 162.
 - **Closed:** traps are lost. Polling still works.
 - **Open on the Internet:** v1 and v2c traps only carry a community string, in
   clear text. Anyone can forge a trap. Set `DUMBMONIT_TRAPS_COMMUNITIES` to
-  accept only your communities, and keep the port on the LAN.
+  accept only your communities, and keep the port on the LAN. SNMPv3 traps are
+  signed (and optionally encrypted) for the users you declare, and replays are
+  refused.
 
 ### 8428, 8429, 9428: bundled storage
 

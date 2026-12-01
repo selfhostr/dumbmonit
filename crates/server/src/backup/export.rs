@@ -137,6 +137,7 @@ pub async fn collect(pool: &Db, cipher: &Cipher, options: ExportOptions) -> Resu
         accounts: crate::backup::accounts::collect(pool).await?,
         flows: crate::auth::settings::get::<Value>(pool, crate::flows::SETTINGS_KEY).await?,
         variables: crate::backup::variables::collect(pool, cipher).await?,
+        snmp_trap_users: crate::backup::trap_users::collect(pool, cipher).await?,
     })
 }
 
@@ -1231,6 +1232,7 @@ pub fn sections() -> BTreeMap<&'static str, &'static str> {
             "variables",
             "Global variables (secret ones included, with their value) and value maps.",
         ),
+        ("snmp_trap_users", "SNMPv3 users of the trap receiver, with their passwords."),
     ])
 }
 

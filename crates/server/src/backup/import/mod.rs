@@ -168,6 +168,8 @@ pub async fn restore(
     report.push(crate::backup::annotations::restore(&mut tx, &bundle.annotations, &refs).await?);
     report.push(crate::backup::telegraf::restore(&mut tx, &bundle.telegraf, &refs).await?);
     report.push(crate::backup::variables::restore(&mut tx, cipher, &bundle.variables).await?);
+    let trap_users = &bundle.snmp_trap_users;
+    report.push(crate::backup::trap_users::restore(&mut tx, cipher, trap_users).await?);
     report.push(restore_incidents(&mut tx, bundle).await?);
     report.push(restore_agent_tokens(&mut tx, bundle).await?);
     report.push(restore_api_tokens(&mut tx, bundle).await?);
@@ -194,6 +196,8 @@ pub async fn restore(
         crate::status_host::invalidate();
         // Les équipements restaurés peuvent changer le rattachement Telegraf.
         crate::telegraf::directory::invalidate();
+        // Les utilisateurs SNMPv3 restaurés reçoivent les traps tout de suite.
+        crate::logs::trap_users::reload(pool, cipher).await;
         // Une sauvegarde ancienne peut ramener des en-têtes de webhook en clair.
         if let Err(error) = crate::db::alerts::lift_legacy_webhook_headers(pool, cipher).await {
             tracing::warn!(?error, "webhook headers of the backup left in settings");
