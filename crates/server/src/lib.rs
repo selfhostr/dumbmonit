@@ -51,6 +51,8 @@ pub mod telegraf;
 pub mod tsdb;
 pub mod update;
 pub mod upgrade_notes;
+pub mod value_maps;
+pub mod variables;
 pub mod vulns;
 pub mod weather;
 pub mod web;

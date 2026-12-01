@@ -167,6 +167,8 @@ mod topology_backup;
 mod update_api;
 mod upgrade_notes_api;
 mod upgrade_notes_backup;
+mod variables_api;
+mod variables_backup;
 mod wall_extras_removed;
 mod wall_role_api;
 mod wall_weather_api;

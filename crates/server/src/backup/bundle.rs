@@ -282,6 +282,10 @@ pub struct Bundle {
     /// de `settings`). Absent tant qu'il n'a jamais été réglé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub flows: Option<Value>,
+    /// Variables globales, leur valeur en clair dans le lot (lui-même chiffré
+    /// par la phrase de passe), et tables de valeurs (migration 0382).
+    #[serde(default, skip_serializing_if = "crate::backup::variables::BundleVariables::is_empty")]
+    pub variables: crate::backup::variables::BundleVariables,
 }
 
 /// Serveur de courriel enregistré et son mot de passe.
@@ -334,6 +338,7 @@ impl Bundle {
             ("invitations".to_string(), self.accounts.invitations.len()),
             ("notification_prefs".to_string(), self.accounts.notification_prefs.len()),
             ("custom_roles".to_string(), self.accounts.roles.len()),
+            ("variables".to_string(), self.variables.count()),
         ])
     }
 }

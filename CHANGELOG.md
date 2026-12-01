@@ -34,6 +34,14 @@ All notable changes to this project are documented here. The format follows
   so it only comes back as a new alert after a return to normal. History records *closed by …*;
   both gestures are audited (`alert.closed`, `alert.severity_changed`). API:
   `PUT /api/alerts/{fingerprint}/severity`, `POST /api/alerts/{fingerprint}/close`.
+- **Global variables and value maps.** Settings → Monitoring → Variables: values cited as
+  `{$NAME}` in any monitor or pack setting (address, options, credentials), expanded by the
+  server at each probe, so changing one changes every monitor that cites it. A secret variable
+  is encrypted, never returned by the API, and only expanded in credentials and secret-named
+  options. Value maps (`1` → *Online*, `2` → *On battery*, with a tone) attached to metric
+  families turn their codes into words on device pages; **Import from Zabbix** creates them from
+  the `valuemaps` of a Zabbix export. Both are in the configuration backup. See
+  [Variables and value maps](docs/using/variables.md).
 
 ### Security
 

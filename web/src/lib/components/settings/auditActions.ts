@@ -177,6 +177,13 @@ export const AUDIT_ACTION_LABEL: Record<string, () => string> = {
 	'user.signed_out': () => m.w3audit_action_user_signed_out(),
 	'user.unlocked': () => m.w8sec_audit_action_user_unlocked(),
 	'user.updated': () => m.w2ops_audit_action_user_updated(),
+	'value_map.created': () => m.w2ops_audit_action_value_map_created(),
+	'value_map.deleted': () => m.w2ops_audit_action_value_map_deleted(),
+	'value_map.imported': () => m.w2ops_audit_action_value_map_imported(),
+	'value_map.updated': () => m.w2ops_audit_action_value_map_updated(),
+	'variable.created': () => m.w2ops_audit_action_variable_created(),
+	'variable.deleted': () => m.w2ops_audit_action_variable_deleted(),
+	'variable.updated': () => m.w2ops_audit_action_variable_updated(),
 	'wall.weather': () => m.w2ops_audit_action_wall_weather()
 };
 
