@@ -467,6 +467,14 @@ pub const SCOPED_ROUTES: &[(&str, &str, RouteRule)] = &[
     ("PATCH", "/annotations/*", RouteRule::Open),
     ("DELETE", "/annotations/*", RouteRule::Open),
     ("GET", "/status-pages", RouteRule::Open),
+    // Tableaux de bord : le gestionnaire ne montre au compte restreint que les
+    // siens et lui refuse le partage ; leurs données passent par les lectures
+    // filtrées ci-dessus.
+    ("GET", "/dashboards", RouteRule::Open),
+    ("POST", "/dashboards", RouteRule::Open),
+    ("GET", "/dashboards/*", RouteRule::Open),
+    ("PUT", "/dashboards/*", RouteRule::Open),
+    ("DELETE", "/dashboards/*", RouteRule::Open),
     // SLO : le gestionnaire ne montre et n'accepte que ceux dont tous les
     // moniteurs sont dans les équipes du compte.
     ("GET", "/slos", RouteRule::Open),

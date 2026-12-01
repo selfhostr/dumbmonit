@@ -12,9 +12,10 @@ The other tools are described from their public documentation as of November
 
 - **No APM or distributed tracing.** It receives OpenTelemetry metrics (see
   [OTLP](devices/otlp.md)), not traces or application profiling.
-- **No free-form dashboard builder.** You get the overview, the metrics explorer
-  and per-monitor graphs, not a canvas of panels you design. If your team lives in
-  custom dashboards, use Grafana (it can read DumbMonit's VictoriaMetrics).
+- **No free-form dashboard builder.** You get the overview, the metrics explorer,
+  per-monitor graphs and [small dashboards](using/dashboards.md) with five kinds of
+  widget, not a canvas of panels with transformations and variables. If your team
+  lives in custom dashboards, use Grafana (it can read DumbMonit's VictoriaMetrics).
 - **No per-second metrics.** Checks run at an interval (60 s by default, 10 s at
   the least).
 - **No active/active cluster.** One server runs the checks and the alerting. A

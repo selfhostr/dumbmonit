@@ -19,6 +19,13 @@ All notable changes to this project are documented here. The format follows
 - `dumbmonit db copy --to sqlite:PATH` copies a PostgreSQL database back into a new SQLite file,
   with the same guarantees as the other direction (consistent read-only snapshot, new target,
   one transaction, row counts and key checksums compared).
+- **Dashboards, small and on purpose.** Each account builds its own pages on a 12-column grid
+  with five kinds of widget: a chart of one to four MetricsQL queries, a single value with
+  warning and critical thresholds, the state of a folder's monitors, a top N list and the map
+  of locations. Drag and resize to lay them out, share one with every account through its link
+  (each viewer only sees the data their own access allows), export and import it as JSON. Reached
+  from the foot of the rail and the command palette; included in backups (`dashboards`
+  section). The dashboards of earlier versions, removed since, stay unread.
 
 ### Security
 

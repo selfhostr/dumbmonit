@@ -53,6 +53,8 @@ mod custom_role_api;
 mod custom_roles_backup;
 mod cve_scan_backup;
 mod cve_scan_targets_api;
+mod dashboards_api;
+mod dashboards_backup;
 mod database_switch_api;
 mod database_switch_backup;
 mod demo_api;
