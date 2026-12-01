@@ -8,6 +8,24 @@
       "numCoresPerSocket": 2,
       "numThreadsPerCore": 1,
       "memorySizeBytes": 4294967296,
+      "nics": [
+        {
+          "backingInfo": { "macAddress": "50:6b:8d:11:22:33", "isConnected": true },
+          "networkInfo": {
+            "nicType": "NORMAL_NIC",
+            "ipv4Config": {
+              "shouldAssignIp": true,
+              "ipAddress": { "value": "10.10.0.21", "prefixLength": 32 }
+            },
+            "ipv4Info": {
+              "learnedIpAddresses": [
+                { "value": "10.10.0.21", "prefixLength": 32 },
+                { "value": "172.17.0.1", "prefixLength": 32 }
+              ]
+            }
+          }
+        }
+      ],
       "cluster": {
         "extId": "0006241f-7b1a-4f8c-0000-0000000000a1"
       },

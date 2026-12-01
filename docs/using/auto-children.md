@@ -1,7 +1,7 @@
 # Child monitors of hypervisors and clusters
 
-A Proxmox VE cluster, a vCenter or a Kubernetes cluster already tells DumbMonit about its nodes and
-guests. Turn on **child monitors** on that monitor and DumbMonit creates a monitor for each of them,
+A Proxmox VE cluster, a vCenter, a Kubernetes cluster or a NAS already tells DumbMonit about its
+nodes and guests. Turn on **child monitors** on that monitor and DumbMonit creates a monitor for each of them,
 each one under the right parent: the cluster, then the node, then the virtual machine or container
 that runs on it. When a node goes down, its guests stay quiet: their alerts are suppressed by
 dependency, and only the node alerts.
@@ -14,21 +14,28 @@ and the preview shows exactly what a sync will create, link, update or remove.
 | Parent monitor | Children |
 |---|---|
 | Proxmox VE | Nodes of the cluster, then their virtual machines and LXC containers under the node that runs them |
-| VMware vSphere | ESXi hosts and virtual machines (under the vCenter: the metrics do not say which host runs a VM) |
+| VMware vSphere | ESXi hosts, then their virtual machines under the host that runs them |
 | Kubernetes / k3s | Nodes |
 | XCP-ng, Hyper-V, Nutanix | Virtual machines |
-| Agent | Virtual machines of the machine's libvirt (the card appears only when there are some) |
+| Agent | Virtual machines of the machine's libvirt |
+| Synology | Virtual machines of Virtual Machine Manager and containers of Container Manager |
+| TrueNAS | Virtual machines that start with the NAS, and apps |
+| Unraid | Virtual machines and Docker containers |
+
+For an agent or a NAS, the card appears only when there are guests.
 
 A parent that knows a single node *is* that node: it creates no node monitor, and its guests go
 straight under it, as on the [topology map](topology.md).
 
 A created child is a **ping** monitor of the guest's address: the address the hypervisor reports
-(Proxmox guest agent or container interfaces, cloud-init or container configuration, VMware Tools),
+(Proxmox guest agent or container interfaces, cloud-init or container configuration, VMware Tools,
+XCP-ng guest tools, Hyper-V integration services, Nutanix, `virsh domifaddr` on a libvirt host),
 or, for a guest without one, the address a [scheduled network scan](discovery.md) found for its MAC
-address. A node is pinged by its host name, completed with the domain of the parent's address
+address (Proxmox VE, Synology virtual machines). A node is pinged by its host name, completed with the domain of the parent's address
 (`pve2` under `https://pve1.lab.lan:8006` becomes `pve2.lab.lan`). A parent probed through a relay
 agent gives its children the same relay. A guest with no address and no existing monitor is left
-aside, and the preview says why.
+aside, and the preview says why: a stopped guest, a guest without its tools, or a NAS container,
+which shares the address of the NAS, is only linked to a monitor that already watches it.
 
 ## Never a duplicate
 
@@ -49,13 +56,16 @@ the monitor found is the parent itself (a vCenter appliance running in its own c
 it (the virtual firewall the cluster is reached through), it is not linked: that would make a loop.
 
 Every child is recorded under a stable **origin key**, unique in the database: the cluster and the
-VMID for Proxmox VE (`proxmox/cluster=lab/guest/100`), the parent and the name elsewhere. So:
+VMID for Proxmox VE (`proxmox/cluster=lab/guest/100`), the parent and the name elsewhere
+(`vsphere/target=12/vm/web01`, `unraid/target=7/container/plex`). So:
 
 - two syncs at the same time, a restart in the middle of a sync, or a sync repeated every five
   minutes never create a second monitor;
 - two Proxmox monitors of the same cluster (one per node) see the same keys: each guest has one
   monitor, kept by the first parent that found it;
-- a VM that **migrates** to another node keeps its monitor; only its parent changes;
+- a VM that **migrates** to another node, or that vMotion moves to another ESXi host, keeps its
+  monitor; only its parent changes. Right after the move, both hosts are still in the last
+  half-hour of metrics: the most recent one wins;
 - a VM recreated under another VMID with the same address takes over the monitor of the old one.
 
 ## Rules

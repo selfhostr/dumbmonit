@@ -1,7 +1,9 @@
 //! Moniteurs enfants créés automatiquement, à la façon des prototypes d'hôtes
 //! de Zabbix : un cluster Proxmox VE crée ses nœuds, qui rangent leurs VM et
-//! leurs conteneurs ; un vCenter ses hôtes ESXi et ses VM ; un Kubernetes ses
-//! nœuds ; un XCP-ng, un Hyper-V, un Nutanix ou un agent (libvirt) leurs VM.
+//! leurs conteneurs ; un vCenter ses hôtes ESXi, qui rangent leurs VM ; un
+//! Kubernetes ses nœuds ; un XCP-ng, un Hyper-V, un Nutanix ou un agent
+//! (libvirt) leurs VM ; un NAS Synology, TrueNAS ou Unraid ses VM et ses
+//! conteneurs.
 //! Chacun reçoit le bon parent, et la suppression par dépendance des alertes
 //! fait le reste : un nœud qui tombe ne fait pas sonner ses invités.
 //!
@@ -346,7 +348,15 @@ async fn read_children(
     roots: &[(TargetId, String)],
 ) -> anyhow::Result<HashMap<TargetId, Seen>> {
     let series = state.victoria.query(&discover::query()).await?;
-    Ok(discover::parse(&series, roots))
+    // Facultatif : sans les dates, la première série lue donne l'hôte.
+    let placements = match state.victoria.query(&discover::placement_query()).await {
+        Ok(placements) => placements,
+        Err(error) => {
+            warn!(error = %format!("{error:#}"), "child monitors: placement dates unavailable");
+            Vec::new()
+        }
+    };
+    Ok(discover::parse_placed(&series, &placements, roots))
 }
 
 /// Les moniteurs, tels que le rapprochement les lit.

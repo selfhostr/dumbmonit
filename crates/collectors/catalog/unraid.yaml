@@ -30,6 +30,7 @@ metrics:
   - { name: unraid_vms_running, label: "VMs running" }
   - { name: unraid_vm_state_info, label: "VM state", kind: info }
   - { name: unraid_vm_crashed, label: "VM crashed", unit: "bool" }
+  - { name: unraid_vm_running, label: "VM running", unit: "bool" }
   - { name: unraid_containers, label: "Containers" }
   - { name: unraid_containers_running, label: "Containers running" }
   - { name: unraid_containers_autostart_stopped, label: "Containers autostart stopped" }

@@ -25,8 +25,10 @@
 //!
 //! # Ce qui est lu
 //!
-//! `host`, `host_metrics`, `VM`, `VM_metrics`, `SR` et `pool`, chacun par son
-//! `get_all_records` : un aller-retour par classe plutôt qu'un par objet. Les
+//! `host`, `host_metrics`, `VM`, `VM_metrics`, `VM_guest_metrics`, `SR` et
+//! `pool`, chacun par son `get_all_records` : un aller-retour par classe plutôt
+//! qu'un par objet. `VM_guest_metrics` (adresses rapportées par les outils
+//! invités) est facultatif : refusé, les VM restent mesurées sans adresse. Les
 //! modèles, instantanés et domaines de contrôle sont écartés : ce ne sont pas
 //! des charges de travail. XenAPI n'a pas d'état « VM plantée » ; une VM que
 //! la haute disponibilité d'un pool où elle est active est censée garder en
@@ -243,12 +245,13 @@ async fn open(
     }
 }
 
-/// Les six classes lues, dans l'ordre où `metrics::*` les attend.
+/// Les classes lues, dans l'ordre où `metrics::*` les attend.
 struct Records {
     hosts: Value,
     host_metrics: Value,
     vms: Value,
     vm_metrics: Value,
+    vm_guest_metrics: Value,
     srs: Value,
     pools: Value,
 }
@@ -264,6 +267,13 @@ async fn fetch_all(rest: &RestClient, session: &str) -> Result<Records, Failure>
         host_metrics: read("host_metrics").await?,
         vms: read("VM").await?,
         vm_metrics: read("VM_metrics").await?,
+        // Facultatif : seule une session perdue ou un changement de
+        // coordinateur interrompt la lecture.
+        vm_guest_metrics: match read("VM_guest_metrics").await {
+            Ok(records) => records,
+            Err(Failure::Probe(_)) => Value::Null,
+            Err(other) => return Err(other),
+        },
         srs: read("SR").await?,
         pools: read("pool").await?,
     })
@@ -306,6 +316,7 @@ impl XcpngCollector {
         let ha_enabled = metrics::pool_ha_enabled(&records.pools);
         let mut out = metrics::host_samples(&records.hosts, &records.host_metrics, ts_ms);
         out.extend(metrics::vm_samples(&records.vms, &records.vm_metrics, ha_enabled, ts_ms));
+        out.extend(metrics::vm_ip_samples(&records.vms, &records.vm_guest_metrics, ts_ms));
         out.extend(metrics::sr_samples(&records.srs, ts_ms));
         out.extend(metrics::pool_samples(&records.pools, &records.hosts, ts_ms));
         Ok(out)
@@ -349,6 +360,7 @@ mod tests {
     const HOST_METRICS: &str = include_str!("testdata/host_metrics.json");
     const VMS: &str = include_str!("testdata/vms.json");
     const VM_METRICS: &str = include_str!("testdata/vm_metrics.json");
+    const VM_GUEST_METRICS: &str = include_str!("testdata/vm_guest_metrics.json");
     const SRS: &str = include_str!("testdata/srs.json");
     const POOLS: &str = include_str!("testdata/pools.json");
 
@@ -379,6 +391,7 @@ mod tests {
             "host_metrics.get_all_records" => HOST_METRICS,
             "VM.get_all_records" => VMS,
             "VM_metrics.get_all_records" => VM_METRICS,
+            "VM_guest_metrics.get_all_records" => VM_GUEST_METRICS,
             "SR.get_all_records" => SRS,
             "pool.get_all_records" => POOLS,
             other => panic!("unexpected XAPI method: {other}"),
