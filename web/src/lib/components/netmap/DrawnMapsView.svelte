@@ -25,7 +25,6 @@
 		deleteNetworkMapBackground,
 		exportNetworkMap,
 		getNetworkMapView,
-		getTopology,
 		importNetworkMap,
 		listNetworkMaps,
 		updateNetworkMap,
@@ -38,6 +37,7 @@
 		type TopologyNode,
 		type TopologySource
 	} from '#lib/api/index.js';
+	import { getTopology } from '#lib/api/topology.js';
 	import { Button, Confirm, EmptyState, ErrorNotice, Skeleton } from '#lib/ui/index.js';
 	import Segmented from '#lib/components/devices/Segmented.svelte';
 	import Legend from '#lib/components/topology/Legend.svelte';
