@@ -152,11 +152,7 @@ pub fn validate_nodes(nodes: &[Placed]) -> Result<Vec<Placed>, String> {
         if !seen.insert(placed.node.clone()) {
             return Err(format!("\"{}\" is on the map twice.", placed.node));
         }
-        out.push(Placed {
-            node: placed.node.clone(),
-            x: placed.x,
-            y: placed.y,
-        });
+        out.push(Placed { node: placed.node.clone(), x: placed.x, y: placed.y });
     }
     Ok(out)
 }
