@@ -17,6 +17,11 @@
 //!   mémoire (en kio). Une commande par domaine : un homelab en compte
 //!   quelques unités, pas des centaines. `--domain` plutôt qu'un argument
 //!   positionnel : un nom qui commence par `-` ne devient pas une option.
+//! - `virsh domifaddr --domain <nom> --source agent`, à défaut `--source lease`
+//!   puis `--source arp`, pour un domaine en marche : ses adresses IP (agent
+//!   invité QEMU, bail DHCP d'un réseau libvirt, table ARP de l'hôte). La
+//!   carte et les moniteurs enfants s'en servent pour reconnaître ou créer la
+//!   machine ; aucune source ne répond, la VM reste mesurée sans adresse.
 //! - `virsh pool-list --all --name` puis `virsh pool-info --pool <nom>` : l'état et
 //!   la capacité de chaque pool de stockage. `pool-info` affiche des tailles
 //!   arrondies à deux décimales dans une unité binaire (« 50.00 GiB ») plutôt
@@ -26,8 +31,10 @@
 //! Les commandes tournent avec `LC_ALL=C` : la sortie de `virsh` dépend
 //! de la locale pour certains libellés.
 
+use std::net::IpAddr;
 use std::time::Duration;
 
+use dumbmonit_collectors::ifaddr::guest_ips;
 use dumbmonit_proto::{MetricKind, Sample};
 use tokio::task::JoinHandle;
 use tracing::debug;
@@ -161,6 +168,8 @@ pub struct DomainStat {
     pub vcpus: Option<u32>,
     pub max_memory_bytes: Option<u64>,
     pub used_memory_bytes: Option<u64>,
+    /// Adresses du domaine en marche (`domifaddr`), au plus quatre.
+    pub ips: Vec<IpAddr>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -207,6 +216,12 @@ pub fn samples(report: &LibvirtReport, now_ms: i64) -> Vec<Sample> {
         }
         if let Some(used) = domain.used_memory_bytes {
             samples.push(labelled(gauge("agent_libvirt_domain_memory_used_bytes", used as f64)));
+        }
+        if domain.state.is_running() {
+            for ip in &domain.ips {
+                let info = gauge("agent_libvirt_domain_ip_info", 1.0);
+                samples.push(labelled(info.with_label("ip", ip.to_string())));
+            }
         }
     }
 
@@ -262,7 +277,27 @@ pub fn parse_dominfo(name: &str, stdout: &str) -> DomainStat {
             _ => {}
         }
     }
-    DomainStat { name: name.to_string(), state, vcpus, max_memory_bytes, used_memory_bytes }
+    DomainStat {
+        name: name.to_string(),
+        state,
+        vcpus,
+        max_memory_bytes,
+        used_memory_bytes,
+        ips: Vec::new(),
+    }
+}
+
+/// `virsh domifaddr` : un tableau `Name  MAC address  Protocol  Address`, une
+/// ligne par adresse (`192.168.122.15/24`), le nom et la MAC remplacés par `-`
+/// sur les lignes suivantes d'une même interface. Boucle locale et lien local
+/// écartés.
+pub fn parse_domifaddr(stdout: &str) -> Vec<IpAddr> {
+    let addresses = stdout.lines().filter_map(|line| {
+        let fields: Vec<&str> = line.split_whitespace().collect();
+        let at = fields.iter().position(|f| *f == "ipv4" || *f == "ipv6")?;
+        fields.get(at + 1).copied()
+    });
+    guest_ips(addresses)
 }
 
 /// `"2097152 KiB"` → octets. Les autres unités (`dominfo` n'en affiche pas
@@ -414,11 +449,30 @@ async fn read_all(config: LibvirtConfig) -> Option<LibvirtReport> {
     let mut domains = Vec::with_capacity(names.len());
     for name in names.iter().take(MAX_DOMAINS) {
         if let Some(out) = run(&config, &["dominfo", "--domain", name.as_str()]).await {
-            domains.push(parse_dominfo(name, &out));
+            let mut domain = parse_dominfo(name, &out);
+            if domain.state.is_running() {
+                domain.ips = read_addresses(&config, name).await;
+            }
+            domains.push(domain);
         }
     }
     let pools = read_pools(&config).await;
     Some(merge(domains, pools))
+}
+
+/// Les adresses d'un domaine, de la source la plus sûre à la plus large :
+/// l'agent invité, le bail DHCP, la table ARP de l'hôte.
+async fn read_addresses(config: &LibvirtConfig, name: &str) -> Vec<IpAddr> {
+    for source in ["agent", "lease", "arp"] {
+        let args = ["domifaddr", "--domain", name, "--source", source];
+        if let Some(out) = run(config, &args).await {
+            let ips = parse_domifaddr(&out);
+            if !ips.is_empty() {
+                return ips;
+            }
+        }
+    }
+    Vec::new()
 }
 
 async fn read_pools(config: &LibvirtConfig) -> Vec<PoolStat> {
@@ -582,6 +636,37 @@ mod tests {
         assert_eq!(parse_pretty_capacity("2.50 MiB"), Some((2.5 * 1024.0 * 1024.0) as u64));
         assert_eq!(parse_pretty_capacity("1.50 TiB"), Some((1.5 * 1024.0_f64.powi(4)) as u64));
         assert_eq!(parse_pretty_capacity("not a size"), None);
+    }
+
+    const DOMIFADDR_AGENT: &str = " Name       MAC address          Protocol     Address\n\
+        -------------------------------------------------------------------------------\n \
+        lo         00:00:00:00:00:00    ipv4         127.0.0.1/8\n \
+        -          -                    ipv6         ::1/128\n \
+        eth0       52:54:00:4b:73:5f    ipv4         192.168.122.15/24\n \
+        -          -                    ipv6         fe80::5054:ff:fe4b:735f/64\n \
+        eth1       52:54:00:4b:73:60    ipv4         10.0.0.15/24\n\n";
+
+    #[test]
+    fn domifaddr_keeps_the_addresses_that_identify_the_machine() {
+        let ips: Vec<String> =
+            parse_domifaddr(DOMIFADDR_AGENT).iter().map(ToString::to_string).collect();
+        assert_eq!(ips, ["192.168.122.15", "10.0.0.15"]);
+        assert!(parse_domifaddr(" Name  MAC address  Protocol  Address\n----\n\n").is_empty());
+    }
+
+    #[test]
+    fn a_running_domain_publishes_its_addresses_a_stopped_one_does_not() {
+        let mut running = parse_dominfo("ubuntu-vm", DOMINFO_RUNNING);
+        running.ips = parse_domifaddr(DOMIFADDR_AGENT);
+        let mut stopped = parse_dominfo("debian-template", DOMINFO_SHUTOFF);
+        stopped.ips = vec!["10.0.0.99".parse().unwrap()];
+        let samples = samples(&merge(vec![running, stopped], Vec::new()), 0);
+        let ips: Vec<(&str, &str)> = samples
+            .iter()
+            .filter(|s| s.metric == "agent_libvirt_domain_ip_info")
+            .map(|s| (s.labels["domain"].as_str(), s.labels["ip"].as_str()))
+            .collect();
+        assert_eq!(ips, [("ubuntu-vm", "192.168.122.15"), ("ubuntu-vm", "10.0.0.15")]);
     }
 
     #[test]

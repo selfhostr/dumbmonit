@@ -14,8 +14,8 @@ administrator can [correct the map](#correct-the-map) where it is wrong.
 |---|---|---|
 | Depends on | The **parent** set on a monitor, the same one alert suppression follows. | solid line |
 | Reached through a relay | The **relay agent** that polls a monitor on a remote site. | long dashes |
-| Hosted by a hypervisor | The guests Proxmox VE, XCP-ng, Nutanix, vSphere or a Linux agent's libvirt module reported in the last 30 minutes. | short dashes |
-| Runs on a guest | A monitor whose IP address is one the hypervisor reports for a VM or container (Proxmox guest agent, container interfaces or static configuration; VMware Tools on vSphere). | short dashes, tighter |
+| Hosted by a hypervisor | The guests Proxmox VE, XCP-ng, Hyper-V, Nutanix, vSphere or a Linux agent's libvirt module reported in the last 30 minutes, and the virtual machines and containers (apps on TrueNAS) of a Synology, TrueNAS or Unraid NAS. | short dashes |
+| Runs on a guest | A monitor whose IP address is one the hypervisor reports for a VM or container (Proxmox guest agent, container interfaces or static configuration; VMware Tools on vSphere; guest tools on XCP-ng; integration services on Hyper-V; Nutanix; `virsh domifaddr` on a libvirt host). | short dashes, tighter |
 | Cabled to (LLDP) | An **LLDP neighbour** an SNMP switch sees on one of its ports (the `ethernet-switch` profile). | dots |
 | Cabled to (switch ports) | A **layer-2 link** read from the switch tables: switch to switch (LLDP, or CDP on Cisco gear) and host to access port (bridge forwarding table matched to ARP). | dash-dot |
 

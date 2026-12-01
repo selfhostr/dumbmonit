@@ -51,6 +51,7 @@ All metrics are prefixed `dumbmonit_nutanix_`.
 | `vms`, `vms_running` | | AHV VMs, and how many are powered on. |
 | `vm_power_state_info` | `vm`, `cluster`, `state` | Value 1: `on`, `off`, `paused` or `undetermined`. |
 | `vm_running` | `vm`, `cluster` | 1 when the VM is powered on. |
+| `vm_ip_info` | `vm`, `cluster`, `ip` | Addresses of a powered-on VM: the one AHV assigns to each card, its secondary addresses, and those learned on the network (at most four). Used by the [topology map](../using/topology.md) and [child monitors](../using/auto-children.md). |
 | `vm_vcpus`, `vm_memory_bytes` | `vm`, `cluster` | Sockets × cores × threads, and configured memory. |
 | `storage_containers` | | Storage containers, without Nutanix's internal ones. |
 | `storage_container_capacity_bytes`, `storage_container_used_bytes`, `storage_container_used_percent` | `container`, `cluster` | Fill level, from the latest statistics of the last thirty minutes. |

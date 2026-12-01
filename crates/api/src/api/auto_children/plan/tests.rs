@@ -412,3 +412,111 @@ fn un_enfant_dun_autre_parent_actif_nest_pas_dispute() {
     assert!(web.take_over);
     assert_eq!(web.changes, ["parent"]);
 }
+
+/// Un enfant d'un parent quelconque (vCenter, NAS) : clé, nature et nœud.
+fn item(key: &str, kind: ItemKind, name: &str, node: Option<&str>, ips: &[&str]) -> Item {
+    Item {
+        key: key.into(),
+        kind,
+        name: name.into(),
+        node: node.map(|n| n.rsplit('/').next().unwrap_or(n).to_string()),
+        node_key: node.map(str::to_string),
+        ips: ips.iter().map(|ip| ip.parse().unwrap()).collect(),
+        macs: Vec::new(),
+        tags: Vec::new(),
+        running: true,
+    }
+}
+
+#[test]
+fn une_vm_vsphere_deplacee_par_vmotion_change_seulement_de_parent() {
+    const VC: &str = "vsphere/target=1";
+    let esx = |name: &str| item(&format!("{VC}/node/{name}"), ItemKind::Node, name, None, &[]);
+    let web = |host: &str| {
+        let node = format!("{VC}/node/{host}");
+        item(&format!("{VC}/vm/web01"), ItemKind::Vm, "web01", Some(node.as_str()), &["10.0.0.70"])
+    };
+    let mut fixture = Fixture::new()
+        .with(target(20, "esx1", "esx1.lab.lan", "ping"))
+        .with(target(21, "esx2", "esx2.lab.lan", "ping"))
+        .with(Existing { parent_id: Some(20), ..target(30, "web01", "10.0.0.70", "ping") });
+    let node_link = |id: i64, name: &str, target: TargetId| Link {
+        item_kind: "node".into(),
+        ..link(id, &format!("{VC}/node/{name}"), Some(target), false)
+    };
+    fixture.links = vec![
+        node_link(1, "esx1", 20),
+        node_link(2, "esx2", 21),
+        Link { parent_set: Some(20), ..link(3, &format!("{VC}/vm/web01"), Some(30), false) },
+    ];
+    let items = [esx("esx1"), esx("esx2"), web("esx2")];
+    let steps = fixture.plan(&items);
+    assert!(steps.iter().all(|s| s.action != Action::Create), "{steps:#?}");
+    let vm = step(&steps, "web01");
+    assert_eq!((vm.action, vm.target_id), (Action::Update, Some(30)));
+    assert_eq!(vm.changes, ["parent"]);
+    assert_eq!(vm.parent_id, Some(21));
+
+    // Revenue sur esx1 (synchronisation suivante), rien d'autre ne change.
+    fixture.targets.iter_mut().find(|t| t.id == 30).unwrap().parent_id = Some(21);
+    fixture.links[2].parent_set = Some(21);
+    let steps = fixture.plan(&[esx("esx1"), esx("esx2"), web("esx1")]);
+    let vm = step(&steps, "web01");
+    assert_eq!((vm.action, vm.parent_id), (Action::Update, Some(20)));
+    assert_eq!(steps.len(), 3, "aucun disparu, aucun doublon : {steps:#?}");
+}
+
+#[test]
+fn une_vm_vsphere_nouvelle_est_creee_sous_lesxi_cree_dans_la_meme_passe() {
+    const VC: &str = "vsphere/target=1";
+    let node = format!("{VC}/node/esx2.lab.lan");
+    let items = [
+        item(&node, ItemKind::Node, "esx2.lab.lan", None, &[]),
+        item(&format!("{VC}/vm/db01"), ItemKind::Vm, "db01", Some(node.as_str()), &["10.0.0.71"]),
+    ];
+    let steps = Fixture::new().plan(&items);
+    let esx = step(&steps, "esx2.lab.lan");
+    assert_eq!((esx.action, esx.address.as_deref()), (Action::Create, Some("esx2.lab.lan")));
+    let db = step(&steps, "db01");
+    assert_eq!((db.action, db.address.as_deref()), (Action::Create, Some("10.0.0.71")));
+    assert_eq!(db.parent_key.as_deref(), Some(node.as_str()));
+}
+
+#[test]
+fn un_conteneur_de_nas_nest_lie_qua_un_moniteur_de_machine_jamais_cree() {
+    // Un conteneur partage l'adresse du NAS : sans adresse propre, il n'est
+    // jamais créé ; un moniteur de machine du même nom est lié, un site web
+    // du même nom ne l'est pas.
+    let mut fixture = Fixture::new().with(target(8, "plex", "https://plex.example.com/", "http"));
+    fixture.root = target(1, "nas", "nas.lab.lan", "unraid");
+    fixture.targets[0] = fixture.root.clone();
+    let plex = item("unraid/target=1/container/plex", ItemKind::Container, "plex", None, &[]);
+    let steps = fixture.plan(std::slice::from_ref(&plex));
+    assert_eq!(step(&steps, "plex").reason, Some(Reason::NoAddress));
+
+    let fixture = fixture.with(target(9, "plex", "plex.lab.lan", "ping"));
+    let steps = fixture.plan(std::slice::from_ref(&plex));
+    let linked = step(&steps, "plex");
+    assert_eq!((linked.action, linked.target_id), (Action::Link, Some(9)));
+    assert_eq!(linked.parent_id, Some(1));
+
+    // Une VM et un conteneur du même nom sur le même NAS : deux clés, un seul
+    // moniteur lié, l'autre ne le partage pas.
+    let vm = item("unraid/target=1/vm/plex", ItemKind::Vm, "plex", None, &[]);
+    let steps = fixture.plan(&[vm, plex]);
+    let linked: Vec<_> = steps.iter().filter(|s| s.target_id == Some(9)).collect();
+    assert_eq!(linked.iter().filter(|s| s.action == Action::Link).count(), 1, "{steps:#?}");
+    assert!(steps.iter().all(|s| s.action != Action::Create));
+}
+
+#[test]
+fn ladresse_du_nas_lui_meme_ne_cree_pas_de_double() {
+    // Une machine du NAS qui rapporte l'adresse du NAS lui-même (pont mal
+    // décrit) : c'est le parent, rien n'est créé ni lié.
+    let mut fixture = Fixture::new();
+    fixture.root = target(1, "nas", "10.0.0.5", "synology");
+    fixture.targets[0] = fixture.root.clone();
+    let app = item("synology/target=1/vm/dsm-vm", ItemKind::Vm, "dsm-vm", None, &["10.0.0.5"]);
+    let steps = fixture.plan(&[app]);
+    assert_eq!(step(&steps, "dsm-vm").reason, Some(Reason::RepresentedByParent));
+}

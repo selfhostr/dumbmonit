@@ -1355,6 +1355,7 @@ mod tests {
                     vcpus: Some(2),
                     max_memory_bytes: Some(2_147_483_648),
                     used_memory_bytes: Some(2_147_483_648),
+                    ips: Vec::new(),
                 }],
                 pools: vec![libvirt::PoolStat {
                     name: "default".into(),

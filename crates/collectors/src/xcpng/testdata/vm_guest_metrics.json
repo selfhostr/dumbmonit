@@ -1,0 +1,17 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "OpaqueRef:vm-web-guest": {
+      "uuid": "9f9a1b9e-0000-0000-0000-000000000111",
+      "os_version": { "name": "Debian GNU/Linux 12 (bookworm)" },
+      "networks": {
+        "0/ip": "192.168.10.21",
+        "0/ipv4/0": "192.168.10.21",
+        "0/ipv6/0": "fe80::4c2d:9fff:fe11:2233",
+        "1/ipv4/0": "10.20.0.21"
+      },
+      "live": true
+    }
+  }
+}

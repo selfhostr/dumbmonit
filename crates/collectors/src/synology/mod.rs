@@ -66,6 +66,7 @@ mod client;
 pub mod devices;
 mod drive;
 mod error;
+mod guests;
 mod health;
 mod iscsi;
 mod metrics;
@@ -139,6 +140,8 @@ const WANTED_APIS: &[&str] = &[
     drive::API_TEAM_FOLDERS,
     drive::API_CONNECTION,
     photos::API_PRESENCE,
+    guests::API_VMM,
+    guests::API_DOCKER,
     security::API_UPGRADE,
     security::API_USER,
     security::API_AUTOBLOCK,
@@ -467,6 +470,22 @@ impl Collector for SynologyCollector {
             outcome.samples.push(photos::installed_sample(ts_ms));
         }
 
+        // Invités (Virtual Machine Manager, Container Manager) : un paquet absent
+        // ne s'annonce pas, et un refus n'est pas une erreur de collecte (voir
+        // [`guests`]).
+        if dsm.supports(guests::API_VMM) {
+            match guests::vms(&dsm, ts_ms).await {
+                Ok(samples) => outcome.samples.extend(samples),
+                Err(error) => debug!(target_id = target.id, %error, "machines VMM illisibles"),
+            }
+        }
+        if dsm.supports(guests::API_DOCKER) {
+            match guests::containers(&dsm, ts_ms).await {
+                Ok(samples) => outcome.samples.extend(samples),
+                Err(error) => debug!(target_id = target.id, %error, "conteneurs illisibles"),
+            }
+        }
+
         // Réglages de sécurité : facultatifs, lus au plus une fois par heure, jamais
         // une erreur comptée (voir [`security`]).
         let previous = {
@@ -781,6 +800,8 @@ mod tests {
             drive::API_TEAM_FOLDERS,
             drive::API_CONNECTION,
             photos::API_PRESENCE,
+            guests::API_VMM,
+            guests::API_DOCKER,
             health::API_CERTIFICATE,
             health::API_PACKAGE,
             health::API_CONNECTION,
