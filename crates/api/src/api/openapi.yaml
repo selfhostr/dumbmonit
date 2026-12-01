@@ -194,6 +194,8 @@ tags:
     description: Services made of monitors, whose state is computed by an aggregation rule.
   - name: Annotations
     description: Change markers (deployments, updates, maintenance) drawn on the charts.
+  - name: Calculated metrics
+    description: Metrics defined in the UI from other metrics (ratio, sum, change, sliding average).
   - name: Public status
     description: What a published status page exposes, without authentication.
   - name: Agents
@@ -6817,6 +6819,172 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+
+  # -------------------------------------------------- métriques calculées
+  /api/calculated-metrics:
+    get:
+      operationId: listCalculatedMetrics
+      tags: [Calculated metrics]
+      summary: Metrics defined from other metrics
+      description: >-
+        A calculated metric is a ratio, a sum, a change or a sliding average of
+        existing metrics. It is not stored: it is translated to MetricsQL and
+        evaluated by VictoriaMetrics wherever a query cites its `metric` name
+        (`dumbmonit_calc_<name>`): in an alert rule, in `GET /api/metrics/query`
+        and `GET /api/metrics/query_range`, and in a rule backtest.
+      x-token-scope: read
+      responses:
+        "200":
+          description: Definitions, by name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CalculatedMetric" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createCalculatedMetric
+      tags: [Calculated metrics]
+      summary: Define a calculated metric
+      description: At most 200 definitions. The name is unique.
+      x-token-scope: write
+      x-permissions: [monitors.manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CalculatedMetricPayload" }
+            example:
+              name: memory_used_percent
+              description: Memory in use, in percent of the total.
+              unit: "%"
+              calculation:
+                kind: ratio
+                numerator: dumbmonit_mem_used_bytes
+                denominator: dumbmonit_mem_total_bytes
+                percent: true
+      responses:
+        "201":
+          description: The definition.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CalculatedMetric" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/calculated-metrics/preview:
+    post:
+      operationId: previewCalculatedMetric
+      tags: [Calculated metrics]
+      summary: Show what a definition gives now
+      description: >-
+        The MetricsQL expression and the current values (50 series at most),
+        without saving anything. Team-restricted accounts see their own monitors.
+      x-token-scope: write
+      x-permissions: [monitors.manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [calculation]
+              properties:
+                calculation: { $ref: "#/components/schemas/Calculation" }
+      responses:
+        "200":
+          description: The expression and its series.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CalculatedPreview" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "502": { $ref: "#/components/responses/BadGateway" }
+
+  /api/calculated-metrics/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    put:
+      operationId: updateCalculatedMetric
+      tags: [Calculated metrics]
+      summary: Change a calculated metric
+      description: >-
+        Renaming a metric breaks the rules and queries that cite its old name.
+      x-token-scope: write
+      x-permissions: [monitors.manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CalculatedMetricPayload" }
+      responses:
+        "200":
+          description: The definition.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CalculatedMetric" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      operationId: deleteCalculatedMetric
+      tags: [Calculated metrics]
+      summary: Delete a calculated metric
+      description: A rule that still cites it stops matching any series.
+      x-token-scope: write
+      x-permissions: [monitors.manage]
+      responses:
+        "204": { description: Definition deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/alerts/conditions/preview:
+    post:
+      operationId: previewGuidedCondition
+      tags: [Rules]
+      summary: Turn a guided condition into a rule and show what it gives now
+      description: >-
+        The guided editor's conditions (no data for X, changed, N occurrences in
+        X minutes, above X for Y, combined with AND / OR) are translated to the
+        query, operator, threshold and hold duration of an ordinary rule, which
+        is what `POST /api/alerts/rules` stores when the body carries the same
+        condition in `condition`. The answer also lists the series the query
+        returns now (50 at most, those that breach first) and how many breach.
+        Nothing is written.
+      x-token-scope: write
+      x-permissions: [monitors.manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [condition]
+              properties:
+                condition: { $ref: "#/components/schemas/GuidedCondition" }
+            example:
+              condition:
+                type: all
+                conditions:
+                  - { type: threshold, metric: dumbmonit_cpu_usage_percent, operator: ">", value: 90, for_secs: 300 }
+                  - { type: no_data, metric: dumbmonit_up, window_secs: 600 }
+      responses:
+        "200":
+          description: The rule and its current effect.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GuidedPreview" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "502": { $ref: "#/components/responses/BadGateway" }
 
   # -------------------------------------------------- pages de statut publiques
   /api/public/status:
@@ -16913,6 +17081,9 @@ components:
           type: array
           items: { $ref: "#/components/schemas/RuleOverride" }
         last_fired_at: { type: [string, "null"], description: "Last time the rule went to firing according to the alert history (RFC 3339, UTC); `null` when it never fired within the retained history." }
+        condition:
+          description: The guided condition the rule was built from; absent for a rule written in expert mode.
+          $ref: "#/components/schemas/GuidedCondition"
     RuleBacktestRequest:
       type: object
       required: [rule]
@@ -17043,7 +17214,8 @@ components:
                   team_name: { type: string }
     RulePayload:
       type: object
-      required: [name, query]
+      required: [name]
+      description: "`query` is required unless `condition` is given."
       properties:
         uid: { type: string, description: Derived from the name when absent. }
         name: { type: string }
@@ -17064,6 +17236,125 @@ components:
         repeat_secs: { type: [integer, "null"] }
         escalate_after_secs: { type: [integer, "null"] }
         enabled: { type: boolean }
+        condition:
+          description: >-
+            A guided condition. The server turns it into `query`, `operator`,
+            `threshold` and `for_secs` (a `for_secs` sent alongside wins when
+            positive) and keeps it with the rule so the editor reopens it in
+            guided mode; any edit made without `condition` goes back to expert
+            mode. Only for `threshold` rules; no `clear_threshold`.
+          anyOf:
+            - { $ref: "#/components/schemas/GuidedCondition" }
+            - { type: "null" }
+    CalculatedMetricPayload:
+      type: object
+      required: [name, calculation]
+      properties:
+        name: { type: string, pattern: "^[a-z][a-z0-9_]*$", maxLength: 48 }
+        description: { type: string, maxLength: 500 }
+        unit: { type: string, maxLength: 16 }
+        calculation: { $ref: "#/components/schemas/Calculation" }
+    CalculatedMetric:
+      type: object
+      required: [id, name, metric, description, unit, calculation, expression, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        metric: { type: string, description: "The name to cite in a rule or a query (`dumbmonit_calc_<name>`)." }
+        description: { type: string }
+        unit: { type: string }
+        calculation: { $ref: "#/components/schemas/Calculation" }
+        expression: { type: string, description: The MetricsQL it stands for. }
+        created_at: { type: string }
+    Calculation:
+      description: >-
+        What a calculated metric computes. Every input is a plain selector
+        (`name` or `name{label="value"}`), never an expression, and cannot be
+        another calculated metric. `ratio` is `numerator / denominator` (times
+        100 with `percent`; `on` lists the labels the two sides are matched on,
+        all labels by default). `sum` adds 2 to 10 metrics one series at a time,
+        or, with `group_by`, adds the per-group totals (an empty list gives one
+        total). `delta` is the change over `window_secs` (`increase` for a
+        counter, `delta` for a gauge). `average` applies `function` (`avg`,
+        `min`, `max` or `sum`) over `window_secs`. Windows run from 60 seconds to
+        14 days.
+      oneOf:
+        - type: object
+          required: [kind, numerator, denominator]
+          properties:
+            kind: { type: string, enum: [ratio] }
+            numerator: { type: string }
+            denominator: { type: string }
+            percent: { type: boolean }
+            on: { type: [array, "null"], items: { type: string } }
+        - type: object
+          required: [kind, inputs]
+          properties:
+            kind: { type: string, enum: [sum] }
+            inputs: { type: array, items: { type: string }, minItems: 2, maxItems: 10 }
+            group_by: { type: [array, "null"], items: { type: string } }
+        - type: object
+          required: [kind, metric, window_secs]
+          properties:
+            kind: { type: string, enum: [delta] }
+            metric: { type: string }
+            window_secs: { type: integer, minimum: 60, maximum: 1209600 }
+            counter: { type: boolean }
+        - type: object
+          required: [kind, metric, window_secs]
+          properties:
+            kind: { type: string, enum: [average] }
+            metric: { type: string }
+            window_secs: { type: integer, minimum: 60, maximum: 1209600 }
+            function: { type: string, enum: [avg, min, max, sum] }
+    PreviewSeries:
+      type: object
+      required: [labels, value]
+      properties:
+        labels: { type: object, additionalProperties: { type: string } }
+        value: { type: number }
+        firing: { type: boolean, description: "Condition previews only: the condition holds for this series now (before the hold duration)." }
+    CalculatedPreview:
+      type: object
+      required: [expression, series, total]
+      properties:
+        expression: { type: string }
+        series: { type: array, items: { $ref: "#/components/schemas/PreviewSeries" } }
+        total: { type: integer, description: Series returned in all; at most 50 are listed. }
+    GuidedCondition:
+      description: >-
+        A condition of the guided rule editor. `threshold`: `metric` compared to
+        `value` (`>`, `>=`, `<`, `<=`, `==`, `!=`), held for `for_secs`. `no_data`:
+        a series that was reporting has sent nothing for `window_secs`. `changed`:
+        the value changed at least `min_changes` times (1 by default) over
+        `window_secs`. `count`: the metric met the comparison at least `min_count`
+        times over `window_secs` (counted per minute). `all` (AND) and `any` (OR)
+        combine up to 10 conditions, 2 levels deep, matched per monitor.
+        `metric` is a plain selector. Windows run from 60 seconds to 14 days.
+      type: object
+      required: [type]
+      properties:
+        type: { type: string, enum: [threshold, no_data, changed, count, all, any] }
+        metric: { type: string }
+        operator: { type: string, enum: [">", ">=", "<", "<=", "==", "!="] }
+        value: { type: number }
+        for_secs: { type: integer, minimum: 0, maximum: 604800 }
+        window_secs: { type: integer, minimum: 60, maximum: 1209600 }
+        min_changes: { type: integer, minimum: 1, maximum: 10000 }
+        min_count: { type: integer, minimum: 1, maximum: 10000 }
+        conditions: { type: array, items: { $ref: "#/components/schemas/GuidedCondition" } }
+    GuidedPreview:
+      type: object
+      required: [query, operator, threshold, for_secs, summary, series, total, firing]
+      properties:
+        query: { type: string }
+        operator: { $ref: "#/components/schemas/Operator" }
+        threshold: { type: number }
+        for_secs: { type: integer }
+        summary: { type: string, description: The condition in one English sentence. }
+        series: { type: array, items: { $ref: "#/components/schemas/PreviewSeries" } }
+        total: { type: integer }
+        firing: { type: integer, description: Series that breach now, before the hold duration. }
     EnableRequest:
       type: object
       required: [enabled]

@@ -26,6 +26,7 @@ pub mod annotations;
 pub mod bundle;
 pub mod business;
 pub mod correlations;
+pub mod calculated;
 pub mod export;
 pub mod import;
 pub mod local;

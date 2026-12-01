@@ -104,7 +104,8 @@ export function payloadFrom(rule: AlertRule): AlertRulePayload {
 		unit: rule.unit,
 		repeat_secs: rule.repeat_secs,
 		escalate_after_secs: rule.escalate_after_secs,
-		enabled: rule.enabled
+		enabled: rule.enabled,
+		condition: rule.condition ?? null
 	};
 }
 

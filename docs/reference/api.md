@@ -877,6 +877,20 @@ Markers drawn on the charts. See [Change markers](../using/annotations.md).
 | `PATCH` | `/api/annotations/{id}` | operator | Only the fields sent change; `"until": null` removes the window. Audited. |
 | `DELETE` | `/api/annotations/{id}` | operator | `204`. Audited. |
 
+## Calculated metrics and guided conditions
+
+Metrics defined from other metrics, and the guided rule editor's conditions. See
+[Calculated metrics and guided conditions](../alerting/calculated-metrics.md).
+
+| Method | Route | Auth | Purpose |
+|---|---|---|---|
+| `GET` | `/api/calculated-metrics` | session | Definitions, by name: `id`, `name`, `metric` (`dumbmonit_calc_<name>`), `description`, `unit`, `calculation`, `expression`. |
+| `POST` | `/api/calculated-metrics` | admin | `{"name", "description", "unit", "calculation"}`; `calculation` is a `ratio`, `sum`, `delta` or `average`. `201`; `409` on a duplicate name. Audited. |
+| `PUT` | `/api/calculated-metrics/{id}` | admin | Full replacement. Renaming breaks what cites the old name. Audited. |
+| `DELETE` | `/api/calculated-metrics/{id}` | admin | `204`. Audited. |
+| `POST` | `/api/calculated-metrics/preview` | admin | `{"calculation"}` → the MetricsQL expression and the series it gives now (50 at most). Nothing is saved. |
+| `POST` | `/api/alerts/conditions/preview` | admin | `{"condition"}` → the `query`, `operator`, `threshold` and `for_secs` of the rule it produces, a one-sentence `summary`, and the series that breach now. `POST /api/alerts/rules` accepts the same `condition` in place of `query`. |
+
 ## Agent tokens and ingest
 
 | Method | Route | Auth | Purpose |

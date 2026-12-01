@@ -255,6 +255,9 @@ pub struct Bundle {
     /// Repères de changement (migration 0288), moniteurs désignés par référence.
     #[serde(default)]
     pub annotations: Vec<crate::backup::annotations::BundleAnnotation>,
+    /// Métriques calculées (migration 0540), retrouvées par leur nom.
+    #[serde(default)]
+    pub calculated_metrics: Vec<crate::backup::calculated::BundleCalculated>,
     /// Réception Telegraf : jetons (empreintes) et correspondance des hôtes
     /// (migration 0340, clé `telegraf` de `settings`).
     #[serde(default)]
@@ -336,6 +339,7 @@ impl Bundle {
             ("monitor_templates".to_string(), self.monitor_templates.len()),
             ("target_channels".to_string(), self.target_channels.len()),
             ("annotations".to_string(), self.annotations.len()),
+            ("calculated_metrics".to_string(), self.calculated_metrics.len()),
             ("telegraf".to_string(), self.telegraf.count()),
             ("business_services".to_string(), self.business_services.len()),
             ("backup_destinations".to_string(), self.backup_destinations.len()),

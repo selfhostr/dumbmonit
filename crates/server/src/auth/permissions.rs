@@ -81,6 +81,7 @@ const MONITORS_MANAGE: &[(&str, &str)] = &[
     ("DELETE", "/monitor-templates/*"),
     ("POST", "/alerts/rules"),
     ("POST", "/alerts/rules/backtest"),
+    ("POST", "/alerts/conditions/preview"),
     ("PUT", "/alerts/rules/*"),
     ("DELETE", "/alerts/rules/*"),
     ("POST", "/alerts/rules/*/enable"),
@@ -94,6 +95,10 @@ const MONITORS_MANAGE: &[(&str, &str)] = &[
     ("POST", "/business-services"),
     ("PUT", "/business-services/*"),
     ("DELETE", "/business-services/*"),
+    ("POST", "/calculated-metrics"),
+    ("POST", "/calculated-metrics/preview"),
+    ("PUT", "/calculated-metrics/*"),
+    ("DELETE", "/calculated-metrics/*"),
 ];
 
 /// Le serveur de courriel (`/notify/mail-server`) n'y est pas : il porte un

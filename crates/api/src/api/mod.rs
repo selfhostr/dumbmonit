@@ -21,6 +21,7 @@ mod backup_destinations;
 mod blacklist;
 mod browser;
 mod business_services;
+mod calculated;
 mod channel_templates;
 mod channels;
 mod chat_actions;
@@ -382,6 +383,8 @@ pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> 
         .merge(slos::routes())
         // Repères de changement posés sur les graphiques (`annotations.rs`).
         .merge(annotations::routes())
+        // Métriques calculées et aperçu des conditions guidées (`calculated.rs`).
+        .merge(calculated::routes())
         // Jeton du calendrier iCal privé des maintenances (`ical.rs`).
         .merge(ical::routes())
         // Calendrier des sauvegardes et travaux d'un Proxmox Backup Server (`pbs.rs`).
