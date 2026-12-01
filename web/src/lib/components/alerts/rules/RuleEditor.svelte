@@ -77,8 +77,8 @@
 	const startClear = durationText(initial.clear_threshold, durationBase, durationChoices, startThreshold.unit);
 	// No hold reads "0 minutes", not "0 days".
 	const startHold = initial.for_secs === 0 ? { text: '0', unit: 'm' as DurationUnit } : durationText(initial.for_secs, 1, HOLD_UNITS);
-	// A rule you wrote that compares a value can be written in plain sentences. One built
-	// through the API with nested conditions stays in expert mode: the guided rows are flat.
+	// A rule you wrote that compares a value can be written in plain sentences, groups
+	// included ("A and (B or C)"). Only a condition the editor cannot show stays in expert mode.
 	const startDraft = !initial.builtin && initial.kind === 'threshold' ? draftFrom(initial.condition) : null;
 	const guidedEligible = !initial.builtin && initial.kind === 'threshold' && (!initial.condition || startDraft !== null);
 	// 'guided' or 'expert' (a plain string: the segmented control binds one).
@@ -204,7 +204,7 @@
 		if (guidedMode) {
 			const built = conditionFrom(draft);
 			if ('problem' in built) {
-				error = problemText(built.problem, built.row);
+				error = problemText(built.problem, built.row, built.sub);
 				return null;
 			}
 			return {

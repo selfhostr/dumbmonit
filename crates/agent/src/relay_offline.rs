@@ -522,6 +522,7 @@ mod tests {
             samples: vec![Sample::new("up", 1.0, MetricKind::Gauge, ts_ms)],
             profile_id: None,
             netconfig: None,
+            inventory: Vec::new(),
         }
     }
 

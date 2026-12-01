@@ -66,6 +66,81 @@ impl InventoryFact {
     }
 }
 
+/// Disques gardés au plus dans un relevé matériel d'agent.
+pub const MAX_HARDWARE_DISKS: usize = 256;
+
+/// Le matériel d'une machine, tel que l'agent Linux le lit dans `/sys` sans
+/// droits particuliers : constructeur, modèle, carte mère et BIOS
+/// (`/sys/class/dmi/id`), disques (`/sys/block`). Les numéros de série que
+/// seul root peut lire sont absents quand l'agent n'en a pas le droit ; les
+/// valeurs de remplissage des constructeurs (« To Be Filled By O.E.M. »)
+/// sont écartées dès la lecture.
+///
+/// Voyage avec l'inventaire logiciel quotidien
+/// ([`crate::SoftwareInventory::hardware`]) ; le serveur le range en faits
+/// d'inventaire, jamais en étiquettes de séries.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct HardwareInventory {
+    /// `sys_vendor` : le constructeur de la machine.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub system_vendor: Option<String>,
+    /// `product_name` : le modèle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub product_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub product_version: Option<String>,
+    /// `product_serial`, lisible par root seulement sur la plupart des systèmes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub product_serial: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub board_vendor: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub board_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub board_version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub board_serial: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bios_vendor: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bios_version: Option<String>,
+    /// Date du BIOS telle que le micrologiciel l'écrit (`03/14/2024`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bios_date: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub disks: Vec<HardwareDisk>,
+}
+
+impl HardwareInventory {
+    /// Vrai quand rien n'a pu être lu.
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// Un disque physique vu par le noyau (`/sys/block/<nom>`).
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct HardwareDisk {
+    /// Nom du périphérique : `sda`, `nvme0n1`, `vda`.
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vendor: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    /// Numéro de série, quand le noyau le rend lisible sans droits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub serial: Option<String>,
+    /// Révision du micrologiciel du disque.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub firmware: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size_bytes: Option<u64>,
+    /// Vrai pour un disque à plateaux, faux pour un SSD ; absent si le noyau ne
+    /// le dit pas.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rotational: Option<bool>,
+}
+
 /// Une taille lisible, par puissances de `base` (1000 : disques, 1024 : mémoire).
 fn scaled(bytes: f64, base: f64, units: [&str; 6]) -> String {
     if !bytes.is_finite() || bytes < 0.0 {

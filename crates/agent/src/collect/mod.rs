@@ -20,6 +20,7 @@ pub mod dsm;
 pub mod eventlog;
 pub mod filter;
 pub mod gpu;
+pub mod hardware;
 pub mod inventory;
 pub mod ipsec;
 pub mod libvirt;

@@ -71,6 +71,12 @@ hold duration becomes part of the query (`min_over_time(m[5m]) > 90`), because
 the rule's own hold can serve only one condition. A guided condition applies to
 threshold rules, not to anomaly, forecast, drift, log or error-budget rules.
 
+In the editor, **Add a group** adds conditions that are combined among
+themselves first, like parentheses: "disk full AND (service down OR no data)".
+The rule joins its lines with AND or OR, and each group joins its own
+conditions with AND or OR. That is exactly the nesting the server accepts, so
+every guided condition reopens in guided mode, nested ones included.
+
 `POST /api/alerts/conditions/preview` returns the rule a condition produces and
 the series that breach now. `POST /api/alerts/rules` accepts the same
 `condition` instead of `query`; the response carries it back in `condition`.

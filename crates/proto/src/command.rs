@@ -7,7 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Sample, Target};
+use crate::{InventoryFact, Sample, Target};
 
 /// Route de récupération (`GET`) et de compte rendu (`POST …/{id}`) des commandes.
 pub const COMMANDS_PATH: &str = "/api/agent/commands";
@@ -39,6 +39,12 @@ pub const CMD_AGENT_UNINSTALL: &str = "agent.uninstall";
 /// Interroge un équipement à la place du serveur (agent relais). Arguments :
 /// un [`ProbeJob`] sérialisé.
 pub const CMD_PROBE: &str = "probe";
+
+/// Lit la fiche d'inventaire d'un équipement à la place du serveur (agent
+/// relais), une fois par jour. Arguments : un [`ProbeJob`] sérialisé ; la fiche
+/// revient dans [`ProbeOutcome::inventory`]. Un relais antérieur ne connaît pas
+/// cette commande et la rapporte en erreur, sans rien mesurer.
+pub const CMD_PROBE_INVENTORY: &str = "probe.inventory";
 
 /// Route des sondes déléguées : `GET` (attente longue) pour les recevoir,
 /// `POST …/{id}` pour en rendre compte. Distincte de [`COMMANDS_PATH`] : les
@@ -94,9 +100,16 @@ impl ProbeJob {
         }
     }
 
-    /// Relit la sonde dans une commande reçue.
+    /// Construit la commande de relevé d'inventaire ([`CMD_PROBE_INVENTORY`]).
+    pub fn into_inventory_command(self, id: i64, created_at_ms: i64) -> AgentCommand {
+        let mut command = self.into_command(id, created_at_ms);
+        command.kind = CMD_PROBE_INVENTORY.to_string();
+        command
+    }
+
+    /// Relit la sonde dans une commande reçue, mesure ou relevé d'inventaire.
     pub fn from_command(command: &AgentCommand) -> Result<Self, String> {
-        if command.kind != CMD_PROBE {
+        if command.kind != CMD_PROBE && command.kind != CMD_PROBE_INVENTORY {
             return Err(format!("not a probe command: {}", command.kind));
         }
         serde_json::from_value(command.args.clone())
@@ -125,6 +138,9 @@ pub struct ProbeOutcome {
     /// range ; l'agent n'en garde rien.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub netconfig: Option<NetconfigCapture>,
+    /// Fiche d'inventaire lue par le relais ([`CMD_PROBE_INVENTORY`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub inventory: Vec<InventoryFact>,
 }
 
 /// Résultat d'un relevé de configuration fait par un agent relais.
@@ -376,6 +392,11 @@ mod tests {
         assert_eq!(back.target.id, 12);
         assert_eq!(back.timeout_secs, 10);
         assert_eq!(back.target.credential, crate::Credential::ApiToken { token: "s3cr3t".into() });
+
+        // Le relevé d'inventaire voyage dans la même enveloppe, sous son nom.
+        let inventory = back.into_inventory_command(8, 1_000);
+        assert_eq!(inventory.kind, CMD_PROBE_INVENTORY);
+        assert_eq!(ProbeJob::from_command(&inventory).expect("relecture").target.id, 12);
 
         let other = AgentCommand {
             id: 1,
