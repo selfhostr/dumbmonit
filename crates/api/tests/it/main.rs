@@ -45,6 +45,8 @@ mod backup_status_seo;
 mod backup_status_subscriptions;
 mod browser_api;
 mod browser_backup;
+mod business_backup;
+mod business_services_api;
 mod chat_actions_api;
 mod collectors_catalog;
 mod compression_api;

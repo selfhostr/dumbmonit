@@ -510,6 +510,7 @@ mod tests {
             "/api/status-pages",
             "/api/incidents",
             "/api/slos",
+            "/api/business-services",
             "/api/reports",
             "/api/annotations",
         ];
