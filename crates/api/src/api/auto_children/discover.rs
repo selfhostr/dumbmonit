@@ -224,6 +224,7 @@ fn labels_of(series: &InstantSeries) -> BTreeMap<String, String> {
 }
 
 /// Les enfants vus de chaque parent de `roots` (identifiant et type).
+#[cfg(test)]
 pub fn parse(series: &[InstantSeries], roots: &[(TargetId, String)]) -> HashMap<TargetId, Seen> {
     parse_placed(series, &[], roots)
 }
@@ -318,7 +319,7 @@ pub fn parse_placed(
             }
             _ => {
                 if let Some((_, name, kind, on)) = GUESTS.iter().find(|(m, ..)| *m == metric) {
-                    let Some(name) = label(*name) else { continue };
+                    let Some(name) = label(name) else { continue };
                     let running = if *on == 0.0 { value == 0.0 } else { value >= *on };
                     let id = format!("{}/{}", kind.as_str(), name.to_lowercase());
                     raw.guests.entry(id).or_insert_with(|| RawGuest {
@@ -330,14 +331,14 @@ pub fn parse_placed(
                     });
                 } else if let Some((_, name)) = GUEST_IPS.iter().find(|(m, _)| *m == metric) {
                     let (Some(name), Some(ip)) =
-                        (label(*name), label("ip").and_then(guest_address))
+                        (label(name), label("ip").and_then(guest_address))
                     else {
                         continue;
                     };
                     let list = raw.ips.entry(format!("vm/{}", name.to_lowercase())).or_default();
                     push_unique(list, ip);
                 } else if let Some((_, name)) = GUEST_MACS.iter().find(|(m, _)| *m == metric) {
-                    let (Some(name), Some(mac)) = (label(*name), label("mac")) else { continue };
+                    let (Some(name), Some(mac)) = (label(name), label("mac")) else { continue };
                     let list = raw.macs.entry(format!("vm/{}", name.to_lowercase())).or_default();
                     push_unique(list, mac.to_lowercase());
                 }
