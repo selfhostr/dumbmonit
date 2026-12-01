@@ -14632,7 +14632,8 @@ paths:
       summary: Declare an SNMPv3 user of the trap receiver
       description: >-
         Authentication is required (`sha`, `sha224`, `sha256`, `sha384`,
-        `sha512`); `privacy: true` adds AES-128 encryption (authPriv) and needs
+        `sha512`); `privacy: true` adds encryption (authPriv, AES-128 unless
+        `priv_protocol` says AES-192, AES-256 or DES) and needs
         `priv_password`. Passwords are 8 to 256 characters, encrypted with the
         instance key; the receiver uses the new user at once. Returns every
         user. Audited (`trap_user.created`). Admin only.
@@ -14698,6 +14699,25 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/traps/engine:
+    get:
+      operationId: getTrapEngine
+      tags: [Logs]
+      summary: The SNMP engine of the trap receiver
+      description: >-
+        The engine ID SNMPv3 informs are keyed on, derived from the instance key
+        (or `DUMBMONIT_TRAPS_ENGINE_ID`), with the receiver's clock. Devices
+        discover it on their own; some (Cisco) need it typed in. Admin only.
+      x-token-scope: read
+      responses:
+        "200":
+          description: The engine.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TrapEngine" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
   /api/variables:
     get:
@@ -22436,7 +22456,13 @@ components:
         id: { type: integer, format: int64 }
         name: { type: string }
         auth_protocol: { type: string, enum: [sha, sha224, sha256, sha384, sha512] }
-        priv_protocol: { type: string, enum: [aes, ""], description: Empty for authNoPriv. }
+        priv_protocol:
+          type: string
+          enum: [aes, aes192, aes192c, aes256, aes256c, des, ""]
+          description: >-
+            `aes` is AES-128; `aes192`/`aes256` extend the key the Blumenthal way,
+            `aes192c`/`aes256c` the Reeder (Cisco) way; `des` is legacy DES-CBC.
+            Empty for authNoPriv.
         created_at: { type: string }
     TrapUserInput:
       type: object
@@ -22446,7 +22472,21 @@ components:
         auth_protocol: { type: string, description: "sha, sha224, sha256, sha384 or sha512 (SHA-256 is accepted too)." }
         auth_password: { type: string, minLength: 8, maxLength: 256, writeOnly: true }
         privacy: { type: boolean, default: false }
+        priv_protocol:
+          type: string
+          default: aes
+          description: >-
+            With `privacy: true`: aes, aes192, aes192c, aes256, aes256c or des
+            (AES-256, AES-256-C, DES-CBC… are accepted too). On update, changing
+            it alone keeps the stored privacy password.
         priv_password: { type: string, minLength: 8, maxLength: 256, writeOnly: true }
+    TrapEngine:
+      type: object
+      required: [engine_id, engine_boots, engine_time]
+      properties:
+        engine_id: { type: string, description: Hexadecimal, lower case. }
+        engine_boots: { type: integer, format: int32 }
+        engine_time: { type: integer, format: int32 }
     Variable:
       type: object
       required: [id, name, reference, description, secret, has_value, updated_at]

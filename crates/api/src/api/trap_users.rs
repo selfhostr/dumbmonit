@@ -3,14 +3,18 @@
 //! - `GET /api/traps/users` : la liste, jamais les mots de passe ;
 //! - `POST /api/traps/users`, `PUT|DELETE /api/traps/users/{id}` : écriture,
 //!   auditée. Chaque écriture remet aussitôt l'ensemble à la boucle de
-//!   réception : pas de redémarrage à prévoir.
+//!   réception : pas de redémarrage à prévoir ;
+//! - `GET /api/traps/engine` : l'identifiant de moteur SNMP du récepteur, à
+//!   déclarer sur les équipements qui envoient des « inform » v3 sans
+//!   découverte (Cisco : `snmp-server engineID remote`).
 
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::routing::{get, put};
 use axum::{Json, Router};
 use dumbmonit_server::logs::trap_users::{self, TrapUserInput, TrapUserView};
-use serde::Deserialize;
+use dumbmonit_server::logs::usm;
+use serde::{Deserialize, Serialize};
 
 use crate::api::{ApiError, ApiResult};
 use crate::auth::audit;
@@ -22,6 +26,27 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/traps/users", get(list).post(create))
         .route("/traps/users/{id}", put(update).delete(remove))
+        .route("/traps/engine", get(engine))
+}
+
+/// Le moteur SNMP du récepteur, tel que les « inform » v3 le visent.
+#[derive(Debug, Serialize)]
+pub struct TrapEngine {
+    /// Identifiant en hexadécimal, minuscules, sans séparateur.
+    engine_id: String,
+    engine_boots: u32,
+    engine_time: u32,
+}
+
+async fn engine(
+    State(state): State<AppState>,
+    AdminIdentity(_): AdminIdentity,
+) -> ApiResult<Json<TrapEngine>> {
+    Ok(Json(TrapEngine {
+        engine_id: hex::encode(trap_users::engine_id(&state.cipher)),
+        engine_boots: usm::LOCAL_BOOTS,
+        engine_time: usm::local_time(),
+    }))
 }
 
 async fn list(
@@ -40,9 +65,12 @@ pub struct TrapUserPayload {
     auth_protocol: String,
     #[serde(default)]
     auth_password: Option<String>,
-    /// `true` : authPriv (AES-128) ; `false` : authNoPriv.
+    /// `true` : authPriv ; `false` : authNoPriv.
     #[serde(default)]
     privacy: bool,
+    /// `aes` (défaut), `aes192`, `aes192c`, `aes256`, `aes256c` ou `des`.
+    #[serde(default)]
+    priv_protocol: Option<String>,
     #[serde(default)]
     priv_password: Option<String>,
 }
@@ -54,6 +82,7 @@ impl TrapUserPayload {
             auth_protocol: self.auth_protocol,
             auth_password: self.auth_password.filter(|password| !password.is_empty()),
             privacy: self.privacy,
+            priv_protocol: self.priv_protocol,
             priv_password: self.priv_password.filter(|password| !password.is_empty()),
         }
         .validated(creating)
@@ -62,7 +91,7 @@ impl TrapUserPayload {
 }
 
 fn privacy_needs_password() -> ApiError {
-    ApiError::BadRequest("Encryption (AES) needs a privacy password.".into())
+    ApiError::BadRequest("Encryption needs a privacy password.".into())
 }
 
 async fn create(

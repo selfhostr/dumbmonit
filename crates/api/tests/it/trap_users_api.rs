@@ -87,6 +87,7 @@ async fn trap_users_survive_a_backup() {
         auth_protocol: "sha".into(),
         auth_password: Some("auth-secret-2".into()),
         privacy: true,
+        priv_protocol: Some("AES-256-C".into()),
         priv_password: Some("priv-secret-2".into()),
     }
     .validated(true)
@@ -107,4 +108,88 @@ async fn trap_users_survive_a_backup() {
     let restored = trap_users::secrets(&other, &other_cipher).await.expect("lecture");
     assert_eq!(restored[0].auth_password, "auth-secret-2");
     assert_eq!(restored[0].priv_password.as_deref(), Some("priv-secret-2"));
+    assert_eq!(restored[0].priv_protocol, "aes256c", "the privacy protocol travels too");
+}
+
+#[tokio::test]
+async fn privacy_protocols_are_chosen_per_user() {
+    let app = TestApp::configured().await;
+    let admin = app.admin_cookie().await;
+
+    let reply = app
+        .post(
+            "/api/traps/users",
+            json!({
+                "name": "cisco-core",
+                "auth_protocol": "sha",
+                "auth_password": "auth-secret-3",
+                "privacy": true,
+                "priv_protocol": "AES-256-Reeder",
+                "priv_password": "priv-secret-3"
+            }),
+            Some(&admin),
+        )
+        .await;
+    assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
+    assert_eq!(reply.body[0]["priv_protocol"], json!("aes256c"));
+    let id = reply.body[0]["id"].as_i64().unwrap();
+    let loaded = usm::users();
+    let user = loaded.iter().find(|user| user.name == "cisco-core").expect("loaded");
+    assert_eq!(user.privacy_protocol(), Some(usm::PrivProtocol::Aes256Reeder));
+
+    // Un protocole inconnu est refusé.
+    let reply = app
+        .post(
+            "/api/traps/users",
+            json!({ "name": "x", "auth_protocol": "sha", "auth_password": "long-enough",
+                    "privacy": true, "priv_protocol": "3des", "priv_password": "long-enough" }),
+            Some(&admin),
+        )
+        .await;
+    assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{}", reply.body);
+
+    // Changer de protocole seul garde le mot de passe de chiffrement.
+    let reply = app
+        .put(
+            &format!("/api/traps/users/{id}"),
+            json!({ "name": "cisco-core", "auth_protocol": "sha", "privacy": true,
+                    "priv_protocol": "des" }),
+            Some(&admin),
+        )
+        .await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(reply.body[0]["priv_protocol"], json!("des"));
+    let loaded = usm::users();
+    let user = loaded.iter().find(|user| user.name == "cisco-core").expect("loaded");
+    assert_eq!(user.privacy_protocol(), Some(usm::PrivProtocol::Des));
+
+    // Sans protocole, AES-128 comme avant.
+    let reply = app
+        .put(
+            &format!("/api/traps/users/{id}"),
+            json!({ "name": "cisco-core", "auth_protocol": "sha", "privacy": true,
+                    "priv_password": "priv-secret-4" }),
+            Some(&admin),
+        )
+        .await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(reply.body[0]["priv_protocol"], json!("aes"));
+}
+
+#[tokio::test]
+async fn the_receiver_engine_is_stable_and_admin_only() {
+    let app = TestApp::configured().await;
+    let admin = app.admin_cookie().await;
+    let first = app.get("/api/traps/engine", Some(&admin)).await;
+    assert_eq!(first.status, StatusCode::OK, "{}", first.body);
+    let id = first.body["engine_id"].as_str().unwrap().to_string();
+    assert!(id.starts_with("8000000005"), "{id}");
+    assert_eq!(id.len(), 34, "5 + 12 bytes in hex");
+    assert_eq!(first.body["engine_boots"], json!(usm::LOCAL_BOOTS));
+    assert!(first.body["engine_time"].as_u64().unwrap() > 0);
+    let again = app.get("/api/traps/engine", Some(&admin)).await;
+    assert_eq!(again.body["engine_id"], json!(id), "derived from the instance key");
+
+    let viewer = app.viewer_cookie(&admin).await;
+    assert_eq!(app.get("/api/traps/engine", Some(&viewer)).await.status, StatusCode::FORBIDDEN);
 }
