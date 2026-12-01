@@ -91,16 +91,24 @@ pub(crate) async fn restore(tx: &mut db::Tx, items: &[BundleCorrelation]) -> Res
         );
         match known {
             // Relire le même lot ne change rien.
-            Some((_, enabled, stored_cause, stored_symptom, stored_scope, stored_tag, window, hold))
-                if (
-                    enabled,
-                    stored_cause.clone(),
-                    stored_symptom.clone(),
-                    stored_scope.clone(),
-                    stored_tag.clone(),
-                    window,
-                    hold,
-                ) == wanted =>
+            Some((
+                _,
+                enabled,
+                stored_cause,
+                stored_symptom,
+                stored_scope,
+                stored_tag,
+                window,
+                hold,
+            )) if (
+                enabled,
+                stored_cause.clone(),
+                stored_symptom.clone(),
+                stored_scope.clone(),
+                stored_tag.clone(),
+                window,
+                hold,
+            ) == wanted =>
             {
                 report.skipped += 1;
             }

@@ -446,9 +446,8 @@ async fn une_vm_vsphere_se_range_sous_son_esxi_et_le_suit_apres_un_vmotion() {
     let pool = app.db.db();
     let root = insert(&pool, "vcenter", "https://vcenter.lab.lan", "vsphere").await;
     let host = |esxi: &str| serie("vsphere_host_connection_state", root, &[("esxi", esxi)], "0");
-    let runs_on = |esxi: &str| {
-        serie("vsphere_vm_host_info", root, &[("vm", "web01"), ("esxi", esxi)], "1")
-    };
+    let runs_on =
+        |esxi: &str| serie("vsphere_vm_host_info", root, &[("vm", "web01"), ("esxi", esxi)], "1");
     let mut published = vec![
         host("esx1.lab.lan"),
         host("esx2.lab.lan"),
@@ -471,9 +470,7 @@ async fn une_vm_vsphere_se_range_sous_son_esxi_et_le_suit_apres_un_vmotion() {
     // vMotion vers esx2 : l'ancienne série reste dans la fenêtre, lue en
     // premier ; sa date dit qu'elle est dépassée.
     let (old, new) = (runs_on("esx1.lab.lan"), runs_on("esx2.lab.lan"));
-    let dated = |line: &Value, at: f64| {
-        json!({ "metric": line["metric"].clone(), "value": [1.0, at.to_string()] })
-    };
+    let dated = |line: &Value, at: f64| json!({ "metric": line["metric"].clone(), "value": [1.0, at.to_string()] });
     fake.set_placements(vec![dated(&old, 1_000.0), dated(&new, 1_600.0)]);
     published.extend([old, new]);
     fake.set(published);

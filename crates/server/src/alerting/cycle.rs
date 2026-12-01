@@ -2709,7 +2709,13 @@ mod tests {
         fn new(hold_secs: u32) -> Self {
             let (ups, http, mut correlations) = ups_and_http();
             correlations.rules[0].hold_secs = hold_secs;
-            Self { ups, http, correlations, baselines: BaselineStore::default(), stored: Vec::new() }
+            Self {
+                ups,
+                http,
+                correlations,
+                baselines: BaselineStore::default(),
+                stored: Vec::new(),
+            }
         }
 
         fn run(&mut self, now: i64, ups_on: bool, http_on: bool) -> CycleOutcome {
