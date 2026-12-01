@@ -259,6 +259,10 @@ pub struct Bundle {
     /// (migration 0340, clé `telegraf` de `settings`).
     #[serde(default)]
     pub telegraf: crate::backup::telegraf::BundleTelegraf,
+    /// Services métier (migration 0460) : règle d'agrégation et composants,
+    /// désignés par référence ; la cible du service est dans `targets`.
+    #[serde(default)]
+    pub business_services: Vec<crate::backup::business::BundleBusinessService>,
     /// Politique d'authentification : second facteur exigé des administrateurs
     /// et des opérateurs (clé `auth.policy` de `settings`). Absente tant
     /// qu'elle n'a jamais été réglée.
@@ -330,6 +334,7 @@ impl Bundle {
             ("target_channels".to_string(), self.target_channels.len()),
             ("annotations".to_string(), self.annotations.len()),
             ("telegraf".to_string(), self.telegraf.count()),
+            ("business_services".to_string(), self.business_services.len()),
             ("backup_destinations".to_string(), self.backup_destinations.len()),
             ("invitations".to_string(), self.accounts.invitations.len()),
             ("notification_prefs".to_string(), self.accounts.notification_prefs.len()),

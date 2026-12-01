@@ -77,6 +77,7 @@ const CATEGORIES: &[(&str, Category)] = &[
     ("mqtt", Category::Services),
     ("push", Category::Services),
     ("provider", Category::Services),
+    ("business", Category::Services),
     ("domain", Category::Services),
     ("website", Category::Services),
     ("webchange", Category::Services),
