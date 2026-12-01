@@ -124,6 +124,10 @@ export interface Alert {
 	dismissed_at: string | null;
 	/** Account that dismissed, or `token:name` for an API token. */
 	dismissed_by: string | null;
+	/** Severity set by hand for this occurrence (then also in `severity`); null: the rule's. */
+	severity_override?: AlertSeverity | null;
+	/** Account that set it, or `token:name` for an API token. */
+	severity_set_by?: string | null;
 	value: number | null;
 	score: number | null;
 	condition_since: string | null;

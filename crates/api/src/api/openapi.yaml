@@ -4781,6 +4781,85 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /api/alerts/{fingerprint}/severity:
+    parameters:
+      - name: fingerprint
+        in: path
+        required: true
+        schema: { type: string }
+    put:
+      operationId: setAlertSeverity
+      tags: [Alerts]
+      summary: Change the severity of an alert by hand
+      description: >-
+        Sets the severity of the current occurrence (`info`, `warning`,
+        `critical`), shown and used by the next notifications instead of the
+        rule's; `null` gives the rule's severity back. It ends with the
+        occurrence: once the condition clears, a new alert takes the rule's
+        severity again. Audited (`alert.severity_changed`).
+      x-token-scope: write
+      x-permissions: [alerts.operate]
+      x-roles: [admin, operator]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                severity:
+                  oneOf:
+                    - { $ref: "#/components/schemas/Severity" }
+                    - { type: "null" }
+      responses:
+        "200":
+          description: The alert.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActiveAlert" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/alerts/{fingerprint}/close:
+    parameters:
+      - name: fingerprint
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      operationId: closeAlert
+      tags: [Alerts]
+      summary: Close an alert by hand
+      description: >-
+        Closes the current occurrence: it becomes resolved at once, without a
+        resolution message, and leaves the active views. While its condition
+        still holds the engine keeps it closed instead of firing again; once
+        the condition clears, a later return is a new alert, notified as usual.
+        The history records the transition as "closed by …". Audited
+        (`alert.closed`).
+      x-token-scope: write
+      x-permissions: [alerts.operate]
+      x-roles: [admin, operator]
+      responses:
+        "200":
+          description: What was closed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [fingerprint, rule_uid, closed_by, closed_at]
+                properties:
+                  fingerprint: { type: string }
+                  rule_uid: { type: string }
+                  target_id: { type: [integer, "null"], format: int64 }
+                  closed_by: { type: string }
+                  closed_at: { type: string, format: date-time }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /api/alerts/rules:
     get:
       operationId: listRules
@@ -16451,6 +16530,8 @@ components:
         dismissed: { type: boolean, description: "Dismissed (\"Got it\"): hidden from the active views, silent until it resolves." }
         dismissed_at: { type: [string, "null"], format: date-time }
         dismissed_by: { type: [string, "null"], description: "An account, or `token:<name>`." }
+        severity_override: { oneOf: [{ $ref: "#/components/schemas/Severity" }, { type: "null" }], description: "Severity set by hand for this occurrence (then also in `severity`); null when it is the rule's." }
+        severity_set_by: { type: [string, "null"], description: "An account, or `token:<name>`." }
         value: { type: [number, "null"] }
         score: { type: [number, "null"] }
         condition_since: { type: [string, "null"], format: date-time }

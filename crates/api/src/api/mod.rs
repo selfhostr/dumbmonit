@@ -295,6 +295,8 @@ pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> 
             "/alerts/{fingerprint}/dismiss",
             post(alerts::dismiss_alert).delete(alerts::undismiss_alert),
         )
+        .route("/alerts/{fingerprint}/severity", put(alerts::set_alert_severity))
+        .route("/alerts/{fingerprint}/close", post(alerts::close_alert))
         .route("/alerts/rules", get(alerts::list_rules).post(alerts::create_rule))
         .route("/alerts/rules/backtest", post(alert_backtest::backtest))
         .route("/alerts/rules/{id}", put(alerts::update_rule).delete(alerts::delete_rule))

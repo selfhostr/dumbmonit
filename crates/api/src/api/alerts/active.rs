@@ -197,6 +197,78 @@ pub async fn undismiss_alert(
     Ok(Json(view))
 }
 
+/// `PUT /alerts/{fingerprint}/severity` : sévérité choisie à la main pour
+/// l'occurrence en cours (`{"severity": "critical"}`), ou celle de la règle
+/// rendue (`{"severity": null}`). Elle vaut pour l'affichage comme pour les
+/// notifications suivantes, et s'efface d'elle-même à la résolution.
+pub async fn set_alert_severity(
+    State(state): State<AppState>,
+    OperatorIdentity(principal): OperatorIdentity,
+    ClientIp(ip): ClientIp,
+    Path(fingerprint): Path<String>,
+    Json(payload): Json<SeverityPayload>,
+) -> ApiResult<Json<ActiveAlertView>> {
+    let choice = payload.validate()?;
+    let alert = db::alerts::get_active(&state.pool, &fingerprint)
+        .await?
+        .ok_or_else(|| alert_not_found(&fingerprint))?;
+    let rule = db::alerts::list_rules(&state.pool)
+        .await?
+        .into_iter()
+        .find(|rule| rule.uid == alert.rule_uid);
+    let rule_severity = rule.as_ref().map_or(Severity::Warning, |rule| rule.severity);
+    let actor = principal.label();
+    let set = choice.map(|severity| (severity, actor.as_str()));
+    if !db::alerts::set_severity_override(&state.pool, &fingerprint, set, rule_severity).await? {
+        return Err(alert_not_found(&fingerprint));
+    }
+    let subject = format!("{fingerprint} → {}", choice.map_or("rule", |s| s.as_str()));
+    audit::record(&state.pool, Some(&actor), "alert.severity_changed", Some(&subject), ip).await;
+    let alert = db::alerts::get_active(&state.pool, &fingerprint)
+        .await?
+        .ok_or_else(|| alert_not_found(&fingerprint))?;
+    Ok(Json(ActiveAlertView::new(alert, rule.as_ref(), Utc::now())))
+}
+
+/// Ce que renvoie une fermeture forcée : l'alerte n'est plus active, il n'y a
+/// plus de vue à rendre.
+#[derive(Debug, Serialize)]
+pub struct ClosedView {
+    pub fingerprint: String,
+    pub rule_uid: String,
+    pub target_id: Option<i64>,
+    pub closed_by: String,
+    pub closed_at: DateTime<Utc>,
+}
+
+/// `POST /alerts/{fingerprint}/close` : ferme le problème à la main.
+///
+/// L'alerte passe à `resolved` sans message de résolution, et le moteur la
+/// laisse fermée tant que sa condition tient : elle ne revient, comme une
+/// alerte neuve, qu'après un retour au calme (voir
+/// `alerting::machine::advance`). L'historique en garde la transition
+/// (« closed by … »), le journal d'audit le geste.
+pub async fn close_alert(
+    State(state): State<AppState>,
+    OperatorIdentity(principal): OperatorIdentity,
+    ClientIp(ip): ClientIp,
+    Path(fingerprint): Path<String>,
+) -> ApiResult<Json<ClosedView>> {
+    let actor = principal.label();
+    let now = Utc::now();
+    let closed = db::alerts::close(&state.pool, &fingerprint, &actor, now)
+        .await?
+        .ok_or_else(|| alert_not_found(&fingerprint))?;
+    audit::record(&state.pool, Some(&actor), "alert.closed", Some(&fingerprint), ip).await;
+    Ok(Json(ClosedView {
+        fingerprint: closed.fingerprint,
+        rule_uid: closed.rule_uid,
+        target_id: closed.target_id,
+        closed_by: actor,
+        closed_at: now,
+    }))
+}
+
 /// `DELETE /alerts/{fingerprint}/ack` : lève l'acquittement.
 pub async fn unack_alert(
     State(state): State<AppState>,

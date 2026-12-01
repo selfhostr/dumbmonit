@@ -643,7 +643,12 @@ pub fn plan_cycle(input: CycleInput, baselines: &mut BaselineStore) -> CycleOutc
             }
         }
 
-        let severity = alert_severity(rule, entry.value.or(entry.state.value));
+        // Sévérité choisie à la main pour cette occurrence : elle prime sur celle
+        // de la règle, paliers de prévision compris.
+        let severity = entry
+            .state
+            .severity_override
+            .unwrap_or_else(|| alert_severity(rule, entry.value.or(entry.state.value)));
         if let Some(transition) = &entry.transition {
             history.push(HistoryEntry {
                 fingerprint: entry.fingerprint.clone(),
@@ -721,6 +726,9 @@ fn dismissal_author(state: &AlertState) -> Option<String> {
 /// `dismissed_by` vient de l'état d'avant le cycle : c'est lui qui dit qu'une
 /// résolution s'est faite en silence parce que l'occurrence avait été écartée.
 fn history_reason(state: &AlertState, dismissed_by: Option<&str>, now: DateTime<Utc>) -> String {
+    if state.phase == Phase::Resolved && state.is_closed() {
+        return crate::alerting::machine::closed_reason(state.closed_by.as_deref().unwrap_or(""));
+    }
     if let Some(who) = dismissed_by {
         return match who {
             "" => "dismissed".to_string(),
@@ -1276,6 +1284,72 @@ mod tests {
         assert_eq!(back.groups.len(), 1, "a new occurrence alerts again");
         assert_eq!(back.groups[0].items[0].reason, NotifyReason::Firing);
         assert!(!back.alerts[0].state.is_dismissed());
+    }
+
+    #[test]
+    fn une_alerte_fermee_a_la_main_ne_revient_qu_apres_le_retour_au_calme() {
+        let mut cpu = rule("cpu_high", RuleKind::Threshold, 90.0, 0);
+        cpu.repeat_interval = Some(Duration::from_secs(600));
+        let mut baselines = BaselineStore::default();
+        let cycle = |now: i64, value: f64, stored: Vec<StoredAlert>, b: &mut BaselineStore| {
+            plan_cycle(
+                input(
+                    at(now),
+                    vec![RuleObservations {
+                        rule: cpu.clone(),
+                        series: Some(vec![point(1, value)]),
+                    }],
+                    vec![node(1, None)],
+                    stored,
+                ),
+                b,
+            )
+        };
+        let cycle1 = cycle(0, 95.0, Vec::new(), &mut baselines);
+        let mut stored = to_stored(&cycle1);
+        mark_notified(&mut stored, &cycle1, at(0));
+
+        // Fermée à la main, comme le ferait l'API.
+        stored[0].state.resolve_closed(at(30));
+        stored[0].state.closed_at = Some(at(30));
+        stored[0].state.closed_by = Some("admin".to_string());
+
+        // La condition tient : ni rappel, ni résolution, ni redéclenchement.
+        for now in [600, 7200, 86_400] {
+            let outcome = cycle(now, 95.0, stored.clone(), &mut baselines);
+            assert!(outcome.groups.is_empty(), "closed: nothing at {now}");
+            assert!(outcome.history.is_empty());
+            assert_eq!(outcome.alerts[0].state.phase, Phase::Resolved);
+            stored = to_stored(&outcome);
+        }
+
+        // Retour au calme, puis la condition revient : une alerte neuve.
+        let calm = cycle(86_460, 50.0, stored, &mut baselines);
+        assert!(calm.groups.is_empty());
+        assert!(!calm.alerts[0].state.is_closed());
+        let back = cycle(86_520, 95.0, to_stored(&calm), &mut baselines);
+        assert_eq!(back.groups.len(), 1);
+        assert_eq!(back.groups[0].items[0].reason, NotifyReason::Firing);
+    }
+
+    #[test]
+    fn une_severite_choisie_a_la_main_prime_sur_celle_de_la_regle() {
+        let cpu = rule("cpu_high", RuleKind::Threshold, 90.0, 0);
+        let mut baselines = BaselineStore::default();
+        let observe = |now: i64, stored: Vec<StoredAlert>| {
+            input(
+                at(now),
+                vec![RuleObservations { rule: cpu.clone(), series: Some(vec![point(1, 95.0)]) }],
+                vec![node(1, None)],
+                stored,
+            )
+        };
+        let cycle1 = plan_cycle(observe(0, Vec::new()), &mut baselines);
+        assert_eq!(cycle1.alerts[0].severity, cpu.severity);
+        let mut stored = to_stored(&cycle1);
+        stored[0].state.severity_override = Some(Severity::Critical);
+        let cycle2 = plan_cycle(observe(60, stored), &mut baselines);
+        assert_eq!(cycle2.alerts[0].severity, Severity::Critical);
     }
 
     #[test]
