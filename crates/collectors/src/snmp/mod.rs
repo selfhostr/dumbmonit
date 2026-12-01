@@ -15,6 +15,7 @@ mod collect;
 mod discovery;
 #[cfg(test)]
 mod fixture;
+mod inventory;
 pub(crate) mod oid;
 mod pattern;
 mod profile;
@@ -27,7 +28,7 @@ use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use dumbmonit_proto::{Collector, Measures, ProbeError, Sample, Target};
+use dumbmonit_proto::{Collector, InventoryFact, Measures, ProbeError, Sample, Target};
 use tracing::{debug, warn};
 
 use oid::ObjectId;
@@ -289,6 +290,11 @@ impl Collector for SnmpCollector {
             )));
         }
         Ok(samples)
+    }
+
+    async fn inventory(&self, target: &Target) -> Result<Vec<InventoryFact>, ProbeError> {
+        let mut session = self.open(target).await?;
+        inventory::collect(&mut session).await
     }
 
     async fn discover(&self, target: &Target) -> Result<Option<String>, ProbeError> {

@@ -7,6 +7,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Inventory sheet per device**, in the spirit of the Checkmk HW/SW inventory. An **Inventory**
+  tab on each monitor and a fleet-wide **Inventory** page (filters, search, CSV export) list the
+  model, manufacturer, serial number, BIOS and firmware, operating system, processors, memory,
+  disks and installed packages, aggregated from what DumbMonit already reads (agent inventory,
+  Proxmox and agent series) plus a new daily read of Redfish and SNMP (ENTITY-MIB) devices. Changes
+  (firmware updated, disk replaced, package added or removed) are kept for a year in SQL; serial
+  numbers are never metric labels. New collectors can fill the sheet through the optional
+  `Collector::inventory` method. API: `GET /api/inventory`, `/api/inventory/changes`,
+  `/api/inventory/export.csv`, `/api/targets/{id}/inventory[/changes]`, `POST /api/inventory/refresh`.
 - **Database switch from the web interface, both ways.** Settings, Database shows the engine
   in use and suggests PostgreSQL only for a measured reason (file over 2 GiB, more than 500
   monitors, repeated SQLite lock waits, high availability). Test a PostgreSQL URL, schedule the

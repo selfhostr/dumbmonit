@@ -238,6 +238,7 @@ nav:
       - Metrics explorer: using/dashboards.md
       - Security score: using/security-score.md
       - CVE & vulnerabilities: using/cves.md
+      - Inventory: using/inventory.md
       - Alerts page: using/alerts.md
       - Logs (agents, syslog, SNMP traps): using/logs.md
       - Status pages: using/status-pages.md

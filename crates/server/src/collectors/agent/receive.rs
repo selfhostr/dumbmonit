@@ -185,6 +185,7 @@ pub async fn ingest(
     // recherche de failles (`vulns/`), jamais écrit dans VictoriaMetrics.
     if let Some(inventory) = batch.inventory.as_ref().and_then(sanitize_inventory) {
         crate::vulns::store::save_agent_inventory(pool, target.id, &inventory).await?;
+        crate::inventory::record_agent(pool, target.id, &batch.identity, &inventory).await;
     }
 
     let received_at_ms = chrono::Utc::now().timestamp_millis();

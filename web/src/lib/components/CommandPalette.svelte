@@ -42,7 +42,8 @@
 		LogOut,
 		Settings,
 		ScrollText,
-		Wrench
+		Wrench,
+		Boxes
 	} from 'lucide-svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { listTargets, type Target, type TargetId } from '#lib/api/index.js';
@@ -112,6 +113,7 @@
 		{ id: 'page:/settings/notifications#notifications-channels', group: 'pages', label: m.misc_palette_notifications(), detail: m.misc_palette_notifications_detail(), keywords: 'channels policy quiet hours alerts', icon: BellRing, href: '/settings/notifications#notifications-channels', run: go('/settings/notifications#notifications-channels') },
 		{ id: 'page:/explore', group: 'pages', label: m.explore_title(), detail: m.explore_palette_detail(), keywords: 'metrics explorer promql metricsql query victoriametrics labels', icon: Compass, href: '/explore', run: go('/explore') },
 		{ id: 'page:/targets?tab=security', group: 'pages', label: m.misc_palette_security(), detail: m.misc_palette_security_detail(), keywords: 'security cve vulnerabilities kev nvd osv exploit patch', icon: ShieldAlert, href: '/targets?tab=security', run: go('/targets?tab=security') },
+		{ id: 'page:/targets?tab=inventory', group: 'pages', label: m.inventory_title(), detail: m.inventory_palette_detail(), keywords: 'inventory serial number firmware bios hardware model packages software asset', icon: Boxes, href: '/targets?tab=inventory', run: go('/targets?tab=inventory') },
 		{ id: 'page:/settings#security-score', group: 'pages', label: m.misc_palette_security_score(), detail: m.misc_palette_security_score_detail(), keywords: 'security score grade pingcastle secure score checks audit', icon: ShieldCheck, href: '/settings/monitoring#security-score', run: go('/settings/monitoring#security-score') },
 		{ id: 'page:/status', module: 'status_pages', group: 'pages', label: m.misc_palette_status_pages(), detail: m.misc_palette_status_detail(), keywords: 'public incidents maintenance announcements uptime', icon: Globe, href: '/status', run: go('/status') },
 		{ id: 'page:/status?tab=reports', module: 'sla_reports', group: 'pages', admin: true, label: m.reports_page_title(), detail: m.reports_palette_detail(), keywords: 'reports scheduled email history digest', icon: FileText, href: '/status?tab=reports', run: go('/status?tab=reports') },

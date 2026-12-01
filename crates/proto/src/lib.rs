@@ -11,6 +11,7 @@ mod description;
 mod discovery;
 pub mod env;
 mod eventlog;
+mod inventory;
 mod logs;
 mod push;
 mod relay_offline;
@@ -51,6 +52,11 @@ pub use eventlog::{
     MAX_EVENT_MESSAGE_CHARS, format_event_ids, parse_event_ids, truncate_message,
 };
 
+pub use inventory::{
+    INVENTORY_CATEGORIES, INVENTORY_CPU, INVENTORY_DISK, INVENTORY_FIRMWARE, INVENTORY_MAX_TEXT,
+    INVENTORY_MEMORY, INVENTORY_OS, INVENTORY_PACKAGE, INVENTORY_SYSTEM, InventoryFact,
+    capacity_binary, capacity_decimal, join_parts,
+};
 pub use logs::{
     LOGS_PATH, LogBatch, LogLine, LogsSetting, MAX_LOG_LINES, MAX_LOG_MESSAGE, level_rank,
 };

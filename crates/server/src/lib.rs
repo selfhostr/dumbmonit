@@ -25,6 +25,7 @@ pub mod ha;
 pub mod healthcheck;
 pub mod ical;
 pub mod instance;
+pub mod inventory;
 pub mod lifecycle;
 pub mod logs;
 pub mod multisite;

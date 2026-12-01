@@ -25,6 +25,7 @@ export * from './types/directory-security.js';
 export * from './types/updates-websites.js';
 export * from './types/discovery.js';
 export * from './types/logs-cves.js';
+export * from './types/inventory.js';
 export * from './types/teams-clients.js';
 export * from './types/oncall.js';
 export * from './types/storage-metrics.js';
