@@ -126,6 +126,13 @@ All notable changes to this project are documented here. The format follows
   read by a Prometheus exporter monitor, with alert rules for heap, garbage collection, deadlocks
   and scrape errors.
 
+### Changed
+
+- **Wall: a tidier Paris rooftop.** The flower box, the chimney stack and the floating Montmartre
+  hill are gone, the lamp post now stands on the parapet (its sleeping pigeon a little higher),
+  the fly-by passes lower, under the problems and away from the widgets, the Invalides dome gets
+  a few more lines, and a faint Arc de Triomphe sits far behind, by the edge of the problems panel.
+
 ### Security
 
 - **Sign-in attempts are also limited per account, across addresses.** Password and two-factor

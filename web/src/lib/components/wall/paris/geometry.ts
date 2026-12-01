@@ -2,8 +2,8 @@
  * The Paris scene's architecture, as geometry on a 1920 × 1080 stage.
  *
  * Built once, deterministically (a seeded generator, so every wall draws the
- * same city): a far roofline with Montmartre and the Invalides dome, the
- * Eiffel Tower with its lattice, and a row of Haussmann buildings — limestone
+ * same city): a far roofline with the Arc de Triomphe and the Invalides dome,
+ * the Eiffel Tower with its lattice, and a row of Haussmann buildings — limestone
  * fronts, zinc mansards, dormers, chimney stacks and window grids.
  */
 
@@ -54,22 +54,38 @@ function roofline(seed: number, from: number, to: number, base: number, spread: 
 export const FAR_BACK = roofline(7, -20, 1940, 818, 46);
 export const FAR_FRONT = roofline(23, -20, 1940, 850, 34);
 
-/** Montmartre: the hill, and the Sacré-Cœur's white domes on top. */
-export const MONTMARTRE =
-	'M60 860 C150 800 250 742 380 726 C500 742 600 800 700 860 Z ' +
-	// main dome on its drum
-	'M344 726 L344 690 C344 650 360 628 380 622 C400 628 416 650 416 690 L416 726 Z ' +
-	'M376 622 L378 600 L382 600 L384 622 Z ' +
-	// side domes
-	'M318 726 L318 706 C318 694 324 686 332 684 C340 686 346 694 346 706 L346 726 Z ' +
-	'M414 726 L414 706 C414 694 420 686 428 684 C436 686 442 694 442 706 L442 726 Z ' +
-	// campanile
-	'M452 726 L452 650 L460 640 L468 650 L468 726 Z';
-
 /** Les Invalides: drum, golden dome, lantern, spire. */
 export const INVALIDES =
 	'M1580 840 L1580 770 L1600 770 L1600 752 C1600 712 1620 690 1650 684 C1680 690 1700 712 1700 752 L1700 770 L1720 770 L1720 840 Z ' +
 	'M1642 684 L1642 664 L1658 664 L1658 684 Z M1648 664 L1650 636 L1652 664 Z';
+
+/** The Invalides' finer lines: cornice, drum and front windows, dome ribs, lantern openings. */
+export const INVALIDES_DETAIL =
+	// cornice on the front, and the drum's ledge
+	'M1580 770 L1720 770 L1720 774 L1580 774 Z M1600 752 L1700 752 L1700 755 L1600 755 Z ' +
+	// drum windows
+	[1610, 1624, 1638, 1658, 1672, 1686].map((x) => `M${x} 758 L${x + 5} 758 L${x + 5} 767 L${x} 767 Z`).join(' ') +
+	' ' +
+	// arched windows along the front
+	[1592, 1610, 1628, 1646, 1664, 1682, 1700]
+		.map((x) => `M${x} 798 L${x} 788 C${x} 784 ${x + 8} 784 ${x + 8} 788 L${x + 8} 798 Z`)
+		.join(' ') +
+	' ' +
+	// ribs converging on the lantern
+	[-34, -17, 0, 17, 34]
+		.map((dx) => `M${1650 + dx - 1.2} 752 Q${1650 + dx * 0.85} 712 ${1650 + dx * 0.25 - 0.8} 688 L${1650 + dx * 0.25 + 0.8} 688 Q${1650 + dx * 0.85 + 2} 712 ${1650 + dx + 1.2} 752 Z`)
+		.join(' ') +
+	// lantern openings
+	' M1645 668 L1648 668 L1648 680 L1645 680 Z M1652 668 L1655 668 L1655 680 L1652 680 Z';
+
+/**
+ * The Arc de Triomphe, far off and faint: on the axis of the problems panel's right
+ * edge (x 664 on a 1920-wide wall), which hides a sliver of its left pier.
+ */
+export const ARC =
+	'M650 850 L650 740 L648 740 L648 732 L652 732 L652 722 L722 722 L722 732 L726 732 L726 740 L724 740 L724 850 Z ' +
+	// the great arch
+	'M675 850 L675 774 C675 760 699 760 699 774 L699 850 Z';
 
 // --- The Eiffel Tower ---------------------------------------------------------
 
