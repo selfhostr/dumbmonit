@@ -641,6 +641,7 @@ pub async fn execute(registry: &Registry, command: &AgentCommand) -> ProbeOutcom
             samples: Vec::new(),
             profile_id: None,
             netconfig: None,
+            inventory: Vec::new(),
         };
     }
 
@@ -752,7 +753,7 @@ mod tests {
         let registry = Registry::remote(Duration::from_secs(1));
         // Un moniteur HTTP n'a pas de fiche : rien, et pas d'erreur.
         let target = http_target("http://127.0.0.1:1/");
-        let job = ProbeJob { target, timeout_secs: 1, discover: false };
+        let job = ProbeJob { target, timeout_secs: 1, discover: false, pack: None };
         let outcome = execute(&registry, &job.clone().into_inventory_command(5, 0)).await;
         assert_eq!(outcome.error, None);
         assert!(outcome.samples.is_empty() && outcome.inventory.is_empty());
