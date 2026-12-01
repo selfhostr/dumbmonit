@@ -13,6 +13,7 @@ pub mod pdm;
 pub mod pmg;
 pub mod postgres;
 pub mod relay_backlog;
+pub mod relay_groups;
 pub mod status_lang;
 pub mod status_pages;
 pub mod switch;

@@ -349,11 +349,18 @@ pub(crate) async fn forget_rule_states(
 /// Les cibles désactivées sont incluses : elles peuvent être le parent d'une cible
 /// active, et les retirer casserait la chaîne de suppression.
 pub async fn list_target_nodes(pool: &Db) -> Result<Vec<TargetNode>> {
-    let rows = db::query(
-        "SELECT id, name, address, kind, parent_id, via_agent, interval_secs, tags, enabled,
-                last_error
-         FROM targets",
-    )
+    // Un moniteur confié à un groupe de relais dépend du relais que le groupe
+    // lui a choisi : quand tout le groupe tombe, chacun reste rattaché au sien
+    // et passe en `suppressed` derrière lui.
+    let rows = db::query(concat!(
+        "SELECT t.id, t.name, t.address, t.kind, t.parent_id,
+                COALESCE(t.via_agent, gr.agent_id) AS via_agent, t.interval_secs, t.tags,
+                t.enabled, t.last_error
+         FROM targets t
+         LEFT JOIN (",
+        crate::db::relay_groups::relay_group_routes!(),
+        ") gr ON gr.target_id = t.id"
+    ))
     .fetch_all(pool)
     .await
     .context("lecture de la topologie des cibles")?;

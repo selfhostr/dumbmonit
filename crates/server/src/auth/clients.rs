@@ -581,6 +581,15 @@ pub(crate) async fn sever_cross_client_links(tx: &mut db::Tx) -> Result<()> {
                          ON t.id = status_page_items.target_id
                        WHERE p.id = status_page_items.page_id
                          AND p.client_id IS NOT NULL AND p.client_id <> t.client_id)",
+        // Groupes de relais : un relais ou un moniteur d'un autre client que
+        // le groupe en sort (un relais ne reçoit les identifiants que des
+        // équipements de son client).
+        "DELETE FROM relay_group_members
+         WHERE (SELECT client_id FROM targets WHERE id = relay_group_members.agent_id)
+            <> (SELECT client_id FROM relay_groups WHERE id = relay_group_members.group_id)",
+        "DELETE FROM relay_group_targets
+         WHERE (SELECT client_id FROM targets WHERE id = relay_group_targets.target_id)
+            <> (SELECT client_id FROM relay_groups WHERE id = relay_group_targets.group_id)",
     ] {
         db::query(sql).execute(&mut **tx).await.context("liens entre clients")?;
     }
@@ -1002,6 +1011,8 @@ pub async fn delete(pool: &Db, id: i64) -> Result<(), ClientError> {
         }
     }
     db::query("DELETE FROM clients WHERE id = ?").bind(id).execute(pool).await?;
+    // Ses groupes de relais sont vides (relais et moniteurs sont des équipements).
+    db::query("DELETE FROM relay_groups WHERE client_id = ?").bind(id).execute(pool).await?;
     Ok(())
 }
 

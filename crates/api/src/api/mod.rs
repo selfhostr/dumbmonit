@@ -80,6 +80,7 @@ mod push;
 mod recovery;
 mod redfish;
 mod relay;
+mod relay_groups;
 mod remediation;
 mod reports;
 mod roles;
@@ -455,6 +456,8 @@ pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> 
         .merge(features::routes())
         // Mode multi-clients (MSP) : clients, appartenance, logo (`clients.rs`).
         .merge(clients::routes())
+        // Groupes de relais d'un site : composition et état (`relay_groups.rs`).
+        .merge(relay_groups::routes())
         // `route_layer` plutôt que `layer` : le garde ne s'applique qu'aux routes
         // effectivement déclarées ici, jamais au repli qui sert l'interface.
         // Objets « gérés par fichier » : refus de les modifier à la main. Posé avant

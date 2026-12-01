@@ -118,6 +118,8 @@ mod postmortem_api;
 mod push_api;
 mod relay_api;
 mod relay_control_api;
+mod relay_groups_api;
+mod relay_groups_backup;
 mod remediation_api;
 mod reports_api;
 mod reports_sla_api;
