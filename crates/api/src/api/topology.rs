@@ -423,7 +423,7 @@ pub(crate) async fn compute(state: &AppState) -> ApiResult<TopologyView> {
 /// Carte d'un compte restreint par ses équipes : ses équipements, les invités
 /// et nœuds de ses hyperviseurs, et les liens entre eux seulement. Un nœud qui
 /// ne se rattache à aucun équipement visible disparaît.
-fn restrict(
+pub(crate) fn restrict(
     nodes: &mut Vec<NodeView>,
     edges: &mut Vec<EdgeView>,
     visible: &std::collections::HashSet<TargetId>,
