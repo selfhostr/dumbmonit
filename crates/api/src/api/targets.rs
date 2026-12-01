@@ -1233,7 +1233,14 @@ pub async fn probe_now(
     State(state): State<AppState>,
     Path(id): Path<TargetId>,
 ) -> ApiResult<Json<ProbeReport>> {
-    let target = load(&state, id).await?;
+    let mut target = load(&state, id).await?;
+    // Comme le planificateur : les variables globales citées sont développées.
+    dumbmonit_server::variables::apply_all(
+        &state.pool,
+        &state.cipher,
+        std::slice::from_mut(&mut target),
+    )
+    .await;
 
     if let Some(config) = db::multisite::get(&state.pool, id).await?
         && crate::multisite::supports(&target.kind)

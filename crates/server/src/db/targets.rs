@@ -47,7 +47,10 @@ pub async fn list(pool: &Db, cipher: &Cipher) -> Result<Vec<Target>> {
     rows.iter().map(|row| row_to_target(row, cipher)).collect()
 }
 
-/// Cibles actives, telles que consommées par le planificateur.
+/// Cibles actives, telles que consommées par le planificateur : les variables
+/// globales qu'elles citent (`{$SNMP_COMMUNITY}`) y sont déjà développées
+/// (voir [`crate::variables`]). Ce sont des cibles à sonder, jamais à
+/// réécrire en base ni à renvoyer par l'API.
 pub async fn list_enabled(pool: &Db, cipher: &Cipher) -> Result<Vec<Target>> {
     let rows = db::query(
         "SELECT id, name, address, kind, profile_id, parent_id, interval_secs, enabled,
@@ -57,7 +60,10 @@ pub async fn list_enabled(pool: &Db, cipher: &Cipher) -> Result<Vec<Target>> {
     .fetch_all(pool)
     .await
     .context("liste des cibles actives")?;
-    rows.iter().map(|row| row_to_target(row, cipher)).collect()
+    let mut targets =
+        rows.iter().map(|row| row_to_target(row, cipher)).collect::<Result<Vec<_>>>()?;
+    crate::variables::apply_all(pool, cipher, &mut targets).await;
+    Ok(targets)
 }
 
 pub async fn get(pool: &Db, cipher: &Cipher, id: TargetId) -> Result<Option<Target>> {

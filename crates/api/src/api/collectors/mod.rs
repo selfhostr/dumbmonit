@@ -297,6 +297,11 @@ pub async fn list(State(state): State<AppState>) -> Json<Vec<KindDescription>> {
         }
         kinds.push(description);
     }
+    // Tables de valeurs de l'instance : une famille rattachée se lit en mots
+    // (mesure `state`). Une base illisible laisse le catalogue tel quel.
+    if let Ok(maps) = dumbmonit_server::value_maps::list(&state.pool).await {
+        dumbmonit_server::value_maps::apply(&mut kinds, &maps);
+    }
     Json(kinds)
 }
 

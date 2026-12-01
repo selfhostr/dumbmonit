@@ -4,7 +4,9 @@
 //! numéro d'entreprise 99999) : aucun modèle tiers n'est repris.
 
 use dumbmonit_pack::Pack;
-use dumbmonit_pack::import::{Conversion, ImportOptions, Outcome, SourceFormat, convert};
+use dumbmonit_pack::import::{
+    Conversion, ImportOptions, Outcome, SourceFormat, convert, zabbix_value_maps,
+};
 
 fn run(text: &str) -> Conversion {
     convert(text, &ImportOptions::default()).expect("fichier reconnu")
@@ -234,6 +236,19 @@ zabbix_export:
       dashboards:
         - name: Overview
 "#;
+
+#[test]
+fn les_tables_de_valeurs_zabbix_se_lisent_seules() {
+    let maps = zabbix_value_maps(ZABBIX_SNMP).expect("export lu");
+    assert_eq!(maps.len(), 1);
+    assert_eq!(maps[0].name, "Acme output");
+    assert_eq!(
+        maps[0].mappings,
+        vec![(1.0, "online".to_string()), (2.0, "on battery".to_string())]
+    );
+    assert_eq!(maps[0].skipped, 0);
+    assert!(zabbix_value_maps(SNMP_YML).is_err(), "not a Zabbix export");
+}
 
 #[test]
 fn un_template_zabbix_snmp_donne_profil_et_regles() {
