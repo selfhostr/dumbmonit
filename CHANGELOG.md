@@ -126,6 +126,29 @@ All notable changes to this project are documented here. The format follows
   read by a Prometheus exporter monitor, with alert rules for heap, garbage collection, deadlocks
   and scrape errors.
 
+### Fixed
+
+- **Global variables**: updating a secret variable without the `secret` field no longer turns it
+  into an ordinary one and sends its value back in clear; omitting `secret` keeps the flag, and
+  making a secret ordinary needs a new value.
+- **Monitor unreachable** no longer fires for a configuration error (no relay available in a relay
+  group, wrong credentials, bad option): the error is shown on the monitor, never notified. Real
+  outages (timeout, unreachable, failed service check) still fire.
+- **Dashboards**: on a phone, a chart widget no longer grows without end; each widget has a fixed
+  height in the one-column layout and its content scrolls inside.
+- **Alerts**: a correlated symptom is filed under *Symptoms of another problem*, not *Suppressed by
+  parent*.
+- **Checked on save**, not at the first probe: the regular expressions of a log pattern rule, the
+  SSH tunnel options (bastion host, port 1-65535, SHA256 fingerprint, secret variables that exist
+  and are secret) and blank automatic child patterns. `POST /api/targets/test` now tests every kind
+  with an active probe, not only SNMP.
+- **API**: network map positions outside 0 to 1 are a 400 instead of being moved to the edge; an
+  alert rule with both a `query` and a guided `condition` that disagree is a 400. Value maps have
+  their own line in the backup sections. Creating, editing, enabling, disabling and deleting alert
+  rules, and saving automatic child monitor settings, are now audited.
+- **Docs**: value map tones (`ok`, `warning`, `critical`, `neutral`), the fleet Inventory tab, the
+  network map background size.
+
 ### Security
 
 - **Sign-in attempts are also limited per account, across addresses.** Password and two-factor
