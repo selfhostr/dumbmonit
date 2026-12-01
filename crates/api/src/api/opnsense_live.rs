@@ -384,7 +384,8 @@ async fn live(
         return Err(ApiError::BadRequest("This monitor is not an OPNsense firewall.".into()));
     }
     let enabled = firewall_log::live_map_enabled(&target) && target.enabled;
-    let relayed = db::targets::relay_of(&state.pool, id).await?.is_some();
+    let relayed =
+        db::relay_groups::route(&state.pool, id).await? != db::relay_groups::Route::Direct;
     let geo = geoip::status(&state.pool).await;
     let firewall = super::locations::location_for(&state, id).await?.map(|l| FirewallSpot {
         name: l.name,

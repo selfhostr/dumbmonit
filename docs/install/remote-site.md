@@ -323,6 +323,71 @@ erases the schedule, its key and the results waiting; a revoked relay (token
 or certificate refused) erases its schedule at once. `buffer_max_mb: 0` turns
 all this off: the relay then probes only when the server asks.
 
+## Relay groups
+
+A site that cannot afford to go blind when its relay reboots gets two relays
+(or more) and a **relay group**, the way proxy groups work in Zabbix: you give
+monitors to the group instead of to one relay, and the server shares them out.
+
+```
+                          relay group "Lyon office"
+ DumbMonit server ──┬──▶ relay-lyon-1 ──▶ switch, NAS…        (half the monitors)
+                    └──▶ relay-lyon-2 ──▶ hypervisor, UPS…    (the other half)
+         relay-lyon-2 silent for 2 min ⇒ relay-lyon-1 probes them all
+```
+
+**Create the group** in *Settings → Monitoring → Relay groups*: a name, the
+relays of the site, and the failover delay (2 minutes by default, 1 to 60).
+Then, in the form of each monitor, set **Reached through** to the group (the
+groups are listed above the single relays). Administrators only: a group
+decides which relays receive the credentials of which devices, and each change
+is recorded in the audit log (`relay_group.created`, `.updated`, `.deleted`).
+The API is `GET`/`POST /api/relay-groups` and `PUT`/`DELETE
+/api/relay-groups/{id}`; a monitor carries `relay_group_id`.
+
+How the server shares the monitors out:
+
+- **Least loaded first.** A monitor without a relay (new, or whose relay left)
+  goes to the connected relay of the group that probes the fewest monitors,
+  counting those it probes on its own (*Reached through* set to it directly).
+  Equal loads go to the lowest id, so the same situation always gives the same
+  assignment.
+- **Failover after a delay.** A relay is considered down only once it has not
+  asked for work for the whole failover delay (it normally asks every 25
+  seconds or less). Its monitors then go to the other relays and are probed
+  at once. A slow round trip or a short network hiccup moves nothing.
+- **Gradual return.** A relay that comes back gets monitors again only after
+  staying connected for the same delay, then at most 5 monitors per group
+  every 15 seconds, and only while the most loaded relay has at least two
+  more monitors than the least loaded one. Nothing flaps.
+- **The whole group down.** Nothing moves: each monitor stays with its relay,
+  and alert suppression works as for a single relay. Its alerts are shown as
+  `suppressed` by that relay, and only the relays' own alerts notify.
+- **No relay at all** (empty group, no relay in relay mode yet): the monitors
+  wait and say *No relay of the group … can probe this monitor*, shown as a
+  setting to fix, not as an outage. The server never probes them itself, from
+  a network that is not theirs.
+
+The *Relay groups* panel shows each relay of the group with its state
+(*Connected*, *Silent, monitors handed over*, *Not in relay mode*, *Cannot
+belong to this group*) and how many monitors of the group it probes now; the
+monitor's page says which relay probes it right now.
+
+What a relay receives does not change: only the monitors the group gave it,
+with their credentials, in its probe jobs and in the schedule it keeps for
+outages. A relay can be in one group only, must connect to the server directly
+(never through another relay's gateway: there is no relay behind a relay), and
+must belong to the same client as the group and its monitors in MSP mode. An
+assignment that no longer holds (relay taken out of the group, moved to another
+client) is ignored at once, before the next balancing pass.
+
+Results a relay kept during a WAN outage are written only for the monitors it
+still probes when it comes back: the monitors that failed over were probed by
+another relay of the group meanwhile, so their history has no gap. Monitors of
+an integration pack and configuration backups keep a single relay. A group
+with monitors cannot be deleted: move them to a relay or to another group
+first.
+
 ## Probing from the server and several relays
 
 A monitor does not have to choose between the server and one relay: it can be probed from both, or from several relays, with a quorum and a confirmation round before any alert. See [Probing from several locations](../devices/services.md#probing-from-several-locations).
@@ -342,8 +407,8 @@ A monitor does not have to choose between the server and one relay: it can be pr
 
 ## Limits
 
-- One relay per monitor. A monitor probed by the relay is not also probed by
-  the server.
+- One relay per monitor, or one relay group (see [Relay groups](#relay-groups)).
+  A monitor probed by a relay is not also probed by the server.
 - Agent monitors are never probed through a relay (they push their own
   metrics); an agent can instead *connect* through a relay's gateway (see
   above). A relay always connects directly: there is no relay behind a relay.

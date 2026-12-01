@@ -478,9 +478,11 @@
 			} else if (next.parent_id === null) {
 				parent = null;
 			}
-			if (next.via_agent !== null && relay?.id !== next.via_agent) {
-				relay = await getTarget(next.via_agent, signal).catch(() => null);
-			} else if (next.via_agent === null) {
+			// A monitor of a relay group shows the relay of the group probing it right now.
+			const relayId = next.via_agent ?? next.relay_group_agent ?? null;
+			if (relayId !== null && relay?.id !== relayId) {
+				relay = await getTarget(relayId, signal).catch(() => null);
+			} else if (relayId === null) {
 				relay = null;
 			}
 		} catch (cause) {

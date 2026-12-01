@@ -108,6 +108,10 @@ struct Inner {
     /// Relais dont le réglage vient de changer : leur attente longue est
     /// rendue aussitôt, avec l'en-tête qui leur fait envoyer un lot.
     resync: HashSet<TargetId>,
+    /// Dernière demande de sondes de chaque agent, quel que soit le chemin
+    /// (route HTTP, démonstration) : ce que les groupes de relais lisent pour
+    /// savoir qui est vivant (voir [`crate::collectors::relay_groups`]).
+    contacts: HashMap<TargetId, Instant>,
 }
 
 /// Absence au-delà de laquelle un relais qui revient demander ses sondes est
@@ -204,6 +208,7 @@ impl RelayHub {
     /// file est vide. Les sondes remises passent « en vol » jusqu'au compte rendu.
     pub async fn take(&self, agent_id: TargetId, hold: Duration) -> Vec<AgentCommand> {
         let until = Instant::now() + hold;
+        self.lock().contacts.insert(agent_id, Instant::now());
         loop {
             let waker = {
                 let mut inner = self.lock();
@@ -294,6 +299,11 @@ impl RelayHub {
         expired
     }
 
+    /// Dernière demande de sondes de chaque agent relais.
+    pub fn contacts(&self) -> HashMap<TargetId, Instant> {
+        self.lock().contacts.clone()
+    }
+
     /// Nombre de sondes en attente ou en vol pour un agent.
     pub fn pending(&self, agent_id: TargetId) -> usize {
         let inner = self.lock();
@@ -354,6 +364,14 @@ pub async fn settle(state: &AppState, mut job: Job, result: JobResult) {
     // Relevé de configuration (`netconfig`) : son demandeur range le texte et
     // le verdict lui-même ; rien ne part vers la base de séries.
     if target.kind == crate::netconfig::KIND && !job.discover {
+        job.reply(result);
+        return;
+    }
+    // Le moniteur a changé de relais entre-temps (bascule d'un groupe de
+    // relais, relais changé à la main) : le compte rendu — ou l'échéance —
+    // de l'ancien n'écrase pas le verdict que le nouveau va rendre.
+    if !job.discover && !still_relayed_by(state, target.id, job.agent_id).await {
+        debug!(target = target.id, agent = job.agent_id, "result of a former relay ignored");
         job.reply(result);
         return;
     }
@@ -418,6 +436,18 @@ pub async fn settle(state: &AppState, mut job: Job, result: JobResult) {
         }
     }
     job.reply(result);
+}
+
+/// Vrai si `agent_id` est toujours le relais qui sonde ce moniteur. Une base
+/// illisible ne fait rien perdre : le résultat est rangé comme avant.
+async fn still_relayed_by(state: &AppState, target_id: TargetId, agent_id: TargetId) -> bool {
+    match db::relay_groups::route(&state.pool, target_id).await {
+        Ok(route) => route == db::relay_groups::Route::Relay(agent_id),
+        Err(error) => {
+            warn!(target = target_id, ?error, "cannot read the relay of the monitor");
+            true
+        }
+    }
 }
 
 /// Planning des sondes de ce relais, remis pour qu'il le garde (chiffré) et
