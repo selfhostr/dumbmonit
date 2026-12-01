@@ -63,6 +63,7 @@
 	import DeviceTimeline from '#lib/components/devices/DeviceTimeline.svelte';
 	import { countAlertsByTarget } from '#lib/alerts-attention.js';
 	import CveDeviceCard from '#lib/components/cves/CveDeviceCard.svelte';
+	import InventoryCard from '#lib/components/inventory/InventoryCard.svelte';
 	import MachineHealthCard from '#lib/components/devices/agent/MachineHealthCard.svelte';
 	import TargetRemediation from '#lib/components/remediation/TargetRemediation.svelte';
 	import SecurityReport from '#lib/components/devices/SecurityReport.svelte';
@@ -691,6 +692,11 @@
 	{/if}
 
 	<CveDeviceCard targetId={target.id} />
+
+	<!-- Hardware and software sheet: model, serial number, firmware, packages and what changed. -->
+	{#key target.id}
+		<InventoryCard targetId={target.id} />
+	{/key}
 
 	<!-- Expiry dates this monitor reports (certificates, domain, licences…); absent when it has none. -->
 	<TargetDeadlines target={target.id} class="mt-6" />

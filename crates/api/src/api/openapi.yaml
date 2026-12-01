@@ -159,6 +159,11 @@ tags:
     description: Tokens for scripts and assistants. Session only — a token never creates another token.
   - name: Devices
     description: Monitored devices and services (targets).
+  - name: Inventory
+    description: >-
+      Hardware and software inventory sheet of each device (model, serial number,
+      firmware, operating system, processors, memory, disks, packages) and the
+      history of what changed.
   - name: Device types
     description: The catalogue of kinds this server can monitor.
   - name: Discovery
@@ -11741,6 +11746,152 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
+  /api/inventory:
+    get:
+      operationId: listInventory
+      tags: [Inventory]
+      summary: Inventory of all devices, filterable
+      description: >-
+        One row per inventory fact, sorted by device then category. `category`
+        is one of `system`, `firmware`, `os`, `cpu`, `memory`, `disk`, `package`;
+        `q` searches the item name and value without regard to case. `categories`
+        counts the rows of each category ignoring the `category` filter. Serial
+        numbers are values here, never metric labels. Read from the database: no
+        device is queried.
+      x-token-scope: read
+      parameters:
+        - { name: target, in: query, schema: { type: integer } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 200 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        "200":
+          description: A page of inventory rows.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InventoryList" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/inventory/changes:
+    get:
+      operationId: listInventoryChanges
+      tags: [Inventory]
+      summary: What changed across the fleet (firmware, disks, packages)
+      description: >-
+        Newest first. The first reading of a source only sets the reference and
+        records no change. History is kept for one year.
+      x-token-scope: read
+      parameters:
+        - { name: target, in: query, schema: { type: integer } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: kind, in: query, schema: { type: string, enum: [added, removed, changed] } }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 365 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 200 } }
+      responses:
+        "200":
+          description: The changes.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InventoryChangeList" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/inventory/export.csv:
+    get:
+      operationId: exportInventory
+      tags: [Inventory]
+      summary: Inventory as a CSV file
+      description: >-
+        Same filters as `GET /api/inventory`, without paging (250 000 rows at most).
+        Cells that a spreadsheet would read as a formula are neutralised.
+      x-token-scope: read
+      parameters:
+        - { name: target, in: query, schema: { type: integer } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+      responses:
+        "200":
+          description: The file.
+          content:
+            text/csv:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/inventory/refresh:
+    post:
+      operationId: refreshInventory
+      tags: [Inventory]
+      summary: Read every device's inventory now
+      description: >-
+        Asks the collectors (Redfish, SNMP) for their inventory without waiting
+        for the daily pass. Answers 202; administrators only.
+      x-token-scope: write
+      responses:
+        "202":
+          description: The refresh was requested.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  started: { type: boolean }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/targets/{id}/inventory:
+    get:
+      operationId: getTargetInventory
+      tags: [Inventory]
+      summary: Inventory sheet of one device
+      description: >-
+        Same shape as `GET /api/inventory` for one device, without paging.
+      x-token-scope: read
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+      responses:
+        "200":
+          description: The sheet.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InventoryList" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/targets/{id}/inventory/changes:
+    get:
+      operationId: getTargetInventoryChanges
+      tags: [Inventory]
+      summary: Inventory history of one device
+      x-token-scope: read
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: kind, in: query, schema: { type: string, enum: [added, removed, changed] } }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 365 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 200 } }
+      responses:
+        "200":
+          description: The changes.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InventoryChangeList" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /api/security/cves/settings:
     get:
       operationId: getCveSettings
@@ -20141,6 +20292,51 @@ components:
               last_success: { type: [string, "null"] }
               last_error: { type: [string, "null"] }
               items: { type: integer }
+    InventoryList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              target_id: { type: integer }
+              target_name: { type: string }
+              target_kind: { type: string }
+              category: { type: string, enum: [system, firmware, os, cpu, memory, disk, package] }
+              key: { type: string }
+              label: { type: string }
+              value: { type: string }
+              source: { type: string, enum: [agent, metrics, probe] }
+              changed_at: { type: string, description: UTC without suffix }
+        total: { type: integer, description: Rows matching the filter before paging }
+        categories:
+          type: array
+          items:
+            type: object
+            properties:
+              category: { type: string }
+              count: { type: integer }
+        synced_at: { type: [string, "null"], description: Latest successful reading }
+    InventoryChangeList:
+      type: object
+      properties:
+        changes:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              target_id: { type: integer }
+              target_name: { type: string }
+              at: { type: string, description: UTC without suffix }
+              category: { type: string }
+              key: { type: string }
+              label: { type: string }
+              kind: { type: string, enum: [added, removed, changed] }
+              old_value: { type: [string, "null"] }
+              new_value: { type: [string, "null"] }
+              source: { type: string }
     CveInventory:
       type: object
       properties:

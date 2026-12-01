@@ -67,6 +67,7 @@ mod https_api;
 mod instance_api;
 mod instance_backup;
 mod integrations_api;
+mod inventory_api;
 mod kuma_import_api;
 mod ldap_api;
 mod ldap_directory;

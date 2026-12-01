@@ -477,6 +477,10 @@ pub const SCOPED_ROUTES: &[(&str, &str, RouteRule)] = &[
     ("GET", "/security/cves", RouteRule::Open),
     ("GET", "/security/cves/summary", RouteRule::Open),
     ("GET", "/security/cves/inventory", RouteRule::Open),
+    // Fiche d'inventaire : le gestionnaire ne rend que les équipements visibles.
+    ("GET", "/inventory", RouteRule::Open),
+    ("GET", "/inventory/changes", RouteRule::Open),
+    ("GET", "/inventory/export.csv", RouteRule::Open),
     // Carte des menaces : pays seulement, sources filtrées par le gestionnaire.
     ("GET", "/security/threats", RouteRule::Open),
     // Mode MSP : le rapport SLA et le logo de ses propres clients (le

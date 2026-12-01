@@ -335,6 +335,8 @@ async fn run(mut config: Config, startup: Startup) -> Result<()> {
     dumbmonit_server::remediation::spawn(state.clone());
     dumbmonit_server::security::spawn(state.clone());
     dumbmonit_server::vulns::spawn(state.clone());
+    // Fiche d'inventaire par équipement et historique de ses changements.
+    dumbmonit_server::inventory::spawn(state.clone());
     // Mesures de l'instance elle-même et battement de cœur sortant (`selfmon`).
     dumbmonit_server::selfmon::spawn(state.clone());
     // Scans de découverte planifiés et inventaire du réseau.

@@ -449,6 +449,22 @@ impl Registry {
         self.runtime.write().unwrap_or_else(|poison| poison.into_inner())
     }
 
+    /// Fiche d'inventaire d'une cible (voir [`Collector::inventory`]), avec le
+    /// même délai maximal que [`Registry::probe`].
+    pub async fn inventory(
+        &self,
+        target: &Target,
+        timeout: Duration,
+    ) -> Result<Vec<dumbmonit_proto::InventoryFact>, ProbeError> {
+        let collector = self.get(&target.kind).ok_or_else(|| {
+            ProbeError::Config(format!("no collector for type \"{}\"", target.kind))
+        })?;
+        let timeout = Self::deadline_for(target, timeout);
+        tokio::time::timeout(timeout, collector.inventory(target))
+            .await
+            .map_err(|_| ProbeError::Timeout(timeout))?
+    }
+
     /// Identifie une cible et propose le profil de collecte adapté.
     ///
     /// Même contrat que [`Registry::probe`] : le délai maximal est appliqué ici, pas

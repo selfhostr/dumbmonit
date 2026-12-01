@@ -39,6 +39,7 @@ mod ical;
 mod ingest;
 mod instance;
 mod integrations;
+mod inventory;
 mod invitations;
 mod kuma_db;
 mod kuma_import;
@@ -435,6 +436,8 @@ pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> 
         .merge(threats::routes())
         // Failles connues (CVE) de l'inventaire logiciel (`cves.rs`).
         .merge(cves::routes())
+        // Fiche d'inventaire par équipement, historique et export CSV (`inventory.rs`).
+        .merge(inventory::routes())
         // Notifications Web Push du compte connecté : appareils abonnés, test (`webpush.rs`).
         .merge(webpush::routes())
         // Fichiers du bandeau pour sites tiers : plugin WordPress, aide PHP (`integrations.rs`).
