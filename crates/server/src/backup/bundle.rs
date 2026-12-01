@@ -166,6 +166,9 @@ pub struct Bundle {
     /// Règles de la carte, acceptées ou refusées (migration 0072).
     #[serde(default)]
     pub topology_rules: Vec<BundleTopologyRule>,
+    /// Cartes réseau dessinées, avec leurs nœuds posés et leur fond (migration 0520).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub network_maps: Vec<crate::web::network_maps::NetworkMapDoc>,
     /// Procédures et leurs rattachements (migration 0150).
     #[serde(default)]
     pub runbooks: Vec<BundleRunbook>,
@@ -316,6 +319,7 @@ impl Bundle {
             ("oncall".to_string(), self.oncall.count()),
             ("topology_corrections".to_string(), self.topology_corrections.len()),
             ("topology_rules".to_string(), self.topology_rules.len()),
+            ("network_maps".to_string(), self.network_maps.len()),
             ("runbooks".to_string(), self.runbooks.len()),
             ("remediation_actions".to_string(), self.remediation_actions.len()),
             ("remediation_policies".to_string(), self.remediation_policies.len()),

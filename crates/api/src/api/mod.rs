@@ -55,6 +55,7 @@ mod monitor_templates;
 mod my_notifications;
 mod netconfig;
 mod netinventory;
+mod network_maps;
 mod notify_policy;
 mod observability;
 mod oidc;
@@ -455,6 +456,8 @@ pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> 
         .merge(features::routes())
         // Mode multi-clients (MSP) : clients, appartenance, logo (`clients.rs`).
         .merge(clients::routes())
+        // Cartes réseau dessinées : plans, nœuds posés, fond, export (`network_maps.rs`).
+        .merge(network_maps::routes())
         // `route_layer` plutôt que `layer` : le garde ne s'applique qu'aux routes
         // effectivement déclarées ici, jamais au repli qui sert l'interface.
         // Objets « gérés par fichier » : refus de les modifier à la main. Posé avant

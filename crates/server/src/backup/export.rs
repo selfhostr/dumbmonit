@@ -81,6 +81,7 @@ pub async fn collect(pool: &Db, cipher: &Cipher, options: ExportOptions) -> Resu
         oncall: crate::backup::oncall::collect(pool, cipher).await?,
         topology_corrections: topology_corrections(pool, &refs).await?,
         topology_rules: topology_rules(pool, &refs).await?,
+        network_maps: crate::backup::network_maps::collect(pool, &refs).await?,
         runbooks: runbooks(pool).await?,
         remediation_actions: remediation_actions(pool, cipher, &refs).await?,
         remediation_policies: remediation_policies(pool, &refs).await?,
@@ -1184,6 +1185,10 @@ pub fn sections() -> BTreeMap<&'static str, &'static str> {
         ("status_pages", "Public status pages and the services they list."),
         ("incidents", "Incidents and maintenance announcements, with their post-mortems."),
         ("slos", "Service level objectives: target, window and the monitors they cover."),
+        (
+            "network_maps",
+            "Drawn network maps: placed devices, background image and the links they show.",
+        ),
         ("annotations", "Change markers drawn on the charts, with the monitors they apply to."),
         ("telegraf", "Telegraf ingestion tokens, as hashes, and the host to device mappings."),
         ("users", "Accounts, their role, email address and SSO link."),
