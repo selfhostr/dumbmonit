@@ -15,6 +15,7 @@ pub mod browser;
 pub mod business;
 pub mod collectors;
 pub mod config;
+pub mod dashboards;
 pub mod db;
 pub mod demo;
 pub mod features;

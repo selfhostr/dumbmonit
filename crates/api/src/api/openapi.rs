@@ -179,6 +179,8 @@ mod tests {
             "/system/storage",
             "/webpush",
             "/upgrade-notes",
+            // Tableaux de bord : ceux d'un compte, jamais d'un jeton (`api::dashboards`).
+            "/dashboards",
             // Retirer l'agent d'une machine : session d'administrateur (`AdminUser`).
             "/targets/{id}/agent/uninstall",
             // Reliaison et mode relais : session d'administrateur (`api::agent_trust`).
