@@ -353,7 +353,8 @@ pub async fn evaluate_once(
         let fetched = match rule.kind {
             RuleKind::LogPattern => {
                 let params = &rule.params;
-                source.log_matches(&rule.query, params.log_window_secs, params.log_per_target).await
+                let (window, per_target) = (params.log_window_secs, params.log_per_target);
+                source.log_matches(&rule.query, window, per_target, params.log_group_by).await
             }
             // Règles dérivées : l'historique est lu et calculé à part, la
             // machine à états ne voit que des séries ordinaires.

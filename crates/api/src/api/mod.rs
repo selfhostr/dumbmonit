@@ -124,10 +124,13 @@ pub(crate) mod topology_edits;
 mod topology_l2;
 mod topology_traffic;
 mod totp;
+mod trap_users;
 mod truenas;
 mod update;
 mod upgrade_notes;
 mod users;
+mod value_maps;
+mod variables;
 mod wall_weather;
 mod webchange;
 mod webpush;
@@ -304,6 +307,8 @@ pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> 
             "/alerts/{fingerprint}/dismiss",
             post(alerts::dismiss_alert).delete(alerts::undismiss_alert),
         )
+        .route("/alerts/{fingerprint}/severity", put(alerts::set_alert_severity))
+        .route("/alerts/{fingerprint}/close", post(alerts::close_alert))
         .route("/alerts/rules", get(alerts::list_rules).post(alerts::create_rule))
         .route("/alerts/rules/backtest", post(alert_backtest::backtest))
         .route("/alerts/rules/{id}", put(alerts::update_rule).delete(alerts::delete_rule))
@@ -487,6 +492,11 @@ pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> 
         .merge(relay_groups::routes())
         // Moniteurs enfants automatiques : réglage, aperçu, synchronisation (`auto_children/`).
         .merge(auto_children::routes())
+        // Variables globales (`{$NOM}`) et tables de valeurs (`variables.rs`, `value_maps.rs`).
+        .merge(variables::routes())
+        .merge(value_maps::routes())
+        // Utilisateurs SNMPv3 du récepteur de traps (`trap_users.rs`).
+        .merge(trap_users::routes())
         // `route_layer` plutôt que `layer` : le garde ne s'applique qu'aux routes
         // effectivement déclarées ici, jamais au repli qui sert l'interface.
         // Objets « gérés par fichier » : refus de les modifier à la main. Posé avant

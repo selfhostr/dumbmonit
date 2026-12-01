@@ -137,6 +137,10 @@ pub const OPERATOR_ROUTES: &[(&str, &str)] = &[
     ("DELETE", "/alerts/*/ack"),
     ("POST", "/alerts/*/dismiss"),
     ("DELETE", "/alerts/*/dismiss"),
+    // Sévérité choisie à la main et fermeture forcée d'un problème en cours
+    // (`api::alerts::set_alert_severity`, `api::alerts::close_alert`).
+    ("PUT", "/alerts/*/severity"),
+    ("POST", "/alerts/*/close"),
     ("POST", "/alerts/silences"),
     ("PUT", "/alerts/silences/*"),
     ("DELETE", "/alerts/silences/*"),

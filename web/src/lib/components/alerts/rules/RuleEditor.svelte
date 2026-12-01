@@ -28,6 +28,7 @@
 		type SeverityWord
 	} from './options';
 	import { HOLD_UNITS, durationText, thresholdShape, toStored, type DurationUnit } from './units';
+	import { GROUP_KEYS, badRegex, joinRegex, splitRegex, type LogGroupBy } from './logRegex';
 	import UnitInput from './UnitInput.svelte';
 	import OverridesEditor from './OverridesEditor.svelte';
 	import BacktestPanel from './BacktestPanel.svelte';
@@ -86,7 +87,10 @@
 	const guidedMode = $derived(guidedEligible && mode === 'guided');
 	let name = $state(initial.name);
 	let description = $state(initial.description);
-	let query = $state(initial.query);
+	// A log-pattern rule shows its message regex apart from the rest of the filter.
+	const startLog = initial.kind === 'log_pattern' ? splitRegex(initial.query) : { filter: initial.query, regex: '' };
+	let query = $state(startLog.filter);
+	let logRegex = $state(startLog.regex);
 	// Text (or the number a bound number field hands back), so an emptied field stays distinct from 0.
 	let threshold = $state<string | number | null>(shape.kind === 'duration' ? startThreshold.text : String(initial.threshold));
 	let thresholdUnit = $state<DurationUnit>(startThreshold.unit);
@@ -104,6 +108,7 @@
 	let escalateSecs = $state(initial.escalate_after_secs ?? 0);
 	let logWindow = $state(initial.params.log_window_secs ?? 300);
 	let logPerTarget = $state(initial.params.log_per_target ?? true);
+	let logGroupBy = $state<LogGroupBy>(initial.params.log_group_by ?? 'none');
 	// Forecast tiers (days before full) and drift noise guards, as text so an
 	// emptied field stays distinct from 0.
 	let warningDays = $state(String(initial.params.forecast_warning_days ?? 14));
@@ -135,6 +140,8 @@
 		escalateSecs,
 		logWindow,
 		logPerTarget,
+		logRegex,
+		logGroupBy,
 		warningDays,
 		criticalDays,
 		driftK,
@@ -144,6 +151,21 @@
 
 	const repeatOptions = $derived(withCurrent(repeatChoices(), rule.repeat_secs ?? 0));
 	const escalateOptions = $derived(withCurrent(escalateChoices(), rule.escalate_after_secs ?? 0));
+	function groupLabel(key: LogGroupBy): string {
+		switch (key) {
+			case 'host':
+				return m.logalert_group_host();
+			case 'origin':
+				return m.logalert_group_origin();
+			case 'trap_oid':
+				return m.logalert_group_trap();
+			case 'message':
+				return m.logalert_group_message();
+			default:
+				return m.logalert_group_none();
+		}
+	}
+
 	const windowOptions = $derived(withCurrent(windowChoices(), rule.params.log_window_secs ?? 300));
 
 	const enabledChannels = $derived(channels.filter((c) => c.enabled));
@@ -199,6 +221,11 @@
 			};
 		}
 		const trimmedQuery = query.trim();
+		if (logPattern && badRegex(logRegex)) {
+			error = m.logalert_regex_invalid();
+			return null;
+		}
+		const trimmedQuery = logPattern ? joinRegex(query, logRegex) : query.trim();
 		if (!trimmedQuery) {
 			error = m.alerts_rules_edit_error_query();
 			return null;
@@ -242,7 +269,7 @@
 		}
 		let params = rule.params;
 		if (logPattern) {
-			params = { ...rule.params, log_window_secs: logWindow, log_per_target: logPerTarget };
+			params = { ...rule.params, log_window_secs: logWindow, log_per_target: logPerTarget, log_group_by: logGroupBy };
 		} else if (forecast) {
 			const warning = Number(warningDays);
 			const critical = Number(criticalDays);
@@ -469,6 +496,25 @@
 				</label>
 				<p class="text-[0.8125rem] text-ink-2">{m.logalert_per_target_help()}</p>
 			</div>
+		</div>
+		<div class="grid gap-4 sm:grid-cols-3">
+			<Field label={m.logalert_regex()} for={`${prefix}-regex`} help={m.logalert_regex_help()} class="sm:col-span-2">
+				<input
+					id={`${prefix}-regex`}
+					class="input font-mono text-[0.8125rem]"
+					bind:value={logRegex}
+					autocomplete="off"
+					spellcheck="false"
+					disabled={rule.builtin}
+				/>
+			</Field>
+			<Field label={m.logalert_group_by()} for={`${prefix}-group-by`} help={m.logalert_group_by_help()}>
+				<select id={`${prefix}-group-by`} class="input" bind:value={logGroupBy}>
+					{#each GROUP_KEYS as key (key)}
+						<option value={key}>{groupLabel(key)}</option>
+					{/each}
+				</select>
+			</Field>
 		</div>
 	{/if}
 

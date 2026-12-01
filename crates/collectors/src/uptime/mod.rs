@@ -122,6 +122,7 @@
 //! S'y ajoutent `target`, `host` et les `tag_*` posés par le registre.
 
 mod dns;
+mod gameserver;
 mod grpc;
 pub mod guard;
 mod http;
@@ -142,10 +143,12 @@ mod ssh;
 pub(crate) mod tags;
 mod tcp;
 pub(crate) mod tls;
+pub(crate) mod tunnel;
 mod udp;
 pub(crate) mod websocket;
 
 pub use dns::DnsCollector;
+pub use gameserver::GameServerCollector;
 pub use grpc::GrpcCollector;
 pub use http::HttpCollector;
 pub use http::HttpStepsCollector;

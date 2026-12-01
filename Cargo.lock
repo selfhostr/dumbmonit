@@ -1543,6 +1543,7 @@ dependencies = [
 name = "dumbmonit-server"
 version = "0.23.0"
 dependencies = [
+ "aes 0.9.3",
  "aes-gcm 0.11.1",
  "anyhow",
  "argon2",

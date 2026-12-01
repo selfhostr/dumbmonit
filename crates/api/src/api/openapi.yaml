@@ -258,6 +258,10 @@ tags:
     description: Read access for an existing Prometheus or Grafana, outside `/api`.
   - name: OpenTelemetry
     description: OTLP/HTTP reception of metrics and logs, outside `/api`.
+  - name: Variables
+    description: >-
+      Global variables (`{$NAME}`) cited in monitor and pack settings, and
+      value maps that put words on metric codes.
   - name: Telegraf
     description: >-
       Reception of the InfluxDB line protocol sent by Telegraf, under an
@@ -4902,6 +4906,85 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ActiveAlert" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/alerts/{fingerprint}/severity:
+    parameters:
+      - name: fingerprint
+        in: path
+        required: true
+        schema: { type: string }
+    put:
+      operationId: setAlertSeverity
+      tags: [Alerts]
+      summary: Change the severity of an alert by hand
+      description: >-
+        Sets the severity of the current occurrence (`info`, `warning`,
+        `critical`), shown and used by the next notifications instead of the
+        rule's; `null` gives the rule's severity back. It ends with the
+        occurrence: once the condition clears, a new alert takes the rule's
+        severity again. Audited (`alert.severity_changed`).
+      x-token-scope: write
+      x-permissions: [alerts.operate]
+      x-roles: [admin, operator]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                severity:
+                  oneOf:
+                    - { $ref: "#/components/schemas/Severity" }
+                    - { type: "null" }
+      responses:
+        "200":
+          description: The alert.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActiveAlert" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/alerts/{fingerprint}/close:
+    parameters:
+      - name: fingerprint
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      operationId: closeAlert
+      tags: [Alerts]
+      summary: Close an alert by hand
+      description: >-
+        Closes the current occurrence: it becomes resolved at once, without a
+        resolution message, and leaves the active views. While its condition
+        still holds the engine keeps it closed instead of firing again; once
+        the condition clears, a later return is a new alert, notified as usual.
+        The history records the transition as "closed by …". Audited
+        (`alert.closed`).
+      x-token-scope: write
+      x-permissions: [alerts.operate]
+      x-roles: [admin, operator]
+      responses:
+        "200":
+          description: What was closed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [fingerprint, rule_uid, closed_by, closed_at]
+                properties:
+                  fingerprint: { type: string }
+                  rule_uid: { type: string }
+                  target_id: { type: [integer, "null"], format: int64 }
+                  closed_by: { type: string }
+                  closed_at: { type: string, format: date-time }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -13237,6 +13320,318 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
 
+  /api/traps/users:
+    get:
+      operationId: listTrapUsers
+      tags: [Logs]
+      summary: List the SNMPv3 users of the trap receiver
+      description: Name, authentication protocol and whether encryption is set. Passwords are never returned. Admin only.
+      x-token-scope: read
+      responses:
+        "200":
+          description: The users.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/TrapUser" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createTrapUser
+      tags: [Logs]
+      summary: Declare an SNMPv3 user of the trap receiver
+      description: >-
+        Authentication is required (`sha`, `sha224`, `sha256`, `sha384`,
+        `sha512`); `privacy: true` adds AES-128 encryption (authPriv) and needs
+        `priv_password`. Passwords are 8 to 256 characters, encrypted with the
+        instance key; the receiver uses the new user at once. Returns every
+        user. Audited (`trap_user.created`). Admin only.
+      x-token-scope: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TrapUserInput" }
+      responses:
+        "201":
+          description: Every user.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/TrapUser" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/traps/users/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    put:
+      operationId: updateTrapUser
+      tags: [Logs]
+      summary: Update an SNMPv3 user of the trap receiver
+      description: >-
+        A password left out keeps the stored one; `privacy: false` removes the
+        encryption. Returns every user. Audited (`trap_user.updated`). Admin only.
+      x-token-scope: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TrapUserInput" }
+      responses:
+        "200":
+          description: Every user.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/TrapUser" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      operationId: deleteTrapUser
+      tags: [Logs]
+      summary: Delete an SNMPv3 user of the trap receiver
+      description: Its traps are refused from then on. Audited (`trap_user.deleted`). Admin only.
+      x-token-scope: write
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/variables:
+    get:
+      operationId: listVariables
+      tags: [Variables]
+      summary: List the global variables
+      description: >-
+        Every `{$NAME}` variable, with the monitors that cite it in their
+        address, options or credentials. The value of a secret variable is
+        never returned (`value: null`, `has_value`). Admin only.
+      x-token-scope: read
+      responses:
+        "200":
+          description: The variables.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  allOf:
+                    - { $ref: "#/components/schemas/Variable" }
+                    - type: object
+                      properties:
+                        used_by:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              id: { type: integer, format: int64 }
+                              name: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createVariable
+      tags: [Variables]
+      summary: Create a global variable
+      description: >-
+        `name` takes capital letters, digits, `_` and `.` (`SNMP_COMMUNITY`;
+        `{$SNMP_COMMUNITY}` is accepted too). The value is encrypted with the
+        instance key. A secret variable is only expanded in credentials and in
+        options whose name says secret. Audited (`variable.created`). Admin only.
+      x-token-scope: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VariableInput" }
+      responses:
+        "201":
+          description: The variable.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Variable" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/variables/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    put:
+      operationId: updateVariable
+      tags: [Variables]
+      summary: Update a global variable
+      description: >-
+        Omit `value` to keep the stored one (rename a secret without typing it
+        again). Monitors citing it use the new value from their next probe.
+        Audited (`variable.updated`). Admin only.
+      x-token-scope: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VariableInput" }
+      responses:
+        "200":
+          description: The variable.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Variable" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      operationId: deleteVariable
+      tags: [Variables]
+      summary: Delete a global variable
+      description: >-
+        Monitors still citing it keep the `{$NAME}` text, and their probe says
+        so. Audited (`variable.deleted`). Admin only.
+      x-token-scope: write
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/value-maps:
+    get:
+      operationId: listValueMaps
+      tags: [Variables]
+      summary: List the value maps
+      description: >-
+        Reusable value maps (`1` → "OK"). A map attached to metrics turns them
+        into `state` metrics in `GET /api/collectors`: the device pages show
+        the word and its tone instead of the code; the series keep the code.
+      x-token-scope: read
+      responses:
+        "200":
+          description: The value maps.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ValueMap" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createValueMap
+      tags: [Variables]
+      summary: Create a value map
+      description: Audited (`value_map.created`). Admin only.
+      x-token-scope: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ValueMap" }
+      responses:
+        "201":
+          description: The value map.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValueMap" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/value-maps/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    put:
+      operationId: updateValueMap
+      tags: [Variables]
+      summary: Replace a value map
+      description: Audited (`value_map.updated`). Admin only.
+      x-token-scope: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ValueMap" }
+      responses:
+        "200":
+          description: The value map.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValueMap" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      operationId: deleteValueMap
+      tags: [Variables]
+      summary: Delete a value map
+      description: Audited (`value_map.deleted`). Admin only.
+      x-token-scope: write
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/value-maps/import-zabbix:
+    post:
+      operationId: importZabbixValueMaps
+      tags: [Variables]
+      summary: Import the value maps of a Zabbix export
+      description: >-
+        Reads the value maps of a Zabbix template or host export (YAML or XML,
+        5.x `value_maps` and 6.0/7.0 `valuemaps`) and creates one value map per
+        name; a name that already exists is left as it is. Only exact numeric
+        values are taken; ranges, patterns and defaults are counted in
+        `skipped_mappings`. Attach the maps to metrics afterwards. Audited
+        (`value_map.imported`). Admin only.
+      x-token-scope: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, description: The export file, as is (2 MiB at most). }
+      responses:
+        "200":
+          description: What was created.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  created: { type: array, items: { type: string } }
+                  existing: { type: array, items: { type: string } }
+                  empty: { type: array, items: { type: string } }
+                  skipped_mappings: { type: integer }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
   /api/telegraf/tokens:
     get:
       operationId: listTelegrafTokens
@@ -17484,6 +17879,64 @@ components:
     EffectivePhase:
       type: string
       enum: [ok, pending, firing, resolved, suppressed]
+    TrapUser:
+      type: object
+      required: [id, name, auth_protocol, priv_protocol, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        auth_protocol: { type: string, enum: [sha, sha224, sha256, sha384, sha512] }
+        priv_protocol: { type: string, enum: [aes, ""], description: Empty for authNoPriv. }
+        created_at: { type: string }
+    TrapUserInput:
+      type: object
+      required: [name, auth_protocol]
+      properties:
+        name: { type: string, maxLength: 32 }
+        auth_protocol: { type: string, description: "sha, sha224, sha256, sha384 or sha512 (SHA-256 is accepted too)." }
+        auth_password: { type: string, minLength: 8, maxLength: 256, writeOnly: true }
+        privacy: { type: boolean, default: false }
+        priv_password: { type: string, minLength: 8, maxLength: 256, writeOnly: true }
+    Variable:
+      type: object
+      required: [id, name, reference, description, secret, has_value, updated_at]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string, example: SNMP_COMMUNITY }
+        reference: { type: string, example: "{$SNMP_COMMUNITY}" }
+        description: { type: string }
+        secret: { type: boolean }
+        value: { type: [string, "null"], description: Null for a secret variable. }
+        has_value: { type: boolean }
+        updated_at: { type: string }
+    VariableInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 64 }
+        description: { type: string, maxLength: 300 }
+        secret: { type: boolean }
+        value: { type: string, description: Required to create; omitted on update, the stored value is kept. }
+    ValueMap:
+      type: object
+      required: [name, mappings]
+      properties:
+        id: { type: integer, format: int64, readOnly: true }
+        name: { type: string, maxLength: 80 }
+        mappings:
+          type: array
+          items:
+            type: object
+            required: [value, label]
+            properties:
+              value: { type: number }
+              label: { type: string, maxLength: 80 }
+              tone: { type: string, enum: [ok, warning, critical, neutral, ""] }
+        metrics:
+          type: array
+          description: Metric families it applies to, without the `dumbmonit_` prefix.
+          items: { type: string }
+        updated_at: { type: string, readOnly: true }
     ActiveAlert:
       type: object
       required: [fingerprint, rule_uid, rule_name, severity, series_key, labels, phase, effective_phase, suppressed, silenced, learning, acked, dismissed, notify_count]
@@ -17512,6 +17965,8 @@ components:
         dismissed: { type: boolean, description: "Dismissed (\"Got it\"): hidden from the active views, silent until it resolves." }
         dismissed_at: { type: [string, "null"], format: date-time }
         dismissed_by: { type: [string, "null"], description: "An account, or `token:<name>`." }
+        severity_override: { oneOf: [{ $ref: "#/components/schemas/Severity" }, { type: "null" }], description: "Severity set by hand for this occurrence (then also in `severity`); null when it is the rule's." }
+        severity_set_by: { type: [string, "null"], description: "An account, or `token:<name>`." }
         value: { type: [number, "null"] }
         score: { type: [number, "null"] }
         condition_since: { type: [string, "null"], format: date-time }
@@ -17592,6 +18047,7 @@ components:
         min_samples: { type: integer, default: 3 }
         log_window_secs: { type: integer, minimum: 60, maximum: 86400, default: 300, description: "`log_pattern` rules: counting window. Accepted on write as `window_secs` too." }
         log_per_target: { type: boolean, default: true, description: "`log_pattern` rules: one alert per device (the `target` field of the lines), or a single one. Accepted on write as `per_target` too." }
+        log_group_by: { type: string, enum: [none, host, origin, trap_oid, message], default: none, description: "`log_pattern` rules: deduplication key. Lines of the window that share this field's value are one alert (labelled with it); another value is another alert. Accepted on write as `group_by` too." }
         forecast_window_days: { type: integer, minimum: 2, maximum: 90, default: 7, description: "`forecast` rules: days of history fitted." }
         forecast_warning_days: { type: number, default: 14, description: "`forecast` rules: at least warning below this many days." }
         forecast_critical_days: { type: number, default: 7, description: "`forecast` rules: critical below this many days." }

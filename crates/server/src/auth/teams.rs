@@ -506,6 +506,8 @@ pub const SCOPED_ROUTES: &[(&str, &str, RouteRule)] = &[
     ("DELETE", "/alerts/*/ack", RouteRule::AlertFingerprint),
     ("POST", "/alerts/*/dismiss", RouteRule::AlertFingerprint),
     ("DELETE", "/alerts/*/dismiss", RouteRule::AlertFingerprint),
+    ("PUT", "/alerts/*/severity", RouteRule::AlertFingerprint),
+    ("POST", "/alerts/*/close", RouteRule::AlertFingerprint),
     ("POST", "/alerts/history/*/dismiss", RouteRule::HistoryEntry),
     ("DELETE", "/alerts/silences/*", RouteRule::Silence),
     ("PUT", "/alerts/rules/*/overrides/*", RouteRule::OverrideTarget),

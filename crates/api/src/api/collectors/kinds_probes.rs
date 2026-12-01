@@ -472,6 +472,36 @@ pub(super) fn view(kind: &str) -> Option<CollectorView> {
             },
             options: SSH_OPTIONS,
         },
+        "gameserver" => CollectorView {
+            kind: "gameserver",
+            label: "Game server",
+            summary: "A game server answers its status query: players online, slots and latency, for Steam (Source) games and Minecraft.",
+            examples: &[
+                "A Minecraft Java server",
+                "A Counter-Strike, Team Fortress 2 or Garry's Mod server",
+                "A Valheim, Rust, ARK or Palworld dedicated server",
+                "Any game answering the Steam server query",
+            ],
+            credential_types: &["none"],
+            credentials: &[NO_AUTH],
+            address_hint: "mc.home.lan:25565",
+            default_port: 27015,
+            setup: Setup {
+                title: "Monitor a game server",
+                steps: &[
+                    "In the address, write the server's name or IP address, with the query port if it is not the default: \"games.home.lan:27016\".",
+                    "Choose the query protocol in the options: Source for Steam games (the default), Minecraft for a Java edition server.",
+                    "For a Source game, use the query port the server announces (often the game port, sometimes the one after it).",
+                ],
+                ports: &[
+                    to_device!(27015, "udp", "Source query, A2S_INFO (default port)"),
+                    to_device!(25565, "tcp", "Minecraft Server List Ping (default port)"),
+                ],
+                permissions: &[],
+                warning: "Bedrock edition and games with their own query protocol are not covered; a TCP check of their port still tells whether they run.",
+            },
+            options: GAMESERVER_OPTIONS,
+        },
         "imap" => CollectorView {
             kind: "imap",
             label: "Mailbox (IMAP)",

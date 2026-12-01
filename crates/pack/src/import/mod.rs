@@ -154,6 +154,33 @@ pub fn convert_many(texts: &[&str], options: &ImportOptions) -> Result<Conversio
     Ok(draft.finish(SourceFormat::Librenms))
 }
 
+/// Une table de valeurs lue dans un export Zabbix : son nom, ses codes exacts
+/// et leur sens, et le nombre de correspondances qu'on n'a pas su reprendre
+/// (intervalles, motifs, valeur par défaut).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ImportedValueMap {
+    pub name: String,
+    pub mappings: Vec<(f64, String)>,
+    pub skipped: usize,
+}
+
+/// Les tables de valeurs d'un export Zabbix (YAML ou XML), sans rien convertir
+/// d'autre : elles deviennent des tables réutilisables de l'instance.
+pub fn zabbix_value_maps(text: &str) -> Result<Vec<ImportedValueMap>, ImportError> {
+    if text.len() > MAX_INPUT_BYTES {
+        return Err(ImportError(format!(
+            "the file is {} KiB, more than the {} KiB allowed",
+            text.len() / 1024,
+            MAX_INPUT_BYTES / 1024
+        )));
+    }
+    let (format, document) = detect(text)?;
+    if !matches!(format, SourceFormat::ZabbixYaml | SourceFormat::ZabbixXml) {
+        return Err(ImportError("this file is not a Zabbix export".into()));
+    }
+    zabbix::value_maps(&document)
+}
+
 fn check_prefixes(options: &ImportOptions) -> Result<(), ImportError> {
     for prefix in &options.sysobjectid {
         if out::numeric_oid(prefix).is_none() {

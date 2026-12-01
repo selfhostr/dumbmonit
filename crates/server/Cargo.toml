@@ -73,6 +73,9 @@ rustls.workspace = true
 rcgen.workspace = true
 
 aes-gcm = "0.11"
+# Traps SNMPv3 chiffrées (`logs/usm.rs`) : le chiffrement par blocs AES-128 seul,
+# déjà dans l'arbre par `aes-gcm` (même version) ; le mode CFB est écrit à la main.
+aes = "0.9"
 argon2 = "0.6"
 rand.workspace = true
 hex.workspace = true
