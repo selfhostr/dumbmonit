@@ -18,10 +18,8 @@
 	import { withBase } from '#lib/paths.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { DashboardWidget } from '#lib/api/dashboards.js';
-	import { COLUMNS, moveTo, resizeTo, rows, shift, stackOrder } from '#lib/dashboards/grid.js';
-	import { MIN_SIZE, OVERVIEW_LINKS, isFlush } from '#lib/dashboards/widgets.js';
 	import { COLUMNS, GAP_PX, ROW_PX, moveTo, phoneStyle, resizeTo, rows, shift, stackOrder } from '#lib/dashboards/grid.js';
-	import { MIN_SIZE } from '#lib/dashboards/widgets.js';
+	import { MIN_SIZE, OVERVIEW_LINKS, isFlush } from '#lib/dashboards/widgets.js';
 
 	interface Props {
 		widgets: DashboardWidget[];
