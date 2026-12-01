@@ -51,6 +51,7 @@
 	import ScheduleForm from '#lib/components/alerts/ScheduleForm.svelte';
 	import SilencesSection from '#lib/components/alerts/SilencesSection.svelte';
 	import RulesSection from '#lib/components/alerts/RulesSection.svelte';
+	import CorrelationSection from '#lib/components/alerts/correlation/CorrelationSection.svelte';
 	import HistorySection from '#lib/components/alerts/HistorySection.svelte';
 	import NoiseSection from '#lib/components/alerts/NoiseSection.svelte';
 	import OnCallSection from '#lib/components/oncall/OnCallSection.svelte';
@@ -468,6 +469,8 @@
 				ondelete={removeRule}
 				oncreate={createRule}
 			/>
+			<!-- Correlation rules are instance settings: not for team-restricted accounts. -->
+			{#if !auth.scoped}<CorrelationSection {rules} />{/if}
 		{:else if id === 'history'}
 			<HistorySection entries={history} targets={targetsMap} rules={rulesMap} />
 		{:else}

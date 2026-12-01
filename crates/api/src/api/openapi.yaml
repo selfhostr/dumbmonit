@@ -5152,6 +5152,91 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /api/alerts/correlations:
+    get:
+      operationId: listCorrelations
+      tags: [Rules]
+      summary: Every event correlation rule
+      description: >-
+        A correlation rule turns several alerts into one incident: when an
+        alert matching `cause` and alerts matching `symptom` start less than
+        `window_secs` apart on the same device, site or tag value, the cause
+        notifies and the symptoms are suppressed (`effective_phase:
+        suppressed`, `suppressed_by` the device of the cause, `correlated_to`
+        its fingerprint). Rules apply in increasing `id` order, at every
+        evaluation.
+      x-token-scope: read
+      responses:
+        "200":
+          description: Correlation rules.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CorrelationRule" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createCorrelation
+      tags: [Rules]
+      summary: Create an event correlation rule
+      x-token-scope: write
+      x-permissions: [monitors.manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CorrelationPayload" }
+      responses:
+        "201":
+          description: The rule.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CorrelationRule" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/alerts/correlations/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    put:
+      operationId: updateCorrelation
+      tags: [Rules]
+      summary: Edit an event correlation rule
+      description: Replaces the whole rule. The change applies at the next evaluation.
+      x-token-scope: write
+      x-permissions: [monitors.manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CorrelationPayload" }
+      responses:
+        "200":
+          description: The updated rule.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CorrelationRule" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      operationId: deleteCorrelation
+      tags: [Rules]
+      summary: Delete an event correlation rule
+      description: The symptoms it was suppressing speak again at the next evaluation.
+      x-token-scope: write
+      x-permissions: [monitors.manage]
+      responses:
+        "204": { description: Rule deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   # ---------------------------------------------------------- notifications
   /api/notify/kinds:
     get:
@@ -16441,7 +16526,9 @@ components:
         phase: { $ref: "#/components/schemas/Phase" }
         effective_phase: { $ref: "#/components/schemas/EffectivePhase" }
         suppressed: { type: boolean }
-        suppressed_by: { type: [integer, "null"], format: int64, description: The unreachable parent device. }
+        suppressed_by: { type: [integer, "null"], format: int64, description: "The unreachable parent device, or the device of the cause when the alert is a symptom of a correlated incident." }
+        correlated_to: { type: [string, "null"], description: "Symptom of a correlated incident: the fingerprint of its cause." }
+        correlation_id: { type: [integer, "null"], format: int64, description: The correlation rule that linked it. }
         silenced: { type: boolean }
         learning: { type: boolean, description: Baseline rules stay silent for 14 days. }
         acked: { type: boolean }
@@ -16855,6 +16942,47 @@ components:
         exclude:
           type: array
           items: { $ref: "#/components/schemas/MatchCondition" }
+    CorrelationScope:
+      description: "What the cause and its symptoms share: the device, the site (the `site` tag, or else the relay agent that polls the device) or the value of a tag."
+      oneOf:
+        - type: object
+          required: [kind]
+          properties:
+            kind: { enum: [device, site] }
+        - type: object
+          required: [kind, key]
+          properties:
+            kind: { const: tag }
+            key: { type: string, minLength: 1 }
+    CorrelationPayload:
+      type: object
+      required: [name, cause, symptom, scope, window_secs]
+      properties:
+        name: { type: string, maxLength: 100, description: Unique. }
+        enabled: { type: boolean, default: true }
+        cause:
+          allOf: [{ $ref: "#/components/schemas/ChannelMatcher" }]
+          description: The alerts that explain the incident. At least one required condition.
+        symptom:
+          allOf: [{ $ref: "#/components/schemas/ChannelMatcher" }]
+          description: The alerts it explains. At least one required condition.
+        scope: { $ref: "#/components/schemas/CorrelationScope" }
+        window_secs:
+          type: integer
+          minimum: 60
+          maximum: 86400
+          description: Largest gap between the start of the cause and the start of a symptom, either way round.
+    CorrelationRule:
+      type: object
+      required: [id, name, enabled, cause, symptom, scope, window_secs]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        enabled: { type: boolean }
+        cause: { $ref: "#/components/schemas/ChannelMatcher" }
+        symptom: { $ref: "#/components/schemas/ChannelMatcher" }
+        scope: { $ref: "#/components/schemas/CorrelationScope" }
+        window_secs: { type: integer }
     ChannelPolicy:
       type: object
       properties:
