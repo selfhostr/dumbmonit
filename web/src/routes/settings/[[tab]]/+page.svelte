@@ -105,8 +105,7 @@
 	const SECTIONS = $derived<Record<SettingsTab, Component[]>>({
 		account: [AppearanceSection, SecuritySection, PushSection, ...(auth.configured ? [MyNotificationsSection] : [])],
 		team: [UsersSection, ...(auth.isAdmin ? [RolesSection, InvitationsSection] : []), TeamsSection, ...(auth.isAdmin ? [ClientsSection] : []), SsoSection, SamlSection, ScimSection, LdapSection, ...(auth.isAdmin ? [AuditLogSection] : [])],
-		monitoring: [AgentsSection, ...(auth.isAdmin ? [RelayGroupsSection] : []), PacksSection, ...(auth.isAdmin ? [TelegrafSection] : []), SecurityScoreSection, ...(auth.isAdmin ? [LocationsSection] : [])],
-		monitoring: [AgentsSection, PacksSection, ...(auth.isAdmin ? [TelegrafSection] : []), SecurityScoreSection, ...(auth.isAdmin ? [LocationsSection, VariablesSection, ValueMapsSection] : [])],
+		monitoring: [AgentsSection, ...(auth.isAdmin ? [RelayGroupsSection] : []), PacksSection, ...(auth.isAdmin ? [TelegrafSection] : []), SecurityScoreSection, ...(auth.isAdmin ? [LocationsSection, VariablesSection, ValueMapsSection] : [])],
 		notifications: [ChannelsSection, ...(auth.isAdmin ? [MailServerSection] : []), NotificationPolicySection],
 		wall: [WallModeSection, WallWeatherSection],
 		system: [...(auth.isAdmin ? [GeneralSection, ModulesSection] : []), BackupSection, ...(auth.isAdmin ? [ConfigFilesSection] : []), SelfMonitoringSection, ...(auth.isAdmin ? [HttpsSection, PortsSection, StorageSection, DatabaseSection, LogsSection, TrapUsersSection, FlowsSection] : []), AssistantSection, AboutSection]

@@ -495,8 +495,8 @@ pub async fn load_states(pool: &Db) -> Result<Vec<StoredAlert>> {
                 suppressed_by, silenced, learning, value, score, condition_since,
                 firing_since, last_eval_at, last_notified_at, notify_count, resolved_at,
                 unacked_relayed_at, acked_until, acked_by, ack_note, dismissed_at,
-                dismissed_by, correlated_to, correlation_id
-                dismissed_by, severity_override, severity_set_by, closed_at, closed_by
+                dismissed_by, correlated_to, correlation_id, severity_override, severity_set_by,
+                closed_at, closed_by
          FROM alert_state",
     )
     .fetch_all(pool)
@@ -574,12 +574,10 @@ pub async fn save_states(pool: &Db, alerts: &[AlertOutcome]) -> Result<()> {
                   suppressed_by, silenced, learning, severity, value, score, condition_since,
                   firing_since, last_eval_at, last_notified_at, notify_count, resolved_at,
                   unacked_relayed_at, acked_until, acked_by, ack_note, dismissed_at,
-                  dismissed_by, correlated_to, correlation_id)
+                  dismissed_by, correlated_to, correlation_id, severity_override, severity_set_by,
+                  closed_at, closed_by)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                     ?)
-                  dismissed_by, severity_override, severity_set_by, closed_at, closed_by)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                     ?, ?, ?, ?)
+                     ?, ?, ?, ?, ?)
              ON CONFLICT(fingerprint) DO UPDATE SET
                  rule_uid = excluded.rule_uid, target_id = excluded.target_id,
                  series_key = excluded.series_key, labels = excluded.labels,
@@ -765,8 +763,7 @@ const ACTIVE_ALERT_COLUMNS: &str = "fingerprint, rule_uid, target_id, series_key
      suppressed, suppressed_by, silenced, learning, value, score, condition_since, \
      firing_since, last_eval_at, last_notified_at, notify_count, resolved_at, \
      unacked_relayed_at, acked_until, acked_by, ack_note, dismissed_at, dismissed_by, \
-     correlated_to, correlation_id";
-     severity_override, severity_set_by, closed_at, closed_by";
+     correlated_to, correlation_id, severity_override, severity_set_by, closed_at, closed_by";
 
 fn row_to_stored_alert(row: &db::Row) -> Result<StoredAlert> {
     let labels: String = row.try_get("labels")?;

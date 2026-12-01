@@ -220,7 +220,6 @@
 				escalate_after_secs: escalateSecs > 0 ? escalateSecs : null
 			};
 		}
-		const trimmedQuery = query.trim();
 		if (logPattern && badRegex(logRegex)) {
 			error = m.logalert_regex_invalid();
 			return null;
