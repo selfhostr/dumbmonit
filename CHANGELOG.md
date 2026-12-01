@@ -103,11 +103,17 @@ All notable changes to this project are documented here. The format follows
   families turn their codes into words on device pages; **Import from Zabbix** creates them from
   the `valuemaps` of a Zabbix export. Both are in the configuration backup. See
   [Variables and value maps](docs/using/variables.md).
-- **SNMPv3 traps.** The trap receiver accepts SNMPv3 (USM) traps, authNoPriv and authPriv, with
-  SHA-1 or SHA-2 (SHA-224 to SHA-512) authentication and AES-128 encryption, for the users
-  declared in Settings → System → SNMPv3 trap users. Passwords are encrypted, never returned,
-  part of the backup; unknown users, bad signatures, unauthenticated messages and replays
-  (outside the 150-second window of their engine) are refused.
+- **SNMPv3 traps and informs.** The trap receiver accepts SNMPv3 (USM) traps and informs,
+  authNoPriv and authPriv, with SHA-1 or SHA-2 (SHA-224 to SHA-512) authentication and AES-128,
+  AES-192 or AES-256 encryption — with the Blumenthal key extension or the Reeder one used by
+  Cisco, chosen per user like net-snmp's `AES-256` / `AES-256-C` — or legacy DES, for the users
+  declared in Settings → System → SNMPv3 trap users. Informs are answered with the receiver's own
+  engine ID (discovery, clock reports and a signed, encrypted response, RFC 3414), derived from
+  the instance key and shown in the same panel (`GET /api/traps/engine`,
+  `DUMBMONIT_TRAPS_ENGINE_ID` to choose it). Passwords are encrypted, never returned, part of the
+  backup with the privacy protocol (migration 0560); unknown users, bad signatures,
+  unauthenticated messages and replays (outside the 150-second window of their engine) are
+  refused.
 - **Log rules: regular expression and deduplication.** A log pattern rule takes a regular
   expression on the message (`_msg:~"…"`) and a deduplication key — monitor, sender, source,
   SNMP trap OID or message text: within the window, lines sharing the value are one alert

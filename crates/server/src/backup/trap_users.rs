@@ -17,6 +17,10 @@ pub struct BundleTrapUser {
     pub name: String,
     pub auth_protocol: String,
     pub auth_password: String,
+    /// Protocole de chiffrement (`aes`, `aes256c`, `des`…) ; absent d'un lot
+    /// d'avant 0560 : AES-128.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub priv_protocol: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub priv_password: Option<String>,
 }
@@ -29,6 +33,7 @@ pub async fn collect(pool: &Db, cipher: &Cipher) -> Result<Vec<BundleTrapUser>> 
             name: user.name,
             auth_protocol: user.auth_protocol,
             auth_password: user.auth_password,
+            priv_protocol: Some(user.priv_protocol).filter(|_| user.priv_password.is_some()),
             priv_password: user.priv_password,
         })
         .collect())
@@ -47,6 +52,7 @@ pub(crate) async fn restore(
             auth_protocol: user.auth_protocol.clone(),
             auth_password: Some(user.auth_password.clone()),
             privacy: user.priv_password.is_some(),
+            priv_protocol: user.priv_protocol.clone(),
             priv_password: user.priv_password.clone(),
         };
         let input = match input.validated(true) {
@@ -60,7 +66,10 @@ pub(crate) async fn restore(
         let auth = cipher.encrypt(input.auth_password.as_deref().unwrap_or_default().as_bytes())?;
         let privacy =
             input.priv_password.as_deref().map(|p| cipher.encrypt(p.as_bytes())).transpose()?;
-        let protocol = if privacy.is_some() { "aes" } else { "" };
+        let protocol = match privacy {
+            Some(_) => input.priv_protocol.clone().unwrap_or_else(|| "aes".to_string()),
+            None => String::new(),
+        };
         let known: Option<i64> = db::query_scalar("SELECT id FROM snmp_trap_users WHERE name = ?")
             .bind(&input.name)
             .fetch_optional(&mut **tx)
