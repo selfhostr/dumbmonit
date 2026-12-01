@@ -9,7 +9,8 @@ package added or removed.
 You find it in two places:
 
 - the **Inventory** tab of a monitor's page, for one device;
-- **Inventory** in the sidebar, for the whole fleet, with filters and a CSV export.
+- the **Inventory** tab of the Monitors page (`/targets?tab=inventory`), for the
+  whole fleet, with filters and a CSV export.
 
 Nothing here is a new probe of your devices unless a collector says otherwise (see
 below): the sheet aggregates what DumbMonit already reads.

@@ -60,7 +60,7 @@ async fn une_carte_se_cree_se_deplace_et_se_supprime() {
 
     let body = json!({ "name": "  Salle serveurs ", "nodes": [
         { "node": "t1", "x": 0.2, "y": 0.3 },
-        { "node": "t2", "x": 1.5, "y": 0.6 },
+        { "node": "t2", "x": 1.0, "y": 0.6 },
     ]});
     // Un lecteur dessine rien.
     let refused = app.post("/api/network-maps", body.clone(), Some(&viewer)).await;
@@ -75,7 +75,7 @@ async fn une_carte_se_cree_se_deplace_et_se_supprime() {
     assert_eq!(reply.body["node_count"], 2);
     assert_eq!(reply.body["created_by"], "admin");
     let nodes = reply.body["nodes"].as_array().expect("nodes");
-    assert_eq!(nodes[1]["x"], 1.0, "une position hors de la carte est ramenée dedans");
+    assert_eq!(nodes[1]["x"], 1.0, "le bord de la carte est une position valable");
 
     // Refus : nom pris, appareil inconnu, nœud mal formé, nom vide, liens inconnus.
     let taken =
@@ -88,6 +88,9 @@ async fn une_carte_se_cree_se_deplace_et_se_supprime() {
                                        { "node": "t1", "x": 0.2, "y": 0.2 }] }),
         json!({ "name": "   " }),
         json!({ "name": "D", "links": "everything" }),
+        // Hors de la carte : refusé, plus ramené au bord en silence.
+        json!({ "name": "E", "nodes": [{ "node": "t1", "x": 1.5, "y": 0.5 }] }),
+        json!({ "name": "F", "nodes": [{ "node": "t1", "x": 0.5, "y": -0.1 }] }),
     ] {
         let reply = app.post("/api/network-maps", wrong.clone(), Some(&admin)).await;
         assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{wrong} : {}", reply.body);

@@ -375,7 +375,8 @@ impl Bundle {
             ("dashboards".to_string(), self.dashboards.len()),
             ("relay_groups".to_string(), self.relay_groups.len()),
             ("auto_children".to_string(), self.auto_children.count()),
-            ("variables".to_string(), self.variables.count()),
+            ("variables".to_string(), self.variables.variables.len()),
+            ("value_maps".to_string(), self.variables.value_maps.len()),
             ("snmp_trap_users".to_string(), self.snmp_trap_users.len()),
         ])
     }
