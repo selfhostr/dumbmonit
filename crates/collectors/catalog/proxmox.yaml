@@ -79,6 +79,8 @@ metrics:
   - { name: proxmox_guest_status_info, label: "Guest status", kind: info }
   - { name: proxmox_guest_locked, label: "Guest locked", unit: "bool" }
   - { name: proxmox_guest_pool_info, label: "Guest pool", kind: info }
+  - { name: proxmox_guest_tags_info, label: "Guest tags", kind: info }
+  - { name: proxmox_guest_mac_info, label: "Guest MAC address", kind: info }
   - { name: proxmox_pool_guests, label: "Pool guests" }
   - { name: proxmox_cluster_guests_total, label: "Cluster guests" }
   - { name: proxmox_cluster_guests_running, label: "Cluster guests running" }

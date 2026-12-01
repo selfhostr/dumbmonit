@@ -232,6 +232,7 @@ nav:
       - Wall mode: using/wall.md
       - Monitors page: using/devices.md
       - Monitors from Docker labels: using/docker-labels.md
+      - Child monitors of hypervisors and clusters: using/auto-children.md
       - Import from other tools: using/imports.md
       - Topology map: using/topology.md
       - World map: using/world-map.md

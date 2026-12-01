@@ -2,6 +2,7 @@ pub mod abb_runs;
 pub mod activedirectory;
 pub mod alert_insights;
 pub mod alerts;
+pub mod auto_children;
 mod backend;
 pub mod copy;
 pub mod lun_links;

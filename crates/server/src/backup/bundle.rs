@@ -29,6 +29,7 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::backup::auto_children::BundleAutoChildren;
 use crate::crypto::Cipher;
 
 /// Marqueur de format, vérifié avant toute autre chose.
@@ -282,6 +283,10 @@ pub struct Bundle {
     /// de `settings`). Absent tant qu'il n'a jamais été réglé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub flows: Option<Value>,
+    /// Moniteurs enfants automatiques : réglage de chaque parent et enfants
+    /// connus avec leur clé d'origine (migration 0440).
+    #[serde(default, skip_serializing_if = "BundleAutoChildren::is_empty")]
+    pub auto_children: BundleAutoChildren,
 }
 
 /// Serveur de courriel enregistré et son mot de passe.
@@ -334,6 +339,7 @@ impl Bundle {
             ("invitations".to_string(), self.accounts.invitations.len()),
             ("notification_prefs".to_string(), self.accounts.notification_prefs.len()),
             ("custom_roles".to_string(), self.accounts.roles.len()),
+            ("auto_children".to_string(), self.auto_children.count()),
         ])
     }
 }

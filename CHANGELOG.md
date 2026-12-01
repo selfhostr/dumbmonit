@@ -7,6 +7,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Child monitors of hypervisors and clusters.** Turn it on for a Proxmox VE, vSphere,
+  Kubernetes, XCP-ng, Hyper-V or Nutanix monitor (or an agent with libvirt guests) and DumbMonit
+  creates a ping monitor for each node, VM and container, under the right parent, so dependency
+  suppression keeps a node's guests quiet when it goes down. A monitor that already watches the
+  same machine (MAC tag, IP address, agent host name, machine name) is linked instead, never
+  doubled; every child has a unique origin key, so concurrent syncs, restarts, two monitors of the
+  same cluster and migrations between nodes never create a second monitor. Rules by kind, name
+  pattern and Proxmox tag, a preview of what will be created or linked before turning it on, and
+  children that disappear are paused, then removed after a configurable delay (never at once). The
+  Proxmox collector now also publishes `proxmox_guest_tags_info` and `proxmox_guest_mac_info`.
 - **Database switch from the web interface, both ways.** Settings, Database shows the engine
   in use and suggests PostgreSQL only for a measured reason (file over 2 GiB, more than 500
   monitors, repeated SQLite lock waits, high availability). Test a PostgreSQL URL, schedule the

@@ -166,6 +166,8 @@ pub async fn restore(
             .await?,
     );
     report.push(crate::backup::annotations::restore(&mut tx, &bundle.annotations, &refs).await?);
+    let auto_children = &bundle.auto_children;
+    report.push(crate::backup::auto_children::restore(&mut tx, auto_children, &refs).await?);
     report.push(crate::backup::telegraf::restore(&mut tx, &bundle.telegraf, &refs).await?);
     report.push(restore_incidents(&mut tx, bundle).await?);
     report.push(restore_agent_tokens(&mut tx, bundle).await?);
