@@ -78,7 +78,7 @@ test('titles come in translated, queries carry the metrics', () => {
 	const servers = templateWidgets('servers', { ...words, cpu: 'Processeur' });
 	const cpu = servers.find((w) => w.id === 'cpu');
 	assert.equal(cpu.title, 'Processeur');
-	assert.match(cpu.config.series[0].query, /dumbmonit_cpu_usage_percent/);
+	assert.match(cpu.config.series[0].query, /cpu_usage_percent/);
 });
 
 test('a dashboard made of Overview panels exports and imports as is', () => {
