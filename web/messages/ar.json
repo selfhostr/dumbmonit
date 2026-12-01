@@ -386,6 +386,7 @@
 	"alerts_list_detail_state": "الحالة",
 	"alerts_list_group_by": "التجميع حسب",
 	"alerts_list_group_device": "المراقبة",
+	"alerts_list_group_symptoms": "أعراض مشكلة أخرى",
 	"alerts_list_group_severity": "الخطورة",
 	"alerts_list_known_only": "لا شيء جديد يحتاج إلى انتباهك. المشكلات المعروفة أدناه.",
 	"alerts_list_open": "فتح",

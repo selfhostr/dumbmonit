@@ -381,6 +381,7 @@
 	"alerts_list_detail_state": "상태",
 	"alerts_list_group_by": "그룹 기준",
 	"alerts_list_group_device": "모니터",
+	"alerts_list_group_symptoms": "다른 문제의 증상",
 	"alerts_list_group_severity": "심각도",
 	"alerts_list_known_only": "새로 확인할 것은 없습니다. 이미 알려진 문제는 아래에 있습니다.",
 	"alerts_list_open": "열기",

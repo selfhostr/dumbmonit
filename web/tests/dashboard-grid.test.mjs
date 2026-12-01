@@ -1,7 +1,7 @@
 // Dashboard grid layout. Run: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compact, flow, moveTo, overlaps, resizeTo, shift, slotFor } from '../src/lib/dashboards/grid.ts';
+import { compact, flow, moveTo, overlaps, phoneStyle, resizeTo, shift, slotFor } from '../src/lib/dashboards/grid.ts';
 
 const cell = (id, x, y, w, h) => ({ id, x, y, w, h });
 const noOverlap = (cells) => cells.every((a, i) => cells.every((b, j) => i === j || !overlaps(a, b)));
@@ -103,4 +103,10 @@ test('an exported file reads back, never shared', () => {
 	assert.equal(parseImport('{"format":"grafana","name":"x","widgets":[]}'), null);
 	const odd = parseImport('{"name":"x","range_secs":5,"widgets":[{"id":"a","type":"iframe"}]}');
 	assert.deepEqual(odd, { name: 'x', shared: false, range_secs: 3600, widgets: [] });
+});
+
+test('on a phone a widget has a fixed height, never a minimum that its chart could push', () => {
+	// A min-height let a chart that sizes itself from its card grow it without end.
+	assert.equal(phoneStyle({ h: 4 }), 'height:260px');
+	assert.ok(!phoneStyle({ h: 4 }).includes('min-height'));
 });

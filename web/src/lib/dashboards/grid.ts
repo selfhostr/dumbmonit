@@ -60,6 +60,20 @@ export function rows(cells: readonly Cell[]): number {
 	return cells.reduce((max, c) => Math.max(max, c.y + c.h), 0);
 }
 
+/** Height of one grid row and the gap between cells, in pixels. */
+export const ROW_PX = 56;
+export const GAP_PX = 12;
+
+/**
+ * Inline style of a widget in the one-column (phone) layout: a fixed height,
+ * never a minimum. With `min-height` the card grew with its content, and a
+ * chart that sizes itself from its card (ResizeObserver) then grew the card
+ * again, without end. What does not fit scrolls inside the card.
+ */
+export function phoneStyle(cell: Pick<Cell, 'h'>): string {
+	return `height:${cell.h * (ROW_PX + GAP_PX) - GAP_PX}px`;
+}
+
 /** Moves one widget to a cell; the others make room. */
 export function moveTo<T extends Cell>(cells: readonly T[], id: string, x: number, y: number): T[] {
 	return compact(

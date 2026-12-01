@@ -260,6 +260,7 @@ mod tests {
             enabled: true,
             unreachable: false,
             service_down: false,
+            misconfigured: false,
         }
     }
 

@@ -34,6 +34,14 @@ test('fold keeps acknowledged, snoozed and pending apart from the live ones', ()
 	assert.equal(fold(rows).length, 4);
 });
 
+test('fold keeps a correlated symptom apart from a parent-suppressed sibling', () => {
+	const rows = [
+		row(alert('a', { effective_phase: 'suppressed' })),
+		row(alert('b', { effective_phase: 'suppressed', correlated_to: 'cause@1' }))
+	];
+	assert.equal(fold(rows).length, 2);
+});
+
 test('fold never folds device rows', () => {
 	assert.equal(fold([device(1), device(1)]).length, 2);
 });
@@ -46,6 +54,8 @@ test('bucketOf files each row under its group', () => {
 	assert.equal(bucketOf(row(alert('a', { severity: 'info' }))), 'info');
 	assert.equal(bucketOf(row(alert('a', { effective_phase: 'pending' }))), 'building');
 	assert.equal(bucketOf(row(alert('a', { effective_phase: 'suppressed' }))), 'suppressed');
+	// A correlated symptom is not "suppressed by parent": its cause is no parent.
+	assert.equal(bucketOf(row(alert('a', { effective_phase: 'suppressed', correlated_to: 'cause@1' }))), 'symptom');
 	assert.equal(bucketOf(row(alert('a', { silenced: true }))), 'snoozed');
 	// An acknowledged alert is "known" even if a window also covers it.
 	assert.equal(bucketOf(row(alert('a', { acked: true, silenced: true }))), 'acked');
