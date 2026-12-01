@@ -478,6 +478,18 @@ fn is_self_service(path: &str) -> bool {
         || is_own_oncall_profile(path)
         || is_own_passkey(path)
         || is_own_session(path)
+        || is_own_dashboard(path)
+}
+
+/// Tableaux de bord : chacun crée, modifie et supprime *les siens*. Le
+/// gestionnaire (`api::dashboards`) cache les tableaux privés d'autrui, réserve
+/// aux administrateurs la modification d'un tableau partagé qui n'est pas le
+/// leur, et refuse les jetons.
+fn is_own_dashboard(path: &str) -> bool {
+    path == "/dashboards"
+        || path
+            .strip_prefix("/dashboards/")
+            .is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// Sessions : chacun ferme *les siennes* (`api::sessions` filtre par compte).
@@ -690,6 +702,10 @@ mod tests {
         assert!(!is_self_service("/auth/recovery"));
         assert!(!is_self_service("/auth/policy"));
         assert!(!is_self_service("/users/3/sessions"));
+        assert!(is_self_service("/api/dashboards"));
+        assert!(is_self_service("/dashboards/12"));
+        assert!(!is_self_service("/dashboards/"));
+        assert!(!is_self_service("/dashboards/12/../../users"));
     }
 
     #[test]

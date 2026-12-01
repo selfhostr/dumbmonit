@@ -282,6 +282,10 @@ pub struct Bundle {
     /// de `settings`). Absent tant qu'il n'a jamais été réglé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub flows: Option<Value>,
+    /// Tableaux de bord personnalisés (migration 0400), désignés par leur
+    /// propriétaire et leur nom.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dashboards: Vec<crate::backup::dashboards::BundleDashboard>,
 }
 
 /// Serveur de courriel enregistré et son mot de passe.
@@ -334,6 +338,7 @@ impl Bundle {
             ("invitations".to_string(), self.accounts.invitations.len()),
             ("notification_prefs".to_string(), self.accounts.notification_prefs.len()),
             ("custom_roles".to_string(), self.accounts.roles.len()),
+            ("dashboards".to_string(), self.dashboards.len()),
         ])
     }
 }
