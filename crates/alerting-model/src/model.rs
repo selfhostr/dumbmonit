@@ -576,6 +576,15 @@ pub struct TargetNode {
     /// les autres alertes de la cible elle-même.
     #[serde(default)]
     pub service_down: bool,
+    /// Le dernier résultat de sonde enregistré est une erreur de configuration
+    /// (identifiants, option, aucun relais disponible…), au sens de
+    /// `ProbeError::means_down` : de notre côté, pas de l'équipement. Elle est
+    /// affichée (« Misconfigured ») mais ne notifie pas : « Monitor unreachable »,
+    /// qui ne voit que l'absence de mesure, se tait pour cette cible tant que
+    /// l'erreur dure. Une panne réelle (délai, injoignable, service en échec)
+    /// remplace ce verdict à la sonde suivante et rend la parole à l'alerte.
+    #[serde(default)]
+    pub misconfigured: bool,
 }
 
 /// Empreinte stable d'une alerte : règle + série.
@@ -675,6 +684,7 @@ mod tests {
             enabled: true,
             unreachable: false,
             service_down: false,
+            misconfigured: false,
         }
     }
 

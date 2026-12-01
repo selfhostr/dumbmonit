@@ -384,6 +384,7 @@
 	"alerts_list_detail_state": "Стан",
 	"alerts_list_group_by": "Групувати за",
 	"alerts_list_group_device": "Об’єкт моніторингу",
+	"alerts_list_group_symptoms": "Симптоми іншої проблеми",
 	"alerts_list_group_severity": "Рівень важливості",
 	"alerts_list_known_only": "Нових проблем, що потребують уваги, немає. Нижче наведено вже відомі проблеми.",
 	"alerts_list_open": "Відкрити",

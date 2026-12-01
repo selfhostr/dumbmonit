@@ -14768,7 +14768,10 @@ paths:
       summary: Update a global variable
       description: >-
         Omit `value` to keep the stored one (rename a secret without typing it
-        again). Monitors citing it use the new value from their next probe.
+        again) and omit `secret` to keep the stored flag. Turning a secret into
+        an ordinary variable needs a new `value` (400 otherwise): a stored
+        secret is never sent back. Monitors citing it use the new value from
+        their next probe.
         Audited (`variable.updated`). Admin only.
       x-token-scope: write
       requestBody:

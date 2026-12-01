@@ -382,6 +382,7 @@
 	"alerts_list_detail_state": "Estado",
 	"alerts_list_group_by": "Agrupar por",
 	"alerts_list_group_device": "Monitor",
+	"alerts_list_group_symptoms": "Sintomas de outro problema",
 	"alerts_list_group_severity": "Gravidade",
 	"alerts_list_known_only": "Nada novo precisa de você. Os problemas conhecidos estão abaixo.",
 	"alerts_list_open": "Abrir",

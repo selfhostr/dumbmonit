@@ -368,6 +368,7 @@
 	"alerts_list_detail_state": "状态",
 	"alerts_list_group_by": "分组方式",
 	"alerts_list_group_device": "监控项",
+	"alerts_list_group_symptoms": "其他问题的症状",
 	"alerts_list_group_severity": "严重程度",
 	"alerts_list_known_only": "没有新的问题需要处理。已知问题在下方。",
 	"alerts_list_open": "打开",

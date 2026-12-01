@@ -27,7 +27,7 @@ export function fold(input: SkyRow[]): Folded[] {
 			continue;
 		}
 		const a = row.alert;
-		const key = [a.target_id, a.rule_uid, a.effective_phase, a.acked, a.silenced].join('|');
+		const key = [a.target_id, a.rule_uid, a.effective_phase, a.acked, a.silenced, Boolean(a.correlated_to)].join('|');
 		const first = byKey.get(key);
 		if (first) {
 			first.extra.push(a);
@@ -41,12 +41,12 @@ export function fold(input: SkyRow[]): Folded[] {
 }
 
 /** The severity groups, in reading order. */
-export type Bucket = 'warning' | 'advisory' | 'info' | 'building' | 'suppressed' | 'snoozed' | 'acked';
+export type Bucket = 'warning' | 'advisory' | 'info' | 'building' | 'symptom' | 'suppressed' | 'snoozed' | 'acked';
 
-export const BUCKETS: readonly Bucket[] = ['warning', 'advisory', 'info', 'building', 'suppressed', 'snoozed', 'acked'];
+export const BUCKETS: readonly Bucket[] = ['warning', 'advisory', 'info', 'building', 'symptom', 'suppressed', 'snoozed', 'acked'];
 
 /** Groups that are already dealt with, or a consequence of another: folded away by default. */
-export const QUIET_BUCKETS: ReadonlySet<Bucket> = new Set(['suppressed', 'snoozed', 'acked']);
+export const QUIET_BUCKETS: ReadonlySet<Bucket> = new Set(['symptom', 'suppressed', 'snoozed', 'acked']);
 
 /** Which severity group a row belongs to. */
 export function bucketOf(row: SkyRow): Bucket {
@@ -54,6 +54,9 @@ export function bucketOf(row: SkyRow): Bucket {
 	const alert = row.alert;
 	if (alert.acked) return 'acked';
 	if (alert.silenced) return 'snoozed';
+	// A correlated symptom is held back by its cause, which is not a parent:
+	// it gets its own group rather than "Suppressed by parent".
+	if (alert.effective_phase === 'suppressed' && alert.correlated_to) return 'symptom';
 	if (alert.effective_phase === 'suppressed') return 'suppressed';
 	if (alert.effective_phase === 'pending') return 'building';
 	// The bulletin's ladder, one rung down: critical reads Warning, warning Advisory.
@@ -66,6 +69,7 @@ export const BUCKET_TONE: Record<Bucket, Tone> = {
 	advisory: 'advisory',
 	info: 'info',
 	building: 'ghost',
+	symptom: 'muted',
 	suppressed: 'muted',
 	snoozed: 'muted',
 	acked: 'muted'

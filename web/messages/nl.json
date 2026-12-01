@@ -382,6 +382,7 @@
 	"alerts_list_detail_state": "Status",
 	"alerts_list_group_by": "Groeperen op",
 	"alerts_list_group_device": "Monitor",
+	"alerts_list_group_symptoms": "Symptomen van een ander probleem",
 	"alerts_list_group_severity": "Ernst",
 	"alerts_list_known_only": "Niets nieuws heeft je nodig. De bekende problemen staan hieronder.",
 	"alerts_list_open": "Openen",

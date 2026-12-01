@@ -384,6 +384,7 @@
 	"alerts_list_detail_state": "Stan",
 	"alerts_list_group_by": "Grupuj według",
 	"alerts_list_group_device": "Monitor",
+	"alerts_list_group_symptoms": "Objawy innego problemu",
 	"alerts_list_group_severity": "Ważność",
 	"alerts_list_known_only": "Nic nowego nie wymaga uwagi. Znane problemy są poniżej.",
 	"alerts_list_open": "Otwórz",

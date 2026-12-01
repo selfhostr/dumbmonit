@@ -90,6 +90,41 @@ async fn a_secret_variable_is_never_returned_and_is_expanded_when_probing() {
     let probed = db::targets::list_enabled(&app.db, &cipher).await.unwrap();
     assert_eq!(probed.iter().find(|t| t.id == target_id).unwrap().tags["api_token"], "s3cret");
 
+    // `secret` omis garde le drapeau : la valeur ne revient jamais en clair.
+    let reply = app
+        .put(
+            &format!("/api/variables/{secret_id}"),
+            json!({ "name": "SNMP_COMMUNITY", "description": "partial form" }),
+            Some(&admin),
+        )
+        .await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(reply.body["secret"], json!(true), "{}", reply.body);
+    assert!(reply.body["value"].is_null(), "{}", reply.body);
+    assert!(!reply.body.to_string().contains("s3cret"));
+    // Lever le drapeau sans nouvelle valeur : refusé, rien ne fuit.
+    let reply = app
+        .put(
+            &format!("/api/variables/{secret_id}"),
+            json!({ "name": "SNMP_COMMUNITY", "secret": false }),
+            Some(&admin),
+        )
+        .await;
+    assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{}", reply.body);
+    assert!(!reply.body.to_string().contains("s3cret"));
+    let list = app.get("/api/variables", Some(&admin)).await;
+    let secret = find(&list.body, "name", "SNMP_COMMUNITY").expect("variable");
+    assert_eq!(secret["secret"], json!(true));
+    assert!(!list.body.to_string().contains("s3cret"));
+    // Et une variable ordinaire mise à jour sans `secret` reste ordinaire.
+    let site_id = find(&list.body, "name", "SITE").expect("variable")["id"].as_i64().unwrap();
+    let reply = app
+        .put(&format!("/api/variables/{site_id}"), json!({ "name": "SITE" }), Some(&admin))
+        .await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(reply.body["secret"], json!(false));
+    assert_eq!(reply.body["value"], json!("paris"));
+
     // Le secret d'un tunnel SSH ne s'écrit que comme référence de variable.
     let tunnel = |secret: &str| {
         json!({
