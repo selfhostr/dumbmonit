@@ -19,6 +19,7 @@ mod backup;
 mod backup_destinations;
 mod blacklist;
 mod browser;
+mod business_services;
 mod channel_templates;
 mod channels;
 mod chat_actions;
@@ -458,6 +459,9 @@ pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> 
         .merge(features::routes())
         // Mode multi-clients (MSP) : clients, appartenance, logo (`clients.rs`).
         .merge(clients::routes())
+        // Services métier : composants, règle d'agrégation, état et historique
+        // (`business_services.rs`).
+        .merge(business_services::routes())
         // `route_layer` plutôt que `layer` : le garde ne s'applique qu'aux routes
         // effectivement déclarées ici, jamais au repli qui sert l'interface.
         // Objets « gérés par fichier » : refus de les modifier à la main. Posé avant

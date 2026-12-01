@@ -16,6 +16,12 @@ All notable changes to this project are documented here. The format follows
   numbers are never metric labels. New collectors can fill the sheet through the optional
   `Collector::inventory` method. API: `GET /api/inventory`, `/api/inventory/changes`,
   `/api/inventory/export.csv`, `/api/targets/{id}/inventory[/changes]`, `POST /api/inventory/refresh`.
+- **Business services.** Group monitors (or other services) behind something your users rely
+  on, such as mail or billing, and choose how their states add up: all of them, at least N of M,
+  or the worst. The state is computed every 30 seconds, kept with its cause and shown as a tree
+  under Status, Services. A service is also a monitor, so SLOs, SLA reports and status pages take
+  it as is, and an optional *Service down* alert covers it. REST API under
+  `/api/business-services`; part of backups.
 - **Database switch from the web interface, both ways.** Settings, Database shows the engine
   in use and suggests PostgreSQL only for a measured reason (file over 2 GiB, more than 500
   monitors, repeated SQLite lock waits, high availability). Test a PostgreSQL URL, schedule the

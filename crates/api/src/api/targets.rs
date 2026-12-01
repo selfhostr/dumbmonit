@@ -1235,6 +1235,12 @@ pub async fn probe_now(
 ) -> ApiResult<Json<ProbeReport>> {
     let target = load(&state, id).await?;
 
+    // Un service métier se calcule depuis la base : pas de collecteur à interroger.
+    if target.kind == crate::business::KIND {
+        crate::business::engine::probe(&state, &target).await;
+        return Ok(Json(ProbeReport { sample_count: 0, series: Vec::new() }));
+    }
+
     if let Some(config) = db::multisite::get(&state.pool, id).await?
         && crate::multisite::supports(&target.kind)
     {

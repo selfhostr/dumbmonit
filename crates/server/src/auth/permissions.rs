@@ -88,6 +88,9 @@ const MONITORS_MANAGE: &[(&str, &str)] = &[
     ("POST", "/slos"),
     ("PUT", "/slos/*"),
     ("DELETE", "/slos/*"),
+    ("POST", "/business-services"),
+    ("PUT", "/business-services/*"),
+    ("DELETE", "/business-services/*"),
 ];
 
 /// Le serveur de courriel (`/notify/mail-server`) n'y est pas : il porte un
