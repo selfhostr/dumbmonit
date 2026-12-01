@@ -4,9 +4,28 @@
  * exported to and imported from. Pure (type imports only), so the tests run
  * it with plain Node.
  */
-import type { DashboardPayload, DashboardWidget, WidgetKind } from '../api/dashboards';
+import type { DashboardPayload, DashboardWidget, OverviewKind, WidgetKind } from '../api/dashboards';
 
-export const WIDGET_KINDS: readonly WidgetKind[] = ['chart', 'stat', 'group', 'top', 'map'];
+/** The panels of the Overview, in the order the editor offers them. */
+export const OVERVIEW_KINDS: readonly OverviewKind[] = ['status_line', 'figures', 'problems', 'upcoming', 'sites', 'services', 'events'];
+
+/** Every kind the server accepts (`crates/server/src/dashboards`). */
+export const WIDGET_KINDS: readonly WidgetKind[] = ['chart', 'stat', 'group', 'top', 'map', ...OVERVIEW_KINDS];
+
+/** Kinds set up in the widget editor; the others only take a title. */
+export const SET_UP_KINDS: readonly WidgetKind[] = ['chart', 'stat', 'group', 'top'];
+
+export function isOverviewKind(kind: string): kind is OverviewKind {
+	return (OVERVIEW_KINDS as readonly string[]).includes(kind);
+}
+
+/**
+ * Kinds whose rows run edge to edge, as on the Overview: no padding around
+ * them, and no rule under the widget's header (their first row draws it).
+ */
+export function isFlush(kind: string): boolean {
+	return isOverviewKind(kind) && kind !== 'status_line';
+}
 
 /** Size of a new widget, in grid cells. */
 export const DEFAULT_SIZE: Record<WidgetKind, { w: number; h: number }> = {
@@ -14,7 +33,14 @@ export const DEFAULT_SIZE: Record<WidgetKind, { w: number; h: number }> = {
 	stat: { w: 3, h: 3 },
 	group: { w: 4, h: 5 },
 	top: { w: 4, h: 5 },
-	map: { w: 6, h: 7 }
+	map: { w: 6, h: 7 },
+	status_line: { w: 4, h: 2 },
+	figures: { w: 12, h: 2 },
+	problems: { w: 8, h: 7 },
+	upcoming: { w: 4, h: 7 },
+	sites: { w: 4, h: 6 },
+	services: { w: 4, h: 6 },
+	events: { w: 4, h: 6 }
 };
 
 /** Smallest a widget can be resized to: below that its content no longer reads. */
@@ -23,7 +49,22 @@ export const MIN_SIZE: Record<WidgetKind, { w: number; h: number }> = {
 	stat: { w: 2, h: 2 },
 	group: { w: 3, h: 3 },
 	top: { w: 3, h: 3 },
-	map: { w: 4, h: 4 }
+	map: { w: 4, h: 4 },
+	status_line: { w: 3, h: 2 },
+	figures: { w: 4, h: 2 },
+	problems: { w: 4, h: 4 },
+	upcoming: { w: 3, h: 4 },
+	sites: { w: 3, h: 4 },
+	services: { w: 3, h: 4 },
+	events: { w: 3, h: 4 }
+};
+
+/** Where an Overview panel's title leads, as on the Overview (the page with the whole list). */
+export const OVERVIEW_LINKS: Partial<Record<WidgetKind, string>> = {
+	problems: '/alerts',
+	sites: '/targets',
+	services: '/targets',
+	events: '/alerts?tab=history'
 };
 
 /** Same limits as the server (`crates/server/src/dashboards`). */

@@ -64,6 +64,7 @@ mod cve_scan_backup;
 mod cve_scan_targets_api;
 mod dashboards_api;
 mod dashboards_backup;
+mod dashboards_home_api;
 mod database_switch_api;
 mod database_switch_backup;
 mod demo_api;

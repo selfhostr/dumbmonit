@@ -15,14 +15,20 @@
 //! Session seulement : un jeton d'API n'a pas de compte à qui rattacher un
 //! tableau. L'export et l'import JSON se font dans l'interface, avec ces mêmes
 //! routes (le fichier exporté se renvoie tel quel à `POST /dashboards`).
+//!
+//! Page d'accueil (`GET|PUT /dashboards/home`, `PUT /dashboards/home/instance`,
+//! voir [`dumbmonit_server::dashboards::home`]) : chaque compte choisit la vue
+//! d'ensemble ou un tableau qu'il voit ; un administrateur fixe l'accueil de
+//! l'instance à un tableau partagé, que chaque compte peut surcharger.
 
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::routing::get;
+use axum::routing::{get, put};
 use axum::{Json, Router};
+use dumbmonit_server::dashboards::home::{self, Choice};
 use dumbmonit_server::dashboards::store::{self, Dashboard};
 use dumbmonit_server::dashboards::{self, Draft, Payload, Widget};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::api::{ApiError, ApiResult};
 use crate::auth::audit;
@@ -37,6 +43,8 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/dashboards", get(list).post(create))
         .route("/dashboards/{id}", get(get_one).put(update).delete(remove))
+        .route("/dashboards/home", get(home_get).put(home_set))
+        .route("/dashboards/home/instance", put(home_set_instance))
 }
 
 /// Un tableau tel que l'interface le lit.
@@ -216,6 +224,10 @@ pub async fn update(
     if !updated {
         return Err(not_found(id));
     }
+    if current.shared && !draft.shared {
+        // Privé, il ne peut plus être l'accueil des autres comptes.
+        home::unshared(&state.pool, id, current.owner_id).await?;
+    }
     let action = match (current.shared, draft.shared) {
         (false, true) => "dashboard.shared",
         (true, false) => "dashboard.unshared",
@@ -246,4 +258,139 @@ pub async fn remove(
     )
     .await;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// La page d'accueil d'un compte, telle que l'interface la lit.
+#[derive(Debug, Serialize)]
+pub struct HomeView {
+    /// Ce que montre l'accueil de ce compte : un tableau, ou `null` pour la vue
+    /// d'ensemble.
+    pub dashboard: Option<DashboardView>,
+    /// D'où il vient : `account` (son choix), `instance` (l'accueil fixé par un
+    /// administrateur) ou `default` (la vue d'ensemble).
+    pub source: &'static str,
+    /// Le choix du compte : `inherit`, `overview` ou `dashboard`.
+    pub choice: &'static str,
+    /// Le tableau choisi par le compte, quand `choice` vaut `dashboard`.
+    pub choice_dashboard_id: Option<i64>,
+    /// L'accueil de l'instance, s'il y en a un que ce compte voit.
+    pub instance_dashboard_id: Option<i64>,
+    pub instance_dashboard_name: Option<String>,
+}
+
+/// Ce que montre l'accueil de ce compte, d'après son choix et celui de
+/// l'instance. Un tableau qu'il ne voit plus (partage retiré, compte restreint)
+/// est passé.
+async fn home_view(state: &AppState, who: &Who) -> ApiResult<HomeView> {
+    let choice = home::account(&state.pool, who.user.id).await?;
+    let instance = match home::instance(&state.pool).await? {
+        Some(id) => store::get(&state.pool, id).await?.filter(|d| who.sees(d)),
+        None => None,
+    };
+    let chosen = match choice {
+        Choice::Dashboard(id) => store::get(&state.pool, id).await?.filter(|d| who.sees(d)),
+        _ => None,
+    };
+    let (dashboard, source) = match (choice, chosen) {
+        (Choice::Overview, _) => (None, "account"),
+        (Choice::Dashboard(_), Some(dashboard)) => (Some(dashboard), "account"),
+        _ => match &instance {
+            Some(dashboard) => (Some(dashboard.clone()), "instance"),
+            None => (None, "default"),
+        },
+    };
+    Ok(HomeView {
+        dashboard: dashboard.map(|d| who.view(d)),
+        source,
+        choice: choice.word(),
+        choice_dashboard_id: choice.dashboard_id(),
+        instance_dashboard_id: instance.as_ref().map(|d| d.id),
+        instance_dashboard_name: instance.map(|d| d.name),
+    })
+}
+
+/// `GET /api/dashboards/home` : ce que montre l'accueil de ce compte, son choix
+/// et celui de l'instance.
+pub async fn home_get(
+    State(state): State<AppState>,
+    Identity(principal): Identity,
+    TeamAccess(access): TeamAccess,
+) -> ApiResult<Json<HomeView>> {
+    let who = Who::of(principal, &access)?;
+    Ok(Json(home_view(&state, &who).await?))
+}
+
+/// Choix d'un compte : `inherit`, `overview`, ou `dashboard` avec son numéro.
+#[derive(Debug, Deserialize)]
+pub struct HomeChoice {
+    pub choice: String,
+    #[serde(default)]
+    pub dashboard_id: Option<i64>,
+}
+
+/// `PUT /api/dashboards/home` : l'accueil de ce compte. Le tableau choisi doit
+/// lui être visible (le sien, ou un tableau partagé).
+pub async fn home_set(
+    State(state): State<AppState>,
+    Identity(principal): Identity,
+    TeamAccess(access): TeamAccess,
+    Json(body): Json<HomeChoice>,
+) -> ApiResult<Json<HomeView>> {
+    let who = Who::of(principal, &access)?;
+    let choice =
+        Choice::parse(body.choice.trim(), body.dashboard_id).map_err(ApiError::BadRequest)?;
+    if let Choice::Dashboard(id) = choice {
+        visible(&state, &who, id).await?;
+    }
+    home::set_account(&state.pool, who.user.id, choice).await?;
+    Ok(Json(home_view(&state, &who).await?))
+}
+
+/// Accueil de l'instance : un tableau partagé, ou `null` pour la vue d'ensemble.
+#[derive(Debug, Deserialize)]
+pub struct InstanceHome {
+    #[serde(default)]
+    pub dashboard_id: Option<i64>,
+}
+
+/// `PUT /api/dashboards/home/instance` : l'accueil de tous les comptes qui
+/// n'en ont pas choisi d'autre. Administrateur seulement ; le tableau doit être
+/// partagé, sans quoi les autres comptes ne pourraient pas l'ouvrir.
+pub async fn home_set_instance(
+    State(state): State<AppState>,
+    Identity(principal): Identity,
+    TeamAccess(access): TeamAccess,
+    ClientIp(ip): ClientIp,
+    Json(body): Json<InstanceHome>,
+) -> ApiResult<Json<HomeView>> {
+    let who = Who::of(principal, &access)?;
+    if !who.user.role.is_admin() {
+        return Err(ApiError::Forbidden(
+            "Only an administrator sets the home page of every account.".into(),
+        ));
+    }
+    let name = match body.dashboard_id {
+        Some(id) => {
+            let dashboard = visible(&state, &who, id).await?;
+            if !dashboard.shared {
+                return Err(ApiError::BadRequest(
+                    "Share this dashboard first: every account must be able to open the home \
+                     page."
+                        .into(),
+                ));
+            }
+            Some(dashboard.name)
+        }
+        None => None,
+    };
+    home::set_instance(&state.pool, body.dashboard_id).await?;
+    audit::record(
+        &state.pool,
+        Some(&who.user.username),
+        "dashboard.home_default",
+        name.as_deref(),
+        ip,
+    )
+    .await;
+    Ok(Json(home_view(&state, &who).await?))
 }

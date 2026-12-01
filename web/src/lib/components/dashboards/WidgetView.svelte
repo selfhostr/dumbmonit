@@ -2,12 +2,13 @@
 	/** The content of one widget, by its kind. */
 	import { m } from '#lib/paraglide/messages.js';
 	import type { DashboardWidget } from '#lib/api/dashboards.js';
-	import { cfgNumber, cfgSeries, cfgString } from '#lib/dashboards/widgets.js';
+	import { cfgNumber, cfgSeries, cfgString, isOverviewKind } from '#lib/dashboards/widgets.js';
 	import ChartWidget from './ChartWidget.svelte';
 	import StatWidget from './StatWidget.svelte';
 	import GroupWidget from './GroupWidget.svelte';
 	import TopWidget from './TopWidget.svelte';
 	import MapWidget from './MapWidget.svelte';
+	import OverviewWidget from './OverviewWidget.svelte';
 
 	interface Props {
 		widget: DashboardWidget;
@@ -45,6 +46,8 @@
 	/>
 {:else if widget.type === 'map'}
 	<MapWidget {tick} />
+{:else if isOverviewKind(widget.type)}
+	<OverviewWidget kind={widget.type} {tick} />
 {:else}
 	<p class="text-sm text-ink-2">{m.dashboards_widget_unknown()}</p>
 {/if}

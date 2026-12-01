@@ -10,13 +10,16 @@
 	 * events into calls to it. While dragging, the widget follows the pointer
 	 * freely and a dashed outline shows the cell it will land in. Each kind has
 	 * its own smallest size (`MIN_SIZE`), below which its content stops reading.
+	 * The Overview's panels run edge to edge (`isFlush`) and, in read mode,
+	 * their title leads to the page with the whole list, as on the Overview.
 	 */
 	import type { Snippet } from 'svelte';
-	import { ArrowDown, ArrowUp, GripVertical, MoveDiagonal2, Pencil, Trash2 } from 'lucide-svelte';
+	import { ArrowDown, ArrowUp, ChevronRight, GripVertical, MoveDiagonal2, Pencil, Trash2 } from 'lucide-svelte';
+	import { withBase } from '#lib/paths.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { DashboardWidget } from '#lib/api/dashboards.js';
 	import { COLUMNS, moveTo, resizeTo, rows, shift, stackOrder } from '#lib/dashboards/grid.js';
-	import { MIN_SIZE } from '#lib/dashboards/widgets.js';
+	import { MIN_SIZE, OVERVIEW_LINKS, isFlush } from '#lib/dashboards/widgets.js';
 
 	interface Props {
 		widgets: DashboardWidget[];
@@ -163,12 +166,14 @@
 	{/if}
 	{#each list as w (w.id)}
 		{@const dragging = drag?.id === w.id}
+		{@const flush = isFlush(w.type)}
+		{@const link = editing ? undefined : OVERVIEW_LINKS[w.type]}
 		<article
 			class={`flex min-w-0 flex-col overflow-hidden rounded-xl border bg-surface ${phone ? '' : 'absolute'} ${dragging ? 'z-20 border-signal shadow-lift' : 'border-line'} ${drag && !dragging ? 'transition-[left,top] duration-150 ease-out' : ''} ${editing ? 'ring-1 ring-line-strong' : ''}`}
 			style={style(w)}
 			aria-label={titleOf(w)}
 		>
-			<header class="flex min-h-10 shrink-0 items-center gap-1 border-b border-line px-2">
+			<header class={`flex min-h-10 shrink-0 items-center gap-1 px-2 ${flush ? '' : 'border-b border-line'}`}>
 				{#if editing && !phone}
 					<button
 						type="button"
@@ -184,7 +189,16 @@
 						<GripVertical class="size-4" aria-hidden="true" />
 					</button>
 				{/if}
-				<h3 class="min-w-0 flex-1 truncate px-1 text-sm font-semibold text-ink">{titleOf(w)}</h3>
+				<h3 class="min-w-0 flex-1 truncate px-1 text-sm font-semibold text-ink">
+					{#if link}
+						<a href={withBase(link)} class="group inline-flex min-h-10 max-w-full items-center gap-1 hover:underline">
+							<span class="truncate">{titleOf(w)}</span>
+							<ChevronRight class="size-4 shrink-0 text-ink-3 transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" aria-hidden="true" />
+						</a>
+					{:else}
+						{titleOf(w)}
+					{/if}
+				</h3>
 				{#if editing}
 					{#if phone}
 						<button type="button" class="inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-ink-2 hover:bg-surface-2 hover:text-ink" aria-label={m.dashboards_grid_up({ title: titleOf(w) })} onclick={() => nudge(w.id, -1)}>
@@ -202,7 +216,7 @@
 					</button>
 				{/if}
 			</header>
-			<div class="min-h-0 flex-1 overflow-auto p-3">
+			<div class={`min-h-0 flex-1 overflow-auto ${flush ? '' : 'p-3'}`}>
 				{@render item(w)}
 			</div>
 			{#if editing && !phone}
