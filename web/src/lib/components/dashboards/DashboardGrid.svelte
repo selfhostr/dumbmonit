@@ -208,7 +208,7 @@
 			{#if editing && !phone}
 				<button
 					type="button"
-					class="absolute right-0 bottom-0 inline-flex size-10 cursor-nwse-resize touch-none items-end justify-end rounded-tl-lg p-1.5 text-ink-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-signal"
+					class="absolute end-0 bottom-0 inline-flex size-10 cursor-nwse-resize touch-none items-end justify-end rounded-ss-lg p-1.5 text-ink-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-signal"
 					aria-label={m.dashboards_grid_resize({ title: titleOf(w) })}
 					aria-describedby="dashboards-grid-help"
 					onpointerdown={(e) => begin(e, w, 'resize')}
