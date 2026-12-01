@@ -53,6 +53,10 @@ pub struct Manifest {
     pub metrics: Vec<MetricSpec>,
     #[serde(default)]
     pub discover: Vec<DiscoverSpec>,
+    /// Métriques calculées à chaque interrogation à partir de celles que le
+    /// paquet vient de lire (rapport, somme, différence).
+    #[serde(default)]
+    pub derive: Vec<DeriveSpec>,
     #[serde(default)]
     pub rules: Vec<RuleSpec>,
     /// Profils SNMP, repris tels quels du format de `profiles/*.yaml`.
@@ -340,6 +344,52 @@ pub struct RowMetricSpec {
     pub map: BTreeMap<Scalar, f64>,
 }
 
+/// Une métrique calculée à partir des autres : exactement une de `ratio`, `sum`
+/// et `difference`. Les entrées sont des noms de métriques du paquet (sans
+/// préfixe), lus ou calculés plus haut ; le calcul se fait série par série, sur
+/// les échantillons qui portent les mêmes étiquettes.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DeriveSpec {
+    pub name: String,
+    #[serde(default)]
+    pub help: String,
+    #[serde(default)]
+    pub ratio: Option<RatioSpec>,
+    #[serde(default)]
+    pub sum: Option<Vec<String>>,
+    #[serde(default)]
+    pub difference: Option<DifferenceSpec>,
+}
+
+/// `of / over`, en pourcentage avec `percent`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RatioSpec {
+    pub of: String,
+    pub over: String,
+    #[serde(default)]
+    pub percent: bool,
+}
+
+/// `of - minus`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DifferenceSpec {
+    pub of: String,
+    pub minus: String,
+}
+
+/// Règle « plus de données » : la métrique n'a rien écrit depuis `after`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NodataSpec {
+    /// Une métrique du paquet, sans préfixe.
+    pub metric: String,
+    /// Durée sans donnée : `10m`, `1h`, `1d`.
+    pub after: String,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RuleSpec {
@@ -351,11 +401,19 @@ pub struct RuleSpec {
     #[serde(default)]
     pub description: String,
     /// Expression MetricsQL, qui cite les métriques du paquet par leur nom complet.
+    /// Absente avec `nodata`, qui l'écrit.
+    #[serde(default)]
     pub expr: String,
     #[serde(default = "default_op")]
     pub op: String,
     /// Un nombre, ou `{{option.x}}` : la valeur par défaut de cette option.
+    /// Absent avec `nodata`.
+    #[serde(default)]
     pub threshold: Scalar,
+    /// Plutôt qu'`expr` et `threshold` : alerter quand une métrique ne reçoit
+    /// plus rien.
+    #[serde(default)]
+    pub nodata: Option<NodataSpec>,
     /// Durée pendant laquelle la condition doit tenir : `30s`, `5m`, `1h`.
     #[serde(default, rename = "for")]
     pub for_duration: Option<String>,

@@ -23,14 +23,23 @@
 
 pub mod accounts;
 pub mod annotations;
+pub mod auto_children;
 pub mod bundle;
+pub mod business;
+pub mod calculated;
+pub mod correlations;
+pub mod dashboards;
 pub mod export;
 pub mod import;
 pub mod local;
 pub mod monitor_templates;
+pub mod network_maps;
 pub mod offsite;
 pub mod oncall;
+pub mod relay_groups;
 pub mod telegraf;
+pub mod trap_users;
+pub mod variables;
 
 pub use bundle::{Bundle, Envelope, FORMAT, MIN_PASSPHRASE_LEN, VERSION};
 pub use export::{ExportOptions, collect};

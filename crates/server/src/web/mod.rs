@@ -14,6 +14,7 @@ pub mod containers;
 pub mod discovery;
 mod error;
 pub mod locations;
+pub mod network_maps;
 pub mod status_pages;
 pub mod targets;
 pub mod topology_edits;

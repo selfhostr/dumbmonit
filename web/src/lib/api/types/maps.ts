@@ -29,6 +29,43 @@ export interface RelayAgent {
 	client_id?: number | null;
 }
 
+/** State of a relay in its group. Mirrors `MemberStatus` in `crates/api/src/api/relay_groups.rs`. */
+export type RelayGroupMemberStatus = 'online' | 'offline' | 'not_relay' | 'ineligible';
+
+/** A relay of a group, with what it probes for the group right now. */
+export interface RelayGroupMember {
+	agent_id: TargetId;
+	name: string;
+	site: string | null;
+	status: RelayGroupMemberStatus;
+	monitors: number;
+}
+
+/**
+ * `GET /api/relay-groups`: relays of a site sharing the monitors given to the
+ * group. Mirrors `RelayGroupView` in `crates/api/src/api/relay_groups.rs`.
+ */
+export interface RelayGroup {
+	id: number;
+	name: string;
+	client_id: number;
+	/** Silence after which a relay's monitors go to the others (seconds, 60 to 3600). */
+	failover_delay_secs: number;
+	members: RelayGroupMember[];
+	/** Monitors given to the group. */
+	monitors: number;
+	/** Monitors no relay of the group probes right now (none available). */
+	unassigned: number;
+}
+
+/** Body of `POST /api/relay-groups` and `PUT /api/relay-groups/{id}`. */
+export interface RelayGroupPayload {
+	name: string;
+	failover_delay_secs?: number;
+	members: TargetId[];
+	client_id?: number;
+}
+
 // --- Topology map -------------------------------------------------------------
 
 /** Where a link of the map comes from. */
@@ -300,4 +337,80 @@ export interface OpnsenseLive {
 	/** Where the firewall sits on the world map, when it has a location. */
 	firewall: { name: string; latitude: number; longitude: number } | null;
 	geoip: GeoipStatus;
+}
+
+// --- Drawn network maps (`api/network_maps.rs`) --------------------------------
+
+/** Links drawn between the placed devices: the cabling only, or every topology link. */
+export type NetworkMapLinks = 'network' | 'all';
+
+/** A drawn map, without its drawing. */
+export interface NetworkMap {
+	id: number;
+	name: string;
+	/** Plan size: only the width to height ratio matters (it is the background image's). */
+	width: number;
+	height: number;
+	links: NetworkMapLinks;
+	has_background: boolean;
+	/** Date of the background image, to append to its address as `?v=`. */
+	background_version: string | null;
+	node_count: number;
+	created_by: string;
+	/** UTC, no suffix. */
+	created_at: string;
+	updated_at: string;
+}
+
+/** A device placed on a map: a topology node id and its position, as fractions (0 to 1) of the plan. */
+export interface NetworkMapPlaced {
+	node: string;
+	x: number;
+	y: number;
+}
+
+export interface NetworkMapDetail extends NetworkMap {
+	nodes: NetworkMapPlaced[];
+}
+
+/** `GET /api/network-maps/{id}/view`: the placed devices and the topology links between them, with their traffic. */
+export interface NetworkMapView {
+	map: NetworkMap;
+	placed: NetworkMapPlaced[];
+	nodes: TopologyNode[];
+	edges: TopologyEdge[];
+	/** Placed nodes the topology no longer knows (a deleted guest). */
+	missing: string[];
+	metrics_available: boolean;
+}
+
+export interface NetworkMapInput {
+	name: string;
+	links?: NetworkMapLinks;
+	nodes?: NetworkMapPlaced[];
+}
+
+export interface NetworkMapUpdate {
+	name?: string;
+	links?: NetworkMapLinks;
+	/** Replaces every placed device. */
+	nodes?: NetworkMapPlaced[];
+}
+
+/** The portable form of a map (export file, import, backup entry). Devices are designated by type and address. */
+export interface NetworkMapDocument {
+	format: 'dumbmonit-network-map';
+	version: number;
+	name: string;
+	width: number;
+	height: number;
+	links: NetworkMapLinks;
+	background?: { image_type: string; data: string } | null;
+	nodes: { node: { target: string; child?: string | null }; x: number; y: number }[];
+}
+
+export interface NetworkMapImported {
+	map: NetworkMapDetail;
+	/** Devices of the file that this instance does not have. */
+	skipped: number;
 }

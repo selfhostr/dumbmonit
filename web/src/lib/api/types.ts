@@ -25,6 +25,7 @@ export * from './types/directory-security.js';
 export * from './types/updates-websites.js';
 export * from './types/discovery.js';
 export * from './types/logs-cves.js';
+export * from './types/inventory.js';
 export * from './types/teams-clients.js';
 export * from './types/oncall.js';
 export * from './types/storage-metrics.js';
@@ -32,6 +33,9 @@ export * from './types/remediation-deadlines.js';
 export * from './types/overview.js';
 export * from './types/flows.js';
 export * from './types/telegraf.js';
+export * from './types/business.js';
+export * from './types/calculated.js';
+export * from './types/auto-children.js';
 
 /** Settings → Database: names used by the settings section (types in `types/database.ts`). */
 export type DatabaseStatus = import('./types/database.js').DatabaseSettings;

@@ -8,6 +8,7 @@ use axum::Json;
 use axum::extract::{Query, State};
 use serde::{Deserialize, Serialize};
 
+use crate::alerting::calc_store;
 use crate::api::{ApiError, ApiResult};
 use crate::auth::teams::{self, TeamAccess};
 use crate::state::AppState;
@@ -64,7 +65,7 @@ pub struct SeriesView {
 
 /// Un refus de VictoriaMetrics est une requête invalide (400) ; un backend
 /// injoignable, trop lent ou illisible est une panne côté serveur (502).
-fn backend_error(error: anyhow::Error) -> ApiError {
+pub(super) fn backend_error(error: anyhow::Error) -> ApiError {
     if error.downcast_ref::<crate::tsdb::QueryRejected>().is_some() {
         ApiError::BadRequest(format!("{error:#}"))
     } else {
@@ -93,9 +94,13 @@ pub async fn query_range(
     // équipements : le filtre est ajouté par VictoriaMetrics à chaque sélecteur.
     let filter = teams::series_filter(access.visible_targets(&state.pool).await?.as_ref());
 
+    // Les références à une métrique calculée (`dumbmonit_calc_<nom>`) sont
+    // développées en MetricsQL avant la requête.
+    let query = calc_store::expand(&state.pool, &params.query).await;
+
     let series = state
         .victoria
-        .query_range_filtered(&params.query, params.start, params.end, step, filter.as_deref())
+        .query_range_filtered(&query, params.start, params.end, step, filter.as_deref())
         .await
         .map_err(backend_error)?;
 
@@ -117,9 +122,10 @@ pub async fn query(
     validate_query(&params.query)?;
 
     let filter = teams::series_filter(access.visible_targets(&state.pool).await?.as_ref());
+    let query = calc_store::expand(&state.pool, &params.query).await;
     let series = state
         .victoria
-        .query_fresh_filtered(&params.query, filter.as_deref())
+        .query_fresh_filtered(&query, filter.as_deref())
         .await
         .map_err(backend_error)?;
 

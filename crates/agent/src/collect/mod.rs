@@ -19,6 +19,7 @@ pub mod docker_stats;
 pub mod dsm;
 pub mod eventlog;
 pub mod filter;
+pub mod gpu;
 pub mod inventory;
 pub mod ipsec;
 pub mod libvirt;
@@ -47,6 +48,7 @@ use crate::collect::databases::DatabasesReport;
 use crate::collect::docker::{ContainerInventory, ContainerStat, ContainerUsage};
 use crate::collect::dsm::DsmReport;
 use crate::collect::filter::NameFilter;
+use crate::collect::gpu::GpuReport;
 use crate::collect::ipsec::IpsecReport;
 use crate::collect::libvirt::LibvirtReport;
 use crate::collect::machine::MachineStat;
@@ -257,6 +259,8 @@ pub struct Snapshot {
     pub backups: Option<PlakarReport>,
     /// Températures et ventilateurs. `None` : aucune sonde lisible ici.
     pub sensors: Option<SensorsStat>,
+    /// Cartes graphiques (Nvidia, AMD, Intel). `None` : aucune carte lisible.
+    pub gpu: Option<GpuReport>,
     /// Santé des disques. `None` : `smartctl` absent, ou aucun disque lisible.
     pub smart: Option<SmartReport>,
     /// Pools ZFS. `None` : pas de ZFS sur cette machine.
@@ -316,6 +320,9 @@ impl Snapshot {
         }
         if let Some(probes) = &self.sensors {
             samples.extend(sensors::samples(probes, now_ms));
+        }
+        if let Some(report) = &self.gpu {
+            samples.extend(gpu::samples(report, now_ms));
         }
         if let Some(disks) = &self.smart {
             samples.extend(smart::samples(disks, now_ms));
@@ -659,6 +666,7 @@ impl SystemProbe {
             system_health: None,
             backups: None,
             sensors: None,
+            gpu: None,
             smart: None,
             zfs: None,
             perf_counters: None,
@@ -1258,6 +1266,7 @@ mod tests {
                 }],
                 fans: Vec::new(),
             }),
+            gpu: None,
             smart: Some(SmartReport {
                 disks: vec![smart::DiskSmart {
                     device: "sda".into(),

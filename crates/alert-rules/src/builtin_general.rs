@@ -1117,6 +1117,49 @@ pub(super) fn rules() -> Vec<Rule> {
                  >= dumbmonit_agent_sensor_temperature_critical_celsius",
             )
         },
+        // Carte graphique (`crates/agent/src/collect/gpu.rs`). Les cartes
+        // n'annoncent pas de seuil critique lisible partout : 90 °C est au-dessus
+        // de la zone où Nvidia comme AMD commencent à brider la fréquence (83 à
+        // 88 °C sur la sonde de bord), sans être la température de jonction.
+        Rule {
+            description: "A graphics card has been above 90 °C for 10 minutes: it is \
+                          throttling, or its cooling has failed."
+                .to_string(),
+            operator: Operator::Gt,
+            threshold: 90.0,
+            clear_threshold: Some(85.0),
+            for_duration: Duration::from_secs(10 * 60),
+            severity: Severity::Warning,
+            unit: "°C".to_string(),
+            repeat_interval: Some(Duration::from_secs(6 * 3600)),
+            ..base(
+                "gpu_temperature_high",
+                "GPU temperature high",
+                RuleKind::Threshold,
+                "dumbmonit_gpu_temperature_celsius",
+            )
+        },
+        // Mémoire vidéo pleine : le prochain modèle chargé (IA locale) ou le
+        // prochain flux transcodé échouera. Un quart d'heure pour ignorer un
+        // chargement ponctuel.
+        Rule {
+            description: "A graphics card has used more than 95 % of its memory for 15 \
+                          minutes: the next model or transcode will fail to load."
+                .to_string(),
+            operator: Operator::Gt,
+            threshold: 95.0,
+            clear_threshold: Some(90.0),
+            for_duration: Duration::from_secs(15 * 60),
+            severity: Severity::Warning,
+            unit: "%".to_string(),
+            repeat_interval: Some(Duration::from_secs(12 * 3600)),
+            ..base(
+                "gpu_memory_full",
+                "GPU memory full",
+                RuleKind::Threshold,
+                "dumbmonit_gpu_memory_used_percent",
+            )
+        },
         // Active Backup for Business (`collectors/synology/abb.rs`). `last_status`
         // vaut 1 réussite, 0 échec, 2 en cours, -1 inconnu : « == bool 0 » rend une
         // série valant 1 pour chaque tâche en échec et 0 pour les autres, ce qu'un

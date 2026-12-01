@@ -423,7 +423,7 @@ pub(crate) async fn compute(state: &AppState) -> ApiResult<TopologyView> {
 /// Carte d'un compte restreint par ses équipes : ses équipements, les invités
 /// et nœuds de ses hyperviseurs, et les liens entre eux seulement. Un nœud qui
 /// ne se rattache à aucun équipement visible disparaît.
-fn restrict(
+pub(crate) fn restrict(
     nodes: &mut Vec<NodeView>,
     edges: &mut Vec<EdgeView>,
     visible: &std::collections::HashSet<TargetId>,
@@ -815,7 +815,7 @@ impl NameIndex {
 
 /// Types dont la surveillance désigne la machine elle-même plutôt qu'un service
 /// qui tourne dessus : à l'adresse d'un invité, une telle cible *est* l'invité.
-const MACHINE_KINDS: &[&str] = &[
+pub(crate) const MACHINE_KINDS: &[&str] = &[
     "agent",
     "ping",
     "snmp",

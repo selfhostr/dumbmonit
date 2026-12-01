@@ -73,10 +73,12 @@ const CATEGORIES: &[(&str, Category)] = &[
     ("ssh", Category::Services),
     ("radius", Category::Services),
     ("grpc", Category::Services),
+    ("gameserver", Category::Services),
     ("websocket", Category::Services),
     ("mqtt", Category::Services),
     ("push", Category::Services),
     ("provider", Category::Services),
+    ("business", Category::Services),
     ("domain", Category::Services),
     ("website", Category::Services),
     ("webchange", Category::Services),
@@ -165,6 +167,7 @@ const PROBE_STATE_KINDS: &[&str] = &[
     "grpc",
     "provider",
     "push",
+    "gameserver",
 ];
 
 pub fn has_probe_state(kind: &str) -> bool {

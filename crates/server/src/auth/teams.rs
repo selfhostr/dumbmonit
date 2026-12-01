@@ -460,6 +460,12 @@ pub const SCOPED_ROUTES: &[(&str, &str, RouteRule)] = &[
     ("GET", "/alerts/silences", RouteRule::Open),
     ("POST", "/alerts/silences", RouteRule::Open),
     ("GET", "/topology", RouteRule::Open),
+    // Cartes réseau dessinées : le gestionnaire ne montre que les nœuds des
+    // équipements visibles (`api::network_maps`).
+    ("GET", "/network-maps", RouteRule::Open),
+    ("GET", "/network-maps/*", RouteRule::Open),
+    ("GET", "/network-maps/*/view", RouteRule::Open),
+    ("GET", "/network-maps/*/background", RouteRule::Open),
     // Repères de changement : le gestionnaire filtre la lecture et exige le
     // niveau `operate` sur chaque moniteur concerné pour écrire.
     ("GET", "/annotations", RouteRule::Open),
@@ -467,6 +473,14 @@ pub const SCOPED_ROUTES: &[(&str, &str, RouteRule)] = &[
     ("PATCH", "/annotations/*", RouteRule::Open),
     ("DELETE", "/annotations/*", RouteRule::Open),
     ("GET", "/status-pages", RouteRule::Open),
+    // Tableaux de bord : le gestionnaire ne montre au compte restreint que les
+    // siens et lui refuse le partage ; leurs données passent par les lectures
+    // filtrées ci-dessus.
+    ("GET", "/dashboards", RouteRule::Open),
+    ("POST", "/dashboards", RouteRule::Open),
+    ("GET", "/dashboards/*", RouteRule::Open),
+    ("PUT", "/dashboards/*", RouteRule::Open),
+    ("DELETE", "/dashboards/*", RouteRule::Open),
     // SLO : le gestionnaire ne montre et n'accepte que ceux dont tous les
     // moniteurs sont dans les équipes du compte.
     ("GET", "/slos", RouteRule::Open),
@@ -477,6 +491,10 @@ pub const SCOPED_ROUTES: &[(&str, &str, RouteRule)] = &[
     ("GET", "/security/cves", RouteRule::Open),
     ("GET", "/security/cves/summary", RouteRule::Open),
     ("GET", "/security/cves/inventory", RouteRule::Open),
+    // Fiche d'inventaire : le gestionnaire ne rend que les équipements visibles.
+    ("GET", "/inventory", RouteRule::Open),
+    ("GET", "/inventory/changes", RouteRule::Open),
+    ("GET", "/inventory/export.csv", RouteRule::Open),
     // Carte des menaces : pays seulement, sources filtrées par le gestionnaire.
     ("GET", "/security/threats", RouteRule::Open),
     // Mode MSP : le rapport SLA et le logo de ses propres clients (le
@@ -488,6 +506,8 @@ pub const SCOPED_ROUTES: &[(&str, &str, RouteRule)] = &[
     ("DELETE", "/alerts/*/ack", RouteRule::AlertFingerprint),
     ("POST", "/alerts/*/dismiss", RouteRule::AlertFingerprint),
     ("DELETE", "/alerts/*/dismiss", RouteRule::AlertFingerprint),
+    ("PUT", "/alerts/*/severity", RouteRule::AlertFingerprint),
+    ("POST", "/alerts/*/close", RouteRule::AlertFingerprint),
     ("POST", "/alerts/history/*/dismiss", RouteRule::HistoryEntry),
     ("DELETE", "/alerts/silences/*", RouteRule::Silence),
     ("PUT", "/alerts/rules/*/overrides/*", RouteRule::OverrideTarget),

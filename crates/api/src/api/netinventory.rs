@@ -439,7 +439,8 @@ async fn add_one(
         cve_scan: None,
         client_id: None,
     };
-    let body = super::targets_bulk::WithChannels { target: payload, channels: None };
+    let body =
+        super::targets_bulk::WithChannels { target: payload, channels: None, relay_group_id: None };
     let created =
         targets::create(TeamAccess(access.clone()), State(state.clone()), Json(body)).await;
     match created {

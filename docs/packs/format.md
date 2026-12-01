@@ -265,6 +265,32 @@ discover:
 
 `max_rows` then bounds the total number of elements read.
 
+## Derive
+
+`derive` computes metrics from the ones the pack has just read, on every poll,
+so a device that only reports raw numbers still gets the figure you alert on.
+Each step declares exactly one of `ratio`, `sum` and `difference`. Inputs are
+metric names *without* prefix, read by `metrics` or `discover`, or written by a
+step above. A step works series by series: it uses the samples that carry the
+same labels, and writes nothing for a series that lacks an input. The result is
+a gauge, named and cited like any other metric of the pack.
+
+```yaml
+derive:
+  - name: memory_used_percent
+    help: Memory in use, in percent of the total.
+    ratio: { of: used_bytes, over: total_bytes, percent: true }   # nothing when total is 0
+  - name: traffic_bytes
+    sum: [rx_bytes, tx_bytes]
+  - name: free_bytes
+    difference: { of: total_bytes, minus: used_bytes }
+```
+
+A change over time (a delta, a rate) needs history, which a poll does not have:
+declare the metric with `kind: counter` and let a rule or a
+[calculated metric](../alerting/calculated-metrics.md) use `increase()` or `rate()`.
+Turning a text into a number is what `map` does, on the metric itself.
+
 ## Rules
 
 Rules are installed with the pack, as regular alert rules with the uid
@@ -291,6 +317,10 @@ rules:
 - A `threshold` of `{{option.x}}` installs the option's default value, and each
   monitor's own value of that option becomes its threshold for this rule (a
   per-monitor override, rewritten whenever the monitor is saved).
+- `nodata` replaces `expr` and `threshold` for a rule that fires when a metric
+  stops arriving: `nodata: { metric: temperature_celsius, after: 15m }` (between
+  1 minute and 3 days, metric name without prefix). It watches every series the
+  metric had in the last 7 days; `for` and `severity` work as usual.
 
 ## SNMP profiles
 
@@ -328,6 +358,7 @@ updating a pack with SNMP profiles.
 | Response size | 4 MiB |
 | Series per poll | 5,000 (the rest is dropped and logged) |
 | Metrics declared | 256 |
+| `derive` steps | 32 (a sum adds 2 to 8 metrics) |
 | Rules | 64 |
 | Rows per `discover` | 1,000 |
 | Label value length | 200 bytes |

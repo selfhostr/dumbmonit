@@ -30,7 +30,7 @@ Every alert is a state machine, evaluated every 30 seconds
 | `pending` | Building up | The condition is true but the rule's hold (`for`) has not elapsed yet. Nothing is sent. |
 | `firing` | Firing | The condition has held long enough. The first notification goes out, then reminders every `repeat_interval` (6 hours by default for most built-in rules), then an escalation if configured. |
 | `resolved` | Resolved | Back to normal. A resolution notification is sent only if the firing had been announced. |
-| `suppressed` | Suppressed by parent | The alert is firing, but a parent monitor is down, or the monitor itself is unreachable: see below. |
+| `suppressed` | Suppressed by parent | The alert is firing, but a parent monitor is down, or the monitor itself is unreachable: see below. It is also the phase of the symptoms of a [correlated incident](correlation.md). |
 
 `phase` is the engine's state; `effective_phase` is what you read. An alert
 whose `effective_phase` is `suppressed` keeps `phase = firing` underneath, so it
@@ -78,6 +78,10 @@ never hidden by its own outage, so you are still told once.
 
 Set the parent on the monitor form. On the Monitors page, children stack under
 their parent and dim when it is down.
+
+Causes that do not follow the topology (a UPS on battery, a full storage pool,
+several checks of the same host failing together) are handled by
+[event correlation](correlation.md) rules.
 
 A [relay agent](../install/remote-site.md) counts as a parent of every monitor
 it probes (*Reached through* on the monitor form), in addition to the parent

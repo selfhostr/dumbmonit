@@ -134,7 +134,8 @@ export const UPTIME_KINDS = [
 	'snmp_oid',
 	'radius',
 	'grpc',
-	'provider'
+	'provider',
+	'gameserver'
 ] as const;
 
 /** Uptime kinds that can be probed from several locations (mirrors the server). */

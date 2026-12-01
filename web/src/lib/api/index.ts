@@ -16,9 +16,12 @@ export * from './channel_templates';
 export * from './features';
 export * from './slos';
 export * from './annotations';
+export * from './calculated';
 export * from './alert_insights';
 export * from './telegraf';
 export * from './database';
+export * from './variables';
+export * from './trap_users';
 export {
 	ApiError,
 	toApiError,
@@ -40,3 +43,6 @@ export * from './agents_api';
 export * from './status_pages';
 export * from './onboarding';
 export * from './overview';
+export * from './business';
+export * from './correlations';
+export * from './network_maps';

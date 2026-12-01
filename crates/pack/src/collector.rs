@@ -10,6 +10,7 @@ use dumbmonit_collectors::uptime::guard;
 use dumbmonit_proto::{Collector, Credential, KindDescription, ProbeError, Sample, Target};
 use reqwest::Url;
 
+use crate::extract;
 use crate::manifest::Scheme;
 use crate::template::Context;
 use crate::{MAX_REQUESTS, MAX_SERIES, Pack, http};
@@ -190,6 +191,7 @@ impl Pack {
             };
             source.extract(&body, ts_ms, &mut samples);
         }
+        extract::derive(&self.derive, &mut samples, ts_ms);
         Ok(samples)
     }
 
@@ -207,6 +209,7 @@ impl Pack {
             let body = source.decode(bytes)?;
             source.extract(&body, ts_ms, &mut samples);
         }
+        extract::derive(&self.derive, &mut samples, ts_ms);
         samples.truncate(MAX_SERIES);
         Ok(samples)
     }

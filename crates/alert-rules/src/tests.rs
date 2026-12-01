@@ -48,6 +48,8 @@ fn les_regles_livrees_couvrent_les_cas_annonces() {
         "zfs_pool_degraded",
         "zfs_scrub_errors",
         "sensor_temperature_critical",
+        "gpu_temperature_high",
+        "gpu_memory_full",
         "synology_abb_task_failed",
         "synology_abb_backup_too_old",
         "synology_abb_task_disabled",
