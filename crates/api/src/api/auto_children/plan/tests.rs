@@ -159,9 +159,12 @@ fn un_cluster_cree_ses_noeuds_puis_range_ses_invites_dessous() {
 
 #[test]
 fn un_ping_ou_un_http_sur_la_meme_adresse_est_lie_et_jamais_double() {
-    let fixture = Fixture::new()
-        .with(target(5, "web ping", "10.0.0.50", "ping"))
-        .with(target(6, "web site", "http://10.0.0.50:8080/health", "http"));
+    let fixture = Fixture::new().with(target(5, "web ping", "10.0.0.50", "ping")).with(target(
+        6,
+        "web site",
+        "http://10.0.0.50:8080/health",
+        "http",
+    ));
     let steps = fixture.plan(&[guest("100", "web", "pve1", &["10.0.0.50"])]);
     let web = step(&steps, "web");
     assert_eq!(web.action, Action::Link);
@@ -202,9 +205,12 @@ fn un_service_du_meme_nom_nest_pas_pris_pour_la_machine() {
 
 #[test]
 fn deux_machines_possibles_ne_lient_ni_ne_creent_rien() {
-    let fixture = Fixture::new()
-        .with(target(5, "db", "db.lab.lan", "ping"))
-        .with(target(6, "DB", "db.other.lan", "ping"));
+    let fixture = Fixture::new().with(target(5, "db", "db.lab.lan", "ping")).with(target(
+        6,
+        "DB",
+        "db.other.lan",
+        "ping",
+    ));
     let steps = fixture.plan(&[guest("100", "db", "pve1", &[])]);
     assert_eq!(step(&steps, "db").reason, Some(Reason::Ambiguous));
     assert_eq!(step(&steps, "db").action, Action::Skip);
@@ -300,9 +306,12 @@ fn une_machine_recreee_dans_la_meme_passe_garde_son_moniteur() {
 
 #[test]
 fn un_disparu_est_marque_puis_retire_apres_le_delai_jamais_avant() {
-    let mut fixture = Fixture::new()
-        .with(target(30, "old", "10.0.0.60", "ping"))
-        .with(target(31, "mine", "10.0.0.61", "ping"));
+    let mut fixture = Fixture::new().with(target(30, "old", "10.0.0.60", "ping")).with(target(
+        31,
+        "mine",
+        "10.0.0.61",
+        "ping",
+    ));
     fixture.links = vec![
         link(1, &format!("{SCOPE}/guest/200"), Some(30), false),
         link(2, &format!("{SCOPE}/guest/201"), Some(31), true),

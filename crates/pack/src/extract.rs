@@ -117,9 +117,8 @@ pub(crate) fn derive(steps: &[Derive], samples: &mut Vec<Sample>, ts_ms: i64) {
         let mut groups: BTreeMap<BTreeMap<String, String>, Vec<Option<f64>>> = BTreeMap::new();
         for sample in samples.iter() {
             if let Some(position) = inputs.iter().position(|name| *name == sample.metric) {
-                let slot = groups
-                    .entry(sample.labels.clone())
-                    .or_insert_with(|| vec![None; inputs.len()]);
+                let slot =
+                    groups.entry(sample.labels.clone()).or_insert_with(|| vec![None; inputs.len()]);
                 slot[position] = Some(sample.value);
             }
         }

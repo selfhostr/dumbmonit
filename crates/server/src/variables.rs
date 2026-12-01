@@ -127,8 +127,8 @@ fn now_text() -> String {
 
 fn decode(row: &db::Row, cipher: &Cipher) -> Result<Variable> {
     let encrypted: Vec<u8> = row.try_get("value_enc")?;
-    let value = String::from_utf8(cipher.decrypt(&encrypted)?)
-        .context("valeur de variable illisible")?;
+    let value =
+        String::from_utf8(cipher.decrypt(&encrypted)?).context("valeur de variable illisible")?;
     Ok(Variable {
         id: row.try_get("id")?,
         name: row.try_get("name")?,
@@ -220,33 +220,36 @@ pub async fn create(pool: &Db, cipher: &Cipher, input: &VariableInput) -> Result
 
 /// Met à jour une variable ; `false` si elle n'existe pas.
 pub async fn update(pool: &Db, cipher: &Cipher, id: i64, input: &VariableInput) -> Result<bool> {
-    let updated = match &input.value {
-        Some(value) => db::query(
-            "UPDATE global_variables
+    let updated =
+        match &input.value {
+            Some(value) => {
+                db::query(
+                    "UPDATE global_variables
              SET name = ?, description = ?, secret = ?, value_enc = ?, updated_at = ?
              WHERE id = ?",
-        )
-        .bind(&input.name)
-        .bind(&input.description)
-        .bind(i64::from(input.secret))
-        .bind(cipher.encrypt(value.as_bytes())?)
-        .bind(now_text())
-        .bind(id)
-        .execute(pool)
-        .await,
-        None => db::query(
-            "UPDATE global_variables SET name = ?, description = ?, secret = ?, updated_at = ?
+                )
+                .bind(&input.name)
+                .bind(&input.description)
+                .bind(i64::from(input.secret))
+                .bind(cipher.encrypt(value.as_bytes())?)
+                .bind(now_text())
+                .bind(id)
+                .execute(pool)
+                .await
+            }
+            None => db::query(
+                "UPDATE global_variables SET name = ?, description = ?, secret = ?, updated_at = ?
              WHERE id = ?",
-        )
-        .bind(&input.name)
-        .bind(&input.description)
-        .bind(i64::from(input.secret))
-        .bind(now_text())
-        .bind(id)
-        .execute(pool)
-        .await,
-    }
-    .context("mise à jour de la variable globale")?;
+            )
+            .bind(&input.name)
+            .bind(&input.description)
+            .bind(i64::from(input.secret))
+            .bind(now_text())
+            .bind(id)
+            .execute(pool)
+            .await,
+        }
+        .context("mise à jour de la variable globale")?;
     Ok(updated.rows_affected() > 0)
 }
 

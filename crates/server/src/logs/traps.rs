@@ -715,11 +715,8 @@ pub fn spawn() {
             // SNMPv3 : l'utilisateur USM tient lieu de communauté, la liste
             // `DUMBMONIT_TRAPS_COMMUNITIES` ne s'y applique pas.
             let v3 = version_of(datagram) == Some(3);
-            let decoded = if v3 {
-                decode_v3(datagram, &usm::users(), &mut clocks)
-            } else {
-                decode(datagram)
-            };
+            let decoded =
+                if v3 { decode_v3(datagram, &usm::users(), &mut clocks) } else { decode(datagram) };
             let trap = match decoded {
                 Ok(trap) => trap,
                 Err(why) => {

@@ -41,10 +41,7 @@ fn yes() -> bool {
 }
 
 /// Les services ; un composant supprimé depuis n'a pas de référence et sort de la liste.
-pub async fn collect(
-    pool: &Db,
-    refs: &HashMap<i64, String>,
-) -> Result<Vec<BundleBusinessService>> {
+pub async fn collect(pool: &Db, refs: &HashMap<i64, String>) -> Result<Vec<BundleBusinessService>> {
     Ok(store::list(pool)
         .await?
         .into_iter()

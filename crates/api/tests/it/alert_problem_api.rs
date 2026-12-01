@@ -277,8 +277,7 @@ async fn a_closed_alert_leaves_the_list_and_the_engine_keeps_it_closed() {
     assert!(app.alert("cpu_high@1").await.is_null(), "no longer active");
 
     // L'historique dit qui l'a fermée.
-    let (status, history) =
-        app.request("GET", "/api/alerts/history", None, Some(&app.admin)).await;
+    let (status, history) = app.request("GET", "/api/alerts/history", None, Some(&app.admin)).await;
     assert_eq!(status, StatusCode::OK);
     let entry = history
         .as_array()

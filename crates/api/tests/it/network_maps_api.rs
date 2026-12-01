@@ -19,24 +19,18 @@ async fn create_device(app: &TestApp, admin: &str, body: Value) -> i64 {
 
 /// Un commutateur (1), un NAS (2) sous lui, un point d'accès (3).
 async fn devices(app: &TestApp, admin: &str) -> (i64, i64, i64) {
-    let sw = create_device(
-        app,
-        admin,
-        json!({ "name": "sw", "address": "10.0.0.1", "kind": "dummy" }),
-    )
-    .await;
+    let sw =
+        create_device(app, admin, json!({ "name": "sw", "address": "10.0.0.1", "kind": "dummy" }))
+            .await;
     let nas = create_device(
         app,
         admin,
         json!({ "name": "nas", "address": "10.0.0.2", "kind": "dummy", "parent_id": sw }),
     )
     .await;
-    let ap = create_device(
-        app,
-        admin,
-        json!({ "name": "ap", "address": "10.0.0.3", "kind": "dummy" }),
-    )
-    .await;
+    let ap =
+        create_device(app, admin, json!({ "name": "ap", "address": "10.0.0.3", "kind": "dummy" }))
+            .await;
     (sw, nas, ap)
 }
 
@@ -84,7 +78,8 @@ async fn une_carte_se_cree_se_deplace_et_se_supprime() {
     assert_eq!(nodes[1]["x"], 1.0, "une position hors de la carte est ramenée dedans");
 
     // Refus : nom pris, appareil inconnu, nœud mal formé, nom vide, liens inconnus.
-    let taken = app.post("/api/network-maps", json!({ "name": "Salle serveurs" }), Some(&admin)).await;
+    let taken =
+        app.post("/api/network-maps", json!({ "name": "Salle serveurs" }), Some(&admin)).await;
     assert_eq!(taken.status, StatusCode::CONFLICT, "{}", taken.body);
     for wrong in [
         json!({ "name": "A", "nodes": [{ "node": "t99", "x": 0.1, "y": 0.1 }] }),
@@ -119,7 +114,11 @@ async fn une_carte_se_cree_se_deplace_et_se_supprime() {
 
     // Renommer garde les nœuds.
     let renamed = app
-        .put(&format!("/api/network-maps/{id}"), json!({ "name": "Baie", "links": "all" }), Some(&admin))
+        .put(
+            &format!("/api/network-maps/{id}"),
+            json!({ "name": "Baie", "links": "all" }),
+            Some(&admin),
+        )
         .await;
     assert_eq!(renamed.status, StatusCode::OK, "{}", renamed.body);
     assert_eq!(renamed.body["name"], "Baie");
@@ -134,8 +133,14 @@ async fn une_carte_se_cree_se_deplace_et_se_supprime() {
 
     let deleted = app.delete(&format!("/api/network-maps/{id}"), Some(&admin)).await;
     assert_eq!(deleted.status, StatusCode::NO_CONTENT);
-    assert_eq!(app.delete(&format!("/api/network-maps/{id}"), Some(&admin)).await.status, StatusCode::NOT_FOUND);
-    assert_eq!(app.get(&format!("/api/network-maps/{id}"), Some(&admin)).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(
+        app.delete(&format!("/api/network-maps/{id}"), Some(&admin)).await.status,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        app.get(&format!("/api/network-maps/{id}"), Some(&admin)).await.status,
+        StatusCode::NOT_FOUND
+    );
 }
 
 #[tokio::test]
@@ -183,11 +188,16 @@ async fn la_vue_ne_garde_que_les_liens_entre_nœuds_poses() {
     assert_eq!(view.body["map"]["id"], id);
 
     // `all` : tous les liens entre nœuds posés.
-    let all = app.put(&format!("/api/network-maps/{id}"), json!({ "links": "all" }), Some(&admin)).await;
+    let all =
+        app.put(&format!("/api/network-maps/{id}"), json!({ "links": "all" }), Some(&admin)).await;
     assert_eq!(all.status, StatusCode::OK);
     let view = app.get(&format!("/api/network-maps/{id}/view"), Some(&viewer)).await;
-    let mut sources: Vec<&str> =
-        view.body["edges"].as_array().unwrap().iter().map(|e| e["source"].as_str().unwrap()).collect();
+    let mut sources: Vec<&str> = view.body["edges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["source"].as_str().unwrap())
+        .collect();
     sources.sort();
     assert_eq!(sources, ["manual", "parent"]);
 
@@ -202,7 +212,10 @@ async fn la_vue_ne_garde_que_les_liens_entre_nœuds_poses() {
     assert_eq!(two.status, StatusCode::OK);
     let view = app.get(&format!("/api/network-maps/{id}/view"), Some(&viewer)).await;
     assert_eq!(view.body["edges"], json!([]));
-    assert_eq!(app.get("/api/network-maps/999/view", Some(&viewer)).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(
+        app.get("/api/network-maps/999/view", Some(&viewer)).await.status,
+        StatusCode::NOT_FOUND
+    );
 }
 
 #[tokio::test]
@@ -214,11 +227,13 @@ async fn le_fond_est_verifie_et_borne() {
     let id = created.body["id"].as_i64().expect("id");
     let uri = format!("/api/network-maps/{id}/background");
 
-    assert_eq!(app.get(&uri, Some(&viewer)).await.status, StatusCode::NOT_FOUND, "pas encore de fond");
+    assert_eq!(
+        app.get(&uri, Some(&viewer)).await.status,
+        StatusCode::NOT_FOUND,
+        "pas encore de fond"
+    );
 
-    let upload = |data: String, width: i64, height: i64| {
-        json!({ "data": data, "width": width, "height": height })
-    };
+    let upload = |data: String, width: i64, height: i64| json!({ "data": data, "width": width, "height": height });
     // Un lecteur ne dépose rien.
     let body = upload(BASE64.encode(png()), 800, 400);
     assert_eq!(app.put(&uri, body.clone(), Some(&viewer)).await.status, StatusCode::FORBIDDEN);
@@ -254,7 +269,13 @@ async fn le_fond_est_verifie_et_borne() {
     assert_eq!(reply.status, StatusCode::BAD_REQUEST, "2 Mio au plus : {}", reply.body);
 
     // Une carte inconnue.
-    let unknown = app.put("/api/network-maps/999/background", upload(BASE64.encode(png()), 800, 400), Some(&admin)).await;
+    let unknown = app
+        .put(
+            "/api/network-maps/999/background",
+            upload(BASE64.encode(png()), 800, 400),
+            Some(&admin),
+        )
+        .await;
     assert_eq!(unknown.status, StatusCode::NOT_FOUND);
 
     // Retiré, le fond n'est plus servi ; la carte garde son plan.
@@ -284,10 +305,16 @@ async fn une_carte_s_exporte_et_s_importe() {
     let id = created.body["id"].as_i64().expect("id");
     let uri = format!("/api/network-maps/{id}");
     let body = json!({ "data": BASE64.encode(png()), "width": 800, "height": 400 });
-    assert_eq!(app.put(&format!("{uri}/background"), body, Some(&admin)).await.status, StatusCode::OK);
+    assert_eq!(
+        app.put(&format!("{uri}/background"), body, Some(&admin)).await.status,
+        StatusCode::OK
+    );
 
     // Le fichier nomme des équipements : réservé à l'administrateur.
-    assert_eq!(app.get(&format!("{uri}/export"), Some(&viewer)).await.status, StatusCode::FORBIDDEN);
+    assert_eq!(
+        app.get(&format!("{uri}/export"), Some(&viewer)).await.status,
+        StatusCode::FORBIDDEN
+    );
     let export = app.get(&format!("{uri}/export"), Some(&admin)).await;
     assert_eq!(export.status, StatusCode::OK, "{}", export.body);
     assert_eq!(export.body["format"], "dumbmonit-network-map");
@@ -322,10 +349,16 @@ async fn une_carte_s_exporte_et_s_importe() {
     // Ni un autre format, ni un fond qui n'en est pas un, ni un lecteur.
     let mut other = export.body.clone();
     other["format"] = json!("something-else");
-    assert_eq!(app.post("/api/network-maps/import", other, Some(&admin)).await.status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        app.post("/api/network-maps/import", other, Some(&admin)).await.status,
+        StatusCode::BAD_REQUEST
+    );
     let mut svg = export.body.clone();
     svg["background"]["data"] = json!(BASE64.encode(b"<svg onload='x'/>"));
-    assert_eq!(app.post("/api/network-maps/import", svg, Some(&admin)).await.status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        app.post("/api/network-maps/import", svg, Some(&admin)).await.status,
+        StatusCode::BAD_REQUEST
+    );
     assert_eq!(
         app.post("/api/network-maps/import", export.body, Some(&viewer)).await.status,
         StatusCode::FORBIDDEN

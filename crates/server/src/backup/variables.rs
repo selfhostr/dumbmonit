@@ -104,17 +104,19 @@ pub(crate) async fn restore(
             .context("recherche de la variable")?;
         tx.savepoint().await?;
         let result = match known {
-            Some(id) => db::query(
-                "UPDATE global_variables
+            Some(id) => {
+                db::query(
+                    "UPDATE global_variables
                  SET description = ?, secret = ?, value_enc = ?, updated_at = ? WHERE id = ?",
-            )
-            .bind(&input.description)
-            .bind(i64::from(input.secret))
-            .bind(cipher.encrypt(value.as_bytes())?)
-            .bind(now_text())
-            .bind(id)
-            .execute(&mut **tx)
-            .await,
+                )
+                .bind(&input.description)
+                .bind(i64::from(input.secret))
+                .bind(cipher.encrypt(value.as_bytes())?)
+                .bind(now_text())
+                .bind(id)
+                .execute(&mut **tx)
+                .await
+            }
             None => db::query(
                 "INSERT INTO global_variables (name, description, secret, value_enc, updated_at)
                  VALUES (?, ?, ?, ?, ?)",
@@ -158,15 +160,17 @@ pub(crate) async fn restore(
             .context("recherche de la table de valeurs")?;
         tx.savepoint().await?;
         let result = match known {
-            Some(id) => db::query(
-                "UPDATE value_maps SET mappings = ?, metrics = ?, updated_at = ? WHERE id = ?",
-            )
-            .bind(serde_json::to_string(&map.mappings)?)
-            .bind(serde_json::to_string(&map.metrics)?)
-            .bind(now_text())
-            .bind(id)
-            .execute(&mut **tx)
-            .await,
+            Some(id) => {
+                db::query(
+                    "UPDATE value_maps SET mappings = ?, metrics = ?, updated_at = ? WHERE id = ?",
+                )
+                .bind(serde_json::to_string(&map.mappings)?)
+                .bind(serde_json::to_string(&map.metrics)?)
+                .bind(now_text())
+                .bind(id)
+                .execute(&mut **tx)
+                .await
+            }
             None => db::query(
                 "INSERT INTO value_maps (name, mappings, metrics, updated_at) VALUES (?, ?, ?, ?)",
             )

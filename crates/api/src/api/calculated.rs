@@ -91,7 +91,8 @@ impl Payload {
                 calculated::MAX_NAME_LEN
             )));
         }
-        if self.description.chars().count() > MAX_DESCRIPTION || self.unit.chars().count() > MAX_UNIT
+        if self.description.chars().count() > MAX_DESCRIPTION
+            || self.unit.chars().count() > MAX_UNIT
         {
             return Err(ApiError::BadRequest(format!(
                 "The description is limited to {MAX_DESCRIPTION} characters and the unit to \

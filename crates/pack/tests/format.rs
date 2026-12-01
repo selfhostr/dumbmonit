@@ -685,7 +685,9 @@ fn une_regle_nodata_refuse_ce_qu_elle_remplace() {
         "\"ghost\" is not a metric of this pack",
     );
     assert_refused(
-        &format!("{MEMORY}rules:\n  - name: stale\n    nodata: {{ metric: used_bytes, after: 10s }}\n"),
+        &format!(
+            "{MEMORY}rules:\n  - name: stale\n    nodata: {{ metric: used_bytes, after: 10s }}\n"
+        ),
         "1 minute to 3 days",
     );
 }

@@ -373,14 +373,16 @@ pub async fn record_state(pool: &Db, service: &Service, state: State, cause: &st
         .execute(pool)
         .await
         .context("enregistrement de l'état d'un service métier")?;
-        db::query("INSERT INTO business_history (service_id, state, cause, at) VALUES (?, ?, ?, ?)")
-            .bind(service.id)
-            .bind(state.as_str())
-            .bind(cause)
-            .bind(&now)
-            .execute(pool)
-            .await
-            .context("journal d'un service métier")?;
+        db::query(
+            "INSERT INTO business_history (service_id, state, cause, at) VALUES (?, ?, ?, ?)",
+        )
+        .bind(service.id)
+        .bind(state.as_str())
+        .bind(cause)
+        .bind(&now)
+        .execute(pool)
+        .await
+        .context("journal d'un service métier")?;
         db::query(
             "DELETE FROM business_history WHERE service_id = ?
                AND id NOT IN (SELECT id FROM business_history WHERE service_id = ?

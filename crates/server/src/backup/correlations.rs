@@ -46,10 +46,7 @@ pub async fn collect(pool: &Db) -> Result<Vec<BundleCorrelation>> {
 }
 
 /// Restaure les règles dans la transaction de l'appelant.
-pub(crate) async fn restore(
-    tx: &mut db::Tx,
-    items: &[BundleCorrelation],
-) -> Result<SectionReport> {
+pub(crate) async fn restore(tx: &mut db::Tx, items: &[BundleCorrelation]) -> Result<SectionReport> {
     let mut report = SectionReport::new("alert_correlations");
     for item in items {
         let window = item.window_secs.clamp(

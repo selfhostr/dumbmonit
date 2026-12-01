@@ -113,7 +113,10 @@ async fn la_fiche_garde_la_reference_puis_note_chaque_changement() {
     let removed = app.get("/api/inventory/changes?kind=removed", Some(&admin)).await;
     assert_eq!(
         kinds(&removed.body),
-        vec![("removed".to_string(), "Drive 0".to_string()), ("removed".to_string(), "openssl".to_string())]
+        vec![
+            ("removed".to_string(), "Drive 0".to_string()),
+            ("removed".to_string(), "openssl".to_string())
+        ]
     );
     let bad_kind = app.get("/api/inventory/changes?kind=weird", Some(&admin)).await;
     assert_eq!(bad_kind.status, StatusCode::BAD_REQUEST);

@@ -186,12 +186,8 @@ async fn services_nest_and_the_tree_stays_acyclic() {
     probed(&app.db, web, None).await;
     probed(&app.db, db_node, Some("Timed out after 5s")).await;
 
-    let storage = create_service(
-        &app,
-        &admin,
-        json!({ "name": "Storage", "components": [db_node] }),
-    )
-    .await;
+    let storage =
+        create_service(&app, &admin, json!({ "name": "Storage", "components": [db_node] })).await;
     let storage_id = storage["id"].as_i64().unwrap();
     let storage_target = storage["target_id"].as_i64().unwrap();
     let shop = create_service(
@@ -307,8 +303,7 @@ async fn the_alert_is_optional_per_service() {
         json!({ "name": "Silent", "alert": false, "components": [web] }),
     )
     .await;
-    let loud =
-        create_service(&app, &admin, json!({ "name": "Loud", "components": [web] })).await;
+    let loud = create_service(&app, &admin, json!({ "name": "Loud", "components": [web] })).await;
 
     let muted = |target: i64| muted_count(&app.db, target);
     let silent_target = silent["target_id"].as_i64().unwrap();

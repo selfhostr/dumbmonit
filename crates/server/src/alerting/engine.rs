@@ -321,7 +321,8 @@ pub async fn evaluate_once(
         Ok(definitions) if !definitions.is_empty() => {
             for rule in &mut rules {
                 if !matches!(rule.kind, RuleKind::LogPattern | RuleKind::SloBurn) {
-                    rule.query = crate::alerting::calc_store::expand_with(&rule.query, &definitions);
+                    rule.query =
+                        crate::alerting::calc_store::expand_with(&rule.query, &definitions);
                 }
             }
         }

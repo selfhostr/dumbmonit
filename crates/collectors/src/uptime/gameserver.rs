@@ -181,10 +181,7 @@ impl Collector for GameServerCollector {
 }
 
 /// Résolution et garde-fou. `Ok(None)` : la résolution a échoué, c'est consigné.
-async fn resolve(
-    report: &mut Report,
-    options: &Options,
-) -> Result<Option<SocketAddr>, ProbeError> {
+async fn resolve(report: &mut Report, options: &Options) -> Result<Option<SocketAddr>, ProbeError> {
     let resolved = tokio::time::timeout(
         options.timeout,
         tokio::net::lookup_host((options.host.as_str(), options.port)),
@@ -490,7 +487,8 @@ async fn read_packet(stream: &mut TcpStream) -> Result<(i32, Vec<u8>), Query> {
     }
     let mut body = vec![0u8; length];
     stream.read_exact(&mut body).await?;
-    let (id, used) = read_varint(&body).ok_or_else(|| Query::Protocol("malformed packet".into()))?;
+    let (id, used) =
+        read_varint(&body).ok_or_else(|| Query::Protocol("malformed packet".into()))?;
     Ok((id, body[used..].to_vec()))
 }
 

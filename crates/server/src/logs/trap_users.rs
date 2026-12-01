@@ -62,10 +62,9 @@ impl TrapUserInput {
             )
         })?;
         self.auth_protocol = protocol.as_str().to_string();
-        for (password, what) in [
-            (&self.auth_password, "authentication"),
-            (&self.priv_password, "privacy"),
-        ] {
+        for (password, what) in
+            [(&self.auth_password, "authentication"), (&self.priv_password, "privacy")]
+        {
             if let Some(password) = password
                 && (password.len() < MIN_PASSWORD_LEN || password.len() > MAX_PASSWORD_LEN)
             {
@@ -215,12 +214,14 @@ pub async fn update(pool: &Db, cipher: &Cipher, id: i64, input: &TrapUserInput) 
     }
     match (&input.priv_password, input.privacy) {
         (Some(password), _) => {
-            db::query("UPDATE snmp_trap_users SET priv_protocol = 'aes', priv_enc = ? WHERE id = ?")
-                .bind(cipher.encrypt(password.as_bytes())?)
-                .bind(id)
-                .execute(&mut *tx)
-                .await
-                .context("mot de passe de chiffrement")?;
+            db::query(
+                "UPDATE snmp_trap_users SET priv_protocol = 'aes', priv_enc = ? WHERE id = ?",
+            )
+            .bind(cipher.encrypt(password.as_bytes())?)
+            .bind(id)
+            .execute(&mut *tx)
+            .await
+            .context("mot de passe de chiffrement")?;
         }
         (None, false) => {
             db::query(

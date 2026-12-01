@@ -809,7 +809,7 @@ fn severity_from_sql(raw: Option<String>) -> Option<crate::alerting::model::Seve
     let raw = raw?;
     matches!(raw.as_str(), "info" | "warning" | "critical")
         .then(|| crate::alerting::model::Severity::parse(&raw))
-}}
+}
 
 /// Alertes actives, pour l'API et l'interface.
 pub async fn list_active(pool: &Db) -> Result<Vec<StoredAlert>> {

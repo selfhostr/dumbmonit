@@ -68,30 +68,34 @@ pub(crate) async fn restore(
             .context("recherche de l'utilisateur SNMPv3")?;
         tx.savepoint().await?;
         let result = match known {
-            Some(id) => db::query(
-                "UPDATE snmp_trap_users
+            Some(id) => {
+                db::query(
+                    "UPDATE snmp_trap_users
                  SET auth_protocol = ?, auth_enc = ?, priv_protocol = ?, priv_enc = ? WHERE id = ?",
-            )
-            .bind(&input.auth_protocol)
-            .bind(auth)
-            .bind(protocol)
-            .bind(privacy)
-            .bind(id)
-            .execute(&mut **tx)
-            .await,
-            None => db::query(
-                "INSERT INTO snmp_trap_users
+                )
+                .bind(&input.auth_protocol)
+                .bind(auth)
+                .bind(protocol)
+                .bind(privacy)
+                .bind(id)
+                .execute(&mut **tx)
+                .await
+            }
+            None => {
+                db::query(
+                    "INSERT INTO snmp_trap_users
                      (name, auth_protocol, auth_enc, priv_protocol, priv_enc, created_at)
                  VALUES (?, ?, ?, ?, ?, ?)",
-            )
-            .bind(&input.name)
-            .bind(&input.auth_protocol)
-            .bind(auth)
-            .bind(protocol)
-            .bind(privacy)
-            .bind(Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true))
-            .execute(&mut **tx)
-            .await,
+                )
+                .bind(&input.name)
+                .bind(&input.auth_protocol)
+                .bind(auth)
+                .bind(protocol)
+                .bind(privacy)
+                .bind(Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true))
+                .execute(&mut **tx)
+                .await
+            }
         };
         match tx.settle(result).await? {
             Ok(_) if known.is_some() => report.updated += 1,

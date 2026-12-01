@@ -165,8 +165,7 @@ pub fn balance(
     }
 
     // 2. Rééquilibrage modéré, entre relais stables seulement.
-    let stable: Vec<TargetId> =
-        load.keys().copied().filter(|id| states[id].is_stable()).collect();
+    let stable: Vec<TargetId> = load.keys().copied().filter(|id| states[id].is_stable()).collect();
     let mut moves = 0;
     while moves < max_moves && stable.len() >= 2 {
         let Some(dest) = stable.iter().copied().min_by_key(|id| (load[id], *id)) else { break };
@@ -238,9 +237,8 @@ pub async fn sync(
     let mut seen = HashSet::new();
     let mut changes = Vec::new();
     for group in &groups {
-        let delay = Duration::from_secs(
-            group.failover_delay_secs.max(db::relay_groups::MIN_FAILOVER_SECS),
-        );
+        let delay =
+            Duration::from_secs(group.failover_delay_secs.max(db::relay_groups::MIN_FAILOVER_SECS));
         let members: Vec<Member> = eligible
             .get(&group.id)
             .into_iter()

@@ -128,7 +128,9 @@ pub(crate) async fn restore(
         match tx.settle(written).await? {
             Ok(()) if existing.is_some() => report.updated += 1,
             Ok(()) => report.created += 1,
-            Err(error) => report.refused(&format!("Network map \"{}\"", resolved.input.name), &error),
+            Err(error) => {
+                report.refused(&format!("Network map \"{}\"", resolved.input.name), &error)
+            }
         }
     }
     Ok(report)

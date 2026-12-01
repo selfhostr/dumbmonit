@@ -150,7 +150,11 @@ async fn l_apercu_refuse_une_condition_invalide_avant_de_lire_les_series() {
     assert_eq!(empty.status, StatusCode::BAD_REQUEST, "{}", empty.body);
 
     let calc = app
-        .post("/api/calculated-metrics/preview", json!({ "calculation": { "kind": "sum", "inputs": ["a"] } }), Some(&admin))
+        .post(
+            "/api/calculated-metrics/preview",
+            json!({ "calculation": { "kind": "sum", "inputs": ["a"] } }),
+            Some(&admin),
+        )
         .await;
     assert_eq!(calc.status, StatusCode::BAD_REQUEST, "{}", calc.body);
 

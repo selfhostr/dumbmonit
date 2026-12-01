@@ -60,14 +60,16 @@ async fn calculated_metrics_survive_a_backup() {
 
     // Relire le même lot ne change rien.
     let again = restore(&target, &cipher, &exported, true).await.expect("relecture");
-    let section = again.sections.iter().find(|s| s.section == "calculated_metrics").expect("section");
+    let section =
+        again.sections.iter().find(|s| s.section == "calculated_metrics").expect("section");
     assert_eq!((section.created, section.updated, section.skipped), (0, 0, 2), "{section:?}");
 
     // Un lot qui change une définition la met à jour.
     let mut edited = exported.clone();
     edited.calculated_metrics[0].description = "Changed".into();
     let report = restore(&target, &cipher, &edited, true).await.expect("mise à jour");
-    let section = report.sections.iter().find(|s| s.section == "calculated_metrics").expect("section");
+    let section =
+        report.sections.iter().find(|s| s.section == "calculated_metrics").expect("section");
     assert_eq!((section.created, section.updated, section.skipped), (0, 1, 1), "{section:?}");
 }
 
@@ -102,11 +104,13 @@ async fn a_guided_condition_travels_with_its_rule() {
     let (source, cipher, _dir) = instance().await;
     db::alerts::seed_builtin_rules(&source).await.expect("règles livrées");
     // N'importe quelle règle livrée sert de support : seul le transport de la condition compte.
-    let (id, uid): (i64, String) = db::query_as("SELECT id, uid FROM alert_rules ORDER BY id LIMIT 1")
-        .fetch_one(&source)
-        .await
-        .expect("une règle livrée");
-    let condition = json!({ "type": "no_data", "metric": "dumbmonit_backup_ok", "window_secs": 600 });
+    let (id, uid): (i64, String) =
+        db::query_as("SELECT id, uid FROM alert_rules ORDER BY id LIMIT 1")
+            .fetch_one(&source)
+            .await
+            .expect("une règle livrée");
+    let condition =
+        json!({ "type": "no_data", "metric": "dumbmonit_backup_ok", "window_secs": 600 });
     db::alerts::set_rule_condition(&source, id, Some(&condition)).await.expect("condition");
     assert_eq!(
         db::alerts::rule_conditions(&source).await.expect("lecture").get(&id),

@@ -193,7 +193,9 @@ impl Guided {
                     return Err("The hold duration cannot exceed 7 days.".to_string());
                 }
                 if *for_secs > 0 && matches!(operator, Cmp::Eq | Cmp::Ne) {
-                    return Err("A hold duration needs a comparison such as above or below.".to_string());
+                    return Err(
+                        "A hold duration needs a comparison such as above or below.".to_string()
+                    );
                 }
             }
             Self::NoData { metric, window_secs } => {
@@ -417,16 +419,16 @@ mod tests {
         assert_eq!(rule.threshold, 600.0);
         assert_eq!(rule.summary, "no data from dumbmonit_up{target=\"3\"} for 10 minutes");
         // Une longue fenêtre élargit la mémoire de la requête.
-        let long = Guided::NoData { metric: "m".into(), window_secs: 5 * 86_400 }.compile().unwrap();
+        let long =
+            Guided::NoData { metric: "m".into(), window_secs: 5 * 86_400 }.compile().unwrap();
         assert_eq!(long.query, "time() - tlast_over_time(m[10d])");
     }
 
     #[test]
     fn a_change_compte_les_changements() {
-        let rule =
-            Guided::Changed { metric: "version".into(), window_secs: 3600, min_changes: 1 }
-                .compile()
-                .unwrap();
+        let rule = Guided::Changed { metric: "version".into(), window_secs: 3600, min_changes: 1 }
+            .compile()
+            .unwrap();
         assert_eq!(rule.query, "changes(version[1h])");
         assert_eq!((rule.operator, rule.threshold), (Operator::Ge, 1.0));
         assert_eq!(rule.summary, "version changed in 1 hour");
@@ -450,32 +452,23 @@ mod tests {
 
     #[test]
     fn et_apparie_par_equipement_et_ou_laisse_passer_l_un_ou_l_autre() {
-        let both = Guided::All { conditions: vec![leaf("a", 1.0), leaf("b", 2.0)] }
-            .compile()
-            .unwrap();
+        let both =
+            Guided::All { conditions: vec![leaf("a", 1.0), leaf("b", 2.0)] }.compile().unwrap();
         assert_eq!(both.query, "clamp(((a > 1) and on (target) (b > 2)), 1, 1)");
         assert_eq!((both.operator, both.threshold, both.for_secs), (Operator::Ge, 1.0, 0));
         assert_eq!(both.summary, "(a is above 1) and (b is above 2)");
 
-        let either = Guided::Any { conditions: vec![leaf("a", 1.0), leaf("b", 2.0)] }
-            .compile()
-            .unwrap();
+        let either =
+            Guided::Any { conditions: vec![leaf("a", 1.0), leaf("b", 2.0)] }.compile().unwrap();
         assert_eq!(either.query, "clamp(((a > 1) or (b > 2)), 1, 1)");
     }
 
     #[test]
     fn dans_une_combinaison_la_duree_de_maintien_entre_dans_l_expression() {
-        let held = Guided::Threshold {
-            metric: "a".into(),
-            operator: Cmp::Lt,
-            value: 10.0,
-            for_secs: 600,
-        };
+        let held =
+            Guided::Threshold { metric: "a".into(), operator: Cmp::Lt, value: 10.0, for_secs: 600 };
         let rule = Guided::Any {
-            conditions: vec![
-                held,
-                Guided::NoData { metric: "b".into(), window_secs: 300 },
-            ],
+            conditions: vec![held, Guided::NoData { metric: "b".into(), window_secs: 300 }],
         }
         .compile()
         .unwrap();
@@ -494,9 +487,14 @@ mod tests {
 
     #[test]
     fn egal_et_different_passent_par_la_forme_filtrante() {
-        let rule = Guided::Threshold { metric: "state".into(), operator: Cmp::Eq, value: 2.0, for_secs: 0 }
-            .compile()
-            .unwrap();
+        let rule = Guided::Threshold {
+            metric: "state".into(),
+            operator: Cmp::Eq,
+            value: 2.0,
+            for_secs: 0,
+        }
+        .compile()
+        .unwrap();
         assert_eq!(rule.query, "clamp((state == 2), 1, 1)");
         assert_eq!(rule.operator, Operator::Ge);
     }
@@ -526,12 +524,8 @@ mod tests {
             deep = Guided::All { conditions: vec![deep, leaf("n", 1.0)] };
         }
         assert!(deep.compile().is_err());
-        let held_eq = Guided::Threshold {
-            metric: "m".into(),
-            operator: Cmp::Ne,
-            value: 1.0,
-            for_secs: 60,
-        };
+        let held_eq =
+            Guided::Threshold { metric: "m".into(), operator: Cmp::Ne, value: 1.0, for_secs: 60 };
         assert!(held_eq.compile().is_err());
     }
 

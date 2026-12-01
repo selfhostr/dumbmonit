@@ -256,8 +256,7 @@ impl Calculation {
                 }
                 check_labels(group_by.as_deref().unwrap_or_default(), "\"group_by\"")
             }
-            Self::Delta { metric, window_secs, .. }
-            | Self::Average { metric, window_secs, .. } => {
+            Self::Delta { metric, window_secs, .. } | Self::Average { metric, window_secs, .. } => {
                 not_calculated(&selector(metric)?)?;
                 check_window(*window_secs)
             }
@@ -435,10 +434,8 @@ mod tests {
             grouped.expression(None).unwrap(),
             "sum by (target) (a) + sum by (target) (b{k=\"v\"})"
         );
-        let total = Calculation::Sum {
-            inputs: vec!["a".into(), "b".into()],
-            group_by: Some(Vec::new()),
-        };
+        let total =
+            Calculation::Sum { inputs: vec!["a".into(), "b".into()], group_by: Some(Vec::new()) };
         assert_eq!(total.expression(None).unwrap(), "sum(a) + sum(b)");
     }
 
@@ -496,18 +493,14 @@ mod tests {
     fn une_reference_est_remplacee_par_son_expression() {
         let calc = ratio();
         let out = expand("dumbmonit_calc_mem > 90", |n| lookup(n, &calc));
-        assert_eq!(
-            out,
-            "(100 * dumbmonit_mem_used_bytes / dumbmonit_mem_total_bytes) > 90"
-        );
+        assert_eq!(out, "(100 * dumbmonit_mem_used_bytes / dumbmonit_mem_total_bytes) > 90");
     }
 
     #[test]
     fn une_reference_filtree_transmet_son_filtre_et_une_plage_devient_sous_requete() {
         let calc = ratio();
-        let out = expand("max_over_time(dumbmonit_calc_mem{target=\"7\"}[10m])", |n| {
-            lookup(n, &calc)
-        });
+        let out =
+            expand("max_over_time(dumbmonit_calc_mem{target=\"7\"}[10m])", |n| lookup(n, &calc));
         assert_eq!(
             out,
             "max_over_time((100 * dumbmonit_mem_used_bytes{target=\"7\"} / \

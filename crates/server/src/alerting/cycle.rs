@@ -2665,12 +2665,8 @@ mod tests {
         assert_eq!(outcome.groups.len(), 1);
 
         // Sans règle de corrélation, rien ne change par rapport à avant.
-        let plain = input(
-            at(60),
-            vec![observe(&ups), observe(&http)],
-            vec![node(1, None)],
-            Vec::new(),
-        );
+        let plain =
+            input(at(60), vec![observe(&ups), observe(&http)], vec![node(1, None)], Vec::new());
         let outcome = plan_cycle(plain, &mut BaselineStore::default());
         assert!(outcome.alerts.iter().all(|a| !a.state.suppressed));
         assert_eq!(outcome.groups[0].items.len(), 2);
