@@ -297,6 +297,11 @@ pub async fn list(State(state): State<AppState>) -> Json<Vec<KindDescription>> {
         }
         kinds.push(description);
     }
+    // Tables de valeurs de l'instance : une famille rattachée se lit en mots
+    // (mesure `state`). Une base illisible laisse le catalogue tel quel.
+    if let Ok(maps) = dumbmonit_server::value_maps::list(&state.pool).await {
+        dumbmonit_server::value_maps::apply(&mut kinds, &maps);
+    }
     Json(kinds)
 }
 
@@ -378,9 +383,8 @@ fn guide_url(kind: &str) -> String {
         "hyperv" => "hyper-v",
         "http_steps" => "http-scenario",
         "http" | "tcp" | "dns" | "ping" | "tls" | "ntp" | "smtp" | "mysql" | "mqtt"
-        | "websocket" | "udp" | "ssh" | "imap" | "pop3" | "snmp_oid" | "radius" | "grpc" => {
-            "services"
-        }
+        | "websocket" | "udp" | "ssh" | "imap" | "pop3" | "snmp_oid" | "radius" | "grpc"
+        | "gameserver" => "services",
         "postgres" => "services",
         "snmp" | "proxmox" | "pbs" | "pdm" | "pmg" | "synology" | "opnsense" | "truenas"
         | "redfish" | "loki" | "graylog" | "mdaemon" | "securitygateway" | "nextcloud"
@@ -401,6 +405,7 @@ fn guide_url(kind: &str) -> String {
     let anchor = match kind {
         "http" | "tcp" | "dns" | "ping" | "tls" | "ntp" | "smtp" | "mqtt" | "websocket" | "udp"
         | "ssh" | "imap" | "pop3" | "radius" | "grpc" => format!("#{kind}"),
+        "gameserver" => "#game-servers".to_owned(),
         "postgres" => "#postgresql".to_owned(),
         "snmp_oid" => "#snmp-oid".to_owned(),
         "mysql" => "#mysql-and-mariadb".to_owned(),

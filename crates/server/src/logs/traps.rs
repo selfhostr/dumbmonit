@@ -1,4 +1,4 @@
-//! Récepteur de traps SNMP v1 et v2c (et des « inform » v2c, acquittés).
+//! Récepteur de traps SNMP v1, v2c et v3 (et des « inform » v2c, acquittés).
 //!
 //! Désactivé par défaut (`DUMBMONIT_TRAPS_ENABLED`). Port non privilégié (1162
 //! par défaut : le port officiel, 162, exige des droits que le conteneur n'a
@@ -8,19 +8,24 @@
 //! la cible de l'émetteur quand l'adresse la désigne. Une règle « motif de
 //! journal » sur `service:=trap` en fait une alerte.
 //!
-//! SNMPv3 n'est pas pris en charge : ses messages sont comptés comme refusés.
+//! SNMPv3 (USM) : authentification obligatoire (SHA, SHA-224 à SHA-512),
+//! chiffrement AES-128 facultatif, pour les utilisateurs déclarés côté serveur
+//! (`trap_users.rs`, secrets chiffrés). Un message d'un utilisateur inconnu,
+//! sans authentification, mal signé ou hors de la fenêtre de temps de son
+//! moteur est compté comme refusé. Les « inform » v3 ne sont pas acceptés.
 //!
 //! Réglages : `DUMBMONIT_TRAPS_ENABLED`, `DUMBMONIT_TRAPS_PORT` (1162),
 //! `DUMBMONIT_TRAPS_BIND`, `DUMBMONIT_TRAPS_COMMUNITIES` (liste séparée par des
 //! virgules ; vide : toutes acceptées).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::net::{IpAddr, SocketAddr};
 
 use tokio::net::UdpSocket;
 
 use super::attach;
 use super::central::{self, Entry, central as hub, env_bind, env_flag, env_port};
+use super::usm::{self, UsmUser};
 
 pub const DEFAULT_PORT: u16 = 1162;
 const MAX_DATAGRAM: usize = 65_535;
@@ -341,41 +346,260 @@ pub fn decode(data: &[u8]) -> Result<Trap, &'static str> {
             })
         }
         (1, PDU_TRAP_V2) | (1, PDU_INFORM) => {
-            for _ in 0..3 {
-                pdu.tlv().ok_or("truncated trap")?;
-            }
-            let (t, s, e) = pdu.tlv().ok_or("truncated trap")?;
-            if t != TAG_SEQUENCE {
-                return Err("malformed trap");
-            }
-            let binds = read_varbinds(data, s, e).ok_or("malformed varbinds")?;
-            // snmpTrapOID.0 (1.3.6.1.6.3.1.1.4.1.0) nomme la trap.
-            let trap_oid_name: [u64; 11] = [1, 3, 6, 1, 6, 3, 1, 1, 4, 1, 0];
-            let mut trap_oid: Vec<u64> = Vec::new();
-            let mut shown: Vec<(String, String)> = Vec::new();
-            for (oid, value, as_oid) in binds {
-                if oid == trap_oid_name {
-                    trap_oid = as_oid.unwrap_or_default();
-                    continue;
-                }
-                // sysUpTime.0 n'apporte rien au journal.
-                if oid == [1, 3, 6, 1, 2, 1, 1, 3, 0] {
-                    continue;
-                }
-                shown.push((oid_name(&oid), value));
-            }
-            let name = if trap_oid.is_empty() { "trap".to_string() } else { oid_name(&trap_oid) };
+            let (trap_oid, name, varbinds) = v2_trap(data, ps, pe)?;
             Ok(Trap {
                 version: version_name,
                 community,
                 trap_oid,
                 name,
                 agent_addr: None,
-                varbinds: shown,
+                varbinds,
                 inform: pdu_tag == PDU_INFORM,
                 pdu_offset,
             })
         }
+        _ => Err("not a trap"),
+    }
+}
+
+/// Une trap au format v2 (SNMPv2-Trap-PDU, partagé par v2c et v3) : l'OID qui
+/// la nomme, son nom lisible, et ses varbinds sans `sysUpTime.0` ni
+/// `snmpTrapOID.0`. `ps..pe` est le contenu du PDU dans `data`.
+#[allow(clippy::type_complexity)]
+fn v2_trap(
+    data: &[u8],
+    ps: usize,
+    pe: usize,
+) -> Result<(Vec<u64>, String, Vec<(String, String)>), &'static str> {
+    let mut pdu = Reader::within(data, ps, pe);
+    for _ in 0..3 {
+        pdu.tlv().ok_or("truncated trap")?;
+    }
+    let (t, s, e) = pdu.tlv().ok_or("truncated trap")?;
+    if t != TAG_SEQUENCE {
+        return Err("malformed trap");
+    }
+    let binds = read_varbinds(data, s, e).ok_or("malformed varbinds")?;
+    // snmpTrapOID.0 (1.3.6.1.6.3.1.1.4.1.0) nomme la trap.
+    let trap_oid_name: [u64; 11] = [1, 3, 6, 1, 6, 3, 1, 1, 4, 1, 0];
+    let mut trap_oid: Vec<u64> = Vec::new();
+    let mut shown: Vec<(String, String)> = Vec::new();
+    for (oid, value, as_oid) in binds {
+        if oid == trap_oid_name {
+            trap_oid = as_oid.unwrap_or_default();
+            continue;
+        }
+        // sysUpTime.0 n'apporte rien au journal.
+        if oid == [1, 3, 6, 1, 2, 1, 1, 3, 0] {
+            continue;
+        }
+        shown.push((oid_name(&oid), value));
+    }
+    let name = if trap_oid.is_empty() { "trap".to_string() } else { oid_name(&trap_oid) };
+    Ok((trap_oid, name, shown))
+}
+
+/// Version annoncée par un message SNMP, sans rien décoder d'autre.
+pub fn version_of(data: &[u8]) -> Option<i64> {
+    let mut top = Reader::new(data);
+    let (tag, start, end) = top.tlv()?;
+    if tag != TAG_SEQUENCE {
+        return None;
+    }
+    let mut message = Reader::within(data, start, end);
+    let (t, s, e) = message.tlv()?;
+    (t == TAG_INTEGER).then(|| integer(&data[s..e]))
+}
+
+/// Horloge connue d'un moteur SNMPv3 émetteur, pour refuser un message rejoué
+/// (RFC 3414, § 3.2, étape 7b : fenêtre de 150 secondes).
+#[derive(Debug, Clone, Copy)]
+pub struct EngineClock {
+    boots: u32,
+    time: u32,
+    seen_at: std::time::Instant,
+}
+
+/// Fenêtre d'acceptation d'un message SNMPv3, en secondes (RFC 3414).
+const TIME_WINDOW_SECS: u64 = 150;
+/// Moteurs suivis au plus : au-delà, le suivi repart de zéro.
+const MAX_ENGINES: usize = 10_000;
+
+/// Horloges des moteurs émetteurs, tenues par la boucle de réception.
+#[derive(Debug, Default)]
+pub struct EngineClocks(HashMap<Vec<u8>, EngineClock>);
+
+impl EngineClocks {
+    /// Le message est-il dans la fenêtre de son moteur ? Le premier message
+    /// d'un moteur fixe son horloge ; un redémarrage (`boots` plus grand) la
+    /// remet à l'heure ; un message d'avant le dernier redémarrage, ou trop
+    /// vieux, est refusé.
+    pub fn timely(&mut self, engine: &[u8], boots: u32, time: u32) -> bool {
+        if boots == i32::MAX as u32 {
+            return false;
+        }
+        let now = std::time::Instant::now();
+        let fresh = EngineClock { boots, time, seen_at: now };
+        let Some(known) = self.0.get(engine).copied() else {
+            if self.0.len() >= MAX_ENGINES {
+                self.0.clear();
+            }
+            self.0.insert(engine.to_vec(), fresh);
+            return true;
+        };
+        if boots > known.boots {
+            self.0.insert(engine.to_vec(), fresh);
+            return true;
+        }
+        if boots < known.boots {
+            return false;
+        }
+        let elapsed = now.duration_since(known.seen_at).as_secs();
+        let expected = u64::from(known.time) + elapsed;
+        if u64::from(time) + TIME_WINDOW_SECS < expected {
+            return false;
+        }
+        if time > known.time {
+            self.0.insert(engine.to_vec(), fresh);
+        }
+        true
+    }
+}
+
+/// Décode une trap SNMPv3 (USM) : authentification obligatoire (SHA, SHA-2),
+/// chiffrement AES-128 facultatif. `Err` dit pourquoi le message est refusé.
+///
+/// Pour une trap, c'est l'émetteur qui fait autorité (RFC 3414) : les clés
+/// sont localisées sur son `msgAuthoritativeEngineID`, sans découverte. Les
+/// « inform » v3, qui demanderaient au récepteur de faire autorité, sont
+/// refusés.
+pub fn decode_v3(
+    data: &[u8],
+    users: &[UsmUser],
+    clocks: &mut EngineClocks,
+) -> Result<Trap, &'static str> {
+    let mut top = Reader::new(data);
+    let (tag, start, end) = top.tlv().ok_or("not an SNMP message")?;
+    if tag != TAG_SEQUENCE {
+        return Err("not an SNMP message");
+    }
+    let mut message = Reader::within(data, start, end);
+    let (t, s, e) = message.tlv().ok_or("truncated message")?;
+    if t != TAG_INTEGER || integer(&data[s..e]) != 3 {
+        return Err("not an SNMPv3 message");
+    }
+    // msgGlobalData : identifiant, taille, drapeaux, modèle de sécurité.
+    let (t, gs, ge) = message.tlv().ok_or("truncated message")?;
+    if t != TAG_SEQUENCE {
+        return Err("malformed SNMPv3 header");
+    }
+    let mut global = Reader::within(data, gs, ge);
+    global.tlv().ok_or("malformed SNMPv3 header")?;
+    global.tlv().ok_or("malformed SNMPv3 header")?;
+    let (t, fs, fe) = global.tlv().ok_or("malformed SNMPv3 header")?;
+    if t != TAG_OCTETS || fe != fs + 1 {
+        return Err("malformed SNMPv3 flags");
+    }
+    let flags = data[fs];
+    let (t, ms, me) = global.tlv().ok_or("malformed SNMPv3 header")?;
+    if t != TAG_INTEGER || integer(&data[ms..me]) != 3 {
+        return Err("only the user-based security model (USM) is supported");
+    }
+    // msgSecurityParameters : une séquence USM dans une chaîne d'octets.
+    let (t, ss, se) = message.tlv().ok_or("truncated message")?;
+    if t != TAG_OCTETS {
+        return Err("malformed USM parameters");
+    }
+    let mut wrapper = Reader::within(data, ss, se);
+    let (t, us, ue) = wrapper.tlv().ok_or("malformed USM parameters")?;
+    if t != TAG_SEQUENCE {
+        return Err("malformed USM parameters");
+    }
+    let mut params = Reader::within(data, us, ue);
+    let mut octets = |what: &'static str| match params.tlv() {
+        Some((TAG_OCTETS, s, e)) => Ok((s, e)),
+        _ => Err(what),
+    };
+    let (es, ee) = octets("malformed engine ID")?;
+    let boots = match params.tlv() {
+        Some((TAG_INTEGER, s, e)) => integer(&data[s..e]),
+        _ => return Err("malformed engine boots"),
+    };
+    let time = match params.tlv() {
+        Some((TAG_INTEGER, s, e)) => integer(&data[s..e]),
+        _ => return Err("malformed engine time"),
+    };
+    let mut octets = |what: &'static str| match params.tlv() {
+        Some((TAG_OCTETS, s, e)) => Ok((s, e)),
+        _ => Err(what),
+    };
+    let (ns, ne) = octets("malformed user name")?;
+    let (auth_start, auth_end) = octets("malformed authentication parameters")?;
+    let (vs, ve) = octets("malformed privacy parameters")?;
+
+    if flags & 0x01 == 0 {
+        return Err("SNMPv3 traps without authentication are not accepted");
+    }
+    let private = flags & 0x02 != 0;
+    let engine = &data[es..ee];
+    if engine.is_empty() {
+        return Err("SNMPv3 message without engine ID");
+    }
+    let name = String::from_utf8_lossy(&data[ns..ne]).to_string();
+    let user = users.iter().find(|user| user.name == name).ok_or("unknown SNMPv3 user")?;
+    let (Ok(boots), Ok(time)) = (u32::try_from(boots), u32::try_from(time)) else {
+        return Err("malformed engine clock");
+    };
+    if !usm::verify(user, engine, data, auth_start, auth_end) {
+        return Err("SNMPv3 authentication failed");
+    }
+    if !clocks.timely(engine, boots, time) {
+        return Err("SNMPv3 message outside the time window");
+    }
+
+    let (t, ds, de) = message.tlv().ok_or("truncated message")?;
+    let scoped = if private {
+        if t != TAG_OCTETS {
+            return Err("malformed encrypted PDU");
+        }
+        usm::decrypt(user, engine, boots, time, &data[vs..ve], &data[ds..de])
+            .ok_or("SNMPv3 privacy failed: AES-128 expected for this user")?
+    } else {
+        if t != TAG_SEQUENCE {
+            return Err("malformed scoped PDU");
+        }
+        data[ds..de].to_vec()
+    };
+    // ScopedPDU : contexte (moteur, nom), puis le PDU. Déchiffré, c'est une
+    // séquence complète ; en clair, on a déjà son contenu.
+    let content = if private {
+        let mut outer = Reader::new(&scoped);
+        match outer.tlv() {
+            Some((TAG_SEQUENCE, s, e)) => (s, e),
+            _ => return Err("SNMPv3 privacy failed: wrong key or protocol"),
+        }
+    } else {
+        (0, scoped.len())
+    };
+    let mut scope = Reader::within(&scoped, content.0, content.1);
+    scope.tlv().ok_or("malformed scoped PDU")?;
+    scope.tlv().ok_or("malformed scoped PDU")?;
+    let (pdu_tag, ps, pe) = scope.tlv().ok_or("truncated PDU")?;
+    match pdu_tag {
+        PDU_TRAP_V2 => {
+            let (trap_oid, name, varbinds) = v2_trap(&scoped, ps, pe)?;
+            Ok(Trap {
+                version: "v3",
+                community: user.name.clone(),
+                trap_oid,
+                name,
+                agent_addr: None,
+                varbinds,
+                inform: false,
+                pdu_offset: 0,
+            })
+        }
+        PDU_INFORM => Err("SNMPv3 informs are not supported: send traps"),
         _ => Err("not a trap"),
     }
 }
@@ -475,9 +699,10 @@ pub fn spawn() {
                 return;
             }
         };
-        tracing::info!(%address, "SNMP trap receiver listening (v1, v2c)");
+        tracing::info!(%address, "SNMP trap receiver listening (v1, v2c, v3)");
         input.set_listening(vec![format!("udp/{}", address.port())]);
         let mut buffer = vec![0u8; MAX_DATAGRAM];
+        let mut clocks = EngineClocks::default();
         loop {
             let (length, from) = match socket.recv_from(&mut buffer).await {
                 Ok(received) => received,
@@ -488,7 +713,12 @@ pub fn spawn() {
                 }
             };
             let datagram = &buffer[..length];
-            let trap = match decode(datagram) {
+            // SNMPv3 : l'utilisateur USM tient lieu de communauté, la liste
+            // `DUMBMONIT_TRAPS_COMMUNITIES` ne s'y applique pas.
+            let v3 = version_of(datagram) == Some(3);
+            let decoded =
+                if v3 { decode_v3(datagram, &usm::users(), &mut clocks) } else { decode(datagram) };
+            let trap = match decoded {
                 Ok(trap) => trap,
                 Err(why) => {
                     tracing::debug!(%from, why, "SNMP datagram refused");
@@ -496,7 +726,7 @@ pub fn spawn() {
                     continue;
                 }
             };
-            if !allowed.is_empty() && !allowed.contains(&trap.community) {
+            if !v3 && !allowed.is_empty() && !allowed.contains(&trap.community) {
                 input.note_rejected();
                 continue;
             }
@@ -614,12 +844,148 @@ mod tests {
     fn v3_and_garbage_are_refused_without_panicking() {
         let v3 = tlv(0x30, &[tlv(TAG_INTEGER, &[3]), tlv(0x30, &[])].concat());
         assert_eq!(decode(&v3).unwrap_err(), "SNMPv3 traps are not supported");
+        assert_eq!(version_of(&v3), Some(3));
+        assert!(decode_v3(&v3, &[], &mut EngineClocks::default()).is_err());
         assert!(decode(&[]).is_err());
         assert!(decode(&[0x30, 0x84, 0xff, 0xff, 0xff, 0xff]).is_err());
         let good = v2c_link_down(1, PDU_TRAP_V2);
         for cut in 0..good.len() {
             let _ = decode(&good[..cut]);
         }
+    }
+
+    /// TLV de toute longueur (forme longue au-delà de 127 octets).
+    fn der(tag: u8, content: &[u8]) -> Vec<u8> {
+        let mut out = vec![tag];
+        match content.len() {
+            len @ 0..=127 => out.push(len as u8),
+            len @ 128..=255 => out.extend([0x81, len as u8]),
+            len => out.extend([0x82, (len >> 8) as u8, len as u8]),
+        }
+        out.extend_from_slice(content);
+        out
+    }
+
+    /// Une trap SNMPv3 linkDown de l'utilisateur `alice` (HMAC-SHA-256), en
+    /// clair ou chiffrée en AES-128-CFB, telle que l'enverrait un équipement.
+    fn v3_link_down(private: bool, boots: u32, time: u32) -> Vec<u8> {
+        use aes::cipher::BlockCipherEncrypt;
+        use hmac::{Hmac, KeyInit, Mac};
+
+        let protocol = usm::AuthProtocol::Sha256;
+        let engine = b"\x80\x00\x1f\x88\x80switch-01";
+        let trap = [oid(&[1, 3, 6, 1, 6, 3, 1, 1, 4, 1, 0]), oid(&[1, 3, 6, 1, 6, 3, 1, 1, 5, 3])]
+            .concat();
+        let if_index = [oid(&[1, 3, 6, 1, 2, 1, 2, 2, 1, 1, 2]), tlv(TAG_INTEGER, &[7])].concat();
+        let binds = der(0x30, &[der(0x30, &trap), der(0x30, &if_index)].concat());
+        let fields =
+            [tlv(TAG_INTEGER, &[9]), tlv(TAG_INTEGER, &[0]), tlv(TAG_INTEGER, &[0]), binds];
+        let pdu = der(PDU_TRAP_V2, &fields.concat());
+        let scoped = der(0x30, &[der(TAG_OCTETS, engine), der(TAG_OCTETS, b""), pdu].concat());
+        let salt = [9u8, 8, 7, 6, 5, 4, 3, 2];
+        let data = if private {
+            let master = usm::password_to_key(protocol, b"privacy-pass");
+            let key = usm::localize(protocol, &master, engine);
+            let cipher = aes::Aes128::new_from_slice(&key[..16]).unwrap();
+            let mut feedback = [0u8; 16];
+            feedback[..4].copy_from_slice(&boots.to_be_bytes());
+            feedback[4..8].copy_from_slice(&time.to_be_bytes());
+            feedback[8..].copy_from_slice(&salt);
+            let mut encrypted = Vec::new();
+            for chunk in scoped.chunks(16) {
+                let mut stream = aes::Block::from(feedback);
+                cipher.encrypt_block(&mut stream);
+                let block: Vec<u8> = chunk.iter().zip(stream.iter()).map(|(b, k)| b ^ k).collect();
+                if block.len() == 16 {
+                    feedback.copy_from_slice(&block);
+                }
+                encrypted.extend(block);
+            }
+            der(TAG_OCTETS, &encrypted)
+        } else {
+            scoped
+        };
+        let flags = if private { 0x03 } else { 0x01 };
+        let header = [
+            tlv(TAG_INTEGER, &[1]),
+            tlv(TAG_INTEGER, &[0x05, 0xdc]),
+            tlv(TAG_OCTETS, &[flags]),
+            tlv(TAG_INTEGER, &[3]),
+        ];
+        let global = der(0x30, &header.concat());
+        let marker = [0xaau8; 24];
+        let salt_param: &[u8] = if private { &salt } else { &[] };
+        let fields = [
+            der(TAG_OCTETS, engine),
+            der(TAG_INTEGER, &boots.to_be_bytes()),
+            der(TAG_INTEGER, &time.to_be_bytes()),
+            der(TAG_OCTETS, b"alice"),
+            der(TAG_OCTETS, &marker),
+            der(TAG_OCTETS, salt_param),
+        ];
+        let params = der(0x30, &fields.concat());
+        let mut message =
+            der(0x30, &[tlv(TAG_INTEGER, &[3]), global, der(TAG_OCTETS, &params), data].concat());
+        let at = message.windows(24).position(|w| w == marker).unwrap();
+        message[at..at + 24].fill(0);
+        let master = usm::password_to_key(protocol, b"authentication");
+        let key = usm::localize(protocol, &master, engine);
+        let mut mac = <Hmac<sha2::Sha256> as KeyInit>::new_from_slice(&key).unwrap();
+        mac.update(&message);
+        let signature = mac.finalize().into_bytes();
+        message[at..at + 24].copy_from_slice(&signature[..24]);
+        message
+    }
+
+    fn alice(privacy: bool) -> Vec<usm::UsmUser> {
+        let password = privacy.then_some("privacy-pass");
+        vec![usm::UsmUser::new("alice", usm::AuthProtocol::Sha256, "authentication", password)]
+    }
+
+    #[test]
+    fn an_authenticated_v3_trap_is_decoded() {
+        let data = v3_link_down(false, 3, 1000);
+        assert_eq!(version_of(&data), Some(3));
+        let trap = decode_v3(&data, &alice(false), &mut EngineClocks::default()).unwrap();
+        assert_eq!(trap.version, "v3");
+        assert_eq!(trap.community, "alice");
+        assert!(trap.name.starts_with("linkDown"), "{}", trap.name);
+        assert_eq!(trap.varbinds.len(), 1);
+        assert_eq!(trap.varbinds[0].1, "7");
+    }
+
+    #[test]
+    fn an_encrypted_v3_trap_is_decrypted() {
+        let data = v3_link_down(true, 3, 1000);
+        let trap = decode_v3(&data, &alice(true), &mut EngineClocks::default()).unwrap();
+        assert!(trap.name.starts_with("linkDown"), "{}", trap.name);
+        // Sans le mot de passe de chiffrement, le message est refusé.
+        let refused = decode_v3(&data, &alice(false), &mut EngineClocks::default());
+        assert!(refused.is_err());
+    }
+
+    #[test]
+    fn a_forged_unknown_or_replayed_v3_trap_is_refused() {
+        let mut data = v3_link_down(false, 3, 1000);
+        let mut clocks = EngineClocks::default();
+        assert_eq!(decode_v3(&data, &[], &mut clocks).unwrap_err(), "unknown SNMPv3 user");
+        let wrong = vec![usm::UsmUser::new("alice", usm::AuthProtocol::Sha256, "other-pass", None)];
+        let error = decode_v3(&data, &wrong, &mut clocks).unwrap_err();
+        assert_eq!(error, "SNMPv3 authentication failed");
+        let last = data.len() - 1;
+        data[last] ^= 1;
+        assert!(decode_v3(&data, &alice(false), &mut clocks).is_err(), "tampered");
+
+        // Fenêtre de temps : une trap fraîche, puis une trap vieille de dix minutes.
+        let mut clocks = EngineClocks::default();
+        assert!(decode_v3(&v3_link_down(false, 3, 1000), &alice(false), &mut clocks).is_ok());
+        let old = v3_link_down(false, 3, 400);
+        let error = decode_v3(&old, &alice(false), &mut clocks).unwrap_err();
+        assert_eq!(error, "SNMPv3 message outside the time window");
+        let before_reboot = v3_link_down(false, 2, 5000);
+        assert!(decode_v3(&before_reboot, &alice(false), &mut clocks).is_err());
+        let after_reboot = v3_link_down(false, 4, 10);
+        assert!(decode_v3(&after_reboot, &alice(false), &mut clocks).is_ok());
     }
 
     #[test]

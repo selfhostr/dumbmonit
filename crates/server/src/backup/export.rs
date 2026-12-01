@@ -81,6 +81,7 @@ pub async fn collect(pool: &Db, cipher: &Cipher, options: ExportOptions) -> Resu
         oncall: crate::backup::oncall::collect(pool, cipher).await?,
         topology_corrections: topology_corrections(pool, &refs).await?,
         topology_rules: topology_rules(pool, &refs).await?,
+        network_maps: crate::backup::network_maps::collect(pool, &refs).await?,
         runbooks: runbooks(pool).await?,
         remediation_actions: remediation_actions(pool, cipher, &refs).await?,
         remediation_policies: remediation_policies(pool, &refs).await?,
@@ -127,7 +128,9 @@ pub async fn collect(pool: &Db, cipher: &Cipher, options: ExportOptions) -> Resu
             .map(|(logo_type, bytes)| BundleReportLogo { logo_type, data: BASE64.encode(bytes) }),
         slos: slos(pool, &refs).await?,
         annotations: crate::backup::annotations::collect(pool, &refs).await?,
+        calculated_metrics: crate::backup::calculated::collect(pool).await?,
         telegraf: crate::backup::telegraf::collect(pool, &refs).await?,
+        business_services: crate::backup::business::collect(pool, &refs).await?,
         auth_policy: crate::auth::settings::get::<Value>(pool, crate::auth::policy::SETTINGS_KEY)
             .await?,
         monitor_templates: monitor_templates::collect_templates(pool, &channel_names).await?,
@@ -136,6 +139,12 @@ pub async fn collect(pool: &Db, cipher: &Cipher, options: ExportOptions) -> Resu
         backup_destinations: crate::backup::offsite::bundle::collect(pool, cipher).await?,
         accounts: crate::backup::accounts::collect(pool).await?,
         flows: crate::auth::settings::get::<Value>(pool, crate::flows::SETTINGS_KEY).await?,
+        alert_correlations: crate::backup::correlations::collect(pool).await?,
+        dashboards: crate::backup::dashboards::collect(pool).await?,
+        relay_groups: crate::backup::relay_groups::collect(pool, &refs).await?,
+        auto_children: crate::backup::auto_children::collect(pool, &refs).await?,
+        variables: crate::backup::variables::collect(pool, cipher).await?,
+        snmp_trap_users: crate::backup::trap_users::collect(pool, cipher).await?,
     })
 }
 
@@ -1179,13 +1188,39 @@ pub fn sections() -> BTreeMap<&'static str, &'static str> {
         ("targets", "Devices, their options and their credentials."),
         ("rules", "Alert rules, built-in ones included when you changed them."),
         ("rule_overrides", "Per-device thresholds and exclusions."),
+        (
+            "alert_correlations",
+            "Event correlation rules: a cause, its symptoms, the scope and the window.",
+        ),
         ("channels", "Notification channels and their secrets."),
         ("silences", "Maintenance windows."),
         ("status_pages", "Public status pages and the services they list."),
         ("incidents", "Incidents and maintenance announcements, with their post-mortems."),
+        (
+            "business_services",
+            "Business services: aggregation rule, minimum of healthy components and components.",
+        ),
         ("slos", "Service level objectives: target, window and the monitors they cover."),
+        (
+            "network_maps",
+            "Drawn network maps: placed devices, background image and the links they show.",
+        ),
         ("annotations", "Change markers drawn on the charts, with the monitors they apply to."),
+        (
+            "calculated_metrics",
+            "Metrics you defined from other metrics (ratio, sum, change, average).",
+        ),
+        ("dashboards", "Each account's dashboards: their widgets, time range and sharing."),
+        (
+            "auto_children",
+            "Automatic child monitors: each parent's settings, and the children it already \
+             knows, so none is created twice.",
+        ),
         ("telegraf", "Telegraf ingestion tokens, as hashes, and the host to device mappings."),
+        (
+            "relay_groups",
+            "Relay groups of the remote sites: their relays, failover delay and monitors.",
+        ),
         ("users", "Accounts, their role, email address and SSO link."),
         ("auth_policy", "Authentication policy: two-factor required for admins and operators."),
         (
@@ -1226,6 +1261,8 @@ pub fn sections() -> BTreeMap<&'static str, &'static str> {
             "netscan_schedules",
             "Scheduled network scans, with the devices you marked as known or ignored.",
         ),
+        ("variables", "Global variables (secret ones included, with their value) and value maps."),
+        ("snmp_trap_users", "SNMPv3 users of the trap receiver, with their passwords."),
     ])
 }
 

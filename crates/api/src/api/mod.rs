@@ -10,21 +10,26 @@ mod agent_trust;
 mod agent_updates;
 mod alert_actions;
 mod alert_backtest;
+mod alert_correlations;
 mod alert_noise;
 pub(crate) mod alerts;
 mod annotations;
 mod auth;
+mod auto_children;
 mod backends;
 mod backup;
 mod backup_destinations;
 mod blacklist;
 mod browser;
+mod business_services;
+mod calculated;
 mod channel_templates;
 mod channels;
 mod chat_actions;
 pub(crate) mod clients;
 mod collectors;
 mod cves;
+mod dashboards;
 mod database_settings;
 mod deadlines;
 pub(crate) mod discovery;
@@ -39,6 +44,7 @@ mod ical;
 mod ingest;
 mod instance;
 mod integrations;
+mod inventory;
 mod invitations;
 mod kuma_db;
 mod kuma_import;
@@ -55,6 +61,7 @@ mod monitor_templates;
 mod my_notifications;
 mod netconfig;
 mod netinventory;
+mod network_maps;
 mod notify_policy;
 mod observability;
 mod oidc;
@@ -80,6 +87,7 @@ mod push;
 mod recovery;
 mod redfish;
 mod relay;
+mod relay_groups;
 mod remediation;
 mod reports;
 mod roles;
@@ -95,6 +103,7 @@ mod slos;
 pub(crate) mod spa;
 pub(crate) mod status_pages;
 mod step_up;
+pub use auto_children::spawn as spawn_auto_children;
 pub use status_pages::delivery::spawn as spawn_status_deliveries;
 mod storage;
 mod summary;
@@ -115,10 +124,13 @@ pub(crate) mod topology_edits;
 mod topology_l2;
 mod topology_traffic;
 mod totp;
+mod trap_users;
 mod truenas;
 mod update;
 mod upgrade_notes;
 mod users;
+mod value_maps;
+mod variables;
 mod wall_weather;
 mod webchange;
 mod webpush;
@@ -295,6 +307,8 @@ pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> 
             "/alerts/{fingerprint}/dismiss",
             post(alerts::dismiss_alert).delete(alerts::undismiss_alert),
         )
+        .route("/alerts/{fingerprint}/severity", put(alerts::set_alert_severity))
+        .route("/alerts/{fingerprint}/close", post(alerts::close_alert))
         .route("/alerts/rules", get(alerts::list_rules).post(alerts::create_rule))
         .route("/alerts/rules/backtest", post(alert_backtest::backtest))
         .route("/alerts/rules/{id}", put(alerts::update_rule).delete(alerts::delete_rule))
@@ -303,6 +317,14 @@ pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> 
         .route("/alerts/silences", get(alerts::list_silences).post(alerts::create_silence))
         .route("/alerts/silences/occurrences", get(silence_calendar::occurrences))
         .route("/alerts/silences/{id}", put(alerts::update_silence).delete(alerts::delete_silence))
+        .route(
+            "/alerts/correlations",
+            get(alert_correlations::list).post(alert_correlations::create),
+        )
+        .route(
+            "/alerts/correlations/{id}",
+            put(alert_correlations::update).delete(alert_correlations::delete),
+        )
         .route("/notify/channels", get(channels::list).post(channels::create))
         .route("/notify/channels/{id}", put(channels::update).delete(channels::delete))
         .route("/notify/channels/{id}/test", post(channels::test))
@@ -371,6 +393,8 @@ pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> 
         .merge(slos::routes())
         // Repères de changement posés sur les graphiques (`annotations.rs`).
         .merge(annotations::routes())
+        // Métriques calculées et aperçu des conditions guidées (`calculated.rs`).
+        .merge(calculated::routes())
         // Jeton du calendrier iCal privé des maintenances (`ical.rs`).
         .merge(ical::routes())
         // Calendrier des sauvegardes et travaux d'un Proxmox Backup Server (`pbs.rs`).
@@ -435,6 +459,8 @@ pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> 
         .merge(threats::routes())
         // Failles connues (CVE) de l'inventaire logiciel (`cves.rs`).
         .merge(cves::routes())
+        // Fiche d'inventaire par équipement, historique et export CSV (`inventory.rs`).
+        .merge(inventory::routes())
         // Notifications Web Push du compte connecté : appareils abonnés, test (`webpush.rs`).
         .merge(webpush::routes())
         // Fichiers du bandeau pour sites tiers : plugin WordPress, aide PHP (`integrations.rs`).
@@ -455,6 +481,22 @@ pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> 
         .merge(features::routes())
         // Mode multi-clients (MSP) : clients, appartenance, logo (`clients.rs`).
         .merge(clients::routes())
+        // Services métier : composants, règle d'agrégation, état et historique
+        // (`business_services.rs`).
+        .merge(business_services::routes())
+        // Cartes réseau dessinées : plans, nœuds posés, fond, export (`network_maps.rs`).
+        .merge(network_maps::routes())
+        // Tableaux de bord personnalisés de chaque compte (`dashboards.rs`).
+        .merge(dashboards::routes())
+        // Groupes de relais d'un site : composition et état (`relay_groups.rs`).
+        .merge(relay_groups::routes())
+        // Moniteurs enfants automatiques : réglage, aperçu, synchronisation (`auto_children/`).
+        .merge(auto_children::routes())
+        // Variables globales (`{$NOM}`) et tables de valeurs (`variables.rs`, `value_maps.rs`).
+        .merge(variables::routes())
+        .merge(value_maps::routes())
+        // Utilisateurs SNMPv3 du récepteur de traps (`trap_users.rs`).
+        .merge(trap_users::routes())
         // `route_layer` plutôt que `layer` : le garde ne s'applique qu'aux routes
         // effectivement déclarées ici, jamais au repli qui sert l'interface.
         // Objets « gérés par fichier » : refus de les modifier à la main. Posé avant

@@ -44,8 +44,10 @@ pub async fn create_rule(
     Json(payload): Json<RulePayload>,
 ) -> ApiResult<(StatusCode, Json<RuleView>)> {
     let existing = db::alerts::list_rules(&state.pool).await?;
+    let condition = payload.condition.clone();
     let mut rule = payload.validate(&state, None, &existing).await?;
     rule.id = db::alerts::upsert_rule(&state.pool, &rule).await?;
+    store_condition(&state.pool, rule.id, condition.as_ref()).await?;
     // Créée dans la vue d'un client : elle lui appartient.
     clients::adopt(&state.pool, &access, clients::Kind::Rule, rule.id).await?;
     Ok((StatusCode::CREATED, Json(view_with_overrides(&state.pool, rule).await?)))
@@ -60,8 +62,10 @@ pub async fn update_rule(
     let current =
         existing.iter().find(|rule| rule.id == id).cloned().ok_or_else(|| rule_not_found(id))?;
 
+    let condition = payload.condition.clone();
     let mut rule = payload.validate(&state, Some(&current), &existing).await?;
     rule.id = db::alerts::upsert_rule(&state.pool, &rule).await?;
+    store_condition(&state.pool, rule.id, condition.as_ref()).await?;
     // Désactiver par l'édition doit solder les alertes comme le bouton dédié,
     // sinon elles disparaîtraient au cycle suivant sans trace dans l'historique.
     if current.enabled && !rule.enabled {
@@ -329,7 +333,15 @@ impl RulePayload {
             return Err(ApiError::BadRequest("Rule name is required.".into()));
         }
 
-        let query = self.query.trim().to_string();
+        // Une condition guidée produit la requête, l'opérateur, le seuil et la
+        // durée : ce que le formulaire envoie à côté est ignoré, la règle
+        // enregistrée est exactement celle que l'aperçu a montrée.
+        let compiled = parse_condition(self.condition.as_ref())?;
+
+        let query = match &compiled {
+            Some(compiled) => compiled.query.clone(),
+            None => self.query.trim().to_string(),
+        };
         if query.is_empty() {
             return Err(ApiError::BadRequest(
                 "The MetricsQL query is required: without it, the rule watches nothing.".into(),
@@ -337,10 +349,21 @@ impl RulePayload {
         }
 
         let kind = parse_kind(self.kind.as_deref())?;
-        let operator = parse_operator(self.operator.as_deref())?;
+        if compiled.is_some() && kind != RuleKind::Threshold {
+            return Err(ApiError::BadRequest(
+                "A guided condition only applies to a threshold rule.".into(),
+            ));
+        }
+        let operator = match &compiled {
+            Some(compiled) => compiled.operator,
+            None => parse_operator(self.operator.as_deref())?,
+        };
         let severity = parse_severity(self.severity.as_deref())?;
 
-        let threshold = self.threshold.unwrap_or(0.0);
+        let threshold = match &compiled {
+            Some(compiled) => compiled.threshold,
+            None => self.threshold.unwrap_or(0.0),
+        };
         if !threshold.is_finite() {
             return Err(ApiError::BadRequest(
                 "The threshold must be a finite number: neither NaN nor infinity can be \
@@ -350,11 +373,23 @@ impl RulePayload {
         }
         // L'hystérésis n'a de sens que pour une comparaison à un seuil : une règle
         // d'anomalie se juge sur un score, pas sur la valeur.
-        let clear_threshold = if kind == RuleKind::Anomaly { None } else { self.clear_threshold };
+        let clear_threshold = if kind == RuleKind::Anomaly || compiled.is_some() {
+            None
+        } else {
+            self.clear_threshold
+        };
         check_clear_threshold(operator, threshold, clear_threshold)?;
 
-        let for_duration = parse_duration(self.for_secs, "The hold duration \"for_secs\"")?
-            .unwrap_or(Duration::ZERO);
+        // Avec une condition guidée, la durée de la condition sert, sauf si le
+        // formulaire en impose une autre (plus longue ou plus courte).
+        let for_secs = match &compiled {
+            Some(compiled) => {
+                self.for_secs.filter(|secs| *secs > 0).or(Some(compiled.for_secs as i64))
+            }
+            None => self.for_secs,
+        };
+        let for_duration =
+            parse_duration(for_secs, "The hold duration \"for_secs\"")?.unwrap_or(Duration::ZERO);
         let repeat_interval =
             parse_duration(self.repeat_secs, "The reminder interval \"repeat_secs\"")?;
         let escalate_after = parse_duration(
@@ -396,6 +431,27 @@ impl RulePayload {
             builtin: current.is_some_and(|rule| rule.builtin),
         })
     }
+}
+
+/// Lit et traduit la condition guidée d'une règle (`null` ou absente : aucune).
+fn parse_condition(raw: Option<&Value>) -> ApiResult<Option<crate::alerting::guided::Compiled>> {
+    let Some(value) = raw.filter(|value| !value.is_null()) else { return Ok(None) };
+    let guided: crate::alerting::guided::Guided = crate::untrusted::from_value(value.clone())
+        .map_err(|_| {
+            ApiError::BadRequest(
+                "Invalid condition. Each condition has a \"type\": threshold, no_data, \
+                 changed, count, all or any."
+                    .into(),
+            )
+        })?;
+    guided.compile().map(Some).map_err(ApiError::BadRequest)
+}
+
+/// Enregistre (ou efface) la condition guidée d'une règle après son écriture.
+async fn store_condition(pool: &Db, rule_id: i64, condition: Option<&Value>) -> ApiResult<()> {
+    let condition = condition.filter(|value| !value.is_null());
+    db::alerts::set_rule_condition(pool, rule_id, condition).await?;
+    Ok(())
 }
 
 pub(super) fn parse_kind(raw: Option<&str>) -> ApiResult<RuleKind> {
@@ -537,6 +593,7 @@ pub(super) fn parse_params(raw: Option<Value>) -> ApiResult<AnomalyParams> {
         min_samples: payload.min_samples.unwrap_or(defaults.min_samples),
         log_window_secs: payload.window_secs.unwrap_or(defaults.log_window_secs),
         log_per_target: payload.per_target.unwrap_or(defaults.log_per_target),
+        log_group_by: payload.group_by.unwrap_or(defaults.log_group_by),
         forecast_window_days: payload.forecast_window_days.unwrap_or(defaults.forecast_window_days),
         forecast_warning_days: payload
             .forecast_warning_days

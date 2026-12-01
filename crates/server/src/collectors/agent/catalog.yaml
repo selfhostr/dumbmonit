@@ -62,6 +62,13 @@ metrics:
   - { name: agent_dsm_disk_temperature_celsius, label: "NAS disk temperature", unit: "°C", entity: "disk" }
   - { name: agent_sensor_temperature_celsius, label: "Sensor temperature", unit: "°C", entity: "sensor" }
   - { name: agent_sensor_fan_rpm, label: "Fan speed", unit: "rpm", entity: "sensor" }
+  - { name: gpu_utilization_percent, label: "GPU usage", unit: "%", better: "lower", entity: "gpu", min: 0, max: 100 }
+  - { name: gpu_memory_used_percent, label: "GPU memory used", unit: "%", better: "lower", entity: "gpu", min: 0, max: 100 }
+  - { name: gpu_memory_used_bytes, label: "GPU memory used", unit: "B", entity: "gpu" }
+  - { name: gpu_memory_total_bytes, label: "GPU memory size", unit: "B", entity: "gpu" }
+  - { name: gpu_temperature_celsius, label: "GPU temperature", unit: "°C", better: "lower", entity: "gpu" }
+  - { name: gpu_power_watts, label: "GPU power", unit: "W", entity: "gpu" }
+  - { name: gpu_frequency_mhz, label: "GPU frequency", unit: "MHz", entity: "gpu" }
   - { name: agent_libvirt_domains, label: "Virtual machines" }
   - { name: agent_libvirt_domains_running, label: "Virtual machines running" }
   - { name: agent_mail_queue_files, label: "Mail queue" }

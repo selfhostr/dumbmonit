@@ -561,7 +561,11 @@ pub(super) async fn add_device(state: &AppState, args: &Args) -> ToolResult {
     let (_, Json(view)) = targets::create(
         team_access(),
         State(state.clone()),
-        Json(crate::api::targets_bulk::WithChannels { target: payload, channels: None }),
+        Json(crate::api::targets_bulk::WithChannels {
+            target: payload,
+            channels: None,
+            relay_group_id: None,
+        }),
     )
     .await?;
     let mut text = format!(

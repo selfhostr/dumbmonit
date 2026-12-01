@@ -47,7 +47,10 @@ pub async fn list(pool: &Db, cipher: &Cipher) -> Result<Vec<Target>> {
     rows.iter().map(|row| row_to_target(row, cipher)).collect()
 }
 
-/// Cibles actives, telles que consommées par le planificateur.
+/// Cibles actives, telles que consommées par le planificateur : les variables
+/// globales qu'elles citent (`{$SNMP_COMMUNITY}`) y sont déjà développées
+/// (voir [`crate::variables`]). Ce sont des cibles à sonder, jamais à
+/// réécrire en base ni à renvoyer par l'API.
 pub async fn list_enabled(pool: &Db, cipher: &Cipher) -> Result<Vec<Target>> {
     let rows = db::query(
         "SELECT id, name, address, kind, profile_id, parent_id, interval_secs, enabled,
@@ -57,7 +60,10 @@ pub async fn list_enabled(pool: &Db, cipher: &Cipher) -> Result<Vec<Target>> {
     .fetch_all(pool)
     .await
     .context("liste des cibles actives")?;
-    rows.iter().map(|row| row_to_target(row, cipher)).collect()
+    let mut targets =
+        rows.iter().map(|row| row_to_target(row, cipher)).collect::<Result<Vec<_>>>()?;
+    crate::variables::apply_all(pool, cipher, &mut targets).await;
+    Ok(targets)
 }
 
 pub async fn get(pool: &Db, cipher: &Cipher, id: TargetId) -> Result<Option<Target>> {
@@ -479,17 +485,25 @@ fn decrypt_credential(cipher: &Cipher, data: Option<&[u8]>) -> Result<Credential
 pub async fn relay_map(pool: &Db) -> Result<HashMap<TargetId, TargetId>> {
     // Une machine à agent derrière un relais (`via_agent` rangé par le serveur
     // quand elle se connecte par sa passerelle) pousse ses propres mesures : il
-    // n'y a rien à interroger pour elle.
-    let rows = db::query(
-        "SELECT id, via_agent FROM targets WHERE via_agent IS NOT NULL AND kind <> 'agent'",
-    )
+    // n'y a rien à interroger pour elle. Les moniteurs confiés à un groupe de
+    // relais suivent le relais que le groupe leur a choisi, s'il est valable
+    // (voir `db::relay_groups`).
+    let rows = db::query(concat!(
+        "SELECT id, via_agent FROM targets WHERE via_agent IS NOT NULL AND kind <> 'agent'
+         UNION ALL
+         SELECT target_id AS id, agent_id AS via_agent FROM (",
+        crate::db::relay_groups::relay_group_routes!(),
+        ") routes"
+    ))
     .fetch_all(pool)
     .await
     .context("lecture des relais")?;
     rows.into_iter().map(|row| Ok((row.try_get("id")?, row.try_get("via_agent")?))).collect()
 }
 
-/// Agent relais d'une cible, s'il y en a un.
+/// Agent relais choisi pour une cible (`via_agent`), s'il y en a un. Ne dit
+/// rien des groupes de relais : pour savoir par où passe la sonde, voir
+/// [`crate::db::relay_groups::route`].
 pub async fn relay_of(pool: &Db, id: TargetId) -> Result<Option<TargetId>> {
     let row = db::query("SELECT via_agent FROM targets WHERE id = ?")
         .bind(id)
@@ -499,11 +513,17 @@ pub async fn relay_of(pool: &Db, id: TargetId) -> Result<Option<TargetId>> {
     Ok(row.and_then(|row| row.try_get::<Option<TargetId>, _>("via_agent").ok().flatten()))
 }
 
-/// Nombre de cibles relayées par chaque agent.
+/// Nombre de cibles relayées par chaque agent, groupes de relais compris.
 pub async fn relayed_counts(pool: &Db) -> Result<HashMap<TargetId, usize>> {
-    let rows = db::query(
-        "SELECT via_agent, COUNT(*) AS n FROM targets WHERE via_agent IS NOT NULL GROUP BY via_agent",
-    )
+    let rows = db::query(concat!(
+        "SELECT via_agent, COUNT(*) AS n FROM (
+             SELECT via_agent FROM targets WHERE via_agent IS NOT NULL
+             UNION ALL
+             SELECT agent_id AS via_agent FROM (",
+        crate::db::relay_groups::relay_group_routes!(),
+        ") routes
+         ) relayed GROUP BY via_agent"
+    ))
     .fetch_all(pool)
     .await
     .context("décompte des cibles relayées")?;

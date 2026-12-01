@@ -291,6 +291,11 @@ pub struct AnomalyParams {
     /// pour l'ensemble.
     #[serde(default = "default_log_per_target")]
     pub log_per_target: bool,
+    /// Règle « motif de journal » : clé de dédoublonnage. Les lignes d'une
+    /// fenêtre qui partagent la même valeur ne font qu'une alerte, deux valeurs
+    /// en font deux ; sans clé, une alerte par cible (ou une seule).
+    #[serde(default)]
+    pub log_group_by: LogGroupBy,
     /// Règle de prévision : profondeur de l'historique régressé, en jours.
     #[serde(default = "default_forecast_window_days")]
     pub forecast_window_days: u32,
@@ -406,6 +411,47 @@ fn default_log_per_target() -> bool {
     true
 }
 
+/// Clé de dédoublonnage d'une règle « motif de journal » : le champ de la ligne
+/// qui distingue deux événements. Dans une même fenêtre, les lignes qui
+/// partagent sa valeur sont un seul événement — une seule alerte, qui dure tant
+/// qu'elles reviennent ; une autre valeur est une autre alerte.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum LogGroupBy {
+    /// Pas de clé : une alerte par cible, ou une seule.
+    #[default]
+    None,
+    /// L'émetteur (`host`).
+    Host,
+    /// La source (`origin` : fichier, `syslog:…`, `trap:…`).
+    Origin,
+    /// L'OID de la trap SNMP (`trap_oid`).
+    TrapOid,
+    /// Le texte de la ligne lui-même (`_msg`).
+    Message,
+}
+
+impl LogGroupBy {
+    /// Le champ VictoriaLogs à regrouper, `None` sans clé.
+    pub fn field(self) -> Option<&'static str> {
+        match self {
+            Self::None => None,
+            Self::Host => Some("host"),
+            Self::Origin => Some("origin"),
+            Self::TrapOid => Some("trap_oid"),
+            Self::Message => Some("_msg"),
+        }
+    }
+
+    /// L'étiquette portée par la série (et donc par l'alerte).
+    pub fn label(self) -> Option<&'static str> {
+        match self {
+            Self::Message => Some("message"),
+            other => other.field(),
+        }
+    }
+}
+
 impl Default for AnomalyParams {
     fn default() -> Self {
         Self {
@@ -416,6 +462,7 @@ impl Default for AnomalyParams {
             min_samples: 3,
             log_window_secs: DEFAULT_LOG_WINDOW_SECS,
             log_per_target: true,
+            log_group_by: LogGroupBy::None,
             forecast_window_days: DEFAULT_FORECAST_WINDOW_DAYS,
             forecast_warning_days: DEFAULT_FORECAST_WARNING_DAYS,
             forecast_critical_days: DEFAULT_FORECAST_CRITICAL_DAYS,

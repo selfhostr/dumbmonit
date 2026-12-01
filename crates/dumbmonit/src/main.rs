@@ -322,6 +322,7 @@ async fn run(mut config: Config, startup: Startup) -> Result<()> {
         dumbmonit_server::logs::attach::spawn(state.pool.clone());
         dumbmonit_server::logs::syslog::spawn();
         dumbmonit_server::logs::traps::spawn();
+        dumbmonit_server::logs::trap_users::spawn_load(state.clone());
         // Flux réseau (bêta) : récepteurs NetFlow/IPFIX et sFlow, coupés par défaut.
         dumbmonit_server::flows::spawn(state.clone());
     }
@@ -331,10 +332,14 @@ async fn run(mut config: Config, startup: Startup) -> Result<()> {
     dumbmonit_server::gitops::watch::spawn(state.clone());
     dumbmonit_server::reports::spawn(state.clone());
     api::spawn_status_deliveries(state.clone());
+    // Moniteurs enfants des hyperviseurs et clusters qui l'ont demandé.
+    api::spawn_auto_children(state.clone());
     alerting::spawn(state.clone());
     dumbmonit_server::remediation::spawn(state.clone());
     dumbmonit_server::security::spawn(state.clone());
     dumbmonit_server::vulns::spawn(state.clone());
+    // Fiche d'inventaire par équipement et historique de ses changements.
+    dumbmonit_server::inventory::spawn(state.clone());
     // Mesures de l'instance elle-même et battement de cœur sortant (`selfmon`).
     dumbmonit_server::selfmon::spawn(state.clone());
     // Scans de découverte planifiés et inventaire du réseau.

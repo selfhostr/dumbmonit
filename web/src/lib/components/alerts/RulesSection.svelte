@@ -44,6 +44,7 @@
 	import Segmented from '#lib/components/devices/Segmented.svelte';
 	import RuleEditor from './rules/RuleEditor.svelte';
 	import NewRuleForm from './rules/NewRuleForm.svelte';
+	import CalculatedMetrics from './rules/CalculatedMetrics.svelte';
 	import { anomalySummary, payloadFrom } from './rules/options';
 	import { durationBase, isFlagUnit } from './rules/units';
 
@@ -446,6 +447,8 @@
 		<NewRuleForm {oncreate} ondone={() => (creating = false)} />
 	</div>
 {/if}
+
+<CalculatedMetrics />
 
 {#snippet row(rule: AlertRule, i: number)}
 	{@const firing = firingByRule.get(rule.uid) ?? 0}

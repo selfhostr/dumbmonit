@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 
-use crate::{Fingerprint, KindDescription, Measures, Sample, Target};
+use crate::{Fingerprint, InventoryFact, KindDescription, Measures, Sample, Target};
 
 /// Ce qui peut mal se passer pendant une interrogation.
 ///
@@ -78,6 +78,16 @@ pub trait Collector: Send + Sync {
     /// L'implémentation ne pose pas ses propres étiquettes d'identité : le pipeline
     /// applique `Target::base_labels()` à tous les échantillons renvoyés.
     async fn probe(&self, target: &Target) -> Result<Vec<Sample>, ProbeError>;
+
+    /// Fiche d'inventaire de l'équipement (modèle, numéro de série, micrologiciels,
+    /// disques…), relue environ une fois par jour, hors du cycle de mesure.
+    ///
+    /// Vide par défaut : un type qui n'a rien de matériel à dire n'apparaît pas
+    /// dans l'inventaire. Les numéros de série restent des faits, jamais des
+    /// étiquettes de série.
+    async fn inventory(&self, _target: &Target) -> Result<Vec<InventoryFact>, ProbeError> {
+        Ok(Vec::new())
+    }
 
     /// Identifie l'équipement et propose le profil de collecte le plus adapté.
     ///

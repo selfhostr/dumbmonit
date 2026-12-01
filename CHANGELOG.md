@@ -7,6 +7,60 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Inventory sheet per device**, in the spirit of the Checkmk HW/SW inventory. An **Inventory**
+  tab on each monitor and a fleet-wide **Inventory** page (filters, search, CSV export) list the
+  model, manufacturer, serial number, BIOS and firmware, operating system, processors, memory,
+  disks and installed packages, aggregated from what DumbMonit already reads (agent inventory,
+  Proxmox and agent series) plus a new daily read of Redfish and SNMP (ENTITY-MIB) devices. Changes
+  (firmware updated, disk replaced, package added or removed) are kept for a year in SQL; serial
+  numbers are never metric labels. New collectors can fill the sheet through the optional
+  `Collector::inventory` method. API: `GET /api/inventory`, `/api/inventory/changes`,
+  `/api/inventory/export.csv`, `/api/targets/{id}/inventory[/changes]`, `POST /api/inventory/refresh`.
+- **Business services.** Group monitors (or other services) behind something your users rely
+  on, such as mail or billing, and choose how their states add up: all of them, at least N of M,
+  or the worst. The state is computed every 30 seconds, kept with its cause and shown as a tree
+  under Status, Services. A service is also a monitor, so SLOs, SLA reports and status pages take
+  it as is, and an optional *Service down* alert covers it. REST API under
+  `/api/business-services`; part of backups.
+- **Event correlation.** A correlation rule (Alerts, Rules, *Correlation*) turns several alerts
+  into one incident: when an alert matching the cause and alerts matching the symptoms start
+  less than N minutes apart on the same device, site or tag value, the cause notifies and the
+  symptoms are suppressed (`suppressed_by` the device of the cause, `correlated_to` its
+  fingerprint) until it clears. The *Now* list says which alert a symptom belongs to.
+  `GET/POST /api/alerts/correlations`, `PUT/DELETE /api/alerts/correlations/{id}`; part of
+  the configuration backup.
+- **Calculated metrics and guided alert conditions.** Define a metric from existing ones (ratio,
+  sum, change, sliding average) in `/api/calculated-metrics`, then cite it as
+  `dumbmonit_calc_<name>` in a rule, a chart query or a backtest: it is translated to MetricsQL,
+  no new engine. A guided rule editor builds "no data for X", "changed", "N occurrences in X
+  minutes", "above X for Y" and AND / OR combinations (`condition` on `POST /api/alerts/rules`,
+  preview in `POST /api/alerts/conditions/preview`) and generates the ordinary rule, expert mode
+  untouched. Packs gain `derive` steps (ratio, sum, difference computed at each poll) and
+  `nodata` rules. Calculated metrics are part of backups.
+- **Drawn network maps.** Monitors, Map, Drawn: as many named maps as you want, with devices
+  dragged where they stand (position kept as a fraction of the plan, saved by itself, arrow keys
+  as an alternative), an optional background image (PNG, JPEG or WebP checked from its content,
+  2 MiB at most, SVG refused), links from the topology (cabling, or every link) coloured and
+  thickened by the load of their port from the interface counters already collected, and
+  devices marked by state. Export and import as portable JSON, part of the configuration backup
+  (`network_maps`), shown full screen on the wall with `/wall?map=<id>`. The automatic map stays
+  the default. API: `/api/network-maps` (migration 0520).
+- **Relay groups for multi-site setups.** Several relays of one site share the monitors given to
+  the group (Settings, Monitoring, Relay groups; *Reached through* in the monitor form): each
+  monitor goes to the least loaded connected relay, a relay silent for the failover delay (2
+  minutes by default) hands its monitors to the others, and gets its share back gradually once
+  it has stayed up as long. A relay only receives the monitors of its own group and their
+  credentials; it must connect directly (no relay behind a relay). Groups are part of backups.
+- **Child monitors of hypervisors and clusters.** Turn it on for a Proxmox VE, vSphere,
+  Kubernetes, XCP-ng, Hyper-V or Nutanix monitor (or an agent with libvirt guests) and DumbMonit
+  creates a ping monitor for each node, VM and container, under the right parent, so dependency
+  suppression keeps a node's guests quiet when it goes down. A monitor that already watches the
+  same machine (MAC tag, IP address, agent host name, machine name) is linked instead, never
+  doubled; every child has a unique origin key, so concurrent syncs, restarts, two monitors of the
+  same cluster and migrations between nodes never create a second monitor. Rules by kind, name
+  pattern and Proxmox tag, a preview of what will be created or linked before turning it on, and
+  children that disappear are paused, then removed after a configurable delay (never at once). The
+  Proxmox collector now also publishes `proxmox_guest_tags_info` and `proxmox_guest_mac_info`.
 - **Database switch from the web interface, both ways.** Settings, Database shows the engine
   in use and suggests PostgreSQL only for a measured reason (file over 2 GiB, more than 500
   monitors, repeated SQLite lock waits, high availability). Test a PostgreSQL URL, schedule the
@@ -19,6 +73,58 @@ All notable changes to this project are documented here. The format follows
 - `dumbmonit db copy --to sqlite:PATH` copies a PostgreSQL database back into a new SQLite file,
   with the same guarantees as the other direction (consistent read-only snapshot, new target,
   one transaction, row counts and key checksums compared).
+- **Dashboards, small and on purpose.** Each account builds its own pages on a 12-column grid
+  with five kinds of widget: a chart of one to four MetricsQL queries, a single value with
+  warning and critical thresholds, the state of a folder's monitors, a top N list and the map
+  of locations. Drag and resize to lay them out, share one with every account through its link
+  (each viewer only sees the data their own access allows), export and import it as JSON. Reached
+  from the foot of the rail and the command palette; included in backups (`dashboards`
+  section). The dashboards of earlier versions, removed since, stay unread.
+- **Graphics cards on agent hosts.** The Linux agent reads Nvidia cards through `nvidia-smi`, AMD
+  cards through `amdgpu` (`/sys/class/drm`) and Intel cards through `i915`/`xe` (frequency, and
+  usage where the driver exposes it): `gpu_utilization_percent`, `gpu_memory_used_bytes`,
+  `gpu_memory_total_bytes`, `gpu_memory_used_percent`, `gpu_temperature_celsius`,
+  `gpu_power_watts`, `gpu_frequency_mhz`, labelled `gpu` and `name`. Nothing is sent where the
+  tool or driver is missing. The host page shows a **Graphics cards** panel, and two built-in
+  rules watch them: **GPU temperature high** (above 90 °C for 10 minutes) and **GPU memory full**
+  (above 95 % for 15 minutes).
+- **Change a problem's severity, or close it by hand.** In an alert's details, operators and
+  admins pick the severity of the current occurrence (it moves to the matching group and the
+  next notifications carry it, until the condition clears) and **Close problem**: the alert is
+  resolved at once without a message, and the engine keeps it closed while its condition holds,
+  so it only comes back as a new alert after a return to normal. History records *closed by …*;
+  both gestures are audited (`alert.closed`, `alert.severity_changed`). API:
+  `PUT /api/alerts/{fingerprint}/severity`, `POST /api/alerts/{fingerprint}/close`.
+- **Global variables and value maps.** Settings → Monitoring → Variables: values cited as
+  `{$NAME}` in any monitor or pack setting (address, options, credentials), expanded by the
+  server at each probe, so changing one changes every monitor that cites it. A secret variable
+  is encrypted, never returned by the API, and only expanded in credentials and secret-named
+  options. Value maps (`1` → *Online*, `2` → *On battery*, with a tone) attached to metric
+  families turn their codes into words on device pages; **Import from Zabbix** creates them from
+  the `valuemaps` of a Zabbix export. Both are in the configuration backup. See
+  [Variables and value maps](docs/using/variables.md).
+- **SNMPv3 traps.** The trap receiver accepts SNMPv3 (USM) traps, authNoPriv and authPriv, with
+  SHA-1 or SHA-2 (SHA-224 to SHA-512) authentication and AES-128 encryption, for the users
+  declared in Settings → System → SNMPv3 trap users. Passwords are encrypted, never returned,
+  part of the backup; unknown users, bad signatures, unauthenticated messages and replays
+  (outside the 150-second window of their engine) are refused.
+- **Log rules: regular expression and deduplication.** A log pattern rule takes a regular
+  expression on the message (`_msg:~"…"`) and a deduplication key — monitor, sender, source,
+  SNMP trap OID or message text: within the window, lines sharing the value are one alert
+  (labelled with it), another value another alert. Works on syslog, traps and agent logs.
+- **Game server monitor.** New *Game server* type: the Steam/Source query (A2S_INFO, challenge
+  included, over UDP) and the Minecraft Java Server List Ping (TCP), written natively: players
+  online, slots, bots, latency and the server's name, game and version
+  (`probe_gameserver_*`), down when the server does not answer its query.
+- **SSH tunnel per check.** TCP, TLS, SSH, HTTP and Minecraft checks can go through an SSH
+  bastion (`ssh_tunnel` = `user@bastion[:port]`): the password or the Ed25519/ECDSA key is the
+  reference of a secret global variable (encrypted, refused in clear), the bastion's host key is
+  pinned (`ssh_tunnel_fingerprint`, never trusted on first use), and HTTP checks keep their URL,
+  name and certificate through a local proxy limited to the URL's host.
+- **Java applications (JMX) documentation.** A new page explains how to watch a JVM and its MBeans
+  (Tomcat, Kafka, Cassandra…) with the Prometheus JMX exporter, as a Java agent or standalone,
+  read by a Prometheus exporter monitor, with alert rules for heap, garbage collection, deadlocks
+  and scrape errors.
 
 ### Security
 

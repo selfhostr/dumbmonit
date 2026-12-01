@@ -12,7 +12,7 @@ use serde_json_path::NormalizedPath;
 
 use crate::MAX_ROWS;
 use crate::compile::{
-    BodyFormat, DateFormat, Discover, Extractor, LabelFrom, Metric, RESERVED_LABELS, Source,
+    BodyFormat, DateFormat, Derive, Discover, Extractor, LabelFrom, Metric, RESERVED_LABELS, Source,
 };
 use crate::prom::{self, PromSample};
 
@@ -105,6 +105,38 @@ impl Source {
             }
         }
         None
+    }
+}
+
+/// Ajoute les métriques calculées : pour chaque jeu d'étiquettes qui porte
+/// toutes les entrées d'une étape, un échantillon. Les étapes s'enchaînent dans
+/// l'ordre : une étape lit ce que les précédentes viennent d'écrire.
+pub(crate) fn derive(steps: &[Derive], samples: &mut Vec<Sample>, ts_ms: i64) {
+    for step in steps {
+        let inputs = step.op.inputs();
+        let mut groups: BTreeMap<BTreeMap<String, String>, Vec<Option<f64>>> = BTreeMap::new();
+        for sample in samples.iter() {
+            if let Some(position) = inputs.iter().position(|name| *name == sample.metric) {
+                let slot =
+                    groups.entry(sample.labels.clone()).or_insert_with(|| vec![None; inputs.len()]);
+                slot[position] = Some(sample.value);
+            }
+        }
+        let mut made = Vec::new();
+        for (labels, values) in groups {
+            let Some(values) = values.into_iter().collect::<Option<Vec<f64>>>() else { continue };
+            let Some(value) = step.op.compute(&values).filter(|value| value.is_finite()) else {
+                continue;
+            };
+            made.push(Sample {
+                metric: step.name.clone(),
+                labels,
+                value,
+                kind: MetricKind::Gauge,
+                ts_ms,
+            });
+        }
+        samples.extend(made);
     }
 }
 

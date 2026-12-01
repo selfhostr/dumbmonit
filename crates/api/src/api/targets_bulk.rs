@@ -49,6 +49,10 @@ pub struct WithChannels {
     pub target: TargetPayload,
     #[serde(default)]
     pub channels: Option<Vec<i64>>,
+    /// Groupe de relais qui sonde l'équipement à la place d'un relais choisi
+    /// (`via_agent`) ; `null` : aucun. Absent à la modification : inchangé.
+    #[serde(default, deserialize_with = "super::targets::deserialize_present")]
+    pub relay_group_id: Option<Option<i64>>,
 }
 
 impl TargetView {

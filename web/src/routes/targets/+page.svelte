@@ -1,8 +1,9 @@
 <script lang="ts">
 	/**
-	 * Monitors: the estate seen four ways, as tabs of one destination. List
+	 * Monitors: the estate seen five ways, as tabs of one destination. List
 	 * (folders, order, filters, bulk actions), Logs (administrators),
-	 * Security (threat map and CVEs) and Map (topology and world), last. The old
+	 * Security (threat map and CVEs), Inventory (hardware and software sheets)
+	 * and Map (topology and world), last. The old
 	 * `/map`, `/logs` and `/security` pages forward here.
 	 *
 	 * "Add a monitor", the one primary of the list, sits in the header as the
@@ -12,7 +13,7 @@
 	 * height either way, so switching tabs moves nothing.
 	 */
 	import { page } from '$app/state';
-	import { List, Network, Plus, ScrollText, ShieldAlert } from 'lucide-svelte';
+	import { Boxes, List, Network, Plus, ScrollText, ShieldAlert } from 'lucide-svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { auth } from '#lib/stores/auth.svelte.js';
 	import { alertsStore } from '#lib/stores/alerts.svelte.js';
@@ -21,11 +22,13 @@
 	import MapTab from '#lib/components/monitors/MapTab.svelte';
 	import LogsTab from '#lib/components/monitors/LogsTab.svelte';
 	import SecurityTab from '#lib/components/monitors/SecurityTab.svelte';
+	import InventoryTab from '#lib/components/monitors/InventoryTab.svelte';
 
 	const tabs: TabItem[] = $derived([
 		{ id: 'list', label: m.topology_view_list(), icon: List },
 		{ id: 'logs', label: m.logsearch_title(), icon: ScrollText, hidden: !auth.isAdmin },
 		{ id: 'security', label: m.security_page_title(), icon: ShieldAlert },
+		{ id: 'inventory', label: m.inventory_title(), icon: Boxes },
 		{ id: 'map', label: m.topology_title(), icon: Network }
 	]);
 
@@ -61,6 +64,8 @@
 			<LogsTab />
 		{:else if id === 'security'}
 			<SecurityTab />
+		{:else if id === 'inventory'}
+			<InventoryTab />
 		{:else}
 			<MonitorList />
 		{/if}

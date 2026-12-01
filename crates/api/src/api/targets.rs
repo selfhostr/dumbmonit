@@ -58,6 +58,12 @@ pub struct TargetView {
     /// Agent relais qui interroge cet équipement à la place du serveur ; `None`
     /// pour une cible interrogée en direct.
     pub via_agent: Option<TargetId>,
+    /// Groupe de relais qui interroge cet équipement (au lieu d'un relais
+    /// choisi) ; `None` : aucun (voir `api/relay_groups.rs`).
+    pub relay_group_id: Option<i64>,
+    /// Relais du groupe qui l'interroge en ce moment ; `None` : aucun relais du
+    /// groupe n'est disponible (ou pas de groupe).
+    pub relay_group_agent: Option<TargetId>,
     pub interval_secs: u64,
     pub enabled: bool,
     /// Contrôle des failles connues (CVE) actif pour cet équipement ; vrai par
@@ -146,6 +152,8 @@ impl TargetView {
             profile_id: target.profile_id,
             parent_id: target.parent_id,
             via_agent,
+            relay_group_id: None,
+            relay_group_agent: None,
             interval_secs: target.interval.as_secs(),
             enabled: target.enabled,
             cve_scan: true,
@@ -311,6 +319,21 @@ impl TargetPayload {
             crate::collectors::agent::scripts::validate_tags(&self.tags)
                 .map_err(ApiError::BadRequest)?;
         }
+        // Tunnel SSH : le secret du bastion ne s'écrit jamais en clair dans une
+        // option (les options ne sont pas chiffrées), seulement comme référence à
+        // une variable globale, chiffrée et jamais renvoyée.
+        for key in ["ssh_tunnel_password", "ssh_tunnel_key"] {
+            let Some(value) = self.tags.get(key).map(|value| value.trim()) else { continue };
+            let names = dumbmonit_server::variables::references(value);
+            let single =
+                names.len() == 1 && value == dumbmonit_server::variables::reference(&names[0]);
+            if !value.is_empty() && !single {
+                return Err(ApiError::BadRequest(format!(
+                    "\"{key}\" takes the reference of a secret global variable, such as \
+                     {{$BASTION_KEY}}: create it in Settings, Monitoring, Variables."
+                )));
+            }
+        }
 
         let group_name = self.group_name.flatten().unwrap_or_default().trim().to_string();
         if group_name.chars().count() > MAX_GROUP_NAME_CHARS {
@@ -442,6 +465,7 @@ pub async fn list(
     let owners = clients::target_clients(&state.pool).await?;
     let cve_off = db::targets::cve_scan_off(&state.pool).await?;
     let mut channels = db::target_channels::all(&state.pool).await?;
+    let relay_groups = db::relay_groups::target_views(&state.pool).await?;
     let admin = who.is_admin();
     let wall = who.is_wall();
     Ok(Json(
@@ -454,11 +478,13 @@ pub async fn list(
                 let sites = multisite.remove(&target.id);
                 let client = owners.get(&target.id).copied();
                 let cve_scan = !cve_off.contains(&target.id);
+                let relay_group = relay_groups.get(&target.id).copied();
                 TargetView::new(target, status)
                     .at(location)
                     .sites(sites)
                     .client(client)
                     .cve(cve_scan)
+                    .relay_group(relay_group)
                     .with_channels(channels.remove(&target_id).unwrap_or_default())
                     .for_reader(admin)
                     .for_wall(wall)
@@ -479,12 +505,14 @@ pub async fn get_one(
     let client = clients::target_client(&state.pool, id).await?;
     let cve_scan = db::targets::cve_scan_of(&state.pool, id).await?;
     let channels = db::target_channels::of(&state.pool, id).await?;
+    let relay_group = db::relay_groups::target_view(&state.pool, id).await?;
     Ok(Json(
         TargetView::new(target, status)
             .at(location)
             .sites(sites)
             .client(client)
             .cve(cve_scan)
+            .relay_group(relay_group)
             .with_channels(channels)
             .for_reader(who.is_admin()),
     ))
@@ -506,6 +534,12 @@ impl TargetView {
 
     fn cve(mut self, cve_scan: bool) -> Self {
         self.cve_scan = cve_scan;
+        self
+    }
+
+    fn relay_group(mut self, group: Option<db::relay_groups::TargetGroupView>) -> Self {
+        self.relay_group_id = group.map(|g| g.group_id);
+        self.relay_group_agent = group.and_then(|g| g.agent_id);
         self
     }
 
@@ -617,8 +651,12 @@ pub fn redact_userinfo(text: &str) -> String {
 pub async fn create(
     TeamAccess(access): TeamAccess,
     State(state): State<AppState>,
-    Json(WithChannels { target: payload, channels }): Json<WithChannels>,
+    Json(WithChannels { target: payload, channels, relay_group_id }): Json<WithChannels>,
 ) -> ApiResult<(StatusCode, Json<TargetView>)> {
+    let relay_group = relay_group_id.flatten();
+    if relay_group.is_some() && matches!(payload.via_agent, Some(Some(_))) {
+        return Err(ApiError::BadRequest(BOTH_RELAY_AND_GROUP.into()));
+    }
     let location = payload.location_id.flatten();
     let multisite = payload.multisite.clone().flatten();
     let wanted_client = payload.client_id;
@@ -635,6 +673,7 @@ pub async fn create(
     check_pack_relay(&input)?;
     let multisite = check_multisite(&state, None, &input, multisite).await?;
     check_client_links(&state, client, &input, multisite.as_ref()).await?;
+    check_relay_group(&state, &input, relay_group, client, multisite.as_ref()).await?;
     let channels = check_channels(&state, client, channels.as_deref()).await?.unwrap_or_default();
     let id = db::targets::create_in(&state.pool, &state.cipher, &input, client)
         .await
@@ -644,6 +683,9 @@ pub async fn create(
     }
     if multisite.is_some() {
         db::multisite::set(&state.pool, id, multisite.as_ref()).await?;
+    }
+    if relay_group.is_some() {
+        db::relay_groups::set_target_group(&state.pool, id, relay_group).await?;
     }
     if !cve_scan {
         db::targets::set_cve_scan(&state.pool, &[id], false).await?;
@@ -666,11 +708,13 @@ pub async fn create(
     // Le relais fait partie du statut, pas de la cible : sans lui, la réponse
     // dirait `via_agent: null` alors qu'il vient d'être enregistré.
     let status = db::targets::statuses(&state.pool).await?.remove(&id);
+    let relay_group = db::relay_groups::target_view(&state.pool, id).await?;
     let view = TargetView::new(target, status)
         .at(location)
         .sites(multisite)
         .client(Some(client))
         .cve(cve_scan)
+        .relay_group(relay_group)
         .with_channels(channels);
     Ok((StatusCode::CREATED, Json(view)))
 }
@@ -680,10 +724,14 @@ pub async fn update(
     TeamAccess(access): TeamAccess,
     State(state): State<AppState>,
     Path(id): Path<TargetId>,
-    Json(WithChannels { target: mut payload, channels }): Json<WithChannels>,
+    Json(WithChannels { target: mut payload, channels, relay_group_id }): Json<WithChannels>,
 ) -> ApiResult<Json<TargetView>> {
     let keep_profile = payload.profile_id.is_none();
     let keep_relay = payload.via_agent.is_none();
+    let relay_chosen = matches!(payload.via_agent, Some(Some(_)));
+    if relay_chosen && matches!(relay_group_id, Some(Some(_))) {
+        return Err(ApiError::BadRequest(BOTH_RELAY_AND_GROUP.into()));
+    }
     let keep_group = payload.group_name.is_none();
     let new_location = payload.location_id;
     let new_multisite = payload.multisite.clone();
@@ -726,6 +774,18 @@ pub async fn update(
     if keep_relay || input.kind == "agent" {
         input.via_agent = relay_before;
     }
+    // Groupe de relais : celui demandé ; à défaut, celui d'avant, sauf si un
+    // relais vient d'être choisi à sa place. Les deux s'excluent.
+    let group_before = db::relay_groups::group_of_target(&state.pool, id).await?;
+    let group_after = match relay_group_id {
+        Some(group) => group,
+        None if relay_chosen => None,
+        None => group_before,
+    };
+    let group_after = if input.kind == "agent" { None } else { group_after };
+    if group_after.is_some() {
+        input.via_agent = None;
+    }
     let multisite = match new_multisite {
         Some(multisite) => multisite,
         None => multisite_before.clone(),
@@ -737,7 +797,9 @@ pub async fn update(
         agents.dedup();
         agents
     };
-    let sites_moved = agents(&multisite_before) != agents(&multisite);
+    // Changer de groupe de relais change aussi la destination du secret.
+    let sites_moved =
+        agents(&multisite_before) != agents(&multisite) || group_before != group_after;
     check_secret_destination(&before, relay_before, &input, reused_secret, sites_moved)?;
     if keep_group {
         input.group_name = before.group_name;
@@ -752,6 +814,11 @@ pub async fn update(
     check_parent(&state, input.parent_id).await?;
     check_relay(&state, input.via_agent).await?;
     check_client_links(&state, client, &input, multisite.as_ref()).await?;
+    if group_after != group_before {
+        check_relay_group(&state, &input, group_after, client, multisite.as_ref()).await?;
+    } else if group_after.is_some() && multisite.is_some() {
+        return Err(ApiError::BadRequest(GROUP_AND_LOCATIONS.into()));
+    }
     let channels = check_channels(&state, client, channels.as_deref()).await?;
     let updated = db::targets::update(&state.pool, &state.cipher, id, &input)
         .await
@@ -782,6 +849,9 @@ pub async fn update(
     if multisite != multisite_before {
         db::multisite::set(&state.pool, id, multisite.as_ref()).await?;
     }
+    if group_after != group_before {
+        db::relay_groups::set_target_group(&state.pool, id, group_after).await?;
+    }
     // Mettre en pause promet « ne lève aucune alerte » : ce qui était en cours
     // s'éteint tout de suite, sans notification.
     if before.enabled && !input.enabled {
@@ -793,14 +863,56 @@ pub async fn update(
     let location = super::locations::location_of(&state.pool, id).await?;
     let cve_scan = db::targets::cve_scan_of(&state.pool, id).await?;
     let channels = db::target_channels::of(&state.pool, id).await?;
+    let relay_group = db::relay_groups::target_view(&state.pool, id).await?;
     Ok(Json(
         TargetView::new(target, status)
             .at(location)
             .sites(multisite)
             .client(Some(client))
             .cve(cve_scan)
+            .relay_group(relay_group)
             .with_channels(channels),
     ))
+}
+
+/// Un relais choisi et un groupe de relais à la fois.
+const BOTH_RELAY_AND_GROUP: &str =
+    "Choose either a relay or a relay group for this monitor, not both.";
+/// Un groupe de relais et plusieurs emplacements à la fois.
+const GROUP_AND_LOCATIONS: &str = "A monitor probed from several locations cannot also go \
+                                   through a relay group: add its relays to its locations instead.";
+
+/// Un moniteur confié à un groupe de relais : le groupe existe, il est du
+/// même client que le moniteur (ses relais recevront ses identifiants), et le
+/// type passe par un relais. La sauvegarde de configuration et les paquets
+/// d'intégration restent à un relais choisi ou au serveur.
+async fn check_relay_group(
+    state: &AppState,
+    input: &db::targets::TargetInput,
+    group: Option<i64>,
+    client: i64,
+    multisite: Option<&MultisiteConfig>,
+) -> ApiResult<()> {
+    let Some(group_id) = group else { return Ok(()) };
+    if multisite.is_some() {
+        return Err(ApiError::BadRequest(GROUP_AND_LOCATIONS.into()));
+    }
+    let group = db::relay_groups::get(&state.pool, group_id)
+        .await?
+        .ok_or_else(|| ApiError::BadRequest(format!("Relay group {group_id} not found.")))?;
+    if !super::relay::relayable(&input.kind)
+        || input.kind == crate::netconfig::KIND
+        || dumbmonit_pack::id_from_kind(&input.kind).is_some()
+    {
+        return Err(ApiError::BadRequest(format!(
+            "Monitors of type \"{}\" cannot go through a relay group.",
+            input.kind
+        )));
+    }
+    if group.client_id != client {
+        return Err(ApiError::BadRequest("This relay group belongs to another client.".into()));
+    }
+    Ok(())
 }
 
 /// Mode MSP : un équipement ne dépend (parent, relais, emplacements de sonde)
@@ -891,6 +1003,10 @@ pub struct TestPayload {
     pub id: Option<TargetId>,
     #[serde(flatten)]
     pub target: TargetPayload,
+    /// Groupe de relais choisi dans le formulaire : l'essai depuis le serveur
+    /// n'aurait pas de sens.
+    #[serde(default, deserialize_with = "deserialize_present")]
+    pub relay_group_id: Option<Option<i64>>,
 }
 
 /// Résultat d'un test de connexion. Un échec de sonde n'est pas une erreur HTTP :
@@ -914,7 +1030,12 @@ pub async fn test_connection(
     State(state): State<AppState>,
     Json(payload): Json<TestPayload>,
 ) -> ApiResult<Json<TestReport>> {
-    let TestPayload { id, target: payload } = payload;
+    let TestPayload { id, target: payload, relay_group_id } = payload;
+    let grouped = match (relay_group_id, id) {
+        (Some(group), _) => group.is_some(),
+        (None, Some(id)) => db::relay_groups::group_of_target(&state.pool, id).await?.is_some(),
+        (None, None) => false,
+    };
     let before = match id {
         Some(id) => Some(load(&state, id).await?),
         None => None,
@@ -931,7 +1052,7 @@ pub async fn test_connection(
                 .into(),
         ));
     }
-    if input.via_agent.is_some() {
+    if input.via_agent.is_some() || grouped {
         return Err(ApiError::BadRequest(
             "A monitor behind a relay cannot be tested from the form: save it, then use Probe now."
                 .into(),
@@ -1092,7 +1213,7 @@ async fn check_parent(state: &AppState, parent_id: Option<TargetId>) -> ApiResul
 
 /// Distingue « champ absent » de « champ à `null` » : serde ne le fait pas
 /// seul pour un `Option<Option<_>>`.
-fn deserialize_present<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+pub(super) fn deserialize_present<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
 where
     D: serde::Deserializer<'de>,
     T: serde::Deserialize<'de>,
@@ -1144,9 +1265,15 @@ pub async fn discover(
 ) -> ApiResult<Json<DiscoveryReport>> {
     let target = load(&state, id).await?;
 
-    if let Some(agent_id) = db::targets::relay_of(&state.pool, id).await? {
-        let profile_id = discover_through_relay(&state, target, agent_id).await?;
-        return Ok(Json(DiscoveryReport { profile_id }));
+    match db::relay_groups::route(&state.pool, id).await? {
+        db::relay_groups::Route::Relay(agent_id) => {
+            let profile_id = discover_through_relay(&state, target, agent_id).await?;
+            return Ok(Json(DiscoveryReport { profile_id }));
+        }
+        db::relay_groups::Route::Unrouted(group) => {
+            return Err(ApiError::BadRequest(db::relay_groups::unrouted_message(&group)));
+        }
+        db::relay_groups::Route::Direct => {}
     }
 
     let profile_id = state
@@ -1196,14 +1323,20 @@ fn spawn_discovery(state: AppState, id: TargetId) {
         let Ok(Some(target)) = db::targets::get(&state.pool, &state.cipher, id).await else {
             return;
         };
-        if let Ok(Some(agent_id)) = db::targets::relay_of(&state.pool, id).await {
-            // Le compte rendu enregistre le profil lui-même ; ici on ne fait
-            // qu'attendre pour journaliser l'issue.
-            if let Err(error) = discover_through_relay(&state, target, agent_id).await {
-                let (_, message) = error.into_parts();
-                tracing::debug!(target = id, error = %message, "detection through relay failed");
+        match db::relay_groups::route(&state.pool, id).await {
+            Ok(db::relay_groups::Route::Relay(agent_id)) => {
+                // Le compte rendu enregistre le profil lui-même ; ici on ne fait
+                // qu'attendre pour journaliser l'issue.
+                if let Err(error) = discover_through_relay(&state, target, agent_id).await {
+                    let (_, why) = error.into_parts();
+                    tracing::debug!(target = id, error = %why, "detection through relay failed");
+                }
+                return;
             }
-            return;
+            // Confié à un groupe sans relais disponible : la détection attendra
+            // la première sonde d'un relais du groupe.
+            Ok(db::relay_groups::Route::Unrouted(_)) | Err(_) => return,
+            Ok(db::relay_groups::Route::Direct) => {}
         }
         match state.collectors.discover(&target, state.config.probe_timeout).await {
             Ok(Some(profile_id)) => {
@@ -1233,7 +1366,20 @@ pub async fn probe_now(
     State(state): State<AppState>,
     Path(id): Path<TargetId>,
 ) -> ApiResult<Json<ProbeReport>> {
-    let target = load(&state, id).await?;
+    let mut target = load(&state, id).await?;
+    // Comme le planificateur : les variables globales citées sont développées.
+    dumbmonit_server::variables::apply_all(
+        &state.pool,
+        &state.cipher,
+        std::slice::from_mut(&mut target),
+    )
+    .await;
+
+    // Un service métier se calcule depuis la base : pas de collecteur à interroger.
+    if target.kind == crate::business::KIND {
+        crate::business::engine::probe(&state, &target).await;
+        return Ok(Json(ProbeReport { sample_count: 0, series: Vec::new() }));
+    }
 
     if let Some(config) = db::multisite::get(&state.pool, id).await?
         && crate::multisite::supports(&target.kind)
@@ -1241,8 +1387,14 @@ pub async fn probe_now(
         return probe_from_locations(&state, target, config).await;
     }
 
-    if let Some(agent_id) = db::targets::relay_of(&state.pool, id).await? {
-        return probe_through_relay(&state, target, agent_id).await;
+    match db::relay_groups::route(&state.pool, id).await? {
+        db::relay_groups::Route::Relay(agent_id) => {
+            return probe_through_relay(&state, target, agent_id).await;
+        }
+        db::relay_groups::Route::Unrouted(group) => {
+            return Err(ApiError::BadRequest(db::relay_groups::unrouted_message(&group)));
+        }
+        db::relay_groups::Route::Direct => {}
     }
 
     match state.collectors.probe(&target, state.config.probe_timeout).await {

@@ -622,6 +622,8 @@ response shapes. *read* and *write* are the token scope needed; *none* means no 
 | `DELETE` | `/api/alerts/{fingerprint}/ack` | Lift the acknowledgement. Returns the alert. Operator. |
 | `POST` | `/api/alerts/{fingerprint}/dismiss` | Dismiss ("got it"): the current occurrence leaves the active alerts and sends nothing more, resolution included, until the condition clears. No body. Returns the alert. `404` if it is no longer active. Operator; audited. |
 | `DELETE` | `/api/alerts/{fingerprint}/dismiss` | Restore a dismissed alert. Returns the alert. Operator; audited. |
+| `PUT` | `/api/alerts/{fingerprint}/severity` | `{"severity": "info" \| "warning" \| "critical" \| null}`: the severity of the current occurrence, shown and notified instead of the rule's until the condition clears; `null` gives the rule's back. Returns the alert. Operator; audited (`alert.severity_changed`). |
+| `POST` | `/api/alerts/{fingerprint}/close` | Close the problem by hand: resolved at once without a message, kept closed by the engine while the condition holds, a new alert after it clears. No body. Returns `fingerprint`, `rule_uid`, `target_id`, `closed_by`, `closed_at`. `404` if it is no longer active. Operator; audited (`alert.closed`). |
 
 An active alert:
 
@@ -856,6 +858,16 @@ tokens need the `write` scope for changes. See [Email reports](../using/reports.
 | `PUT` | `/api/slos/{id}` | admin | Full replacement. |
 | `DELETE` | `/api/slos/{id}` | admin | `204`. |
 
+## Business services
+
+| Method | Route | Auth | Purpose |
+|---|---|---|---|
+| `GET` | `/api/business-services` | session | Every business service with its computed state: `id`, `target_id` (the service's monitor, usable in SLO scopes, SLA reports and status pages), `name`, `description`, `group`, `aggregation` (`all`, `at_least`, `worst`), `min_ok`, `alert`, `components` (monitor ids), `state` (`ok`, `warning`, `down`, `unknown`, `paused`), `cause`, `state_since`, `total`, `healthy`. See [Business services](../using/business-services.md). |
+| `POST` | `/api/business-services` | admin | `{"name", "description", "group", "aggregation", "min_ok", "alert", "components"}`. `components` are monitor ids, which may be another service's `target_id`; at most 100. `201`; `400` for an unknown component, a loop or a tree deeper than 8 levels; `409` on a name already taken. |
+| `GET` | `/api/business-services/{id}` | session | One service, plus `tree` (the state of each component, nested, with the `reason` of what is not healthy) and `history` (the last 50 state changes, newest first). |
+| `PUT` | `/api/business-services/{id}` | admin | Replaces the service; same body and errors as `POST`. |
+| `DELETE` | `/api/business-services/{id}` | admin | Deletes the service and its monitor. `204`. |
+
 ## Change markers
 
 Markers drawn on the charts. See [Change markers](../using/annotations.md).
@@ -866,6 +878,20 @@ Markers drawn on the charts. See [Change markers](../using/annotations.md).
 | `POST` | `/api/annotations` | operator | `{"title", "at", "until", "text", "link", "tags", "scope", "source"}`; only `title` is required. A token with the `write` scope can call it. Returns the marker. Audited. |
 | `PATCH` | `/api/annotations/{id}` | operator | Only the fields sent change; `"until": null` removes the window. Audited. |
 | `DELETE` | `/api/annotations/{id}` | operator | `204`. Audited. |
+
+## Calculated metrics and guided conditions
+
+Metrics defined from other metrics, and the guided rule editor's conditions. See
+[Calculated metrics and guided conditions](../alerting/calculated-metrics.md).
+
+| Method | Route | Auth | Purpose |
+|---|---|---|---|
+| `GET` | `/api/calculated-metrics` | session | Definitions, by name: `id`, `name`, `metric` (`dumbmonit_calc_<name>`), `description`, `unit`, `calculation`, `expression`. |
+| `POST` | `/api/calculated-metrics` | admin | `{"name", "description", "unit", "calculation"}`; `calculation` is a `ratio`, `sum`, `delta` or `average`. `201`; `409` on a duplicate name. Audited. |
+| `PUT` | `/api/calculated-metrics/{id}` | admin | Full replacement. Renaming breaks what cites the old name. Audited. |
+| `DELETE` | `/api/calculated-metrics/{id}` | admin | `204`. Audited. |
+| `POST` | `/api/calculated-metrics/preview` | admin | `{"calculation"}` → the MetricsQL expression and the series it gives now (50 at most). Nothing is saved. |
+| `POST` | `/api/alerts/conditions/preview` | admin | `{"condition"}` → the `query`, `operator`, `threshold` and `for_secs` of the rule it produces, a one-sentence `summary`, and the series that breach now. `POST /api/alerts/rules` accepts the same `condition` in place of `query`. |
 
 ## Agent tokens and ingest
 

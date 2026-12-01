@@ -33,6 +33,50 @@ pub(super) const ALLOW_PRIVATE_TARGETS: OptionView = boolean(
     false,
 );
 
+/// Tunnel SSH par sonde (`collectors/uptime/tunnel.rs`) : passer par un
+/// bastion. Les secrets doivent citer une variable globale secrète, ce que
+/// l'API vérifie à l'enregistrement du moniteur.
+pub(super) const SSH_TUNNEL: OptionView = grouped(
+    text(
+        "ssh_tunnel",
+        "SSH tunnel (bastion)",
+        "Reach the service through this SSH server: \"user@bastion\" or \"user@bastion:port\". The check then connects from the bastion. Empty: direct connection.",
+        "monitor@bastion.example.com",
+        "",
+    ),
+    "SSH tunnel",
+);
+pub(super) const SSH_TUNNEL_PASSWORD: OptionView = grouped(
+    text(
+        "ssh_tunnel_password",
+        "Bastion password",
+        "A secret global variable holding the bastion password, written as its reference (Settings, Monitoring, Variables). A password typed here is refused.",
+        "{$BASTION_PASSWORD}",
+        "",
+    ),
+    "SSH tunnel",
+);
+pub(super) const SSH_TUNNEL_KEY: OptionView = grouped(
+    text(
+        "ssh_tunnel_key",
+        "Bastion private key",
+        "A secret global variable holding an OpenSSH Ed25519 or ECDSA private key, written as its reference. Tried before the password.",
+        "{$BASTION_KEY}",
+        "",
+    ),
+    "SSH tunnel",
+);
+pub(super) const SSH_TUNNEL_FINGERPRINT: OptionView = grouped(
+    text(
+        "ssh_tunnel_fingerprint",
+        "Bastion host key",
+        "SHA256 fingerprint of the bastion's host key (ssh-keygen -lf). Required: the first check fails and quotes the key it saw, for you to compare and paste here.",
+        "SHA256:nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8",
+        "",
+    ),
+    "SSH tunnel",
+);
+
 /// Options lues par `collectors/uptime/http/options.rs`.
 pub(super) const HTTP_OPTIONS: &[OptionView] = &[
     select(
@@ -134,6 +178,10 @@ pub(super) const HTTP_OPTIONS: &[OptionView] = &[
         concat!("DumbMonit/", env!("CARGO_PKG_VERSION")),
     ),
     PROBE_TIMEOUT,
+    SSH_TUNNEL,
+    SSH_TUNNEL_PASSWORD,
+    SSH_TUNNEL_KEY,
+    SSH_TUNNEL_FINGERPRINT,
 ];
 
 /// Les étapes d'un scénario HTTP : un tableau JSON que l'interface saisit dans
@@ -213,6 +261,10 @@ pub(super) const TCP_OPTIONS: &[OptionView] = &[
     ),
     ALLOW_PRIVATE_TARGETS,
     PROBE_TIMEOUT,
+    SSH_TUNNEL,
+    SSH_TUNNEL_PASSWORD,
+    SSH_TUNNEL_KEY,
+    SSH_TUNNEL_FINGERPRINT,
 ];
 
 /// Options lues par `collectors/uptime/dns/options.rs`.
@@ -322,6 +374,10 @@ pub(super) const TLS_OPTIONS: &[OptionView] = &[
     ),
     ALLOW_PRIVATE_TARGETS,
     PROBE_TIMEOUT,
+    SSH_TUNNEL,
+    SSH_TUNNEL_PASSWORD,
+    SSH_TUNNEL_KEY,
+    SSH_TUNNEL_FINGERPRINT,
 ];
 
 /// Nom annoncé en SNI, commun aux sondes applicatives chiffrées.
@@ -630,6 +686,34 @@ pub(super) const SSH_OPTIONS: &[OptionView] = &[
     ),
     ALLOW_PRIVATE_TARGETS,
     PROBE_TIMEOUT,
+    SSH_TUNNEL,
+    SSH_TUNNEL_PASSWORD,
+    SSH_TUNNEL_KEY,
+    SSH_TUNNEL_FINGERPRINT,
+];
+
+/// Options lues par `collectors/uptime/gameserver.rs`.
+pub(super) const GAMESERVER_OPTIONS: &[OptionView] = &[
+    select(
+        "protocol",
+        "Query protocol",
+        "Source: the Steam query (A2S_INFO over UDP) of Valve games and of most dedicated servers (Rust, ARK, Valheim, Palworld, 7 Days to Die…). Minecraft: the Java edition Server List Ping, over TCP.",
+        "source",
+        &["source", "minecraft"],
+    ),
+    number(
+        "port",
+        "Query port",
+        "Used if the address does not give one. Empty: 27015 for Source, 25565 for Minecraft. Some games answer the query on another port than the game itself.",
+        "27015",
+        "",
+    ),
+    ALLOW_PRIVATE_TARGETS,
+    PROBE_TIMEOUT,
+    SSH_TUNNEL,
+    SSH_TUNNEL_PASSWORD,
+    SSH_TUNNEL_KEY,
+    SSH_TUNNEL_FINGERPRINT,
 ];
 
 /// Chiffrement des sondes de boîte aux lettres (`collectors/uptime/mailbox.rs`).

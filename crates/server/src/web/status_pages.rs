@@ -16,7 +16,8 @@ use crate::web::{ApiError, ApiResult};
 
 /// Types de cibles qui émettent `probe_success` : leur état vient de là, et non
 /// de la simple présence de mesures. Les heartbeats (`push`) en font partie.
-pub const PROBE_KINDS: [&str; 7] = ["http", "tcp", "dns", "ping", "tls", "push", "provider"];
+pub const PROBE_KINDS: [&str; 8] =
+    ["http", "tcp", "dns", "ping", "tls", "push", "provider", "business"];
 
 /// Modes d'accès d'une page.
 pub const MODES: [&str; 3] = ["public", "password", "users"];

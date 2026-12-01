@@ -33,12 +33,14 @@ pub trait MetricSource: Send + Sync {
 
     /// Compte les lignes de journal qui répondent à un filtre LogsQL sur la
     /// fenêtre écoulée : un point par cible (`target`), ou un seul si `per_target`
-    /// est faux. Les sources sans magasin de journaux répondent par une erreur.
+    /// est faux, et en plus un par valeur de la clé `group_by` quand il y en a
+    /// une. Les sources sans magasin de journaux répondent par une erreur.
     async fn log_matches(
         &self,
         _query: &str,
         _window_secs: u64,
         _per_target: bool,
+        _group_by: crate::alerting::model::LogGroupBy,
     ) -> Result<Vec<SeriesPoint>> {
         anyhow::bail!("the log store is not available")
     }

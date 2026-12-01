@@ -67,6 +67,7 @@ recovery**: a bundle whose passphrase is lost is lost.
 | `targets` | Monitors: name, kind, address, interval, options, parent, relay agent, and the credential. |
 | `rules` | Alert rules, including built-in ones you have retuned or disabled. |
 | `rule_overrides` | Per-monitor thresholds and exclusions. |
+| `alert_correlations` | [Event correlation](../alerting/correlation.md) rules: cause, symptoms, scope and window. |
 | `channels` | Notification channels, their settings, their per-channel policy and their secrets. |
 | `notify_policy` | The global notification policy (grouping, hourly cap, flapping, public URL). |
 | `silences` | Maintenance windows. |
@@ -75,7 +76,12 @@ recovery**: a bundle whose passphrase is lost is lost.
 | `slos` | Service level objectives: target, window, alerting on or off, and the monitors and folders they cover. |
 | `monitor_templates` | Monitor templates: name, type, settings and tags (never a secret), check interval and notification channels, by name. |
 | `target_channels` | The notification channels each monitor picked for itself, by channel name. |
+| `business_services` | Business services: aggregation rule, minimum of healthy components and components, by monitor reference. |
+| `network_maps` | Drawn network maps: placed devices (by type and address), links setting and background image. |
 | `annotations` | Change markers drawn on the charts, with the monitors, folder or tags they apply to. |
+| `calculated_metrics` | Metrics you defined from other metrics (ratio, sum, change, average). |
+| `dashboards` | Each account's dashboards: widgets, time range and sharing, by owner and name. A dashboard whose account is missing is skipped. |
+| `auto_children` | Automatic child monitors: each parent's settings, and the children it already knows with their origin keys, so none is created twice after a restore. |
 | `users` | Accounts: username, display name, email address, role, SSO link, enabled or not. |
 | `auth_policy` | The authentication policy: whether admins and operators must use two-factor authentication. |
 | `agent_tokens` | Agent enrolment tokens, as hashes. Installed agents keep pushing after a restore. Tokens from an older backup are renamed to opaque `tok_…` identifiers. |

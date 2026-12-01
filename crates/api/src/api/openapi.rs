@@ -179,11 +179,15 @@ mod tests {
             "/system/storage",
             "/webpush",
             "/upgrade-notes",
+            // Tableaux de bord : ceux d'un compte, jamais d'un jeton (`api::dashboards`).
+            "/dashboards",
             // Retirer l'agent d'une machine : session d'administrateur (`AdminUser`).
             "/targets/{id}/agent/uninstall",
             // Reliaison et mode relais : session d'administrateur (`api::agent_trust`).
             "/targets/{id}/agent/rebind",
             "/targets/{id}/agent/relay",
+            // Groupes de relais : session (`Authenticated`, `AdminUser`), comme le mode relais.
+            "/relay-groups",
         ];
         TOKEN_DENIED.iter().chain(BY_HANDLER.iter()).any(|prefix| {
             rest == *prefix || rest.strip_prefix(prefix).is_some_and(|r| r.starts_with('/'))
@@ -510,6 +514,7 @@ mod tests {
             "/api/status-pages",
             "/api/incidents",
             "/api/slos",
+            "/api/business-services",
             "/api/reports",
             "/api/annotations",
         ];

@@ -16,7 +16,7 @@ VictoriaLogs and is searched on the admin-only **Logs** page with
 | DumbMonit itself | `dumbmonit` | Always, once the store is on. |
 | Agents | `agent` | Per machine, from its device page. |
 | Syslog | `syslog` | The built-in server (UDP and TCP). |
-| SNMP traps | `trap` | The built-in receiver (v1, v2c). |
+| SNMP traps | `trap` | The built-in receiver (v1, v2c, v3). |
 
 Every line has `level` (`error`, `warn`, `info`, `debug`), `host`, `origin`
 (journald unit, file, event log channel or sender address) and, when the
@@ -62,9 +62,27 @@ that, whose name is the hostname in the message). Port 514 can be redirected to
 ## SNMP traps
 
 Off by default (`DUMBMONIT_TRAPS_ENABLED=true`, port `1162/udp`). SNMP v1 and
-v2c traps and v2c informs (acknowledged) are received; **v3 is not supported**
-and such messages are counted as refused. Set `DUMBMONIT_TRAPS_COMMUNITIES` to
-accept only your communities. Each trap becomes a line named after the trap
+v2c traps and v2c informs (acknowledged) are received. Set
+`DUMBMONIT_TRAPS_COMMUNITIES` to accept only your communities.
+
+### SNMPv3
+
+SNMPv3 traps are received for the users declared in **Settings → System →
+SNMPv3 trap users** (administrators): a user name, an authentication protocol —
+SHA-1, SHA-224, SHA-256, SHA-384 or SHA-512 (RFC 3414, RFC 7860) — and its
+password, and, for **authPriv**, an AES-128 privacy password (RFC 3826).
+Passwords are at least eight characters, encrypted with the instance key, never
+shown again, and part of the configuration backup. A change applies to the
+receiver at once.
+
+Set the same user on the device, with the device as the authoritative engine
+(the default for traps: no engine ID to type on the DumbMonit side). A trap is
+refused — and counted as refused in **Receivers** — when its user is unknown,
+when it is not authenticated (noAuthNoPriv), when its signature does not match,
+when it is encrypted for a user without privacy password, or when it is more
+than 150 seconds older than the last one from the same engine (a replay).
+SNMPv3 **informs** are refused: send traps. The user name stands where a v1 or
+v2c trap has its community. Each trap becomes a line named after the trap
 (`linkDown`, `coldStart`…, or the OID) followed by its variable bindings, which
 are named after the built-in SNMP profiles when they know the OID.
 
@@ -95,3 +113,26 @@ Examples (the query part):
 Rules only accept filters (no `|` pipes). A rule watching a log source that
 stays silent never fires: a count of zero is "no problem", so use `>=` with a
 threshold of at least 1.
+
+### Regular expressions and deduplication
+
+In the rule editor (**Alerts → Rules**), a log pattern rule has two more
+settings:
+
+- **Message matches (regular expression)**: an RE2 expression the line's text
+  must match, added to the filter (`_msg:~"…"` in LogsQL, which you can also
+  write yourself). `(?i)` at the start ignores case. Example:
+  `Failed password for (invalid user )?\S+ from` on `service:=syslog`.
+- **One alert per**: the deduplication key. Within the window, the lines that
+  share this value are one event — one alert, which keeps firing while they
+  keep coming and resolves once the window passes without them; a different
+  value is a different alert. Keys: the monitor (the default), the sender
+  (`host`), the source (`origin`: a file, `syslog:…`, `trap:…`), the SNMP trap
+  (`trap_oid`, so a `linkDown` and an `authenticationFailure` from the same
+  switch are two alerts) or the message text itself. The value is a label of
+  the alert, so notifications say which one. The 50 most frequent values of a
+  window are kept.
+
+The window is the deduplication window: a rule with a 15-minute window and a
+threshold of 1 alerts once for a burst of identical traps, stays quiet while
+they repeat, and resolves 15 minutes after the last one.
