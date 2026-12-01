@@ -23,6 +23,7 @@
 
 pub mod accounts;
 pub mod annotations;
+pub mod auto_children;
 pub mod bundle;
 pub mod export;
 pub mod import;

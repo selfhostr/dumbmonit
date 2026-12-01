@@ -331,6 +331,8 @@ async fn run(mut config: Config, startup: Startup) -> Result<()> {
     dumbmonit_server::gitops::watch::spawn(state.clone());
     dumbmonit_server::reports::spawn(state.clone());
     api::spawn_status_deliveries(state.clone());
+    // Moniteurs enfants des hyperviseurs et clusters qui l'ont demandé.
+    api::spawn_auto_children(state.clone());
     alerting::spawn(state.clone());
     dumbmonit_server::remediation::spawn(state.clone());
     dumbmonit_server::security::spawn(state.clone());
