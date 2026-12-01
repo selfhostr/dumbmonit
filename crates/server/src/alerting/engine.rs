@@ -292,12 +292,25 @@ pub async fn evaluate_once(
     if let Err(error) = db::alerts::lift_recovered_silences(pool).await {
         warn!(?error, "silences until recovery not lifted");
     }
-    let rules = db::alerts::list_enabled_rules(pool).await?;
+    let mut rules = db::alerts::list_enabled_rules(pool).await?;
     if rules.is_empty() {
         // Plus aucune règle : ce qui reste dans la table ne sera plus jamais
         // évalué, la purge doit passer quand même.
         db::alerts::purge_states(pool, now).await?;
         return Ok(EvalReport::default());
+    }
+    // Les références aux métriques calculées (`dumbmonit_calc_<nom>`) deviennent
+    // leur expression MetricsQL ; une définition illisible laisse les requêtes telles quelles.
+    match crate::alerting::calc_store::list(pool).await {
+        Ok(definitions) if !definitions.is_empty() => {
+            for rule in &mut rules {
+                if !matches!(rule.kind, RuleKind::LogPattern | RuleKind::SloBurn) {
+                    rule.query = crate::alerting::calc_store::expand_with(&rule.query, &definitions);
+                }
+            }
+        }
+        Ok(_) => {}
+        Err(error) => warn!(?error, "calculated metrics not read for alerting"),
     }
 
     let targets = db::alerts::list_target_nodes(pool).await?;

@@ -111,6 +111,10 @@ pub struct RuleView {
     /// Dernière fois que la règle est passée en alerte (RFC 3339, UTC), d'après
     /// l'historique ; `null` si elle n'a jamais déclenché sur la période conservée.
     pub last_fired_at: Option<String>,
+    /// Condition guidée dont la règle est issue (voir [`crate::alerting::guided`]) ;
+    /// absente pour une règle écrite en mode expert.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub condition: Option<Value>,
 }
 
 impl From<Rule> for RuleView {
@@ -137,6 +141,7 @@ impl From<Rule> for RuleView {
             builtin: rule.builtin,
             overrides: Vec::new(),
             last_fired_at: None,
+            condition: None,
         }
     }
 }
@@ -145,7 +150,9 @@ impl From<Rule> for RuleView {
 async fn with_overrides(pool: &Db, mut views: Vec<RuleView>) -> ApiResult<Vec<RuleView>> {
     let overrides = policy_store::list_overrides(pool, None, None).await?;
     let fired = db::alerts::last_fired_by_rule(pool).await?;
+    let mut conditions = db::alerts::rule_conditions(pool).await?;
     for view in &mut views {
+        view.condition = conditions.remove(&view.id);
         view.overrides = overrides.iter().filter(|o| o.rule_uid == view.uid).cloned().collect();
         view.last_fired_at = fired.get(&view.uid).cloned();
     }
@@ -367,6 +374,9 @@ pub struct RulePayload {
     pub description: Option<String>,
     #[serde(default)]
     pub kind: Option<String>,
+    /// Requête MetricsQL. Absente quand `condition` est donnée : c'est elle qui
+    /// la produit.
+    #[serde(default)]
     pub query: String,
     #[serde(default)]
     pub operator: Option<String>,
@@ -396,6 +406,11 @@ pub struct RulePayload {
     pub escalate_after_secs: Option<i64>,
     #[serde(default)]
     pub enabled: Option<bool>,
+    /// Condition guidée (voir [`crate::alerting::guided`]) : le serveur en tire
+    /// `query`, `operator`, `threshold` et `for_secs`, et la garde avec la règle
+    /// pour que l'éditeur la rouvre en mode guidé.
+    #[serde(default)]
+    pub condition: Option<Value>,
 }
 
 /// Réglages d'anomalie, chaque champ retombant sur la valeur du domaine.

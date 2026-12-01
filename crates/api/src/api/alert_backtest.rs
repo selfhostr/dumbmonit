@@ -168,9 +168,10 @@ pub async fn backtest(
     let visible = access.visible_targets(&state.pool).await?;
     let filter = teams::series_filter(visible.as_ref());
     let step = u64::try_from(grid.step_s).unwrap_or(1);
+    let query = crate::alerting::calc_store::expand(&state.pool, &rule.query).await;
     let fetched = tokio::time::timeout(
         QUERY_TIMEOUT,
-        state.victoria.range(&rule.query, grid.start_s, grid.end_s, step, filter.as_deref()),
+        state.victoria.range(&query, grid.start_s, grid.end_s, step, filter.as_deref()),
     )
     .await;
     let ranges = match fetched {

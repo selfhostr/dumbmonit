@@ -12,7 +12,7 @@
 	import { untrack } from 'svelte';
 	import type { AlertRule, AlertRulePayload, Channel, RuleOperator } from '#lib/api/index.js';
 	import { ApiError, updateAlertRule } from '#lib/api/index.js';
-	import { Button, Field } from '#lib/ui/index.js';
+	import { Button, Field, Segmented } from '#lib/ui/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import {
 		escalateOptions as escalateChoices,
@@ -31,6 +31,9 @@
 	import UnitInput from './UnitInput.svelte';
 	import OverridesEditor from './OverridesEditor.svelte';
 	import BacktestPanel from './BacktestPanel.svelte';
+	import GuidedConditionEditor from './GuidedConditionEditor.svelte';
+	import { conditionFrom, draftFrom, newDraft, type GuidedDraft } from './guided';
+	import { problemText } from './guidedText';
 	import UnsavedBadge from '#lib/components/settings/UnsavedBadge.svelte';
 	import { useDirtyTracker } from '#lib/settings/unsaved.svelte.js';
 
@@ -73,6 +76,14 @@
 	const startClear = durationText(initial.clear_threshold, durationBase, durationChoices, startThreshold.unit);
 	// No hold reads "0 minutes", not "0 days".
 	const startHold = initial.for_secs === 0 ? { text: '0', unit: 'm' as DurationUnit } : durationText(initial.for_secs, 1, HOLD_UNITS);
+	// A rule you wrote that compares a value can be written in plain sentences. One built
+	// through the API with nested conditions stays in expert mode: the guided rows are flat.
+	const startDraft = !initial.builtin && initial.kind === 'threshold' ? draftFrom(initial.condition) : null;
+	const guidedEligible = !initial.builtin && initial.kind === 'threshold' && (!initial.condition || startDraft !== null);
+	// 'guided' or 'expert' (a plain string: the segmented control binds one).
+	let mode = $state(startDraft ? 'guided' : 'expert');
+	let draft = $state<GuidedDraft>(startDraft ?? newDraft());
+	const guidedMode = $derived(guidedEligible && mode === 'guided');
 	let name = $state(initial.name);
 	let description = $state(initial.description);
 	let query = $state(initial.query);
@@ -109,6 +120,8 @@
 		name,
 		description,
 		query,
+		mode,
+		draft: JSON.stringify(draft),
 		threshold,
 		thresholdUnit,
 		clearThreshold,
@@ -164,6 +177,26 @@
 		if (!trimmedName) {
 			error = m.alerts_rules_error_name();
 			return null;
+		}
+		// The sentences become the rule on the server: what sits next to them is ignored.
+		if (guidedMode) {
+			const built = conditionFrom(draft);
+			if ('problem' in built) {
+				error = problemText(built.problem, built.row);
+				return null;
+			}
+			return {
+				...payloadFrom(rule),
+				name: trimmedName,
+				description: description.trim(),
+				condition: built.condition,
+				clear_threshold: null,
+				for_secs: null,
+				severity: fromSeverityWord(severity),
+				channels: selected,
+				repeat_secs: repeatSecs > 0 ? repeatSecs : null,
+				escalate_after_secs: escalateSecs > 0 ? escalateSecs : null
+			};
 		}
 		const trimmedQuery = query.trim();
 		if (!trimmedQuery) {
@@ -236,6 +269,7 @@
 			name: rule.builtin ? rule.name : trimmedName,
 			description: rule.builtin ? rule.description : description.trim(),
 			query: rule.builtin ? rule.query : trimmedQuery,
+			condition: null,
 			operator,
 			threshold: thresholdValue,
 			clear_threshold: clearValue,
@@ -286,15 +320,33 @@
 				<input id={`${prefix}-description`} class="input" bind:value={description} />
 			</Field>
 		</div>
-		<Field label={m.alerts_rules_query()} for={`${prefix}-query`} required help={m.alerts_rules_edit_query_help()}>
-			<input
-				id={`${prefix}-query`}
-				class="input font-mono text-[0.8125rem]"
-				bind:value={query}
-				autocomplete="off"
-				spellcheck="false"
+		{#if guidedEligible}
+			<Segmented
+				legend={m.alerts_guided_mode_legend()}
+				name={`${prefix}-mode`}
+				options={[
+					{ value: 'guided', label: m.alerts_guided_mode_guided() },
+					{ value: 'expert', label: m.alerts_guided_mode_expert() }
+				]}
+				bind:value={mode}
 			/>
-		</Field>
+		{/if}
+		{#if guidedMode}
+			<GuidedConditionEditor bind:draft idPrefix={`${prefix}-guided`} />
+		{:else}
+			<Field label={m.alerts_rules_query()} for={`${prefix}-query`} required help={m.alerts_rules_edit_query_help()}>
+				<input
+					id={`${prefix}-query`}
+					class="input font-mono text-[0.8125rem]"
+					bind:value={query}
+					autocomplete="off"
+					spellcheck="false"
+				/>
+			</Field>
+			{#if guidedEligible && initial.condition}
+				<p class="text-[0.8125rem] text-ink-2">{m.alerts_guided_expert_note()}</p>
+			{/if}
+		{/if}
 	{/if}
 
 	{#if anomaly}
@@ -314,7 +366,7 @@
 				<UnitInput id={`${prefix}-for`} bind:value={holdText} bind:unit={holdUnit} choices={HOLD_UNITS} label={m.w8rules_editor_hold_label()} min={0} />
 			</Field>
 		</div>
-	{:else}
+	{:else if !guidedMode}
 		<div class="grid gap-4 sm:grid-cols-3">
 			<Field label={m.alerts_rules_operator()} for={`${prefix}-op`}>
 				<select id={`${prefix}-op`} class="input" bind:value={operator}>

@@ -16,6 +16,7 @@ export * from './channel_templates';
 export * from './features';
 export * from './slos';
 export * from './annotations';
+export * from './calculated';
 export * from './alert_insights';
 export * from './telegraf';
 export * from './database';

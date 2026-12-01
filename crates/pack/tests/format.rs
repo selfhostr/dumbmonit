@@ -585,3 +585,107 @@ fn un_identifiant_de_sous_route_est_reserve() {
     let yaml = BASE.replace("id: demo-app", "id: registry");
     assert_refused(&yaml, "reserved and cannot be used as a pack id");
 }
+
+/// Un paquet avec deux métriques lues, de quoi en calculer d'autres.
+const MEMORY: &str = r#"
+schema: 1
+id: demo-app
+version: 1.0.0
+label: Demo app
+sources:
+  - id: status
+    type: http
+    path: /api/status
+metrics:
+  - name: used_bytes
+    source: status
+    json: $.used
+  - name: total_bytes
+    source: status
+    json: $.total
+"#;
+
+#[test]
+fn une_etape_derive_calcule_un_rapport_une_somme_et_une_difference() {
+    let yaml = format!(
+        "{MEMORY}derive:\n  \
+           - name: used_percent\n    ratio: {{ of: used_bytes, over: total_bytes, percent: true }}\n  \
+           - name: both_bytes\n    sum: [used_bytes, total_bytes]\n  \
+           - name: free_bytes\n    difference: {{ of: total_bytes, minus: used_bytes }}\n  \
+           - name: free_percent\n    ratio: {{ of: free_bytes, over: total_bytes, percent: true }}\n"
+    );
+    let samples = extract(&yaml, &[("status", r#"{"used": 25, "total": 100}"#)]);
+    let found = |name: &str| {
+        samples
+            .iter()
+            .find(|s| s.metric == name)
+            .unwrap_or_else(|| panic!("{name} absent de {:?}", keys(&samples)))
+            .value
+    };
+    assert_eq!(found("demo_app_used_percent"), 25.0);
+    assert_eq!(found("demo_app_both_bytes"), 125.0);
+    assert_eq!(found("demo_app_free_bytes"), 75.0);
+    // Une étape lit ce que les précédentes ont écrit.
+    assert_eq!(found("demo_app_free_percent"), 75.0);
+    let pack = Pack::parse(&yaml).unwrap();
+    assert!(pack.metric_names().any(|name| name == "dumbmonit_demo_app_used_percent"));
+}
+
+#[test]
+fn une_division_par_zero_ne_produit_rien() {
+    let yaml = format!(
+        "{MEMORY}derive:\n  - name: used_ratio\n    ratio: {{ of: used_bytes, over: total_bytes }}\n"
+    );
+    let samples = extract(&yaml, &[("status", r#"{"used": 5, "total": 0}"#)]);
+    assert!(samples.iter().all(|s| s.metric != "demo_app_used_ratio"), "{:?}", keys(&samples));
+}
+
+#[test]
+fn une_etape_derive_mal_formee_est_refusee() {
+    assert_refused(
+        &format!("{MEMORY}derive:\n  - name: x\n    ratio: {{ of: used_bytes, over: ghost }}\n"),
+        "\"ghost\" is not a metric of this pack",
+    );
+    assert_refused(&format!("{MEMORY}derive:\n  - name: x\n"), "exactly one of ratio, sum");
+    assert_refused(
+        &format!("{MEMORY}derive:\n  - name: used_bytes\n    sum: [used_bytes, total_bytes]\n"),
+        "produced twice",
+    );
+    assert_refused(
+        &format!("{MEMORY}derive:\n  - name: x\n    sum: [used_bytes, used_bytes]\n"),
+        "reads the same metric twice",
+    );
+}
+
+#[test]
+fn une_regle_nodata_ecrit_son_expression_et_son_seuil() {
+    let yaml = format!(
+        "{MEMORY}rules:\n  - name: stale\n    nodata: {{ metric: used_bytes, after: 15m }}\n    \
+         severity: critical\n"
+    );
+    let pack = Pack::parse(&yaml).unwrap();
+    let rule = &pack.rules()[0];
+    assert_eq!(rule.expr, "time() - tlast_over_time(dumbmonit_demo_app_used_bytes[7d])");
+    assert_eq!((rule.op.as_str(), rule.threshold), (">", 900.0));
+    assert_eq!(rule.severity, "critical");
+    assert_eq!(rule.threshold_option, None);
+}
+
+#[test]
+fn une_regle_nodata_refuse_ce_qu_elle_remplace() {
+    assert_refused(
+        &format!(
+            "{MEMORY}rules:\n  - name: stale\n    expr: dumbmonit_demo_app_used_bytes\n    \
+             threshold: 1\n    nodata: {{ metric: used_bytes, after: 15m }}\n"
+        ),
+        "nodata replaces expr and threshold",
+    );
+    assert_refused(
+        &format!("{MEMORY}rules:\n  - name: stale\n    nodata: {{ metric: ghost, after: 15m }}\n"),
+        "\"ghost\" is not a metric of this pack",
+    );
+    assert_refused(
+        &format!("{MEMORY}rules:\n  - name: stale\n    nodata: {{ metric: used_bytes, after: 10s }}\n"),
+        "1 minute to 3 days",
+    );
+}

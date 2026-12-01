@@ -41,6 +41,7 @@
 //! résolution.
 
 pub mod baseline;
+pub mod calc_store;
 pub mod cycle;
 pub mod derived;
 pub mod drift;
@@ -62,7 +63,7 @@ pub mod suppress;
 // Modèle et règles livrées, extraits dans leurs propres crates (compilées à part
 // et en parallèle), gardés à leurs anciens chemins.
 pub use dumbmonit_alert_rules as rules;
-pub use dumbmonit_alerting_model::{capacity, model, units};
+pub use dumbmonit_alerting_model::{calculated, capacity, guided, model, units};
 
 pub use engine::{AlertingConfig, EvalReport, evaluate_once, spawn};
 pub use group::{AlertGroup, AlertOutcome, NotifyReason};
