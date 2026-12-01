@@ -1,4 +1,4 @@
-mkdocs-material==9.8.0
+mkdocs-material==9.8.2
 # idna < 3.15 : PYSEC-2026-215 (dépendance de mkdocs-material).
 idna>=3.20
 # certifi < 2026.10.18 : PYSEC-2026-4320, racines emSign compromises (dépendance de
