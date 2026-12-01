@@ -172,6 +172,40 @@ fn unit(units: &str, counter: bool) -> String {
     mapped.chars().take(16).collect()
 }
 
+/// Tables de valeurs d'un export, pour en faire des tables réutilisables de
+/// l'instance : celles du fichier (`value_maps`, exports 5.x), puis celles de
+/// chaque modèle ou hôte (`valuemaps`, 6.0 et 7.0), la première d'un nom
+/// l'emportant comme à la conversion. Seuls les codes exacts et numériques se
+/// reprennent ; les intervalles, les motifs et la valeur par défaut (types
+/// `GREATER_OR_EQUAL`, `RANGE`, `REGEXP`, `DEFAULT`…) sont comptés à part.
+pub(super) fn value_maps(doc: &Value) -> Result<Vec<super::ImportedValueMap>, ImportError> {
+    let export =
+        doc.get("zabbix_export").ok_or_else(|| ImportError("no zabbix_export section".into()))?;
+    let owners = list(export, "templates").iter().chain(list(export, "hosts"));
+    let maps = list(export, "value_maps").iter().chain(owners.flat_map(|t| list(t, "valuemaps")));
+    let mut out: Vec<super::ImportedValueMap> = Vec::new();
+    for map in maps {
+        let name = clean_text(&text(map, "name"));
+        if name.is_empty() || out.iter().any(|known| known.name == name) {
+            continue;
+        }
+        let mut mappings = Vec::new();
+        let mut skipped = 0;
+        for mapping in list(map, "mappings") {
+            let kind = text(mapping, "type");
+            let exact = kind.is_empty() || kind == "EQUAL";
+            match text(mapping, "value").trim().parse::<f64>() {
+                Ok(value) if exact && value.is_finite() => {
+                    mappings.push((value, clean_text(&text(mapping, "newvalue"))));
+                }
+                _ => skipped += 1,
+            }
+        }
+        out.push(super::ImportedValueMap { name, mappings, skipped });
+    }
+    Ok(out)
+}
+
 /// Libellé d'un item, suivi de sa table de valeurs s'il en a une.
 fn item_label(ctx: &Ctx, item: &Value, notes: &mut Vec<String>) -> String {
     let label = clean_text(&text(item, "name"));

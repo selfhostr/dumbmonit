@@ -202,9 +202,14 @@ pub struct ActiveAlertView {
     /// Nom courant de la règle, repris de sa définition. Vide si la règle a été
     /// supprimée entre-temps : l'état survit jusqu'à la purge du cycle suivant.
     pub rule_name: String,
-    /// Sévérité déclarée par la règle. L'escalade éventuelle ne relève que la
+    /// Sévérité déclarée par la règle, ou celle choisie à la main pour cette
+    /// occurrence (`severity_override`). L'escalade éventuelle ne relève que la
     /// sévérité *notifiée* et n'est pas persistée ici.
     pub severity: Severity,
+    /// Sévérité choisie à la main, `None` quand c'est celle de la règle.
+    pub severity_override: Option<Severity>,
+    /// Compte qui l'a choisie, ou `token:nom` pour un jeton d'API.
+    pub severity_set_by: Option<String>,
     pub target_id: Option<i64>,
     pub series_key: String,
     pub labels: BTreeMap<String, String>,
@@ -261,7 +266,12 @@ impl ActiveAlertView {
             effective_phase: alert.state.effective_phase(),
             phase: alert.state.phase,
             rule_name: rule.map(|rule| rule.name.clone()).unwrap_or_default(),
-            severity: rule.map_or(Severity::Warning, |rule| rule.severity),
+            severity: alert
+                .state
+                .severity_override
+                .unwrap_or_else(|| rule.map_or(Severity::Warning, |rule| rule.severity)),
+            severity_override: alert.state.severity_override,
+            severity_set_by: alert.state.severity_set_by.clone(),
             fingerprint: alert.fingerprint,
             rule_uid: alert.rule_uid,
             target_id: alert.target_id,
@@ -441,6 +451,10 @@ struct AnomalyParamsPayload {
     /// Règle « motif de journal » : une alerte par cible, ou une seule.
     #[serde(alias = "log_per_target")]
     per_target: Option<bool>,
+    /// Règle « motif de journal » : clé de dédoublonnage (`host`, `origin`,
+    /// `trap_oid`, `message`), absente ou `none` : aucune.
+    #[serde(alias = "log_group_by")]
+    group_by: Option<crate::alerting::model::LogGroupBy>,
     forecast_window_days: Option<u32>,
     forecast_warning_days: Option<f64>,
     forecast_critical_days: Option<f64>,
@@ -564,6 +578,26 @@ pub struct SilencePayload {
     pub schedule: Value,
     #[serde(default)]
     pub enabled: Option<bool>,
+}
+
+/// Corps de `PUT /api/alerts/{fingerprint}/severity` : `null` rend la
+/// sévérité de la règle.
+#[derive(Debug, Deserialize)]
+pub struct SeverityPayload {
+    #[serde(default)]
+    pub severity: Option<String>,
+}
+
+impl SeverityPayload {
+    pub fn validate(&self) -> ApiResult<Option<Severity>> {
+        match self.severity.as_deref().map(str::trim) {
+            None | Some("") => Ok(None),
+            Some(raw @ ("info" | "warning" | "critical")) => Ok(Some(Severity::parse(raw))),
+            Some(other) => Err(ApiError::BadRequest(format!(
+                "\"severity\" must be info, warning, critical or null (received: \"{other}\")."
+            ))),
+        }
+    }
 }
 
 /// Filtres de `GET /api/alerts`.

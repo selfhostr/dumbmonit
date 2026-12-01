@@ -21,7 +21,7 @@ const KIND_DOCS: Record<string, string> = {
 	agent_script: 'custom-scripts',
 	dummy: ''
 };
-const SERVICE_KINDS = new Set(['dns', 'grpc', 'imap', 'mqtt', 'mysql', 'ntp', 'ping', 'pop3', 'postgres', 'radius', 'smtp', 'ssh', 'tcp', 'tls', 'udp', 'websocket']);
+const SERVICE_KINDS = new Set(['dns', 'gameserver', 'grpc', 'imap', 'mqtt', 'mysql', 'ntp', 'ping', 'pop3', 'postgres', 'radius', 'smtp', 'ssh', 'tcp', 'tls', 'udp', 'websocket']);
 
 /** Page of the documentation that covers a monitor kind (`devices/proxmox/`). */
 export function kindDocPage(kind: string): string {

@@ -622,6 +622,8 @@ response shapes. *read* and *write* are the token scope needed; *none* means no 
 | `DELETE` | `/api/alerts/{fingerprint}/ack` | Lift the acknowledgement. Returns the alert. Operator. |
 | `POST` | `/api/alerts/{fingerprint}/dismiss` | Dismiss ("got it"): the current occurrence leaves the active alerts and sends nothing more, resolution included, until the condition clears. No body. Returns the alert. `404` if it is no longer active. Operator; audited. |
 | `DELETE` | `/api/alerts/{fingerprint}/dismiss` | Restore a dismissed alert. Returns the alert. Operator; audited. |
+| `PUT` | `/api/alerts/{fingerprint}/severity` | `{"severity": "info" \| "warning" \| "critical" \| null}`: the severity of the current occurrence, shown and notified instead of the rule's until the condition clears; `null` gives the rule's back. Returns the alert. Operator; audited (`alert.severity_changed`). |
+| `POST` | `/api/alerts/{fingerprint}/close` | Close the problem by hand: resolved at once without a message, kept closed by the engine while the condition holds, a new alert after it clears. No body. Returns `fingerprint`, `rule_uid`, `target_id`, `closed_by`, `closed_at`. `404` if it is no longer active. Operator; audited (`alert.closed`). |
 
 An active alert:
 

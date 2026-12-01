@@ -80,6 +80,51 @@ All notable changes to this project are documented here. The format follows
   (each viewer only sees the data their own access allows), export and import it as JSON. Reached
   from the foot of the rail and the command palette; included in backups (`dashboards`
   section). The dashboards of earlier versions, removed since, stay unread.
+- **Graphics cards on agent hosts.** The Linux agent reads Nvidia cards through `nvidia-smi`, AMD
+  cards through `amdgpu` (`/sys/class/drm`) and Intel cards through `i915`/`xe` (frequency, and
+  usage where the driver exposes it): `gpu_utilization_percent`, `gpu_memory_used_bytes`,
+  `gpu_memory_total_bytes`, `gpu_memory_used_percent`, `gpu_temperature_celsius`,
+  `gpu_power_watts`, `gpu_frequency_mhz`, labelled `gpu` and `name`. Nothing is sent where the
+  tool or driver is missing. The host page shows a **Graphics cards** panel, and two built-in
+  rules watch them: **GPU temperature high** (above 90 °C for 10 minutes) and **GPU memory full**
+  (above 95 % for 15 minutes).
+- **Change a problem's severity, or close it by hand.** In an alert's details, operators and
+  admins pick the severity of the current occurrence (it moves to the matching group and the
+  next notifications carry it, until the condition clears) and **Close problem**: the alert is
+  resolved at once without a message, and the engine keeps it closed while its condition holds,
+  so it only comes back as a new alert after a return to normal. History records *closed by …*;
+  both gestures are audited (`alert.closed`, `alert.severity_changed`). API:
+  `PUT /api/alerts/{fingerprint}/severity`, `POST /api/alerts/{fingerprint}/close`.
+- **Global variables and value maps.** Settings → Monitoring → Variables: values cited as
+  `{$NAME}` in any monitor or pack setting (address, options, credentials), expanded by the
+  server at each probe, so changing one changes every monitor that cites it. A secret variable
+  is encrypted, never returned by the API, and only expanded in credentials and secret-named
+  options. Value maps (`1` → *Online*, `2` → *On battery*, with a tone) attached to metric
+  families turn their codes into words on device pages; **Import from Zabbix** creates them from
+  the `valuemaps` of a Zabbix export. Both are in the configuration backup. See
+  [Variables and value maps](docs/using/variables.md).
+- **SNMPv3 traps.** The trap receiver accepts SNMPv3 (USM) traps, authNoPriv and authPriv, with
+  SHA-1 or SHA-2 (SHA-224 to SHA-512) authentication and AES-128 encryption, for the users
+  declared in Settings → System → SNMPv3 trap users. Passwords are encrypted, never returned,
+  part of the backup; unknown users, bad signatures, unauthenticated messages and replays
+  (outside the 150-second window of their engine) are refused.
+- **Log rules: regular expression and deduplication.** A log pattern rule takes a regular
+  expression on the message (`_msg:~"…"`) and a deduplication key — monitor, sender, source,
+  SNMP trap OID or message text: within the window, lines sharing the value are one alert
+  (labelled with it), another value another alert. Works on syslog, traps and agent logs.
+- **Game server monitor.** New *Game server* type: the Steam/Source query (A2S_INFO, challenge
+  included, over UDP) and the Minecraft Java Server List Ping (TCP), written natively: players
+  online, slots, bots, latency and the server's name, game and version
+  (`probe_gameserver_*`), down when the server does not answer its query.
+- **SSH tunnel per check.** TCP, TLS, SSH, HTTP and Minecraft checks can go through an SSH
+  bastion (`ssh_tunnel` = `user@bastion[:port]`): the password or the Ed25519/ECDSA key is the
+  reference of a secret global variable (encrypted, refused in clear), the bastion's host key is
+  pinned (`ssh_tunnel_fingerprint`, never trusted on first use), and HTTP checks keep their URL,
+  name and certificate through a local proxy limited to the URL's host.
+- **Java applications (JMX) documentation.** A new page explains how to watch a JVM and its MBeans
+  (Tomcat, Kafka, Cassandra…) with the Prometheus JMX exporter, as a Java agent or standalone,
+  read by a Prometheus exporter monitor, with alert rules for heap, garbage collection, deadlocks
+  and scrape errors.
 
 ### Security
 

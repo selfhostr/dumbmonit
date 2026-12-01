@@ -47,6 +47,7 @@
 	import AlertRemediation from '#lib/components/remediation/AlertRemediation.svelte';
 	import { alertsStore } from '#lib/stores/alerts.svelte.js';
 	import { incidentRole, symptomsText } from './correlation/summary';
+	import ProblemControls from './ProblemControls.svelte';
 
 	interface Props {
 		folded: Folded;
@@ -522,6 +523,11 @@
 			{/if}
 			{#if alert}
 				<AlertRemediation fingerprint={alert.fingerprint} />
+			{/if}
+			{#if alert && row.kind === 'alert'}
+				<div class="mt-3">
+					<ProblemControls {alert} ruleSeverity={row.rule?.severity} onchanged={() => onchanged?.()} />
+				</div>
 			{/if}
 
 			<div class="mt-3 flex flex-wrap items-start gap-2">

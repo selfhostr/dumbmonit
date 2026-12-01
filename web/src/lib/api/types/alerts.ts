@@ -43,6 +43,8 @@ export interface AnomalyParams {
 	log_window_secs: number;
 	/** `log_pattern`: one alert per device (true) or a single one. */
 	log_per_target: boolean;
+	/** `log_pattern`: dedup key — one alert per distinct value within the window. */
+	log_group_by?: 'none' | 'host' | 'origin' | 'trap_oid' | 'message';
 	/** `forecast`: days of history fitted (2…90, default 7). */
 	forecast_window_days?: number;
 	/** `forecast`: at least warning below this many days (default 14). */
@@ -131,6 +133,10 @@ export interface Alert {
 	dismissed_at: string | null;
 	/** Account that dismissed, or `token:name` for an API token. */
 	dismissed_by: string | null;
+	/** Severity set by hand for this occurrence (then also in `severity`); null: the rule's. */
+	severity_override?: AlertSeverity | null;
+	/** Account that set it, or `token:name` for an API token. */
+	severity_set_by?: string | null;
 	value: number | null;
 	score: number | null;
 	condition_since: string | null;

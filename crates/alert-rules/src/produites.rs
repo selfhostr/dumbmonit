@@ -64,6 +64,9 @@ pub(crate) const PRODUITES: &[&str] = &[
     "dumbmonit_agent_zfs_pool_data_errors",
     "dumbmonit_agent_sensor_temperature_celsius",
     "dumbmonit_agent_sensor_temperature_critical_celsius",
+    // Agent : cartes graphiques (`crates/agent/src/collect/gpu.rs`).
+    "dumbmonit_gpu_temperature_celsius",
+    "dumbmonit_gpu_memory_used_percent",
     // Synology Active Backup for Business (`collectors/synology/abb.rs`).
     "dumbmonit_abb_task_last_status",
     "dumbmonit_abb_task_last_success_seconds",

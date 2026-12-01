@@ -1,0 +1,26 @@
+# Mesures et vues du type « gameserver » (format : crates/collectors/src/catalog.rs).
+source: uptime
+prefixes: [probe_]
+metrics:
+  - { name: probe_success, label: "Up", unit: "bool" }
+  - { name: probe_duration_seconds, label: "Probe duration", unit: "s", better: "lower" }
+  - { name: probe_failure_info, label: "Failure reason", kind: info }
+  - { name: probe_gameserver_players, label: "Players online" }
+  - { name: probe_gameserver_max_players, label: "Player slots" }
+  - { name: probe_gameserver_bots, label: "Bots" }
+  - { name: probe_gameserver_latency_seconds, label: "Query latency", unit: "s", better: "lower" }
+  - { name: probe_gameserver_info, label: "Server", kind: info }
+views:
+  - view: stat
+    title: "Current values"
+    metrics:
+      - probe_gameserver_players
+      - probe_gameserver_max_players
+      - probe_gameserver_bots
+      - probe_gameserver_info
+  - view: timeseries
+    title: "Players"
+    metrics: [probe_gameserver_players]
+  - view: timeseries
+    title: "Latency"
+    metrics: [probe_gameserver_latency_seconds]

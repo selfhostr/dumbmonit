@@ -14,6 +14,8 @@ use std::time::Duration;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
+use crate::alerting::model::Severity;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum Phase {
@@ -119,6 +121,19 @@ pub struct AlertState {
     pub dismissed_at: Option<DateTime<Utc>>,
     /// Qui l'a écartée : nom du compte, ou `token:nom` pour un jeton d'API.
     pub dismissed_by: Option<String>,
+    /// Sévérité choisie à la main pour l'occurrence en cours : elle remplace
+    /// celle de la règle, à l'écran comme dans les notifications. Effacée dès
+    /// que la condition retombe.
+    pub severity_override: Option<Severity>,
+    /// Qui l'a choisie : nom du compte, ou `token:nom` pour un jeton d'API.
+    pub severity_set_by: Option<String>,
+    /// Fermeture forcée : l'occurrence a été résolue à la main alors que la
+    /// condition tenait encore. Tant qu'elle tient, l'alerte reste fermée au
+    /// lieu de se redéclencher ; la condition retombée, la marque s'efface et
+    /// un retour ultérieur est une alerte neuve (voir [`advance`]).
+    pub closed_at: Option<DateTime<Utc>>,
+    /// Qui l'a fermée : nom du compte, ou `token:nom` pour un jeton d'API.
+    pub closed_by: Option<String>,
 }
 
 impl Default for AlertState {
@@ -145,6 +160,10 @@ impl Default for AlertState {
             ack_note: None,
             dismissed_at: None,
             dismissed_by: None,
+            severity_override: None,
+            severity_set_by: None,
+            closed_at: None,
+            closed_by: None,
         }
     }
 }
@@ -176,6 +195,31 @@ impl AlertState {
         self.ack_note = None;
     }
 
+    /// Oublie la sévérité choisie à la main.
+    pub fn clear_severity_override(&mut self) {
+        self.severity_override = None;
+        self.severity_set_by = None;
+    }
+
+    /// Vrai tant que l'occurrence est fermée à la main et que sa condition tient.
+    pub fn is_closed(&self) -> bool {
+        self.closed_at.is_some()
+    }
+
+    /// Ferme l'occurrence en cours : résolue, sans annonce (la résolution est
+    /// datée comme déjà notifiée, si bien que `group::decide` ne la voit pas),
+    /// acquittement, écartement et sévérité manuelle effacés. La marque
+    /// `closed_at`/`closed_by` est posée par l'appelant : l'API au moment du
+    /// geste, ou conservée telle quelle quand le moteur la réapplique.
+    pub fn resolve_closed(&mut self, now: DateTime<Utc>) {
+        self.phase = Phase::Resolved;
+        self.resolved_at = Some(now);
+        self.last_notified_at = Some(now);
+        self.clear_ack();
+        self.clear_dismiss();
+        self.clear_severity_override();
+    }
+
     pub fn effective_phase(&self) -> EffectivePhase {
         if self.suppressed && matches!(self.phase, Phase::Firing | Phase::Pending) {
             return EffectivePhase::Suppressed;
@@ -187,6 +231,11 @@ impl AlertState {
             Phase::Resolved => EffectivePhase::Resolved,
         }
     }
+}
+
+/// Raison consignée dans l'historique pour une fermeture forcée.
+pub fn closed_reason(by: &str) -> String {
+    if by.is_empty() { "closed manually".to_string() } else { format!("closed by {by}") }
 }
 
 /// Résultat d'une transition : le nouvel état et la transition franchie, s'il y en a eu.
@@ -211,6 +260,25 @@ pub fn advance(
 
     let from = previous.phase;
 
+    // Fermeture forcée : tant que la condition tient, l'occurrence reste
+    // fermée — c'est ce qui distingue « fermer » de « résoudre », que le cycle
+    // suivant démentirait aussitôt. La condition retombée, la marque s'efface
+    // et la machine reprend son cours ordinaire.
+    if previous.is_closed() {
+        if condition_met {
+            next.condition_since = previous.condition_since.or(Some(now));
+            if matches!(from, Phase::Pending | Phase::Firing) {
+                // La fermeture a été posée par l'API pendant qu'un cycle tournait,
+                // et ce cycle a réécrit la phase d'avant : le moteur l'applique ici.
+                next.resolve_closed(now);
+                return (next, Some(Transition { from, to: Phase::Resolved }));
+            }
+            return (next, None);
+        }
+        next.closed_at = None;
+        next.closed_by = None;
+    }
+
     if !condition_met {
         // La condition retombe : seule une alerte réellement partie mérite une
         // résolution. Un `pending` qui s'éteint n'a jamais rien notifié, il repart
@@ -227,8 +295,10 @@ pub fn advance(
         // Une occurrence écartée se termine sans un mot : sa résolution est datée
         // comme déjà annoncée, si bien que `group::decide` ne la voit pas. Le
         // geste s'efface avec elle — la prochaine occurrence alertera.
-        let dismissed = previous.is_dismissed();
+        let dismissed = previous.is_dismissed() || previous.is_closed();
         next.clear_dismiss();
+        // La sévérité choisie à la main ne valait que pour cette occurrence.
+        next.clear_severity_override();
         if next.phase == Phase::Resolved {
             next.resolved_at = Some(now);
             if dismissed {
@@ -500,6 +570,65 @@ mod tests {
         assert!(!back.is_dismissed());
         assert_eq!(back.notify_count, 0);
         assert_eq!(back.last_notified_at, None);
+    }
+
+    #[test]
+    fn une_alerte_fermee_reste_fermee_tant_que_la_condition_tient() {
+        let (firing, _) = advance(&AlertState::default(), true, t(0), Duration::ZERO);
+        let mut closed = firing;
+        closed.notify_count = 1;
+        closed.last_notified_at = Some(t(0));
+        closed.severity_override = Some(Severity::Critical);
+        closed.resolve_closed(t(60));
+        closed.closed_at = Some(t(60));
+        closed.closed_by = Some("admin".to_string());
+        assert_eq!(closed.phase, Phase::Resolved);
+        assert_eq!(closed.severity_override, None, "the manual severity ends with the occurrence");
+
+        // La condition tient des jours : ni redéclenchement, ni transition.
+        let (still, transition) = advance(&closed, true, t(86_400), Duration::ZERO);
+        assert_eq!(transition, None);
+        assert_eq!(still.phase, Phase::Resolved);
+        assert!(still.is_closed());
+        assert_eq!(still.last_notified_at, still.resolved_at, "nothing to announce");
+
+        // Elle retombe : la marque s'efface, l'alerte repart au repos.
+        let (ok, transition) = advance(&still, false, t(86_460), Duration::ZERO);
+        assert_eq!(transition, Some(Transition { from: Phase::Resolved, to: Phase::Ok }));
+        assert!(!ok.is_closed());
+        assert_eq!(ok.notify_count, 0);
+
+        // Elle revient : une alerte neuve.
+        let (back, _) = advance(&ok, true, t(86_520), Duration::ZERO);
+        assert_eq!(back.phase, Phase::Firing);
+        assert_eq!(back.notify_count, 0);
+    }
+
+    #[test]
+    fn une_fermeture_ecrasee_par_un_cycle_concurrent_est_reappliquee() {
+        // L'API a posé la marque, un cycle parti avant le clic a réécrit `firing`.
+        let (firing, _) = advance(&AlertState::default(), true, t(0), Duration::ZERO);
+        let mut raced = firing;
+        raced.closed_at = Some(t(30));
+        raced.closed_by = Some("admin".to_string());
+        let (closed, transition) = advance(&raced, true, t(60), Duration::ZERO);
+        assert_eq!(transition, Some(Transition { from: Phase::Firing, to: Phase::Resolved }));
+        assert_eq!(closed.phase, Phase::Resolved);
+        assert_eq!(closed.closed_by.as_deref(), Some("admin"));
+        assert_eq!(closed.last_notified_at, Some(t(60)), "the closing is silent");
+    }
+
+    #[test]
+    fn la_severite_manuelle_tient_pendant_l_occurrence_et_s_efface_a_la_resolution() {
+        let (firing, _) = advance(&AlertState::default(), true, t(0), Duration::ZERO);
+        let mut firing = firing;
+        firing.severity_override = Some(Severity::Info);
+        firing.severity_set_by = Some("admin".to_string());
+        let (still, _) = advance(&firing, true, t(60), Duration::ZERO);
+        assert_eq!(still.severity_override, Some(Severity::Info));
+        let (resolved, _) = advance(&still, false, t(120), Duration::ZERO);
+        assert_eq!(resolved.severity_override, None);
+        assert_eq!(resolved.severity_set_by, None);
     }
 
     #[test]

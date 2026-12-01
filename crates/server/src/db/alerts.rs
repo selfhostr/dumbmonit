@@ -496,6 +496,7 @@ pub async fn load_states(pool: &Db) -> Result<Vec<StoredAlert>> {
                 firing_since, last_eval_at, last_notified_at, notify_count, resolved_at,
                 unacked_relayed_at, acked_until, acked_by, ack_note, dismissed_at,
                 dismissed_by, correlated_to, correlation_id
+                dismissed_by, severity_override, severity_set_by, closed_at, closed_by
          FROM alert_state",
     )
     .fetch_all(pool)
@@ -534,6 +535,10 @@ pub async fn load_states(pool: &Db) -> Result<Vec<StoredAlert>> {
                     ack_note: row.try_get("ack_note")?,
                     dismissed_at: from_sql(row.try_get("dismissed_at")?),
                     dismissed_by: row.try_get("dismissed_by")?,
+                    severity_override: severity_from_sql(row.try_get("severity_override")?),
+                    severity_set_by: row.try_get("severity_set_by")?,
+                    closed_at: from_sql(row.try_get("closed_at")?),
+                    closed_by: row.try_get("closed_by")?,
                 },
             })
         })
@@ -550,6 +555,12 @@ pub async fn load_states(pool: &Db) -> Result<Vec<StoredAlert>> {
 /// que l'effacer — quand l'alerte n'est plus active, ou quand l'échéance est
 /// passée — ; une ligne neuve reprend ce qu'il porte en mémoire (le cas d'une
 /// alerte reprise sous une nouvelle empreinte).
+///
+/// La sévérité manuelle suit la même règle. La fermeture forcée, elle, dure
+/// tant que la condition tient (`condition_since` daté) ; et si l'API l'a posée
+/// pendant que ce cycle tournait (la ligne est fermée, le cycle ne le sait
+/// pas), la phase, la résolution et la date de notification posées par l'API
+/// sont gardées : le cycle suivant reprend la fermeture d'où elle est.
 pub async fn save_states(pool: &Db, alerts: &[AlertOutcome]) -> Result<()> {
     if alerts.is_empty() {
         return Ok(());
@@ -566,17 +577,32 @@ pub async fn save_states(pool: &Db, alerts: &[AlertOutcome]) -> Result<()> {
                   dismissed_by, correlated_to, correlation_id)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                      ?)
+                  dismissed_by, severity_override, severity_set_by, closed_at, closed_by)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                     ?, ?, ?, ?)
              ON CONFLICT(fingerprint) DO UPDATE SET
                  rule_uid = excluded.rule_uid, target_id = excluded.target_id,
                  series_key = excluded.series_key, labels = excluded.labels,
-                 phase = excluded.phase, suppressed = excluded.suppressed,
+                 phase = CASE WHEN alert_state.closed_at IS NOT NULL
+                               AND excluded.closed_at IS NULL
+                               AND excluded.condition_since IS NOT NULL
+                              THEN alert_state.phase ELSE excluded.phase END,
+                 suppressed = excluded.suppressed,
                  suppressed_by = excluded.suppressed_by, silenced = excluded.silenced,
                  learning = excluded.learning, severity = excluded.severity,
                  value = excluded.value, score = excluded.score,
                  condition_since = excluded.condition_since,
                  firing_since = excluded.firing_since, last_eval_at = excluded.last_eval_at,
-                 last_notified_at = excluded.last_notified_at,
-                 notify_count = excluded.notify_count, resolved_at = excluded.resolved_at,
+                 last_notified_at = CASE WHEN alert_state.closed_at IS NOT NULL
+                                          AND excluded.closed_at IS NULL
+                                          AND excluded.condition_since IS NOT NULL
+                                         THEN alert_state.last_notified_at
+                                         ELSE excluded.last_notified_at END,
+                 notify_count = excluded.notify_count,
+                 resolved_at = CASE WHEN alert_state.closed_at IS NOT NULL
+                                     AND excluded.closed_at IS NULL
+                                     AND excluded.condition_since IS NOT NULL
+                                    THEN alert_state.resolved_at ELSE excluded.resolved_at END,
                  unacked_relayed_at = excluded.unacked_relayed_at,
                  correlated_to = excluded.correlated_to,
                  correlation_id = excluded.correlation_id,
@@ -592,7 +618,15 @@ pub async fn save_states(pool: &Db, alerts: &[AlertOutcome]) -> Result<()> {
                  dismissed_at = CASE WHEN excluded.phase IN ('pending', 'firing')
                                      THEN alert_state.dismissed_at END,
                  dismissed_by = CASE WHEN excluded.phase IN ('pending', 'firing')
-                                     THEN alert_state.dismissed_by END",
+                                     THEN alert_state.dismissed_by END,
+                 severity_override = CASE WHEN excluded.phase IN ('pending', 'firing')
+                                          THEN alert_state.severity_override END,
+                 severity_set_by = CASE WHEN excluded.phase IN ('pending', 'firing')
+                                        THEN alert_state.severity_set_by END,
+                 closed_at = CASE WHEN excluded.condition_since IS NOT NULL
+                                  THEN COALESCE(alert_state.closed_at, excluded.closed_at) END,
+                 closed_by = CASE WHEN excluded.condition_since IS NOT NULL
+                                  THEN COALESCE(alert_state.closed_by, excluded.closed_by) END",
         )
         .bind(&alert.fingerprint)
         .bind(&alert.rule_uid)
@@ -621,6 +655,10 @@ pub async fn save_states(pool: &Db, alerts: &[AlertOutcome]) -> Result<()> {
         .bind(&alert.state.dismissed_by)
         .bind(&alert.state.correlated_to)
         .bind(alert.state.correlation_id)
+        .bind(alert.state.severity_override.map(|severity| severity.as_str()))
+        .bind(&alert.state.severity_set_by)
+        .bind(alert.state.closed_at.map(to_sql))
+        .bind(&alert.state.closed_by)
         .execute(&mut *tx)
         .await
         .context("écriture de l'état d'une alerte")?;
@@ -728,6 +766,7 @@ const ACTIVE_ALERT_COLUMNS: &str = "fingerprint, rule_uid, target_id, series_key
      firing_since, last_eval_at, last_notified_at, notify_count, resolved_at, \
      unacked_relayed_at, acked_until, acked_by, ack_note, dismissed_at, dismissed_by, \
      correlated_to, correlation_id";
+     severity_override, severity_set_by, closed_at, closed_by";
 
 fn row_to_stored_alert(row: &db::Row) -> Result<StoredAlert> {
     let labels: String = row.try_get("labels")?;
@@ -760,9 +799,20 @@ fn row_to_stored_alert(row: &db::Row) -> Result<StoredAlert> {
             ack_note: row.try_get("ack_note")?,
             dismissed_at: from_sql(row.try_get("dismissed_at")?),
             dismissed_by: row.try_get("dismissed_by")?,
+            severity_override: severity_from_sql(row.try_get("severity_override")?),
+            severity_set_by: row.try_get("severity_set_by")?,
+            closed_at: from_sql(row.try_get("closed_at")?),
+            closed_by: row.try_get("closed_by")?,
         },
     })
 }
+
+/// Sévérité manuelle lue en base : `None` pour une colonne vide ou inconnue.
+fn severity_from_sql(raw: Option<String>) -> Option<crate::alerting::model::Severity> {
+    let raw = raw?;
+    matches!(raw.as_str(), "info" | "warning" | "critical")
+        .then(|| crate::alerting::model::Severity::parse(&raw))
+}}
 
 /// Alertes actives, pour l'API et l'interface.
 pub async fn list_active(pool: &Db) -> Result<Vec<StoredAlert>> {
@@ -862,6 +912,114 @@ pub async fn set_dismiss(
     }
     tx.commit().await.context("validation de l'écartement")?;
     Ok(true)
+}
+
+/// Choisit à la main la sévérité d'une alerte active, ou rend celle de la règle
+/// (`None`). Renvoie `false` si l'empreinte est inconnue ou n'est plus active.
+/// La colonne `severity` est réécrite tout de suite, pour que les vues qui la
+/// lisent n'attendent pas le cycle suivant.
+pub async fn set_severity_override(
+    pool: &Db,
+    fingerprint: &str,
+    choice: Option<(crate::alerting::model::Severity, &str)>,
+    rule_severity: crate::alerting::model::Severity,
+) -> Result<bool> {
+    let shown = choice.map_or(rule_severity, |(severity, _)| severity);
+    let updated = db::query(
+        "UPDATE alert_state SET severity_override = ?, severity_set_by = ?, severity = ?
+         WHERE fingerprint = ? AND phase IN ('pending', 'firing')",
+    )
+    .bind(choice.map(|(severity, _)| severity.as_str()))
+    .bind(choice.map(|(_, by)| by))
+    .bind(shown.as_str())
+    .bind(fingerprint)
+    .execute(pool)
+    .await
+    .context("sévérité manuelle de l'alerte")?
+    .rows_affected();
+    Ok(updated > 0)
+}
+
+/// Ce qu'une fermeture forcée a fermé, pour la réponse de l'API.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Closed {
+    pub fingerprint: String,
+    pub rule_uid: String,
+    pub target_id: Option<TargetId>,
+}
+
+/// Ferme à la main une alerte active : elle passe à `resolved` sans annonce,
+/// une transition « closed by … » entre dans l'historique, et ce qui l'attendait
+/// encore dans la file de notification est retiré. Le moteur la laisse ensuite
+/// fermée tant que sa condition tient (voir `alerting::machine::advance`).
+/// Renvoie `None` si l'empreinte est inconnue ou n'est plus active.
+pub async fn close(
+    pool: &Db,
+    fingerprint: &str,
+    by: &str,
+    now: DateTime<Utc>,
+) -> Result<Option<Closed>> {
+    let mut tx = pool.begin().await.context("ouverture de la transaction de fermeture")?;
+    let row = db::query(
+        "SELECT rule_uid, target_id, phase, severity, value FROM alert_state
+         WHERE fingerprint = ? AND phase IN ('pending', 'firing')",
+    )
+    .bind(fingerprint)
+    .fetch_optional(&mut *tx)
+    .await
+    .context("lecture de l'alerte à fermer")?;
+    let Some(row) = row else {
+        return Ok(None);
+    };
+    let rule_uid: String = row.try_get("rule_uid")?;
+    let target_id: Option<TargetId> = row.try_get("target_id")?;
+    let phase: String = row.try_get("phase")?;
+    let severity: String = row.try_get("severity")?;
+    let value: Option<f64> = row.try_get("value")?;
+    let stamp = to_sql(now);
+    db::query(
+        "UPDATE alert_state
+         SET phase = 'resolved', resolved_at = ?, last_notified_at = ?,
+             acked_until = NULL, acked_by = NULL, ack_note = NULL,
+             dismissed_at = NULL, dismissed_by = NULL,
+             severity_override = NULL, severity_set_by = NULL,
+             closed_at = ?, closed_by = ?,
+             condition_since = COALESCE(condition_since, ?)
+         WHERE fingerprint = ?",
+    )
+    .bind(&stamp)
+    .bind(&stamp)
+    .bind(&stamp)
+    .bind(by)
+    .bind(&stamp)
+    .bind(fingerprint)
+    .execute(&mut *tx)
+    .await
+    .context("fermeture de l'alerte")?;
+    db::query(
+        "INSERT INTO alert_history
+             (fingerprint, rule_uid, target_id, from_phase, to_phase, severity, value,
+              notified, reason, at)
+         VALUES (?, ?, ?, ?, 'resolved', ?, ?, 0, ?, ?)",
+    )
+    .bind(fingerprint)
+    .bind(&rule_uid)
+    .bind(target_id)
+    .bind(&phase)
+    .bind(&severity)
+    .bind(value)
+    .bind(crate::alerting::machine::closed_reason(by))
+    .bind(&stamp)
+    .execute(&mut *tx)
+    .await
+    .context("journalisation de la fermeture")?;
+    db::query("DELETE FROM notify_queue WHERE fingerprint = ?")
+        .bind(fingerprint)
+        .execute(&mut *tx)
+        .await
+        .context("retrait des notifications en attente de l'alerte fermée")?;
+    tx.commit().await.context("validation de la fermeture")?;
+    Ok(Some(Closed { fingerprint: fingerprint.to_string(), rule_uid, target_id }))
 }
 
 /// Une alerte active, par son empreinte — sa clé primaire — pour l'API.

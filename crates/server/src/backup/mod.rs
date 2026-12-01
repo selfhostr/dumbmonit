@@ -38,6 +38,8 @@ pub mod offsite;
 pub mod oncall;
 pub mod relay_groups;
 pub mod telegraf;
+pub mod trap_users;
+pub mod variables;
 
 pub use bundle::{Bundle, Envelope, FORMAT, MIN_PASSPHRASE_LEN, VERSION};
 pub use export::{ExportOptions, collect};

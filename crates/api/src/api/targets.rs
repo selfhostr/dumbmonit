@@ -319,6 +319,21 @@ impl TargetPayload {
             crate::collectors::agent::scripts::validate_tags(&self.tags)
                 .map_err(ApiError::BadRequest)?;
         }
+        // Tunnel SSH : le secret du bastion ne s'écrit jamais en clair dans une
+        // option (les options ne sont pas chiffrées), seulement comme référence à
+        // une variable globale, chiffrée et jamais renvoyée.
+        for key in ["ssh_tunnel_password", "ssh_tunnel_key"] {
+            let Some(value) = self.tags.get(key).map(|value| value.trim()) else { continue };
+            let names = dumbmonit_server::variables::references(value);
+            let single =
+                names.len() == 1 && value == dumbmonit_server::variables::reference(&names[0]);
+            if !value.is_empty() && !single {
+                return Err(ApiError::BadRequest(format!(
+                    "\"{key}\" takes the reference of a secret global variable, such as \
+                     {{$BASTION_KEY}}: create it in Settings, Monitoring, Variables."
+                )));
+            }
+        }
 
         let group_name = self.group_name.flatten().unwrap_or_default().trim().to_string();
         if group_name.chars().count() > MAX_GROUP_NAME_CHARS {
@@ -1351,7 +1366,14 @@ pub async fn probe_now(
     State(state): State<AppState>,
     Path(id): Path<TargetId>,
 ) -> ApiResult<Json<ProbeReport>> {
-    let target = load(&state, id).await?;
+    let mut target = load(&state, id).await?;
+    // Comme le planificateur : les variables globales citées sont développées.
+    dumbmonit_server::variables::apply_all(
+        &state.pool,
+        &state.cipher,
+        std::slice::from_mut(&mut target),
+    )
+    .await;
 
     // Un service métier se calcule depuis la base : pas de collecteur à interroger.
     if target.kind == crate::business::KIND {

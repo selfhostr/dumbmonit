@@ -127,7 +127,9 @@
 		netscan_schedules: m.settings_backup_section_netscan_schedules,
 		slos: m.settings_backup_section_slos,
 		backup_destinations: m.w5backups_section_destinations,
-		accounts: m.w6accounts_backup_section_accounts
+		accounts: m.w6accounts_backup_section_accounts,
+		variables: m.settings_backup_section_variables,
+		snmp_trap_users: m.settings_backup_section_snmp_trap_users
 	};
 	function sectionText(key: string, fallback: string): string {
 		return SECTION_TEXT[key]?.() ?? fallback;

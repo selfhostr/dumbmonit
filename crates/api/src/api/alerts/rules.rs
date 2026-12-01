@@ -593,6 +593,7 @@ pub(super) fn parse_params(raw: Option<Value>) -> ApiResult<AnomalyParams> {
         min_samples: payload.min_samples.unwrap_or(defaults.min_samples),
         log_window_secs: payload.window_secs.unwrap_or(defaults.log_window_secs),
         log_per_target: payload.per_target.unwrap_or(defaults.log_per_target),
+        log_group_by: payload.group_by.unwrap_or(defaults.log_group_by),
         forecast_window_days: payload.forecast_window_days.unwrap_or(defaults.forecast_window_days),
         forecast_warning_days: payload
             .forecast_warning_days
