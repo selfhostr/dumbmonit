@@ -365,6 +365,7 @@ pub fn decode(data: &[u8]) -> Result<Trap, &'static str> {
 /// Une trap au format v2 (SNMPv2-Trap-PDU, partagé par v2c et v3) : l'OID qui
 /// la nomme, son nom lisible, et ses varbinds sans `sysUpTime.0` ni
 /// `snmpTrapOID.0`. `ps..pe` est le contenu du PDU dans `data`.
+#[allow(clippy::type_complexity)]
 fn v2_trap(
     data: &[u8],
     ps: usize,
