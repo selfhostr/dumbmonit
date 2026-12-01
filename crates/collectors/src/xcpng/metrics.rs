@@ -259,10 +259,8 @@ mod tests {
     #[test]
     fn a_running_vm_with_guest_tools_reports_its_addresses() {
         let samples = vm_ip_samples(&result(VMS), &result(VM_GUEST_METRICS), 0);
-        let ips: Vec<(&str, &str)> = samples
-            .iter()
-            .map(|s| (s.labels["vm"].as_str(), s.labels["ip"].as_str()))
-            .collect();
+        let ips: Vec<(&str, &str)> =
+            samples.iter().map(|s| (s.labels["vm"].as_str(), s.labels["ip"].as_str())).collect();
         // Le lien local IPv6 n'identifie aucune machine ; l'adresse de `0/ip`
         // et de `0/ipv4/0` n'est publiée qu'une fois.
         assert_eq!(ips, [("web01", "192.168.10.21"), ("web01", "10.20.0.21")]);

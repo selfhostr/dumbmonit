@@ -870,12 +870,9 @@ impl Outgoing<'_> {
         ]
         .concat();
         let before_len = before_auth.len();
-        let fields = [
-            before_auth,
-            ber(TAG_OCTETS, &vec![0u8; self.mac_len]),
-            ber(TAG_OCTETS, self.salt),
-        ]
-        .concat();
+        let fields =
+            [before_auth, ber(TAG_OCTETS, &vec![0u8; self.mac_len]), ber(TAG_OCTETS, self.salt)]
+                .concat();
         let params = ber(TAG_SEQUENCE, &fields);
         let body = [version, global, ber(TAG_OCTETS, &params), self.data].concat();
         // Position de la signature : en-tête du message, version, en-tête

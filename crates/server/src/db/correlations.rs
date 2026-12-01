@@ -12,8 +12,7 @@ use crate::alerting::correlate::{CorrelationRule, CorrelationScope, MAX_HOLD_SEC
 use crate::alerting::matcher::ChannelMatcher;
 use crate::db::{self, Db};
 
-const COLUMNS: &str =
-    "id, name, enabled, cause, symptom, scope, scope_tag, window_secs, hold_secs";
+const COLUMNS: &str = "id, name, enabled, cause, symptom, scope, scope_tag, window_secs, hold_secs";
 
 fn read(row: &db::Row) -> Result<CorrelationRule> {
     let cause: String = row.try_get("cause")?;

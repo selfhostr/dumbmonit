@@ -98,9 +98,7 @@ pub(crate) async fn restore_target_groups(
         };
         let what = format!("Target \"{}\"", target.name);
         if target.via_agent.is_some() {
-            report.notes.push(format!(
-                "{what}: choose either via_agent or relay_group, not both."
-            ));
+            report.notes.push(format!("{what}: choose either via_agent or relay_group, not both."));
             continue;
         }
         let group: Option<i64> =

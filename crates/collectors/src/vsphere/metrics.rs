@@ -444,8 +444,7 @@ mod tests {
                 .find(|s| s.metric == "vsphere_vm_ip_info")
                 .map(|s| s.labels["ip"].clone())
         };
-        let seen =
-            |power: &str, address: &str| ip(vm_samples(&vm(power, address), "web", None, 0));
+        let seen = |power: &str, address: &str| ip(vm_samples(&vm(power, address), "web", None, 0));
         assert_eq!(seen("poweredOn", "10.0.0.7").as_deref(), Some("10.0.0.7"));
         assert_eq!(seen("poweredOn", "2001:db8::7").as_deref(), Some("2001:db8::7"));
         assert_eq!(seen("poweredOff", "10.0.0.7"), None, "VM éteinte");

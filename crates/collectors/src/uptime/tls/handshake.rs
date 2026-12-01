@@ -164,7 +164,8 @@ pub async fn inspect_via(
         }
         Ok::<TcpStream, HandshakeError>(stream)
     };
-    let stream = tokio::time::timeout(timeout, opened).await.map_err(|_| HandshakeError::Timeout)??;
+    let stream =
+        tokio::time::timeout(timeout, opened).await.map_err(|_| HandshakeError::Timeout)??;
     let connect = connect_started.elapsed();
     negotiate(stream, name, connect, timeout).await
 }

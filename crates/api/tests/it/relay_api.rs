@@ -734,8 +734,5 @@ async fn an_integration_pack_and_a_config_backup_go_through_a_relay_or_a_relay_g
     // l'équilibreur ; d'ici là, personne ne les sonde, surtout pas le serveur.
     let backup_id = backup.body["id"].as_i64().unwrap();
     let route = dumbmonit_server::db::relay_groups::route(&app.db, backup_id).await.unwrap();
-    assert!(
-        matches!(route, dumbmonit_server::db::relay_groups::Route::Unrouted(_)),
-        "{route:?}"
-    );
+    assert!(matches!(route, dumbmonit_server::db::relay_groups::Route::Unrouted(_)), "{route:?}");
 }
