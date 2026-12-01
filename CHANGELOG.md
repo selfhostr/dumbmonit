@@ -7,6 +7,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **A dashboard as the home page.** Each account can open one of its dashboards, or a shared
+  one, at `/` in place of the Overview, and an administrator can set a shared dashboard as the
+  home page of every account (each account can still pick its own, or keep the Overview). The
+  Overview stays one click away at `/overview`; the wall is not affected. Dashboards also take
+  the panels of the Overview as widgets (status line, key figures, *Act now*, *Coming up*, fleet
+  by site, services, recent events), filled with each viewer's own access, and **Start from the
+  Overview** creates a dashboard laid out like it, alongside homelab, network and servers
+  templates. `GET|PUT /api/dashboards/home`, `PUT /api/dashboards/home/instance`; part of backups.
 - **Inventory sheet per device**, in the spirit of the Checkmk HW/SW inventory. An **Inventory**
   tab on each monitor and a fleet-wide **Inventory** page (filters, search, CSV export) list the
   model, manufacturer, serial number, BIOS and firmware, operating system, processors, memory,

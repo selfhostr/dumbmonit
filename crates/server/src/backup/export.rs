@@ -141,6 +141,7 @@ pub async fn collect(pool: &Db, cipher: &Cipher, options: ExportOptions) -> Resu
         flows: crate::auth::settings::get::<Value>(pool, crate::flows::SETTINGS_KEY).await?,
         alert_correlations: crate::backup::correlations::collect(pool).await?,
         dashboards: crate::backup::dashboards::collect(pool).await?,
+        dashboard_homes: crate::backup::dashboards::collect_homes(pool).await?,
         relay_groups: crate::backup::relay_groups::collect(pool, &refs).await?,
         auto_children: crate::backup::auto_children::collect(pool, &refs).await?,
         variables: crate::backup::variables::collect(pool, cipher).await?,
@@ -1210,7 +1211,11 @@ pub fn sections() -> BTreeMap<&'static str, &'static str> {
             "calculated_metrics",
             "Metrics you defined from other metrics (ratio, sum, change, average).",
         ),
-        ("dashboards", "Each account's dashboards: their widgets, time range and sharing."),
+        (
+            "dashboards",
+            "Each account's dashboards: their widgets, time range and sharing, and the home \
+             page of each account and of the instance.",
+        ),
         (
             "auto_children",
             "Automatic child monitors: each parent's settings, and the children it already \

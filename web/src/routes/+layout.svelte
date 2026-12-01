@@ -208,7 +208,9 @@
 			return;
 		}
 		// An account limited by its teams has no overview or wall: devices first.
-		if (auth.scoped && (path === '/' || path.startsWith('/wall'))) {
+		// Its home (`/`) goes there too, unless it chose one of its dashboards
+		// (the home page reads that choice and sends it on).
+		if (auth.scoped && (path === '/overview' || path.startsWith('/wall'))) {
 			void goto('/targets', { replace: true });
 			return;
 		}

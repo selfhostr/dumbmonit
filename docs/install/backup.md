@@ -80,7 +80,7 @@ recovery**: a bundle whose passphrase is lost is lost.
 | `network_maps` | Drawn network maps: placed devices (by type and address), links setting and background image. |
 | `annotations` | Change markers drawn on the charts, with the monitors, folder or tags they apply to. |
 | `calculated_metrics` | Metrics you defined from other metrics (ratio, sum, change, average). |
-| `dashboards` | Each account's dashboards: widgets, time range and sharing, by owner and name. A dashboard whose account is missing is skipped. |
+| `dashboards` | Each account's dashboards: widgets, time range and sharing, by owner and name, and each account's and the instance's home page. A dashboard whose account is missing is skipped. |
 | `auto_children` | Automatic child monitors: each parent's settings, and the children it already knows with their origin keys, so none is created twice after a restore. |
 | `users` | Accounts: username, display name, email address, role, SSO link, enabled or not. |
 | `auth_policy` | The authentication policy: whether admins and operators must use two-factor authentication. |

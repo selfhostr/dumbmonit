@@ -300,6 +300,10 @@ pub struct Bundle {
     /// propriétaire et leur nom.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dashboards: Vec<crate::backup::dashboards::BundleDashboard>,
+    /// Pages d'accueil (migration 0620) : celle de l'instance et le choix des
+    /// comptes, leurs tableaux désignés par propriétaire et nom.
+    #[serde(default, skip_serializing_if = "crate::backup::dashboards::BundleHomes::is_empty")]
+    pub dashboard_homes: crate::backup::dashboards::BundleHomes,
     /// Groupes de relais, leurs relais et leurs moniteurs par référence
     /// (migration 0480).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

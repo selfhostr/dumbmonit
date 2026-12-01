@@ -456,6 +456,11 @@ pub const SCOPED_ROUTES: &[(&str, &str, RouteRule)] = &[
     // Tableaux de bord de la vue d'ensemble : moniteurs, séries et historique
     // filtrés par le gestionnaire.
     ("GET", "/overview/widgets", RouteRule::Open),
+    // « À venir » de la vue d'ensemble, aussi posé sur un tableau de bord :
+    // échéances et fenêtres de maintenance des seuls moniteurs visibles
+    // (`api::deadlines`, `api::silence_calendar` filtrent par `TeamAccess`).
+    ("GET", "/deadlines", RouteRule::Open),
+    ("GET", "/alerts/silences/occurrences", RouteRule::Open),
     ("GET", "/alerts/rules", RouteRule::Open),
     ("GET", "/alerts/silences", RouteRule::Open),
     ("POST", "/alerts/silences", RouteRule::Open),
@@ -1141,6 +1146,18 @@ mod tests {
                 "{method} {path}"
             );
         }
+    }
+
+    #[test]
+    fn dashboard_home_and_coming_up_are_open_to_team_accounts() {
+        let open = |method: &str, path: &str| {
+            SCOPED_ROUTES.iter().any(|(m, pattern, _)| *m == method && path_matches(pattern, path))
+        };
+        assert!(open("GET", "/dashboards/home"));
+        assert!(open("PUT", "/dashboards/home"));
+        assert!(!open("PUT", "/dashboards/home/instance"));
+        assert!(open("GET", "/deadlines"));
+        assert!(open("GET", "/alerts/silences/occurrences"));
     }
 
     #[test]
