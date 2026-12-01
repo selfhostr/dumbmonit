@@ -29,6 +29,7 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::backup::auto_children::BundleAutoChildren;
 use crate::crypto::Cipher;
 
 /// Marqueur de format, vérifié avant toute autre chose.
@@ -303,6 +304,10 @@ pub struct Bundle {
     /// (migration 0480).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub relay_groups: Vec<crate::backup::relay_groups::BundleRelayGroup>,
+    /// Moniteurs enfants automatiques : réglage de chaque parent et enfants
+    /// connus avec leur clé d'origine (migration 0440).
+    #[serde(default, skip_serializing_if = "BundleAutoChildren::is_empty")]
+    pub auto_children: BundleAutoChildren,
 }
 
 /// Serveur de courriel enregistré et son mot de passe.
@@ -361,6 +366,7 @@ impl Bundle {
             ("alert_correlations".to_string(), self.alert_correlations.len()),
             ("dashboards".to_string(), self.dashboards.len()),
             ("relay_groups".to_string(), self.relay_groups.len()),
+            ("auto_children".to_string(), self.auto_children.count()),
         ])
     }
 }

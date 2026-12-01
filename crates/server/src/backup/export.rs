@@ -142,6 +142,7 @@ pub async fn collect(pool: &Db, cipher: &Cipher, options: ExportOptions) -> Resu
         alert_correlations: crate::backup::correlations::collect(pool).await?,
         dashboards: crate::backup::dashboards::collect(pool).await?,
         relay_groups: crate::backup::relay_groups::collect(pool, &refs).await?,
+        auto_children: crate::backup::auto_children::collect(pool, &refs).await?,
     })
 }
 
@@ -1208,6 +1209,10 @@ pub fn sections() -> BTreeMap<&'static str, &'static str> {
             "Metrics you defined from other metrics (ratio, sum, change, average).",
         ),
         ("dashboards", "Each account's dashboards: their widgets, time range and sharing."),
+            "auto_children",
+            "Automatic child monitors: each parent's settings, and the children it already \
+             knows, so none is created twice.",
+        ),
         ("telegraf", "Telegraf ingestion tokens, as hashes, and the host to device mappings."),
         (
             "relay_groups",

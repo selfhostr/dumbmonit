@@ -4030,6 +4030,117 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /api/targets/{id}/auto-children:
+    parameters:
+      - $ref: "#/components/parameters/TargetId"
+    get:
+      operationId: getAutoChildren
+      tags: [Devices]
+      summary: Automatic child monitors of a hypervisor or cluster
+      description: >-
+        Whether this monitor creates monitors for the nodes and guests it sees
+        (Proxmox VE, vSphere, XCP-ng, Hyper-V, Nutanix, Kubernetes, an agent's
+        libvirt), with its rules and the last sync. `supported` is false for
+        any other type.
+      x-token-scope: read
+      responses:
+        "200":
+          description: The settings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutoChildrenSettings" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      operationId: putAutoChildren
+      tags: [Devices]
+      summary: Turn automatic child monitors on or off, and set their rules
+      description: >-
+        Nothing is created here: preview first, then sync now or wait for the
+        background sync (every five minutes). Turning it off keeps the monitors
+        already created. `400` for a type that has no nodes or guests, or
+        invalid rules.
+      x-token-scope: write
+      x-permissions: [monitors.manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+                rules: { $ref: "#/components/schemas/AutoChildrenRules" }
+      responses:
+        "200":
+          description: The saved settings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutoChildrenSettings" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/targets/{id}/auto-children/preview:
+    parameters:
+      - $ref: "#/components/parameters/TargetId"
+    post:
+      operationId: previewAutoChildren
+      tags: [Devices]
+      summary: What a sync would create, link, update or remove
+      description: >-
+        Writes nothing. `rules` tries rules before saving them; without it the
+        saved rules apply. Existing monitors of the same machine (same MAC tag,
+        IP address, agent host name or machine name) are linked, never doubled.
+      x-token-scope: write
+      x-permissions: [monitors.manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                rules: { $ref: "#/components/schemas/AutoChildrenRules" }
+      responses:
+        "200":
+          description: The plan.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutoChildrenReport" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/targets/{id}/auto-children/sync:
+    parameters:
+      - $ref: "#/components/parameters/TargetId"
+    post:
+      operationId: syncAutoChildren
+      tags: [Devices]
+      summary: Sync the child monitors now
+      description: >-
+        Runs the plan and says what was done (`outcome`). One sync at a time;
+        a child is recorded under a unique origin key, so concurrent syncs and
+        restarts never create a second monitor. `409` while turned off.
+      x-token-scope: write
+      x-permissions: [monitors.manage]
+      responses:
+        "200":
+          description: The plan and what was done.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutoChildrenReport" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
   /api/summary:
     get:
       operationId: getSummary
@@ -14643,6 +14754,67 @@ components:
           schema: { type: string }
 
   schemas:
+    AutoChildrenRules:
+      type: object
+      properties:
+        nodes: { type: boolean, description: "Cluster nodes (Proxmox VE, ESXi hosts, Kubernetes nodes). Default true." }
+        vms: { type: boolean, description: Virtual machines. Default true. }
+        containers: { type: boolean, description: LXC containers. Default true. }
+        include: { type: array, items: { type: string }, description: "Name patterns (`*`, `?`, any case); empty: all." }
+        exclude: { type: array, items: { type: string }, description: Name patterns left out; they win over `include`. }
+        tags: { type: array, items: { type: string }, description: "Hypervisor tags; a guest needs one of them. Empty: no filter. Nodes are not filtered." }
+        running_only: { type: boolean, description: New guests are taken only while running. }
+        grace_days: { type: integer, minimum: 1, maximum: 365, description: "Days between a child disappearing and its monitor being removed. Default 7." }
+        folder: { type: string, description: Folder of the created monitors; empty is the parent's. }
+    AutoChildrenSettings:
+      type: object
+      required: [supported, enabled, rules, children]
+      properties:
+        supported: { type: boolean }
+        enabled: { type: boolean }
+        rules: { $ref: "#/components/schemas/AutoChildrenRules" }
+        last_sync_at: { type: [string, "null"], description: UTC, no suffix. }
+        last_error: { type: [string, "null"] }
+        children: { type: integer, description: Monitors this parent created or linked. }
+    AutoChildrenStep:
+      type: object
+      required: [key, kind, name, action]
+      properties:
+        key: { type: string, description: "Origin key, stable and unique (`proxmox/cluster=lab/guest/100`)." }
+        kind: { type: string, enum: [node, vm, container] }
+        name: { type: string }
+        node: { type: [string, "null"] }
+        action: { type: string, enum: [create, link, keep, update, skip, missing, remove, release] }
+        reason: { type: [string, "null"], enum: [dismissed, stopped, no_address, ambiguous, linked_elsewhere, represented_by_parent, would_loop, gone, excluded, null] }
+        target_id: { type: [integer, "null"], format: int64 }
+        target_name: { type: [string, "null"] }
+        matched_by: { type: [string, "null"], enum: [origin, mac, ip, agent, name, null] }
+        address: { type: [string, "null"], description: Address of the ping monitor to create, or its new address. }
+        parent_id: { type: [integer, "null"], format: int64 }
+        parent_key: { type: [string, "null"], description: The node created in the same sync. }
+        parent_name: { type: [string, "null"] }
+        remove_after: { type: [string, "null"], description: "Missing child: when its monitor goes (UTC, no suffix)." }
+        changes: { type: array, items: { type: string, enum: [parent, name, address, restore] } }
+        adopted: { type: boolean, description: "The monitor existed before being linked: never deleted, only unlinked." }
+    AutoChildrenReport:
+      type: object
+      required: [metrics_available, observed, steps]
+      properties:
+        metrics_available: { type: boolean, description: "False: VictoriaMetrics did not answer; nothing was read or changed." }
+        observed: { type: boolean, description: "False: the parent published nothing; no child counts as gone." }
+        steps: { type: array, items: { $ref: "#/components/schemas/AutoChildrenStep" } }
+        outcome:
+          type: object
+          description: What the sync did (absent from a preview).
+          properties:
+            created: { type: integer }
+            linked: { type: integer }
+            updated: { type: integer }
+            marked: { type: integer }
+            removed: { type: integer }
+            released: { type: integer }
+            raced: { type: integer, description: Writes another sync had already made. }
+            errors: { type: array, items: { type: string } }
     ScimSettings:
       type: object
       required: [enabled, base_url, token_set, token_created_at, default_role]

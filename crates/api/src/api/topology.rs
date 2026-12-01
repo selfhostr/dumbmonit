@@ -815,7 +815,7 @@ impl NameIndex {
 
 /// Types dont la surveillance désigne la machine elle-même plutôt qu'un service
 /// qui tourne dessus : à l'adresse d'un invité, une telle cible *est* l'invité.
-const MACHINE_KINDS: &[&str] = &[
+pub(crate) const MACHINE_KINDS: &[&str] = &[
     "agent",
     "ping",
     "snmp",

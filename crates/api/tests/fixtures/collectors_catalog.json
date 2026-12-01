@@ -24843,6 +24843,16 @@
         "kind": "info"
       },
       {
+        "name": "proxmox_guest_tags_info",
+        "label": "Guest tags",
+        "kind": "info"
+      },
+      {
+        "name": "proxmox_guest_mac_info",
+        "label": "Guest MAC address",
+        "kind": "info"
+      },
+      {
         "name": "proxmox_pool_guests",
         "label": "Pool guests",
         "kind": "gauge"
