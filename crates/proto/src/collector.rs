@@ -89,6 +89,13 @@ pub trait Collector: Send + Sync {
         Ok(Vec::new())
     }
 
+    /// Vrai pour un type dont [`Collector::inventory`] lit vraiment une fiche :
+    /// le serveur ne la demande qu'à ceux-là pour un équipement derrière un
+    /// relais, sans quoi chaque moniteur relayé coûterait un aller-retour par jour.
+    fn has_inventory(&self) -> bool {
+        false
+    }
+
     /// Identifie l'équipement et propose le profil de collecte le plus adapté.
     ///
     /// Appelée à l'ajout d'une cible et lorsque l'utilisateur relance la détection.

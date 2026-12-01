@@ -51,6 +51,8 @@ pub struct Job {
     pub target: Target,
     pub timeout: Duration,
     pub discover: bool,
+    /// Relevé de la fiche d'inventaire ([`dumbmonit_proto::CMD_PROBE_INVENTORY`]).
+    pub inventory: bool,
     pub deadline: Instant,
     /// Renseigné une fois l'agent venu la chercher.
     pub taken_at: Option<Instant>,
@@ -62,12 +64,16 @@ pub struct Job {
 
 impl Job {
     fn command(&self, now_ms: i64) -> AgentCommand {
-        ProbeJob {
+        let job = ProbeJob {
             target: self.target.clone(),
             timeout_secs: self.timeout.as_secs().max(1),
             discover: self.discover,
+        };
+        if self.inventory {
+            job.into_inventory_command(self.id, now_ms)
+        } else {
+            job.into_command(self.id, now_ms)
         }
-        .into_command(self.id, now_ms)
     }
 
     /// Prévient l'éventuel appelant qui attendait cette sonde.
@@ -151,7 +157,19 @@ impl RelayHub {
         discover: bool,
         deadline: Instant,
     ) -> Result<oneshot::Receiver<JobResult>, EnqueueError> {
-        self.push(agent_id, target, timeout, discover, deadline, None)
+        self.push(agent_id, target, timeout, (discover, false), deadline, None)
+    }
+
+    /// Dépose le relevé de la fiche d'inventaire d'un équipement relayé : la
+    /// réponse porte la fiche ([`ProbeOutcome::inventory`]), rien n'est mesuré.
+    pub fn enqueue_inventory(
+        &self,
+        agent_id: TargetId,
+        target: Target,
+        timeout: Duration,
+        deadline: Instant,
+    ) -> Result<oneshot::Receiver<JobResult>, EnqueueError> {
+        self.push(agent_id, target, timeout, (false, true), deadline, None)
     }
 
     /// Dépose la sonde d'une ronde multi-emplacements : même file, mais le
@@ -164,7 +182,7 @@ impl RelayHub {
         deadline: Instant,
         round: u64,
     ) -> Result<oneshot::Receiver<JobResult>, EnqueueError> {
-        self.push(agent_id, target, timeout, false, deadline, Some(round))
+        self.push(agent_id, target, timeout, (false, false), deadline, Some(round))
     }
 
     fn push(
@@ -172,7 +190,7 @@ impl RelayHub {
         agent_id: TargetId,
         target: Target,
         timeout: Duration,
-        discover: bool,
+        (discover, inventory): (bool, bool),
         deadline: Instant,
         round: Option<u64>,
     ) -> Result<oneshot::Receiver<JobResult>, EnqueueError> {
@@ -180,7 +198,10 @@ impl RelayHub {
         // Une même cible peut être sondée par plusieurs agents à la fois (sonde
         // multi-emplacements) : le doublon s'apprécie par agent.
         let same = |job: &Job| {
-            job.agent_id == agent_id && job.target.id == target.id && job.discover == discover
+            job.agent_id == agent_id
+                && job.target.id == target.id
+                && job.discover == discover
+                && job.inventory == inventory
         };
         let queued_already = inner.queued.get(&agent_id).is_some_and(|q| q.iter().any(same));
         if queued_already || inner.in_flight.values().any(same) {
@@ -195,6 +216,7 @@ impl RelayHub {
             target,
             timeout,
             discover,
+            inventory,
             deadline,
             taken_at: None,
             round,
@@ -346,6 +368,11 @@ pub fn expired_message(job: &Job) -> String {
 /// exécutée : mesures vers la base de séries, verdict sur la cible, profil s'il
 /// a été reconnu. Puis répond à qui attendait.
 pub async fn settle(state: &AppState, mut job: Job, result: JobResult) {
+    // Relevé d'inventaire : son demandeur range la fiche ; ni mesure ni verdict.
+    if job.inventory {
+        job.reply(result);
+        return;
+    }
     let target = job.target.clone();
     if let Some(round) = job.round {
         let outcome = crate::multisite::from_relay(state, &job, &result);
@@ -656,6 +683,7 @@ mod tests {
             samples: Vec::new(),
             profile_id: None,
             netconfig: None,
+            inventory: Vec::new(),
         }));
         assert!(matches!(rx.await, Ok(JobResult::Done(_))));
         assert_eq!(hub.pending(9), 0);

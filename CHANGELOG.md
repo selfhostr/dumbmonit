@@ -7,6 +7,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Guided conditions with groups.** The guided rule editor adds groups of conditions with their
+  own AND or OR, like parentheses ("disk full AND (service down OR no data)"); a rule written with
+  a nested condition through the API now reopens in guided mode instead of expert mode.
+- **Hold correlated symptoms.** A correlation rule can make a symptom that fires before its cause
+  wait up to ten minutes (`hold_secs`, 0 by default) before notifying: it stays silent for good if
+  the cause arrives meanwhile, and is announced normally otherwise. Alerts no correlation rule
+  names as symptoms are never delayed. Part of backups.
+- **Linux hardware in the inventory sheet.** The Linux agent adds the manufacturer, model,
+  motherboard, BIOS and disks (model, size, SSD or HDD, serial number and firmware when readable
+  without root) read from `/sys`, with the daily software inventory. Devices behind a relay agent
+  now get their Redfish or SNMP sheet read by the relay (`probe.inventory` relay command).
+- **Audit log labels** for network maps, dashboards, calculated metrics, business services and
+  correlation rules; creating, editing and deleting business services and correlation rules is now
+  recorded in the audit log.
+
 - **Inventory sheet per device**, in the spirit of the Checkmk HW/SW inventory. An **Inventory**
   tab on each monitor and a fleet-wide **Inventory** page (filters, search, CSV export) list the
   model, manufacturer, serial number, BIOS and firmware, operating system, processors, memory,
@@ -125,6 +140,12 @@ All notable changes to this project are documented here. The format follows
   (Tomcat, Kafka, Cassandra…) with the Prometheus JMX exporter, as a Java agent or standalone,
   read by a Prometheus exporter monitor, with alert rules for heap, garbage collection, deadlocks
   and scrape errors.
+
+### Changed
+
+- A business service monitor opens the business service form from its *Settings* menu, can no
+  longer be duplicated as a generic monitor, and stays out of configuration file exports (a file
+  declaring one is refused).
 
 ### Security
 

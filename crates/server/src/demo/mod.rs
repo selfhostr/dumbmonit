@@ -181,6 +181,7 @@ fn spawn_relay(state: AppState, agent_id: dumbmonit_proto::TargetId) {
                     samples,
                     profile_id: None,
                     netconfig: None,
+                    inventory: Vec::new(),
                 };
                 if let Some(job) = state.relay().complete(agent_id, command.id) {
                     relay::settle(&state, job, JobResult::Done(outcome)).await;
