@@ -154,6 +154,8 @@ Reported by the agent; see [Agent](../devices/agent.md).
 | ZFS pool degraded | A ZFS pool is no longer healthy: a device is missing, faulted or removed (`dumbmonit_agent_zfs_pool_health`: 0 online, 1 degraded, 2 anything else). | > 0 | 5 min | Warning (`critical`) | 6 h |
 | ZFS scrub found errors | The last ZFS scrub found errors on this pool, or files are permanently lost (`dumbmonit_agent_zfs_pool_scrub_errors or dumbmonit_agent_zfs_pool_data_errors`). The pool can stay `ONLINE`. | > 0 | 10 min | Warning (`critical`) | 24 h |
 | Temperature above critical | A sensor is above the critical temperature its own hardware declares (`dumbmonit_agent_sensor_temperature_celsius >= dumbmonit_agent_sensor_temperature_critical_celsius`); no fixed value. | > 0 | 5 min | Warning (`critical`) | 6 h |
+| GPU temperature high | A graphics card read by the agent is above 90 °C (`dumbmonit_gpu_temperature_celsius`); clears below 85 °C. | > 90 °C | 10 min | Advisory (`warning`) | 6 h |
+| GPU memory full | A graphics card uses more than 95 % of its memory (`dumbmonit_gpu_memory_used_percent`); clears below 90 %. | > 95 % | 15 min | Advisory (`warning`) | 12 h |
 
 ### Proxmox VE
 

@@ -19,6 +19,14 @@ All notable changes to this project are documented here. The format follows
 - `dumbmonit db copy --to sqlite:PATH` copies a PostgreSQL database back into a new SQLite file,
   with the same guarantees as the other direction (consistent read-only snapshot, new target,
   one transaction, row counts and key checksums compared).
+- **Graphics cards on agent hosts.** The Linux agent reads Nvidia cards through `nvidia-smi`, AMD
+  cards through `amdgpu` (`/sys/class/drm`) and Intel cards through `i915`/`xe` (frequency, and
+  usage where the driver exposes it): `gpu_utilization_percent`, `gpu_memory_used_bytes`,
+  `gpu_memory_total_bytes`, `gpu_memory_used_percent`, `gpu_temperature_celsius`,
+  `gpu_power_watts`, `gpu_frequency_mhz`, labelled `gpu` and `name`. Nothing is sent where the
+  tool or driver is missing. The host page shows a **Graphics cards** panel, and two built-in
+  rules watch them: **GPU temperature high** (above 90 °C for 10 minutes) and **GPU memory full**
+  (above 95 % for 15 minutes).
 
 ### Security
 

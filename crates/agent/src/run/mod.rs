@@ -28,6 +28,7 @@ use crate::collect::mail_server::PlatformProbe as MailServerProbe;
 use crate::collect::perf_counters::PlatformProbe as PerfCountersProbe;
 use crate::collect::plakar::PlakarProbe;
 use crate::collect::registry::UpdateChecker;
+use crate::collect::gpu::GpuProbe;
 use crate::collect::sensors::SensorsProbe;
 use crate::collect::smart::SmartProbe;
 use crate::collect::speedtest::SpeedtestProbe;
@@ -139,6 +140,8 @@ pub struct Agent {
     /// Matériel : sondes de température, santé des disques, pools ZFS. Chacun
     /// se tait complètement là où la machine n'a rien à en dire.
     sensors: SensorsProbe,
+    /// Cartes graphiques : `nvidia-smi`, `amdgpu`, `i915`/`xe`. Muet sans carte.
+    gpu: GpuProbe,
     /// Top processus, PSI, inodes, horloge, OOM kills : muet hors Linux.
     machine: MachineProbe,
     smart: SmartProbe,
@@ -330,6 +333,7 @@ impl Agent {
             ipsec: IpsecProbe::new(&config.ipsec),
             speedtest: SpeedtestProbe::new(&config.speedtest),
             sensors: SensorsProbe::new(config.sensors),
+            gpu: GpuProbe::new(config.sensors),
             machine: MachineProbe::new(),
             smart: SmartProbe::new(&config.smart),
             zfs: ZfsProbe::new(&config.zfs),
@@ -413,6 +417,7 @@ impl Agent {
             snapshot.speedtest = self.speedtest.read().await;
         }
         snapshot.sensors = self.sensors.read();
+        snapshot.gpu = self.gpu.read().await;
         snapshot.machine = self.machine.read(&snapshot.filesystems).await;
         snapshot.smart = self.smart.read().await;
         if self.wants("zfs") {

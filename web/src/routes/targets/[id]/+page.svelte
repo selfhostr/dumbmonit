@@ -64,6 +64,7 @@
 	import { countAlertsByTarget } from '#lib/alerts-attention.js';
 	import CveDeviceCard from '#lib/components/cves/CveDeviceCard.svelte';
 	import MachineHealthCard from '#lib/components/devices/agent/MachineHealthCard.svelte';
+	import GpuPanel from '#lib/components/devices/agent/GpuPanel.svelte';
 	import TargetRemediation from '#lib/components/remediation/TargetRemediation.svelte';
 	import SecurityReport from '#lib/components/devices/SecurityReport.svelte';
 	import { getTargetSecurity } from '#lib/api/security.js';
@@ -687,6 +688,7 @@
 	{#if target.kind === 'agent' && !idle}
 		{#key target.id}
 			<MachineHealthCard {target} {refreshKey} />
+			<GpuPanel {target} />
 		{/key}
 	{/if}
 

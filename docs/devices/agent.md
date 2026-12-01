@@ -45,6 +45,7 @@ cannot write into another machine's series, even by forging its labels.
 | Services | `service_up` (1 = running) | `service` |
 | Containers | `container_up`, `container_stop_expected` (stopped containers only: 1 when Docker would not restart it — one-shot run finished, never started, stopped by hand without a restart policy), `container_count`, `container_running_count`, `container_series_skipped` (containers beyond `docker_max_containers`), `container_cpu_percent` (percent of one core, from the second cycle), `container_memory_bytes` (cache excluded), `container_memory_limit_bytes` and `container_memory_percent` (only with a limit), `container_net_rx_bytes` / `container_net_tx_bytes` and `container_block_read_bytes` / `container_block_write_bytes` (cumulative counters), `container_pids`, and the host-wide `container_df_images_bytes`, `container_df_containers_bytes`, `container_df_volumes_bytes`, `container_df_build_cache_bytes`, `container_df_reclaimable_bytes` (read every ten minutes) | `container`, `image` |
 | Sensors | `agent_sensor_temperature_celsius`, `agent_sensor_temperature_critical_celsius` (the threshold the hardware itself declares), `agent_sensor_fan_rpm` | `sensor`, `fan` |
+| Graphics cards | `gpu_utilization_percent`, `gpu_memory_used_bytes`, `gpu_memory_total_bytes`, `gpu_memory_used_percent`, `gpu_temperature_celsius`, `gpu_power_watts`, `gpu_frequency_mhz` — only what the card and its driver expose; see [Graphics cards](#graphics-cards) | `gpu` (`nvidia0`, `amd1`, `intel0`), `name`, `vendor` |
 | Disk health (SMART) | `agent_disk_smart_ok` (1 = the disk passes its own self-assessment), `agent_disk_temperature_celsius`, `agent_disk_power_on_hours`, `agent_disk_wearout_percent`, `agent_disk_reallocated_sectors`, `agent_disk_pending_sectors`, `agent_disk_media_errors` | `device`, `model` |
 | KVM / libvirt | `agent_libvirt_domains`, `agent_libvirt_domains_running`, `agent_libvirt_pools`; per domain `agent_libvirt_domain_state_info`, `agent_libvirt_domain_running`, `agent_libvirt_domain_crashed`, `agent_libvirt_domain_vcpus`, `agent_libvirt_domain_memory_max_bytes`, `agent_libvirt_domain_memory_used_bytes`; per storage pool `agent_libvirt_pool_state_info`, `agent_libvirt_pool_active`, `agent_libvirt_pool_capacity_bytes`, `agent_libvirt_pool_allocation_bytes`, `agent_libvirt_pool_used_percent` — see [KVM virtual machines through libvirt](#kvm-virtual-machines-through-libvirt) | `domain`, `pool`, `state` |
 | ZFS | `agent_zfs_pool_health` (0 online, 1 degraded, 2 worse), `agent_zfs_pool_size/used/free_bytes`, `agent_zfs_pool_used_percent`, `agent_zfs_pool_fragmentation_percent`, `agent_zfs_pool_device_errors`, `agent_zfs_pool_data_errors`, `agent_zfs_pool_scrub_running`, `agent_zfs_pool_scrub_errors`, `agent_zfs_pool_scrub_age_seconds` | `pool` |
@@ -73,6 +74,7 @@ than fans, and an empty one reads zero like a dead fan does.
 | Docker containers | yes | yes, if `docker_socket` points at Docker Desktop's socket | no (no Docker daemon) | no |
 | Temperatures | `/sys/class/hwmon` | SMC sensors | `dev.cpu.N.temperature` (CPU only) | no |
 | Fans | `/sys/class/hwmon` | no | no | no |
+| Graphics cards | `nvidia-smi`, `amdgpu` and `i915`/`xe` in `/sys/class/drm` | no | no | `nvidia-smi` |
 | Disk health (SMART) | `smartctl` | `smartctl` (Homebrew) | `smartctl` (`sysutils/smartmontools`) | `smartctl` |
 | ZFS pools | `zpool` (OpenZFS) | no | `zpool` | no |
 | KVM virtual machines (libvirt) | `virsh` | no | no | no |
@@ -104,7 +106,7 @@ unreachable" works on agents too: the server checks the age of the last batch
 received and declares the machine silent after three missed periods (at least
 90 seconds).
 
-Four more fire only on machines that produce the matching series, so they need
+Several more fire only on machines that produce the matching series, so they need
 no setting up and cannot go off on a machine without the hardware:
 
 | Rule | Fires when |
@@ -115,6 +117,8 @@ no setting up and cannot go off on a machine without the hardware:
 | **KVM domain crashed** (critical) | libvirt reports a domain as `crashed` |
 | **libvirt pool almost full** (warning) | a storage pool's allocation reaches 90% of its capacity for fifteen minutes |
 | **Temperature above critical** (critical) | a sensor exceeds the critical threshold **its own hardware declares** — no value is hard-coded, 85 °C being an emergency on a disk and a normal afternoon on a laptop CPU |
+| **GPU temperature high** (warning) | a graphics card stays above 90 °C for ten minutes (clears below 85 °C) |
+| **GPU memory full** (warning) | a graphics card uses more than 95 % of its memory for fifteen minutes |
 
 Several more watch what you declare or run yourself, and stay silent otherwise:
 **WireGuard peer silent** (a peer with a persistent keepalive and no handshake
@@ -134,6 +138,35 @@ queue high** (see [Rules](../alerting/rules.md#mdaemon-and-securitygateway)).
 On a Hyper-V host, three watch the virtual machines: **Hyper-V VM health
 critical**, **Hyper-V host CPU high** and **Hyper-V virtual disk errors** (see
 [Hyper-V hosts](#hyper-v-hosts)).
+
+
+## Graphics cards
+
+The agent reports every graphics card it can read, with no setting: it is part
+of the hardware readings (`sensors: true`, the default) and stays silent on a
+machine without a card or without the tools.
+
+- **Nvidia**: `nvidia-smi` (installed with the driver) is run once per cycle
+  with `--query-gpu`: usage, memory used and total, temperature, power draw and
+  SM clock. Where `nvidia-smi` is missing, the agent looks for it again every
+  ten minutes, so installing the driver later is picked up without a restart.
+- **AMD**: the `amdgpu` driver exposes usage (`gpu_busy_percent`), video memory
+  (`mem_info_vram_used`, `mem_info_vram_total`) and, through its `hwmon`
+  directory, the edge temperature, average power and shader clock.
+- **Intel**: `i915` and `xe` expose the actual frequency; usage is reported
+  only when the driver publishes `gpu_busy_percent`, which integrated graphics
+  rarely do (`intel_gpu_top` reads performance counters the agent does not).
+
+Each card gets a stable `gpu` label (`nvidia0` from `nvidia-smi`'s index,
+`amd1` or `intel0` from the DRM card number) and its model in `name`. A value
+the card does not expose produces no series at all, never a zero. The host page
+shows a **Graphics cards** panel once the first series arrives, and two
+built-in rules watch them: **GPU temperature high** and **GPU memory full**
+(see above).
+
+Inside a container, the agent needs the card: `--gpus all` (Nvidia Container
+Toolkit) for `nvidia-smi`, or `/sys/class/drm` visible for AMD and Intel (the
+default with the host's `/sys`).
 
 ## Install
 
