@@ -29,6 +29,43 @@ export interface RelayAgent {
 	client_id?: number | null;
 }
 
+/** State of a relay in its group. Mirrors `MemberStatus` in `crates/api/src/api/relay_groups.rs`. */
+export type RelayGroupMemberStatus = 'online' | 'offline' | 'not_relay' | 'ineligible';
+
+/** A relay of a group, with what it probes for the group right now. */
+export interface RelayGroupMember {
+	agent_id: TargetId;
+	name: string;
+	site: string | null;
+	status: RelayGroupMemberStatus;
+	monitors: number;
+}
+
+/**
+ * `GET /api/relay-groups`: relays of a site sharing the monitors given to the
+ * group. Mirrors `RelayGroupView` in `crates/api/src/api/relay_groups.rs`.
+ */
+export interface RelayGroup {
+	id: number;
+	name: string;
+	client_id: number;
+	/** Silence after which a relay's monitors go to the others (seconds, 60 to 3600). */
+	failover_delay_secs: number;
+	members: RelayGroupMember[];
+	/** Monitors given to the group. */
+	monitors: number;
+	/** Monitors no relay of the group probes right now (none available). */
+	unassigned: number;
+}
+
+/** Body of `POST /api/relay-groups` and `PUT /api/relay-groups/{id}`. */
+export interface RelayGroupPayload {
+	name: string;
+	failover_delay_secs?: number;
+	members: TargetId[];
+	client_id?: number;
+}
+
 // --- Topology map -------------------------------------------------------------
 
 /** Where a link of the map comes from. */

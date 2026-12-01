@@ -29,11 +29,11 @@
 	import { knownFolders } from '#lib/components/devices/folders.js';
 	import { guessAgent } from '#lib/components/devices/mdaemon/agent-link.js';
 	import { groupOptions } from './option-groups';
-	import { listRelayKinds, listRelays, relayable } from '#lib/api/relay.js';
+	import { listRelayGroups, listRelayKinds, listRelays, relayable } from '#lib/api/relay.js';
 	import { listLocations } from '#lib/api/locations.js';
 	import type { MapLocation } from '#lib/api/types.js';
 	import { isMultisiteKind } from '#lib/format.js';
-	import type { RelayAgent } from '#lib/api/types.js';
+	import type { RelayAgent, RelayGroup } from '#lib/api/types.js';
 	import { Button, ClickSpark, DocLink, ErrorNotice, Field, Toggle } from '#lib/ui/index.js';
 	import { kindDocPage } from '#lib/docs.js';
 	import CredentialFields from './CredentialFields.svelte';
@@ -175,6 +175,8 @@
 	let note = $state(untrack(() => base?.note ?? ''));
 	let parentId = $state<number | null>(untrack(() => base?.parent_id ?? null));
 	let viaAgent = $state<number | null>(untrack(() => (base ? base.via_agent : viaAgentDefault) ?? null));
+	// Relay group instead of a single relay. Exclusive with `viaAgent` and `msOn`.
+	let relayGroupId = $state<number | null>(untrack(() => base?.relay_group_id ?? null));
 	// Probe from several locations (uptime kinds). Exclusive with `viaAgent`.
 	let msOn = $state(untrack(() => !!base?.multisite));
 	let msServer = $state(untrack(() => base?.multisite?.server ?? true));
@@ -308,6 +310,7 @@
 		return (
 			address.trim() !== target.address.trim() ||
 			(canRelay ? viaAgent : null) !== target.via_agent ||
+			(canRelay ? relayGroupId : null) !== (target.relay_group_id ?? null) ||
 			multisiteAgentsKey(canMultisite && msOn ? msAgents : []) !== multisiteAgentsKey(target.multisite?.agents ?? []) ||
 			DESTINATION_TAGS.some((key) => sentTag(key) !== savedTag(key))
 		);
@@ -398,7 +401,20 @@
 			.catch(() => (relayKinds = null));
 		return () => controller.abort();
 	});
-	const canRelay = $derived(relayable(collector.kind, relayKinds) || (target?.via_agent ?? null) !== null);
+	const canRelay = $derived(
+		relayable(collector.kind, relayKinds) || (target?.via_agent ?? null) !== null || (target?.relay_group_id ?? null) !== null
+	);
+	/** Configuration backups keep a single relay; integration packs run on the server. */
+	const canGroup = $derived(canRelay && collector.kind !== 'netconfig' && !collector.kind.startsWith('pack.'));
+	let relayGroups = $state<RelayGroup[]>([]);
+	$effect(() => {
+		if (!canGroup) return;
+		const controller = new AbortController();
+		listRelayGroups(controller.signal)
+			.then((list) => (relayGroups = list))
+			.catch(() => (relayGroups = []));
+		return () => controller.abort();
+	});
 	let relays = $state<RelayAgent[]>([]);
 	/** Set once the list came back, so the "no relay yet" hint never flashes before it. */
 	let relaysRead = $state(false);
@@ -428,6 +444,10 @@
 			profile_id: target?.profile_id ?? null,
 			parent_id: parentId,
 			via_agent: canRelay && !(canMultisite && msOn) ? viaAgent : null,
+			// Sent only when a group is or was in play: an older server ignores it anyway.
+			...(canRelay && (relayGroupId !== null || (target?.relay_group_id ?? null) !== null)
+				? { relay_group_id: !(canMultisite && msOn) ? relayGroupId : null }
+				: {}),
 			...(canMultisite && (msOn || target?.multisite)
 				? { multisite: msOn ? { server: msServer, agents: msAgents, quorum: msQuorum } : null }
 				: {}),
@@ -504,6 +524,7 @@
 		note,
 		parentId,
 		viaAgent,
+		relayGroupId,
 		msOn,
 		msServer,
 		msAgents,
@@ -543,7 +564,7 @@
 	// --- Test connection (SNMP) ----------------------------------------------
 	const canTest = $derived(collector.kind === SNMP_KIND);
 	const blocker = $derived(
-		testBlocker({ address, credentialErrors, viaRelay: canRelay && viaAgent !== null })
+		testBlocker({ address, credentialErrors, viaRelay: canRelay && (viaAgent !== null || relayGroupId !== null) })
 	);
 	const blockerText = $derived(
 		blocker === 'address'
@@ -561,7 +582,7 @@
 
 	// A result describes the settings it was run with: drop it when they change.
 	$effect(() => {
-		void [address, credential.kind, JSON.stringify(draft), JSON.stringify(tags), viaAgent, msOn, msServer, msAgents, msQuorum];
+		void [address, credential.kind, JSON.stringify(draft), JSON.stringify(tags), viaAgent, relayGroupId, msOn, msServer, msAgents, msQuorum];
 		untrack(() => {
 			testController?.abort();
 			testReport = null;
@@ -751,7 +772,21 @@
 					</select>
 				</Field>
 
-				<ReachFields {collector} {canRelay} {canMultisite} {relays} {relaysRead} {editing} bind:viaAgent bind:msOn bind:msServer bind:msAgents bind:msQuorum />
+				<ReachFields
+					{collector}
+					{canRelay}
+					{canMultisite}
+					{relays}
+					{relaysRead}
+					{editing}
+					groups={canGroup ? relayGroups : []}
+					bind:viaAgent
+					bind:relayGroupId
+					bind:msOn
+					bind:msServer
+					bind:msAgents
+					bind:msQuorum
+				/>
 			</div>
 
 			<TagsEditor tags={freeTags} reserved={optionKeys} onchange={setFreeTags} />

@@ -141,6 +141,7 @@ pub async fn collect(pool: &Db, cipher: &Cipher, options: ExportOptions) -> Resu
         flows: crate::auth::settings::get::<Value>(pool, crate::flows::SETTINGS_KEY).await?,
         alert_correlations: crate::backup::correlations::collect(pool).await?,
         dashboards: crate::backup::dashboards::collect(pool).await?,
+        relay_groups: crate::backup::relay_groups::collect(pool, &refs).await?,
     })
 }
 
@@ -1208,6 +1209,10 @@ pub fn sections() -> BTreeMap<&'static str, &'static str> {
         ),
         ("dashboards", "Each account's dashboards: their widgets, time range and sharing."),
         ("telegraf", "Telegraf ingestion tokens, as hashes, and the host to device mappings."),
+        (
+            "relay_groups",
+            "Relay groups of the remote sites: their relays, failover delay and monitors.",
+        ),
         ("users", "Accounts, their role, email address and SSO link."),
         ("auth_policy", "Authentication policy: two-factor required for admins and operators."),
         (

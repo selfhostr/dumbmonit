@@ -35,6 +35,7 @@ export const SECTION_TAB: Record<string, SettingsTab> = {
 	scim: 'team',
 	audit: 'team',
 	agents: 'monitoring',
+	'relay-groups': 'monitoring',
 	packs: 'monitoring',
 	telegraf: 'monitoring',
 	'security-score': 'monitoring',

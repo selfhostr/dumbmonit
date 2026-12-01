@@ -299,6 +299,10 @@ pub struct Bundle {
     /// propriétaire et leur nom.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dashboards: Vec<crate::backup::dashboards::BundleDashboard>,
+    /// Groupes de relais, leurs relais et leurs moniteurs par référence
+    /// (migration 0480).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub relay_groups: Vec<crate::backup::relay_groups::BundleRelayGroup>,
 }
 
 /// Serveur de courriel enregistré et son mot de passe.
@@ -356,6 +360,7 @@ impl Bundle {
             ("custom_roles".to_string(), self.accounts.roles.len()),
             ("alert_correlations".to_string(), self.alert_correlations.len()),
             ("dashboards".to_string(), self.dashboards.len()),
+            ("relay_groups".to_string(), self.relay_groups.len()),
         ])
     }
 }

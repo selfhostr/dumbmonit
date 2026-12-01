@@ -178,6 +178,7 @@ pub async fn restore(
     );
     // Après les comptes, à qui les tableaux appartiennent.
     report.push(crate::backup::dashboards::restore(&mut tx, &bundle.dashboards).await?);
+    report.push(crate::backup::relay_groups::restore(&mut tx, &bundle.relay_groups, &refs).await?);
     report.push(restore_incidents(&mut tx, bundle).await?);
     report.push(restore_agent_tokens(&mut tx, bundle).await?);
     report.push(restore_api_tokens(&mut tx, bundle).await?);
