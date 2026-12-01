@@ -408,7 +408,7 @@ fn aes_cfb(key: &[u8], iv: [u8; 16], data: &[u8], encrypt: bool) -> Option<Vec<u
 /// DES-CBC (RFC 3414, § 8.1.1) : clé = les huit premiers octets de la clé
 /// localisée, vecteur = les huit suivants (pré-vecteur) XOR le sel.
 fn des_cbc(key: &[u8], salt: &[u8], data: &[u8], encrypt: bool) -> Option<Vec<u8>> {
-    if key.len() < 16 || salt.len() != 8 || data.len() % 8 != 0 {
+    if key.len() < 16 || salt.len() != 8 || !data.len().is_multiple_of(8) {
         return None;
     }
     let cipher = des::Des::new_from_slice(&key[..8]).ok()?;

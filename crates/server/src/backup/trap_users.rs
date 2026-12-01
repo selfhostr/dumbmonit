@@ -33,7 +33,7 @@ pub async fn collect(pool: &Db, cipher: &Cipher) -> Result<Vec<BundleTrapUser>> 
             name: user.name,
             auth_protocol: user.auth_protocol,
             auth_password: user.auth_password,
-            priv_protocol: Some(user.priv_protocol).filter(|_| user.priv_password.is_some()),
+            priv_protocol: user.priv_password.is_some().then_some(user.priv_protocol),
             priv_password: user.priv_password,
         })
         .collect())

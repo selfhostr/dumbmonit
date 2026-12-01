@@ -72,6 +72,7 @@ pub(crate) async fn restore(tx: &mut db::Tx, items: &[BundleCorrelation]) -> Res
         let symptom = serde_json::to_string(&rule.symptom)?;
         let now = db::now();
 
+        #[allow(clippy::type_complexity)]
         let known: Option<(i64, i64, String, String, String, String, i64, i64)> = db::query_as(
             "SELECT id, enabled, cause, symptom, scope, scope_tag, window_secs, hold_secs
              FROM alert_correlations WHERE name = ?",
