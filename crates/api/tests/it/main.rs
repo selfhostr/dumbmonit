@@ -22,6 +22,7 @@ mod agent_ws_api;
 mod alert_ack_api;
 mod alert_action_links_api;
 mod alert_dismiss_api;
+mod alert_problem_api;
 mod alert_routing_api;
 mod alerts_api;
 mod annotations_api;

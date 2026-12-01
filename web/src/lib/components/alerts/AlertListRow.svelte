@@ -45,6 +45,7 @@
 	import SnoozeControl from './SnoozeControl.svelte';
 	import { auth } from '#lib/stores/auth.svelte.js';
 	import AlertRemediation from '#lib/components/remediation/AlertRemediation.svelte';
+	import ProblemControls from './ProblemControls.svelte';
 
 	interface Props {
 		folded: Folded;
@@ -503,6 +504,11 @@
 			{/if}
 			{#if alert}
 				<AlertRemediation fingerprint={alert.fingerprint} />
+			{/if}
+			{#if alert && row.kind === 'alert'}
+				<div class="mt-3">
+					<ProblemControls {alert} ruleSeverity={row.rule?.severity} onchanged={() => onchanged?.()} />
+				</div>
 			{/if}
 
 			<div class="mt-3 flex flex-wrap items-start gap-2">

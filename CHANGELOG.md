@@ -27,6 +27,13 @@ All notable changes to this project are documented here. The format follows
   tool or driver is missing. The host page shows a **Graphics cards** panel, and two built-in
   rules watch them: **GPU temperature high** (above 90 °C for 10 minutes) and **GPU memory full**
   (above 95 % for 15 minutes).
+- **Change a problem's severity, or close it by hand.** In an alert's details, operators and
+  admins pick the severity of the current occurrence (it moves to the matching group and the
+  next notifications carry it, until the condition clears) and **Close problem**: the alert is
+  resolved at once without a message, and the engine keeps it closed while its condition holds,
+  so it only comes back as a new alert after a return to normal. History records *closed by …*;
+  both gestures are audited (`alert.closed`, `alert.severity_changed`). API:
+  `PUT /api/alerts/{fingerprint}/severity`, `POST /api/alerts/{fingerprint}/close`.
 
 ### Security
 
