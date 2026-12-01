@@ -83,7 +83,12 @@ impl Rules {
         }
         for list in [&mut self.include, &mut self.exclude, &mut self.tags] {
             let mut clean: Vec<String> = Vec::new();
-            for item in list.iter().map(|item| item.trim()).filter(|item| !item.is_empty()) {
+            // Un motif vide ne filtre rien : `include: [""]` voudrait dire « tous »
+            // sans le dire. Refusé plutôt que retiré en silence.
+            if list.iter().any(|item| item.trim().is_empty()) {
+                return Err("A pattern or tag cannot be empty: remove the blank entry.".into());
+            }
+            for item in list.iter().map(|item| item.trim()) {
                 if item.chars().count() > MAX_TEXT {
                     return Err(format!("A pattern or tag is longer than {MAX_TEXT} characters."));
                 }

@@ -37,6 +37,7 @@
 		CircleDashed,
 		CloudSun,
 		Info,
+		Link2,
 		ListChecks,
 		Unplug
 	} from 'lucide-svelte';
@@ -128,6 +129,7 @@
 		advisory: severityWord('warning'),
 		info: severityWord('info'),
 		building: m.overview_sky_plate_building(),
+		symptom: m.alerts_list_group_symptoms(),
 		suppressed: m.overview_sky_plate_suppressed(),
 		snoozed: m.alerts_needs_snoozed(),
 		acked: m.alerts_needs_acked()
@@ -195,6 +197,7 @@
 		advisory: CircleAlert,
 		info: Info,
 		building: CircleDashed,
+		symptom: Link2,
 		suppressed: Unplug,
 		snoozed: BellOff,
 		acked: CheckCheck

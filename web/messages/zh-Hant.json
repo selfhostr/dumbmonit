@@ -391,6 +391,7 @@
 	"alerts_list_detail_state": "狀態",
 	"alerts_list_group_by": "分組依據",
 	"alerts_list_group_device": "監控項目",
+	"alerts_list_group_symptoms": "其他問題的症狀",
 	"alerts_list_group_severity": "嚴重度",
 	"alerts_list_known_only": "沒有需要您處理的新問題。已知問題列於下方。",
 	"alerts_list_open": "開啟",

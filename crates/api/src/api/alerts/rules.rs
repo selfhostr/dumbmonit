@@ -2,6 +2,7 @@
 
 use super::*;
 
+use crate::auth::middleware::Identity;
 use crate::db::{self, Db};
 
 // --------------------------------------------------------------------------
@@ -41,6 +42,8 @@ pub async fn list_rules(
 pub async fn create_rule(
     TeamAccess(access): TeamAccess,
     State(state): State<AppState>,
+    Identity(who): Identity,
+    ClientIp(ip): ClientIp,
     Json(payload): Json<RulePayload>,
 ) -> ApiResult<(StatusCode, Json<RuleView>)> {
     let existing = db::alerts::list_rules(&state.pool).await?;
@@ -50,11 +53,15 @@ pub async fn create_rule(
     store_condition(&state.pool, rule.id, condition.as_ref()).await?;
     // Créée dans la vue d'un client : elle lui appartient.
     clients::adopt(&state.pool, &access, clients::Kind::Rule, rule.id).await?;
+    audit::record(&state.pool, Some(&who.label()), "alert_rule.created", Some(&rule.uid), ip)
+        .await;
     Ok((StatusCode::CREATED, Json(view_with_overrides(&state.pool, rule).await?)))
 }
 
 pub async fn update_rule(
     State(state): State<AppState>,
+    Identity(who): Identity,
+    ClientIp(ip): ClientIp,
     Path(id): Path<i64>,
     Json(payload): Json<RulePayload>,
 ) -> ApiResult<Json<RuleView>> {
@@ -71,6 +78,8 @@ pub async fn update_rule(
     if current.enabled && !rule.enabled {
         db::alerts::set_rule_enabled(&state.pool, rule.id, false).await?;
     }
+    audit::record(&state.pool, Some(&who.label()), "alert_rule.updated", Some(&rule.uid), ip)
+        .await;
     Ok(Json(view_with_overrides(&state.pool, rule).await?))
 }
 
@@ -121,6 +130,8 @@ pub async fn reset_rule(
 /// besoin réel — « je ne veux plus de cette alerte » — sans cet effet de bord.
 pub async fn delete_rule(
     State(state): State<AppState>,
+    Identity(who): Identity,
+    ClientIp(ip): ClientIp,
     Path(id): Path<i64>,
 ) -> ApiResult<StatusCode> {
     let rules = db::alerts::list_rules(&state.pool).await?;
@@ -136,6 +147,8 @@ pub async fn delete_rule(
     }
 
     if db::alerts::delete_rule(&state.pool, id).await? {
+        audit::record(&state.pool, Some(&who.label()), "alert_rule.deleted", Some(&rule.uid), ip)
+            .await;
         Ok(StatusCode::NO_CONTENT)
     } else {
         Err(rule_not_found(id))
@@ -144,6 +157,8 @@ pub async fn delete_rule(
 
 pub async fn set_rule_enabled(
     State(state): State<AppState>,
+    Identity(who): Identity,
+    ClientIp(ip): ClientIp,
     Path(id): Path<i64>,
     Json(payload): Json<EnablePayload>,
 ) -> ApiResult<Json<RuleView>> {
@@ -152,6 +167,8 @@ pub async fn set_rule_enabled(
     }
     let rules = db::alerts::list_rules(&state.pool).await?;
     let rule = rules.into_iter().find(|rule| rule.id == id).ok_or_else(|| rule_not_found(id))?;
+    let action = if payload.enabled { "alert_rule.enabled" } else { "alert_rule.disabled" };
+    audit::record(&state.pool, Some(&who.label()), action, Some(&rule.uid), ip).await;
     Ok(Json(view_with_overrides(&state.pool, rule).await?))
 }
 
@@ -337,6 +354,20 @@ impl RulePayload {
         // durée : ce que le formulaire envoie à côté est ignoré, la règle
         // enregistrée est exactement celle que l'aperçu a montrée.
         let compiled = parse_condition(self.condition.as_ref())?;
+        // Une requête et une condition guidée à la fois : laquelle fait foi ?
+        // Seule la requête que la condition produit elle-même est admise (la
+        // règle relue puis renvoyée telle quelle) ; toute autre est refusée
+        // plutôt qu'ignorée en silence.
+        if let Some(compiled) = &compiled {
+            let sent = self.query.trim();
+            if !sent.is_empty() && sent != compiled.query.trim() {
+                return Err(ApiError::BadRequest(
+                    "Send either a MetricsQL \"query\" or a guided \"condition\", not both: \
+                     the condition writes the query itself."
+                        .into(),
+                ));
+            }
+        }
 
         let query = match &compiled {
             Some(compiled) => compiled.query.clone(),
@@ -401,6 +432,11 @@ impl RulePayload {
             return Err(ApiError::BadRequest(
                 "A log pattern accepts filters only: remove the `|` pipes from the query.".into(),
             ));
+        }
+        if kind == RuleKind::LogPattern
+            && let Some(why) = crate::logs::central::invalid_regex(&query)
+        {
+            return Err(ApiError::BadRequest(why));
         }
         let selector = parse_selector(self.selector)?;
         let params = parse_params(self.params)?;

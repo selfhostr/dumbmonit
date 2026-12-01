@@ -3669,11 +3669,13 @@ paths:
       tags: [Devices]
       summary: Probe a device once without saving it
       description: >-
-        Reads the identity of an SNMP device once with the submitted address and
-        credentials and reports the result; nothing is stored. The device answers
-        with its `sysName` / `sysDescr`. A failed probe is a `200` with `ok: false`
-        and the probe's message. SNMP only (other kinds are a `400`), and not
-        available through a relay.
+        Probes once with the submitted address, options and credentials and
+        reports the result; nothing is stored. An SNMP device answers with its
+        `sysName` / `sysDescr`; any other kind runs its ordinary probe. A failed
+        probe is a `200` with `ok: false` and the probe's message. Kinds without
+        an active probe (agent, push, OTLP, Telegraf, script checks, business
+        services, configuration backups, website crawls) are a `400`, and the
+        test is not available through a relay.
       x-token-scope: write
       x-permissions: [monitors.manage]
       requestBody:
@@ -14200,7 +14202,8 @@ paths:
       summary: Set the background image of a network map
       description: |
         PNG, JPEG or WebP, recognised by its signature (never SVG), 2 MiB at most. `width` and
-        `height` are the image's pixel size (100 to 8192): they set the plan's aspect ratio.
+        `height` are required (a body without them is a 400): the image's pixel size (100 to
+        8192), which sets the plan's aspect ratio.
       x-token-scope: write
       requestBody:
         required: true
@@ -14876,7 +14879,10 @@ paths:
       summary: Update a global variable
       description: >-
         Omit `value` to keep the stored one (rename a secret without typing it
-        again). Monitors citing it use the new value from their next probe.
+        again) and omit `secret` to keep the stored flag. Turning a secret into
+        an ordinary variable needs a new `value` (400 otherwise): a stored
+        secret is never sent back. Monitors citing it use the new value from
+        their next probe.
         Audited (`variable.updated`). Admin only.
       x-token-scope: write
       requestBody:
@@ -22334,8 +22340,8 @@ components:
         node:
           type: string
           description: "A topology node id: `t<id>`, `g<host>:<name>` (guest) or `n<host>:<node>` (cluster node)."
-        x: { type: number, minimum: 0, maximum: 1, description: Fraction of the plan width. }
-        y: { type: number, minimum: 0, maximum: 1, description: Fraction of the plan height. }
+        x: { type: number, minimum: 0, maximum: 1, description: "Fraction of the plan width; outside 0 to 1 is a 400." }
+        y: { type: number, minimum: 0, maximum: 1, description: "Fraction of the plan height; outside 0 to 1 is a 400." }
     NetworkMapDetail:
       allOf:
         - $ref: "#/components/schemas/NetworkMap"

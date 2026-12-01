@@ -391,6 +391,7 @@
 	"alerts_list_detail_state": "状態",
 	"alerts_list_group_by": "グループ化",
 	"alerts_list_group_device": "モニター",
+	"alerts_list_group_symptoms": "別の問題の症状",
 	"alerts_list_group_severity": "重大度",
 	"alerts_list_known_only": "対応が必要な新しい問題はありません。既知の問題は以下のとおりです。",
 	"alerts_list_open": "開く",

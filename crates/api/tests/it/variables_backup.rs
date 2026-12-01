@@ -45,7 +45,12 @@ async fn variables_and_value_maps_survive_a_backup() {
     let exported = collect(&source, &cipher, ExportOptions::default()).await.expect("export");
     assert_eq!(exported.variables.variables.len(), 2);
     assert_eq!(exported.variables.value_maps.len(), 1);
-    assert_eq!(exported.summary().get("variables"), Some(&3));
+    assert_eq!(exported.summary().get("variables"), Some(&2));
+    assert_eq!(exported.summary().get("value_maps"), Some(&1));
+    // Les tables de valeurs ont leur ligne dans la liste des sections.
+    let sections = dumbmonit_server::backup::export::sections();
+    assert!(sections.contains_key("value_maps"), "{sections:?}");
+    assert!(sections.contains_key("variables"));
 
     let (other, other_cipher, _other_dir) = instance().await;
     let report = restore(&other, &other_cipher, &exported, true).await.expect("restauration");

@@ -282,6 +282,77 @@ pub fn has_pipe(query: &str) -> bool {
     false
 }
 
+/// Première expression régulière invalide d'un filtre LogsQL (`~"…"`,
+/// `champ:~"…"`, `re("…")`), avec l'erreur du moteur ; `None` si toutes se
+/// compilent. VictoriaLogs suit la syntaxe RE2, que le moteur `regex` partage :
+/// une règle qui ne pourrait jamais s'évaluer est refusée à l'enregistrement
+/// plutôt qu'au premier cycle.
+pub fn invalid_regex(query: &str) -> Option<String> {
+    let chars: Vec<char> = query.chars().collect();
+    let mut i = 0;
+    let mut quote: Option<char> = None;
+    while i < chars.len() {
+        let c = chars[i];
+        if let Some(q) = quote {
+            if c == '\\' && q != '`' {
+                i += 2;
+                continue;
+            }
+            if c == q {
+                quote = None;
+            }
+            i += 1;
+            continue;
+        }
+        // Début d'un motif : `~` ou `re(`, puis une chaîne entre guillemets.
+        let start = if c == '~' {
+            Some(i + 1)
+        } else if c == 'r'
+            && chars.get(i + 1) == Some(&'e')
+            && chars.get(i + 2) == Some(&'(')
+            && (i == 0 || !(chars[i - 1].is_alphanumeric() || chars[i - 1] == '_'))
+        {
+            Some(i + 3)
+        } else {
+            None
+        };
+        if let Some(mut j) = start {
+            while chars.get(j).is_some_and(|c| c.is_whitespace()) {
+                j += 1;
+            }
+            if let Some(&q @ ('"' | '\'' | '`')) = chars.get(j) {
+                let mut pattern = String::new();
+                let mut k = j + 1;
+                while k < chars.len() && chars[k] != q {
+                    if chars[k] == '\\' && q != '`' && k + 1 < chars.len() {
+                        // `\"` et `\\` sont des échappements de la chaîne ; le
+                        // reste (`\d`, `\.`) appartient au motif.
+                        let next = chars[k + 1];
+                        if next != q && next != '\\' {
+                            pattern.push('\\');
+                        }
+                        pattern.push(next);
+                        k += 2;
+                        continue;
+                    }
+                    pattern.push(chars[k]);
+                    k += 1;
+                }
+                if let Err(error) = regex::Regex::new(&pattern) {
+                    return Some(format!("Invalid regular expression \"{pattern}\": {error}"));
+                }
+                i = k + 1;
+                continue;
+            }
+        }
+        if matches!(c, '"' | '\'' | '`') {
+            quote = Some(c);
+        }
+        i += 1;
+    }
+    None
+}
+
 /// Niveau d'une gravité syslog (RFC 5424, §6.2.1).
 pub fn level_of_severity(severity: u8) -> &'static str {
     match severity {
@@ -371,5 +442,18 @@ mod tests {
         assert_eq!(level_of_severity(7), "debug");
         assert_eq!(normalise_level("WARNING"), "warn");
         assert_eq!(normalise_level("whatever"), "info");
+    }
+
+    #[test]
+    fn une_expression_reguliere_invalide_est_reperee() {
+        assert_eq!(invalid_regex("service:=syslog \"Failed password\""), None);
+        assert_eq!(invalid_regex(r#"_msg:~"fail(ed)? \d+""#), None);
+        assert_eq!(invalid_regex(r#"~"a\"b""#), None);
+        assert_eq!(invalid_regex(r#"re("ok.*")"#), None);
+        // Un `~` entre guillemets n'ouvre pas de motif.
+        assert_eq!(invalid_regex(r#""~(" error"#), None);
+        assert!(invalid_regex(r#"_msg:~"fail(ed""#).is_some());
+        assert!(invalid_regex(r#"re("[a-")"#).is_some());
+        assert!(invalid_regex("host:nas ~ `(?P<x`").is_some());
     }
 }

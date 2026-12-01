@@ -424,6 +424,13 @@ pub fn plan_cycle(input: CycleInput, baselines: &mut BaselineStore) -> CycleOutc
             if !rule.selector.matches(target) {
                 continue;
             }
+            // Erreur de configuration (identifiants, option, aucun relais) :
+            // l'absence de mesure est de notre fait, pas une panne. Affichée sur
+            // le moniteur, elle ne fait pas sonner « Monitor unreachable » ; une
+            // alerte en cours se résout par le passage « séries disparues ».
+            if rule.is_host_down() && target.is_some_and(|t| t.misconfigured) {
+                continue;
+            }
             let fingerprint = model::fingerprint(&rule.uid, &model::identity_key(&point.labels));
             let candidate = Candidate { fingerprint: fingerprint.clone(), target, point };
             match position.get(&fingerprint) {
@@ -982,6 +989,7 @@ mod tests {
             enabled: true,
             unreachable: false,
             service_down: false,
+            misconfigured: false,
         }
     }
 
@@ -1525,6 +1533,38 @@ mod tests {
         assert!(cycle2.alerts.is_empty(), "no evaluation");
         assert!(cycle2.groups.is_empty(), "no misleading \"all clear\"");
         assert_eq!(cycle2.carried_over, vec![stored[0].fingerprint.clone()]);
+    }
+
+    #[test]
+    fn une_erreur_de_configuration_ne_fait_pas_sonner_monitor_unreachable() {
+        // relais-groupe sans relais disponible(1) : erreur de configuration,
+        // plus aucune mesure. nas(2) : vraiment muet. Seul le second sonne.
+        let mut misconfigured = node(1, None);
+        misconfigured.misconfigured = true;
+        let host_down = rule(model::RULE_HOST_DOWN, RuleKind::Threshold, 180.0, 0);
+        let mut baselines = BaselineStore::default();
+
+        let outcome = plan_cycle(
+            input(
+                at(0),
+                vec![RuleObservations {
+                    rule: host_down,
+                    series: Some(vec![point(1, 600.0), point(2, 600.0)]),
+                }],
+                vec![misconfigured, node(2, None)],
+                Vec::new(),
+            ),
+            &mut baselines,
+        );
+
+        assert!(
+            outcome.alerts.iter().all(|a| a.target_id != Some(1)),
+            "a configuration error is shown, never notified"
+        );
+        let nas = outcome.alerts.iter().find(|a| a.target_id == Some(2)).expect("nas");
+        assert_eq!(nas.state.phase, Phase::Firing, "a real outage still fires");
+        assert_eq!(outcome.groups.len(), 1);
+        assert_eq!(outcome.groups[0].target_name, "device-2");
     }
 
     #[test]
