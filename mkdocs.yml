@@ -238,7 +238,7 @@ nav:
       - Topology map: using/topology.md
       - Drawn network maps: using/network-maps.md
       - World map: using/world-map.md
-      - Metrics explorer: using/dashboards.md
+      - Dashboards and metrics explorer: using/dashboards.md
       - Security score: using/security-score.md
       - CVE & vulnerabilities: using/cves.md
       - Inventory: using/inventory.md
