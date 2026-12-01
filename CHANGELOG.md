@@ -60,6 +60,10 @@ All notable changes to this project are documented here. The format follows
   reference of a secret global variable (encrypted, refused in clear), the bastion's host key is
   pinned (`ssh_tunnel_fingerprint`, never trusted on first use), and HTTP checks keep their URL,
   name and certificate through a local proxy limited to the URL's host.
+- **Java applications (JMX) documentation.** A new page explains how to watch a JVM and its MBeans
+  (Tomcat, Kafka, Cassandra…) with the Prometheus JMX exporter, as a Java agent or standalone,
+  read by a Prometheus exporter monitor, with alert rules for heap, garbage collection, deadlocks
+  and scrape errors.
 
 ### Security
 
