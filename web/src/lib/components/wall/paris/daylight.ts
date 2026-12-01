@@ -77,7 +77,16 @@ const LAND: Record<SceneTheme, Record<string, string>> = {
 	light: {
 		'--far': '#c6cddb',
 		'--far-2': '#b7c0d1',
-		'--dome': '#d6bf8c',
+		'--butte': '#c0c8d6',
+		'--sacre': '#e6e8ee',
+		'--mono': '#cfd5e0',
+		'--mono-shade': '#b3bccd',
+		'--mono-void': '#e2e6ee',
+		'--opera': '#dcc9a0',
+		'--opera-shade': '#b5a17a',
+		'--opera-copper': '#8fb3a5',
+		'--opera-copper-2': '#7da093',
+		'--opera-gold': '#d6a744',
 		'--tower': '#8c7f72',
 		'--tower-line': '#a99d90',
 		'--facade': '#e2d9c6',
@@ -88,8 +97,6 @@ const LAND: Record<SceneTheme, Record<string, string>> = {
 		'--near': '#7d899e',
 		'--near-top': '#6a768c',
 		'--seam': '#8d98ab',
-		'--brick': '#b27c63',
-		'--pot': '#c88a63',
 		'--lamp': '#2f3a52',
 		'--glow': 'rgb(255 214 140 / 0.55)',
 		'--cloud': 'rgb(255 255 255 / 0.82)',
@@ -106,7 +113,16 @@ const LAND: Record<SceneTheme, Record<string, string>> = {
 	dark: {
 		'--far': '#1a2541',
 		'--far-2': '#16203a',
-		'--dome': '#4e4430',
+		'--butte': '#18223d',
+		'--sacre': '#2b3655',
+		'--mono': '#232d4a',
+		'--mono-shade': '#1a233d',
+		'--mono-void': '#141c33',
+		'--opera': '#4b4335',
+		'--opera-shade': '#2e2a26',
+		'--opera-copper': '#2f4c48',
+		'--opera-copper-2': '#273f3d',
+		'--opera-gold': '#b08a3a',
 		'--tower': '#2b3148',
 		'--tower-line': '#3c4562',
 		'--facade': '#141e35',
@@ -117,8 +133,6 @@ const LAND: Record<SceneTheme, Record<string, string>> = {
 		'--near': '#0c1323',
 		'--near-top': '#18223b',
 		'--seam': '#141d33',
-		'--brick': '#3d2b2b',
-		'--pot': '#4b3122',
 		'--lamp': '#26324d',
 		'--glow': 'rgb(245 181 66 / 0.32)',
 		'--cloud': 'rgb(44 60 94 / 0.72)',
@@ -134,10 +148,19 @@ const LAND: Record<SceneTheme, Record<string, string>> = {
 	}
 };
 
-/** The tower once lit: golden lattice, warmer iron. */
+/**
+ * After dark: the tower's golden lattice and warmer iron, the Sacré-Cœur
+ * floodlit pale on its hill, the Opéra's gilding catching the lamps.
+ */
 const TOWER_LIT: Record<SceneTheme, Record<string, string>> = {
 	light: { '--tower': '#8a7a66', '--tower-line': '#e2b76a' },
-	dark: { '--tower': '#3a3328', '--tower-line': '#d9a24a' }
+	dark: {
+		'--tower': '#3a3328',
+		'--tower-line': '#d9a24a',
+		'--sacre': '#3d4562',
+		'--opera': '#554a38',
+		'--opera-gold': '#d3a24a'
+	}
 };
 
 /** The pigeons, slightly dimmed at night. */

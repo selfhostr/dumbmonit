@@ -126,6 +126,16 @@ All notable changes to this project are documented here. The format follows
   read by a Prometheus exporter monitor, with alert rules for heap, garbage collection, deadlocks
   and scrape errors.
 
+### Changed
+
+- **Wall: a truer Paris skyline.** The Eiffel Tower is redrawn on its real proportions, with its
+  three floors and the great arch between its legs; the Opéra Garnier gains its copper dome, its
+  gilded winged groups and Apollo, and its loggia of columns whose windows light up in the evening;
+  the Arc de Triomphe and the Sacré-Cœur on its butte join the skyline. Every monument now stands in
+  the part of the sky the board leaves open, and the flying pigeon keeps to it too. On the rooftop,
+  the odd chimney stack and flower box are gone, Mimi's croissant looks like a croissant, and the
+  lamp post stands on the parapet.
+
 ### Security
 
 - **Sign-in attempts are also limited per account, across addresses.** Password and two-factor

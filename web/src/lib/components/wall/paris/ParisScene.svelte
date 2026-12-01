@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	/**
-	 * The wall's living backdrop: a Paris rooftop, the Eiffel Tower, and the
-	 * DumbMonit pigeons going about their day.
+	 * The wall's living backdrop: a Paris rooftop, the Eiffel Tower, the Opéra
+	 * Garnier, the Arc de Triomphe and the Sacré-Cœur on its butte, and the
+	 * DumbMonit pigeons going about their day. Everything worth looking at sits
+	 * in the middle and on the right: the board covers the left third.
 	 *
 	 * Drawn on a 1920 × 1080 stage scaled to cover its box (bottom-anchored;
 	 * `focus` picks which part stays in view on a narrow screen). The sky
@@ -17,8 +19,8 @@
 	 * looking at the list, the croissant pigeon opens an umbrella, the napper
 	 * wakes up. A new problem startles everyone once.
 	 *
-	 * Motion is constant and gentle: drifting clouds, chimney smoke, a stroll,
-	 * pecks, blinks, a snore. Every 40–80 s one small moment plays (a fly-by,
+	 * Motion is constant and gentle: drifting clouds, smoke from a chimney
+	 * across the street, a stroll, pecks, blinks, a snore. Every 40–80 s one small moment plays (a fly-by,
 	 * a baguette delivery that drops a crumb, a red balloon, a hat tip, the
 	 * napper waking for a look around, the tower sparkling at night). All of
 	 * it is transform and opacity on small layers; nothing flashes. Hidden
@@ -33,18 +35,18 @@
 		LEDGE_Y,
 		FAR_BACK,
 		FAR_FRONT,
-		MONTMARTRE,
-		INVALIDES,
 		TOWER,
 		TOWER_LATTICE,
 		TOWER_SPARKS,
 		TOWER_TOP,
 		HAUSSMANN,
+		SMOKE_AT,
 		ZINC_SEAMS,
 		STARS,
 		RAIN,
 		litWindows
 	} from './geometry';
+	import { OPERA, ARC, BUTTE, BUTTE_TREES, SACRE_COEUR } from './landmarks';
 	import {
 		phaseAt,
 		isLit,
@@ -165,7 +167,7 @@
 	let gastonPeck = $state(false);
 	let gastonTip = $state(false);
 
-	/** Mimi pecks at her croissant by the chimney. */
+	/** Mimi pecks at her croissant on the parapet. */
 	let mimiLookY = $state(0);
 	let mimiLookX = $state(0.3);
 
@@ -272,7 +274,9 @@
 		if (moment === 'flyby' || moment === 'baguette') {
 			flyer = { baguette: moment === 'baguette' };
 			await tick();
-			const y = between(230, 380);
+			// In from above the open middle of the sky, never over the board on the
+			// left; low enough on the right to pass under the clock.
+			const y = between(350, 430);
 			const duration = 19000;
 			if (moment === 'baguette') {
 				// The crumb leaves the baguette right above Mimi, who looks up, then eats it.
@@ -281,7 +285,7 @@
 					mimiLookY = -1;
 					void tick().then(() =>
 						animate(crumbEl, [
-							{ transform: `translate(1600px, ${y + 120}px) rotate(0deg)` },
+							{ transform: `translate(1610px, ${y + 120}px) rotate(0deg)` },
 							{ transform: `translate(1654px, ${LEDGE_Y - 14}px) rotate(220deg)` }
 						], { duration: 2600, easing: 'cubic-bezier(0.45, 0, 0.85, 0.6)', fill: 'forwards' })
 					);
@@ -295,10 +299,11 @@
 			await animate(
 				flyerEl,
 				[
-					{ transform: `translate(-260px, ${y + 40}px) rotate(4deg)` },
-					{ transform: `translate(500px, ${y - 20}px) rotate(-2deg)`, offset: 0.3 },
-					{ transform: `translate(1200px, ${y + 30}px) rotate(3deg)`, offset: 0.62 },
-					{ transform: `translate(2160px, ${y - 60}px) rotate(-4deg)` }
+					{ transform: `translate(780px, -220px) rotate(16deg)` },
+					{ transform: `translate(930px, ${y}px) rotate(4deg)`, offset: 0.24 },
+					{ transform: `translate(1290px, ${y + 30}px) rotate(-2deg)`, offset: 0.55 },
+					{ transform: `translate(1560px, ${y + 20}px) rotate(2deg)`, offset: 0.78 },
+					{ transform: `translate(2160px, ${y + 30}px) rotate(-4deg)` }
 				],
 				{ duration, easing: 'linear', fill: 'forwards' }
 			);
@@ -471,12 +476,22 @@
 				<div class="glow beacon" style:left="{TOWER_TOP.x - 60}px" style:top="{TOWER_TOP.y - 60}px"></div>
 			{/if}
 
-			<!-- The city: far roofs, Montmartre, the Invalides, the tower, the Haussmann row. -->
+			<!-- The city, back to front: far roofs, the butte and the Sacré-Cœur, the Arc de Triomphe,
+			     nearer roofs, the Opéra Garnier, the tower, the Haussmann row. -->
 			<svg class="layer" viewBox="0 0 {STAGE_W} {STAGE_H}">
 				<path d={FAR_BACK} fill="var(--far-2)" />
-				<path d={MONTMARTRE} fill="var(--far-2)" />
-				<path d={INVALIDES} fill="var(--dome)" />
+				<path d={BUTTE} fill="var(--butte)" />
+				<path d={BUTTE_TREES} fill="var(--far)" />
+				{#each [SACRE_COEUR, ARC] as landmark, i (i)}
+					{#each landmark.layers as layer, j (j)}
+						<path d={layer.d} fill={layer.fill} />
+					{/each}
+				{/each}
 				<path d={FAR_FRONT} fill="var(--far)" />
+				{#each OPERA.layers as layer, j (j)}
+					<path d={layer.d} fill={layer.fill} />
+				{/each}
+				<path d={OPERA.windows} fill={lit ? 'var(--window-lit)' : 'var(--opera-shade)'} class:lit />
 
 				<path d={TOWER} fill="var(--tower)" fill-rule="evenodd" />
 				<path d={TOWER_LATTICE} fill="none" stroke="var(--tower-line)" stroke-width="2.4" stroke-linecap="round" />
@@ -547,58 +562,45 @@
 				<div class="glow lamp-glow" style:left="1690px" style:top="668px"></div>
 			{/if}
 
-			<!-- Our rooftop: chimney stack, flower box, the parapet, the lamp post. -->
+			<!-- Our rooftop: the parapet, Mimi's croissant, the lamp post standing on the stone. -->
 			<svg class="layer" viewBox="0 0 {STAGE_W} {STAGE_H}">
-				<!-- chimney stack and its pots -->
-				<rect x="1440" y="872" width="84" height="84" fill="var(--brick)" />
-				<rect x="1434" y="866" width="96" height="10" fill="var(--near-top)" />
-				<rect x="1446" y="842" width="18" height="26" rx="3" fill="var(--pot)" />
-				<rect x="1472" y="836" width="20" height="32" rx="3" fill="var(--pot)" />
-				<rect x="1500" y="846" width="18" height="22" rx="3" fill="var(--pot)" />
-
-				<!-- flower box: geraniums -->
-				<rect x="1262" y="930" width="120" height="24" rx="4" fill="var(--pot)" />
-				<g fill="var(--pg-chest, #4c9d6f)">
-					<ellipse cx="1280" cy="924" rx="18" ry="11" />
-					<ellipse cx="1310" cy="918" rx="20" ry="13" />
-					<ellipse cx="1342" cy="921" rx="19" ry="12" />
-					<ellipse cx="1368" cy="925" rx="15" ry="10" />
-				</g>
-				<g fill="var(--balloon)">
-					<circle cx="1288" cy="908" r="7" />
-					<circle cx="1318" cy="902" r="8" />
-					<circle cx="1346" cy="907" r="7" />
-					<circle cx="1366" cy="913" r="6" />
-				</g>
-
 				<!-- the parapet and the zinc below it -->
 				<rect x="0" y={LEDGE_Y - 10} width={STAGE_W} height="16" fill="var(--near-top)" />
 				<rect x="0" y={LEDGE_Y + 6} width={STAGE_W} height={STAGE_H - LEDGE_Y} fill="var(--near)" />
 				<path d={ZINC_SEAMS} stroke="var(--seam)" stroke-width="3" />
 
-				<!-- Mimi's croissant -->
+				<!-- Mimi's croissant: one crescent, its rolled layers, a glaze on top -->
 				<path
-					d="M1662 960 C1660 936 1690 922 1712 930 C1734 922 1764 936 1762 960 C1748 950 1734 952 1724 958 C1716 950 1706 950 1700 958 C1690 952 1676 950 1662 960 Z"
+					d="M1646 961 C1640 950 1650 939 1666 935 C1676 920 1696 911 1712 911 C1728 911 1748 920 1758 935 C1774 939 1784 950 1778 961 C1768 957 1756 956 1744 958 C1734 955 1722 954 1712 954 C1702 954 1690 955 1680 958 C1668 956 1656 957 1646 961 Z"
 					fill="var(--pastry, #d9a35b)"
 					stroke="var(--pg-line, #1e2640)"
 					stroke-width="4"
 					stroke-linejoin="round"
 				/>
-				<path d="M1690 936 l6 18 M1712 930 l0 22 M1734 936 l-6 18" stroke="var(--pastry-crust, #b07a3a)" stroke-width="4" stroke-linecap="round" />
+				<path
+					d="M1668 937 C1676 943 1680 950 1680 957 M1693 917 C1700 928 1702 943 1700 955 M1731 917 C1724 928 1722 943 1724 955 M1756 937 C1748 943 1744 950 1744 957"
+					fill="none"
+					stroke="var(--pastry-crust, #b07a3a)"
+					stroke-width="4"
+					stroke-linecap="round"
+				/>
+				<path d="M1702 921 C1708 918 1716 918 1722 921" fill="none" stroke="var(--pastry-glaze, #f3cd8a)" stroke-width="4" stroke-linecap="round" />
 				<g fill="var(--pastry, #d9a35b)">
-					<circle cx="1640" cy="958" r="3.5" />
-					<circle cx="1776" cy="957" r="3" />
+					<circle cx="1630" cy="958" r="3.5" />
+					<circle cx="1838" cy="957" r="3" />
 				</g>
 
-				<!-- lamp post, lantern lit after dark -->
-				<path d="M1794 1080 L1796 800 L1804 800 L1806 1080 Z" fill="var(--lamp)" />
+				<!-- lamp post on its plinth on the parapet, lantern lit after dark -->
+				<path d="M1782 956 L1818 956 L1813 934 L1787 934 Z" fill="var(--lamp)" />
+				<path d="M1793 936 L1796 806 L1804 806 L1807 936 Z" fill="var(--lamp)" />
+				<path d="M1790 884 L1810 884 L1810 892 L1790 892 Z" fill="var(--lamp)" />
 				<path d="M1786 806 L1814 806 L1810 796 L1790 796 Z" fill="var(--lamp)" />
 				<path d="M1782 796 L1818 796 L1824 758 L1776 758 Z" fill={lit ? 'var(--window-lit)' : 'var(--window)'} stroke="var(--lamp)" stroke-width="5" stroke-linejoin="round" />
 				<path d="M1770 760 L1830 760 L1800 744 Z" fill="var(--lamp)" />
 			</svg>
 
-			<!-- Chimney smoke, slow and pale. -->
-			<div class="smoke" style:left="1472px" style:top="790px">
+			<!-- Smoke from a chimney across the street, slow and pale. -->
+			<div class="smoke" style:left="{SMOKE_AT.x - 22}px" style:top="{SMOKE_AT.y - 46}px">
 				<span></span><span></span><span></span>
 			</div>
 
@@ -852,10 +854,13 @@
 		width: 12px;
 	}
 
+	/* Across the street: a little smaller than it would be on our own roof. */
 	.smoke {
 		position: absolute;
 		width: 120px;
 		height: 60px;
+		transform: scale(0.7);
+		transform-origin: 22px 100%;
 	}
 	.smoke span {
 		position: absolute;

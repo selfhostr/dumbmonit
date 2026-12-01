@@ -2,9 +2,9 @@
  * The Paris scene's architecture, as geometry on a 1920 × 1080 stage.
  *
  * Built once, deterministically (a seeded generator, so every wall draws the
- * same city): a far roofline with Montmartre and the Invalides dome, the
- * Eiffel Tower with its lattice, and a row of Haussmann buildings — limestone
- * fronts, zinc mansards, dormers, chimney stacks and window grids.
+ * same city): a far roofline, the Eiffel Tower with its lattice, and a row of
+ * Haussmann buildings — limestone fronts, zinc mansards, dormers, chimney
+ * stacks and window grids. The far monuments live in `landmarks.ts`.
  */
 
 export const STAGE_W = 1920;
@@ -54,123 +54,145 @@ function roofline(seed: number, from: number, to: number, base: number, spread: 
 export const FAR_BACK = roofline(7, -20, 1940, 818, 46);
 export const FAR_FRONT = roofline(23, -20, 1940, 850, 34);
 
-/** Montmartre: the hill, and the Sacré-Cœur's white domes on top. */
-export const MONTMARTRE =
-	'M60 860 C150 800 250 742 380 726 C500 742 600 800 700 860 Z ' +
-	// main dome on its drum
-	'M344 726 L344 690 C344 650 360 628 380 622 C400 628 416 650 416 690 L416 726 Z ' +
-	'M376 622 L378 600 L382 600 L384 622 Z ' +
-	// side domes
-	'M318 726 L318 706 C318 694 324 686 332 684 C340 686 346 694 346 706 L346 726 Z ' +
-	'M414 726 L414 706 C414 694 420 686 428 684 C436 686 442 694 442 706 L442 726 Z ' +
-	// campanile
-	'M452 726 L452 650 L460 640 L468 650 L468 726 Z';
-
-/** Les Invalides: drum, golden dome, lantern, spire. */
-export const INVALIDES =
-	'M1580 840 L1580 770 L1600 770 L1600 752 C1600 712 1620 690 1650 684 C1680 690 1700 712 1700 752 L1700 770 L1720 770 L1720 840 Z ' +
-	'M1642 684 L1642 664 L1658 664 L1658 684 Z M1648 664 L1650 636 L1652 664 Z';
-
 // --- The Eiffel Tower ---------------------------------------------------------
 
-/** Tower anchor: centre of the base, and its height, in stage units. */
-export const TOWER_X = 1130;
-export const TOWER_BASE = 900;
-const TOWER_H = 780;
+/**
+ * Tower anchor: centre of the base, and its height, in stage units. The real
+ * tower is 330 m to the tip of its antenna: 2.24 units a metre. The base
+ * stands high enough for the great arch to clear the roofs in front.
+ */
+export const TOWER_X = 1165;
+export const TOWER_BASE = 834;
+const TOWER_H = 740;
+const M = TOWER_H / 330;
 
-/** Half-width of the tower's silhouette at height `h` (0 at the base, up to 780). */
+/** Platform heights, in stage units: 57 m, 115 m and 276 m. */
+const FLOOR_1 = 57 * M;
+const FLOOR_2 = 115 * M;
+const FLOOR_3 = 276 * M;
+
+/**
+ * Half-width of the tower's silhouette at height `h` (stage units up from the
+ * base). Eiffel's profile is close to an exponential: 62.5 m from the axis at
+ * the ground, 35 m at the first floor, 20 m at the second, a few metres at the top.
+ */
 function halfWidth(h: number): number {
-	const keys: [number, number][] = [
-		[0, 150],
-		[128, 98],
-		[146, 92],
-		[272, 58],
-		[286, 52],
-		[655, 13],
-		[700, 8]
-	];
-	for (let i = 1; i < keys.length; i++) {
-		const [h0, w0] = keys[i - 1];
-		const [h1, w1] = keys[i];
-		if (h <= h1) {
-			// A slight concave curve between keys, like the real profile.
-			const t = (h - h0) / (h1 - h0);
-			return w0 + (w1 - w0) * (1 - Math.pow(1 - t, 1.35));
-		}
-	}
-	return 6;
+	const metres = h / M;
+	return (61 * Math.exp(-0.0108 * metres) + 1.5) * M;
 }
 
 /** Stage coordinates from tower-local ones (x from the axis, h up from the base). */
 const tx = (x: number) => r1(TOWER_X + x);
 const ty = (h: number) => r1(TOWER_BASE - h);
 
-function shaft(h0: number, h1: number, steps = 10): string {
+/** The silhouette between two heights, as a closed polygon. */
+function shaft(h0: number, h1: number, steps = 10, grow = 0): string {
 	let left = '';
 	let right = '';
 	for (let i = 0; i <= steps; i++) {
 		const h = h0 + ((h1 - h0) * i) / steps;
-		const w = halfWidth(h);
+		const w = halfWidth(h) + grow;
 		left += `${i === 0 ? 'M' : 'L'}${tx(-w)} ${ty(h)} `;
 		right = `L${tx(w)} ${ty(h)} ` + right;
 	}
 	return left + right + 'Z';
 }
 
+/** An opening between the legs: from ±`half` at `h0`, a pointed curve up to `apex`. */
+function opening(half: number, h0: number, apex: number, round = 0.55): string {
+	const k = (apex - h0) * round;
+	return (
+		`M${tx(-half)} ${ty(h0)} C${tx(-half)} ${ty(h0 + k)} ${tx(-half * 0.42)} ${ty(apex)} ${tx(0)} ${ty(apex)} ` +
+		`C${tx(half * 0.42)} ${ty(apex)} ${tx(half)} ${ty(h0 + k)} ${tx(half)} ${ty(h0)} Z`
+	);
+}
+
+const platform = (h: number, half: number, thick: number) =>
+	`M${tx(-half)} ${ty(h)} L${tx(half)} ${ty(h)} L${tx(half - 2)} ${ty(h + thick)} L${tx(-half + 2)} ${ty(h + thick)} Z`;
+
+/** Inner edge of the legs at the ground, and how high the great arch rises. */
+const LEG_INNER = 36 * M;
+const ARCH_TOP = 47 * M;
+
 export const TOWER = [
-	// legs, with the great arch cut out
-	`${shaft(0, 128)} M${tx(-92)} ${ty(0)} C${tx(-80)} ${ty(62)} ${tx(-40)} ${ty(94)} ${tx(0)} ${ty(96)} C${tx(40)} ${ty(94)} ${tx(80)} ${ty(62)} ${tx(92)} ${ty(0)} Z`,
-	// first platform
-	`M${tx(-112)} ${ty(128)} L${tx(112)} ${ty(128)} L${tx(108)} ${ty(146)} L${tx(-108)} ${ty(146)} Z`,
-	// second section, small arch
-	`${shaft(146, 272)} M${tx(-50)} ${ty(146)} C${tx(-40)} ${ty(180)} ${tx(-20)} ${ty(196)} ${tx(0)} ${ty(198)} C${tx(20)} ${ty(196)} ${tx(40)} ${ty(180)} ${tx(50)} ${ty(146)} Z`,
-	// second platform
-	`M${tx(-68)} ${ty(272)} L${tx(68)} ${ty(272)} L${tx(64)} ${ty(288)} L${tx(-64)} ${ty(288)} Z`,
-	// the long shaft
-	shaft(288, 655, 14),
-	// top platform, cabin, spire
-	`M${tx(-22)} ${ty(655)} L${tx(22)} ${ty(655)} L${tx(20)} ${ty(670)} L${tx(-20)} ${ty(670)} Z`,
-	`M${tx(-11)} ${ty(670)} L${tx(11)} ${ty(670)} L${tx(8)} ${ty(704)} L${tx(-8)} ${ty(704)} Z`,
-	`M${tx(-4)} ${ty(704)} L${tx(-1.5)} ${ty(TOWER_H)} L${tx(1.5)} ${ty(TOWER_H)} L${tx(4)} ${ty(704)} Z`
+	// the four legs (two seen), with the great arch between them
+	`${shaft(0, FLOOR_1, 12)} ${opening(LEG_INNER, 0, ARCH_TOP, 0.62)}`,
+	// first floor: the deep gallery
+	platform(FLOOR_1, halfWidth(FLOOR_1) + 9, 15),
+	// between the first and the second floor, the legs still part
+	`${shaft(FLOOR_1 + 15, FLOOR_2, 10)} ${opening(halfWidth(FLOOR_1 + 15) - 15, FLOOR_1 + 15, FLOOR_2 - 18, 0.5)}`,
+	// second floor
+	platform(FLOOR_2, halfWidth(FLOOR_2) + 6, 11),
+	// the long shaft, light still showing between the legs for a while
+	`${shaft(FLOOR_2 + 11, FLOOR_3, 16)} ${opening(halfWidth(FLOOR_2 + 11) - 8, FLOOR_2 + 11, FLOOR_2 + 150, 0.4)}`,
+	// third floor, the top cabin, the lantern, the antenna
+	platform(FLOOR_3, 21, 12),
+	`M${tx(-12)} ${ty(FLOOR_3 + 12)} L${tx(12)} ${ty(FLOOR_3 + 12)} L${tx(9)} ${ty(FLOOR_3 + 40)} L${tx(-9)} ${ty(FLOOR_3 + 40)} Z`,
+	`M${tx(-6)} ${ty(FLOOR_3 + 40)} L${tx(6)} ${ty(FLOOR_3 + 40)} L${tx(4.5)} ${ty(FLOOR_3 + 62)} L${tx(-4.5)} ${ty(FLOOR_3 + 62)} Z`,
+	`M${tx(-2)} ${ty(FLOOR_3 + 62)} L${tx(-1)} ${ty(TOWER_H)} L${tx(1)} ${ty(TOWER_H)} L${tx(2)} ${ty(FLOOR_3 + 62)} Z`
 ].join(' ');
 
-/** The lattice: zig-zag bracing up each section, plus the platform rails. */
+/** The lattice: crossed bracing in each leg and up the shaft, the galleries' arcades and rails. */
 export const TOWER_LATTICE = (() => {
 	let d = '';
-	const zig = (h0: number, h1: number, step: number, inset: number) => {
-		let flip = false;
-		for (let h = h0; h < h1 - 2; h += step) {
-			const a = halfWidth(h) - inset;
-			const b = halfWidth(Math.min(h1, h + step)) - inset;
-			d += flip
-				? `M${tx(-a)} ${ty(h)} L${tx(b)} ${ty(h + step)} `
-				: `M${tx(a)} ${ty(h)} L${tx(-b)} ${ty(h + step)} `;
-			flip = !flip;
+	/** Bracing along one leg, between its outer edge and an inner edge `inner(h)`. */
+	const leg = (side: number, h0: number, h1: number, step: number, inner: (h: number) => number) => {
+		for (let h = h0; h < h1 - 4; h += step) {
+			const top = Math.min(h1, h + step);
+			const o0 = halfWidth(h) - 3;
+			const o1 = halfWidth(top) - 3;
+			const i0 = inner(h) + 3;
+			const i1 = inner(top) + 3;
+			d += `M${tx(side * o0)} ${ty(h)} L${tx(side * i1)} ${ty(top)} `;
+			d += `M${tx(side * i0)} ${ty(h)} L${tx(side * o1)} ${ty(top)} `;
+			d += `M${tx(side * i1)} ${ty(top)} L${tx(side * o1)} ${ty(top)} `;
 		}
 	};
-	zig(296, 640, 30, 3);
-	zig(150, 268, 30, 6);
-	// the legs: braced on each side of the arch
+	// below the first floor: the inner edge follows the arch
+	const archInner = (h: number) => {
+		const t = Math.min(1, h / ARCH_TOP);
+		return LEG_INNER * Math.sqrt(Math.max(0, 1 - t * t * t));
+	};
 	for (const side of [-1, 1]) {
-		for (let h = 6; h < 124; h += 26) {
-			const outer = halfWidth(h) - 6;
-			const outerTop = halfWidth(h + 26) - 6;
-			d += `M${tx(side * outer)} ${ty(h)} L${tx(side * (outerTop - 30))} ${ty(h + 26)} `;
-			d += `M${tx(side * (outer - 34))} ${ty(h)} L${tx(side * outerTop)} ${ty(h + 26)} `;
-		}
+		leg(side, 4, FLOOR_1, 26, (h) => Math.max(archInner(h), halfWidth(h) - 62));
+		leg(side, FLOOR_1 + 15, FLOOR_2, 24, (h) => Math.max(4, halfWidth(h) - 22));
 	}
-	d += `M${tx(-108)} ${ty(138)} L${tx(108)} ${ty(138)} M${tx(-64)} ${ty(281)} L${tx(64)} ${ty(281)}`;
+	// up the shaft: crossed bays, closing in
+	for (let h = FLOOR_2 + 14; h < FLOOR_3 - 6; h += 28) {
+		const top = Math.min(FLOOR_3, h + 28);
+		const a = halfWidth(h) - 3;
+		const b = halfWidth(top) - 3;
+		d += `M${tx(-a)} ${ty(h)} L${tx(b)} ${ty(top)} M${tx(a)} ${ty(h)} L${tx(-b)} ${ty(top)} `;
+		d += `M${tx(-b)} ${ty(top)} L${tx(b)} ${ty(top)} `;
+	}
+	// the first floor's arcade, a row of small arches under its rail
+	const g1 = halfWidth(FLOOR_1) + 7;
+	const arches = 9;
+	for (let i = 0; i < arches; i++) {
+		const a = -g1 + (2 * g1 * i) / arches + 2;
+		const b = -g1 + (2 * g1 * (i + 1)) / arches - 2;
+		const mid = (a + b) / 2;
+		d += `M${tx(a)} ${ty(FLOOR_1 + 2)} Q${tx(mid)} ${ty(FLOOR_1 + 12)} ${tx(b)} ${ty(FLOOR_1 + 2)} `;
+	}
+	d += `M${tx(-g1)} ${ty(FLOOR_1 + 12)} L${tx(g1)} ${ty(FLOOR_1 + 12)} `;
+	const g2 = halfWidth(FLOOR_2) + 4;
+	d += `M${tx(-g2)} ${ty(FLOOR_2 + 6)} L${tx(g2)} ${ty(FLOOR_2 + 6)} `;
+	d += `M${tx(-19)} ${ty(FLOOR_3 + 6)} L${tx(19)} ${ty(FLOOR_3 + 6)}`;
 	return d;
 })();
 
-/** Points inside the silhouette for the hourly sparkle (and the lights along it at night). */
+/** Points on the ironwork for the hourly sparkle (and the lights along it at night). */
 export const TOWER_SPARKS: { x: number; y: number; delay: number }[] = (() => {
 	const rand = seeded(91);
 	const out: { x: number; y: number; delay: number }[] = [];
-	for (let i = 0; i < 70; i++) {
-		const h = 20 + Math.pow(rand(), 0.8) * 660;
+	while (out.length < 70) {
+		const h = 10 + Math.pow(rand(), 0.8) * (FLOOR_3 - 10);
 		const w = halfWidth(h) - 4;
-		out.push({ x: tx((rand() * 2 - 1) * w), y: ty(h), delay: Math.round(rand() * 2400) });
+		const x = (rand() * 2 - 1) * w;
+		// Not in the light between the legs.
+		if (h < ARCH_TOP && Math.abs(x) < LEG_INNER + 4) continue;
+		if (h > FLOOR_1 + 15 && h < FLOOR_2 - 18 && Math.abs(x) < halfWidth(h) - 18) continue;
+		out.push({ x: tx(x), y: ty(h), delay: Math.round(rand() * 2400) });
 	}
 	return out;
 })();
@@ -184,6 +206,8 @@ export interface Building {
 	shade: string;
 	roof: string;
 	chimneys: string;
+	/** Top-left corner of each chimney stack. */
+	stacks: { x: number; y: number }[];
 	windows: { x: number; y: number; w: number; h: number }[];
 }
 
@@ -194,6 +218,7 @@ function haussmannRow(seed: number): Building {
 	let shade = '';
 	let roof = '';
 	let chimneys = '';
+	const stacks: Building['stacks'] = [];
 	const windows: Building['windows'] = [];
 	let x = -30;
 	while (x < STAGE_W + 30) {
@@ -226,11 +251,12 @@ function haussmannRow(seed: number): Building {
 			}
 		}
 		// chimney stacks on the roof
-		const stacks = 1 + Math.floor(rand() * 2);
-		for (let s = 0; s < stacks; s++) {
+		const count = 1 + Math.floor(rand() * 2);
+		for (let s = 0; s < count; s++) {
 			const sx = Math.round(x + inset + 10 + rand() * (w - 2 * inset - 40));
 			const sy = top - roofH;
 			chimneys += `M${sx} ${sy} L${sx} ${sy - 20} L${sx + 26} ${sy - 20} L${sx + 26} ${sy} Z `;
+			stacks.push({ x: sx, y: sy - 28 });
 			for (let p = 0; p < 3; p++) {
 				const px = sx + 3 + p * 8;
 				chimneys += `M${px} ${sy - 20} L${px} ${sy - 28} L${px + 5} ${sy - 28} L${px + 5} ${sy - 20} Z `;
@@ -238,10 +264,21 @@ function haussmannRow(seed: number): Building {
 		}
 		x += w;
 	}
-	return { facade, shade, roof, chimneys, windows };
+	return { facade, shade, roof, chimneys, stacks, windows };
 }
 
 export const HAUSSMANN = haussmannRow(4);
+
+/**
+ * The chimney that smokes: a stack on the row, in the open sky between the
+ * tower and the butte (where the board never covers it), its pots' top middle.
+ */
+export const SMOKE_AT = (() => {
+	const stack =
+		HAUSSMANN.stacks.find((s) => s.x > 1300 && s.x < 1460) ??
+		HAUSSMANN.stacks.reduce((a, b) => (Math.abs(b.x - 1380) < Math.abs(a.x - 1380) ? b : a));
+	return { x: stack.x + 13, y: stack.y };
+})();
 
 /** Which windows are lit, re-rolled now and then; about a quarter of them. */
 export function litWindows(seed: number, count: number, ratio = 0.24): Set<number> {
