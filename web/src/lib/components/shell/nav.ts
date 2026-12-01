@@ -39,7 +39,7 @@ export interface NavEntry {
 }
 
 export const NAV: NavEntry[] = [
-	{ href: '/', label: () => m.misc_nav_overview(), icon: House, exact: true, unscoped: true },
+	{ href: '/', label: () => m.misc_nav_overview(), icon: House, exact: true, also: ['/overview'], unscoped: true },
 	{ href: '/targets', label: () => m.misc_nav_devices(), icon: Activity, also: ['/map', '/logs', '/security'], tour: 'nav-devices' },
 	{ href: '/alerts', label: () => m.misc_nav_alerts(), icon: Bell, badge: true, also: ['/actions', '/runbooks'], tour: 'nav-alerts' },
 	{ href: '/status', label: () => m.shell_nav_status(), icon: Globe, also: ['/reports', '/sla'], modules: ['status_pages', 'sla_reports', 'slo'] },
@@ -63,7 +63,7 @@ function under(base: string, pathname: string): boolean {
 }
 
 export function isActive(entry: NavEntry, pathname: string): boolean {
-	if (entry.exact) return pathname === entry.href;
+	if (entry.exact) return pathname === entry.href || (entry.also ?? []).includes(pathname);
 	return under(entry.href, pathname) || (entry.also ?? []).some((base) => under(base, pathname));
 }
 

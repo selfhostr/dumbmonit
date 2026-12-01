@@ -262,7 +262,8 @@ tags:
   - name: Dashboards
     description: >-
       Each account's dashboards: a small grid of widgets (chart, single value,
-      folder state, top N, map), private or shared with the other accounts. Session only.
+      folder state, top N, map, and the panels of the Overview), private or shared with
+      the other accounts, and the home page each account opens. Session only.
   - name: Variables
     description: >-
       Global variables (`{$NAME}`) cited in monitor and pack settings, and
@@ -14334,6 +14335,88 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /api/dashboards/home:
+    get:
+      operationId: getDashboardHome
+      tags: [Dashboards]
+      summary: What the home page of this account shows
+      description: >-
+        The dashboard shown at `/` instead of the Overview, or `null` for the Overview: the
+        account's own choice first, then the instance's home page, skipping a dashboard the
+        account can no longer see. Also the account's choice and the instance's home page.
+        Session only.
+      security: [{ cookieAuth: [] }]
+      x-token-scope: none
+      responses:
+        "200":
+          description: The home page.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DashboardHome" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      operationId: setDashboardHome
+      tags: [Dashboards]
+      summary: Choose the home page of this account
+      description: >-
+        `inherit` follows the instance's home page, `overview` keeps the Overview whatever the
+        instance's, `dashboard` opens `dashboard_id` (your own or a shared one you can see).
+        Every account may choose. Session only.
+      security: [{ cookieAuth: [] }]
+      x-token-scope: none
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [choice]
+              properties:
+                choice: { type: string, enum: [inherit, overview, dashboard] }
+                dashboard_id: { type: [integer, "null"], format: int64 }
+      responses:
+        "200":
+          description: The home page.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DashboardHome" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/dashboards/home/instance:
+    put:
+      operationId: setDashboardHomeInstance
+      tags: [Dashboards]
+      summary: Set the home page of every account
+      description: >-
+        A shared dashboard, shown at `/` to every account that has not chosen another home
+        page; `null` brings the Overview back. Stopping sharing it or deleting it brings the
+        Overview back too. Accounts limited by their teams or clients keep their own choice.
+        Administrator session only, recorded in the audit log (`dashboard.home_default`).
+      security: [{ cookieAuth: [] }]
+      x-token-scope: none
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                dashboard_id: { type: [integer, "null"], format: int64 }
+      responses:
+        "200":
+          description: The home page of the administrator making the change.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DashboardHome" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   # -------------------------------------------------- pages de statut publiques
   /api/relay-groups:
     get:
@@ -22300,10 +22383,14 @@ components:
         One widget on the 12-column grid. `config` by type: `chart` `{series: [{query, label}]
         (1 to 4), unit}`; `stat` `{query, unit, direction: above|below, warn?, crit?}`;
         `group` `{folder}` (empty: every monitor); `top` `{query, unit, limit (1 to 20),
-        order: desc|asc}`; `map` `{}`. Queries are MetricsQL.
+        order: desc|asc}`; `map` `{}`. The panels of the Overview take no setting (`{}`):
+        `status_line`, `figures`, `problems`, `upcoming`, `sites`, `services`, `events`.
+        Queries are MetricsQL.
       properties:
         id: { type: string, pattern: "^[A-Za-z0-9_-]{1,40}$" }
-        type: { type: string, enum: [chart, stat, group, top, map] }
+        type:
+          type: string
+          enum: [chart, stat, group, top, map, status_line, figures, problems, upcoming, sites, services, events]
         title: { type: string, maxLength: 80 }
         x: { type: integer, minimum: 0, maximum: 11 }
         y: { type: integer, minimum: 0 }
@@ -22335,6 +22422,20 @@ components:
         widgets: { type: array, items: { $ref: "#/components/schemas/DashboardWidget" } }
         created_at: { type: string, description: UTC without suffix. }
         updated_at: { type: string, description: UTC without suffix. }
+    DashboardHome:
+      type: object
+      required: [dashboard, source, choice, choice_dashboard_id, instance_dashboard_id, instance_dashboard_name]
+      properties:
+        dashboard:
+          description: What `/` shows; `null` is the Overview.
+          oneOf:
+            - { $ref: "#/components/schemas/Dashboard" }
+            - { type: "null" }
+        source: { type: string, enum: [account, instance, default], description: "Where it comes from: the account's choice, the instance's home page, or neither." }
+        choice: { type: string, enum: [inherit, overview, dashboard] }
+        choice_dashboard_id: { type: [integer, "null"], format: int64 }
+        instance_dashboard_id: { type: [integer, "null"], format: int64, description: The instance's home page, when this account can see it. }
+        instance_dashboard_name: { type: [string, "null"] }
     RelayGroup:
       type: object
       required: [id, name, client_id, failover_delay_secs, members, monitors, unassigned]

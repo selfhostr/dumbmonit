@@ -40,6 +40,7 @@
 	import VersionTag from '#lib/components/VersionTag.svelte';
 	import { isTypingTarget } from '#lib/palette/logic.js';
 	import PigeonStatus from './PigeonStatus.svelte';
+	import { homeStore } from '#lib/stores/home.svelte.js';
 	import { NAV, homeHref, isActive, visible, type NavEntry } from './nav.js';
 
 	/** `banner`: notices drawn above the top bar, in the page column (demo, cleartext session). */
@@ -106,7 +107,8 @@
 	const badge = $derived(alertsStore.available && !alertsStore.loading ? alertsStore.activeCount : 0);
 	const path = $derived(routePath(page.url));
 	const current = $derived(entries.find((entry) => isActive(entry, path)) ?? null);
-	const onOverview = $derived(path === '/');
+	// The Overview's range picker: on `/overview`, and on `/` unless a dashboard took its place.
+	const onOverview = $derived(path === '/overview' || (path === '/' && homeStore.ready && !homeStore.dashboard));
 	const onDashboards = $derived(path === '/dashboards' || path.startsWith('/dashboards/'));
 	const home = $derived(homeHref());
 	// Accounts limited by their teams have no wall (the layout sends them back).

@@ -183,8 +183,10 @@
 					{/if}
 				</select>
 			</Field>
-		{:else}
+		{:else if widget.type === 'map'}
 			<p class="text-sm text-ink-2">{m.dashboards_editor_map_note()}</p>
+		{:else}
+			<p class="text-sm text-ink-2">{m.dashboards_editor_overview_note()}</p>
 		{/if}
 
 		<div class="flex flex-wrap gap-2">
