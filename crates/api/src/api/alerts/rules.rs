@@ -436,8 +436,8 @@ impl RulePayload {
 /// Lit et traduit la condition guidée d'une règle (`null` ou absente : aucune).
 fn parse_condition(raw: Option<&Value>) -> ApiResult<Option<crate::alerting::guided::Compiled>> {
     let Some(value) = raw.filter(|value| !value.is_null()) else { return Ok(None) };
-    let guided: crate::alerting::guided::Guided =
-        crate::untrusted::from_value(value.clone()).map_err(|_| {
+    let guided: crate::alerting::guided::Guided = crate::untrusted::from_value(value.clone())
+        .map_err(|_| {
             ApiError::BadRequest(
                 "Invalid condition. Each condition has a \"type\": threshold, no_data, \
                  changed, count, all or any."

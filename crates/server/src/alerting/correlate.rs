@@ -428,8 +428,7 @@ mod tests {
         // A cause de B selon la règle 1, B cause de A selon la règle 2 : sans
         // garde, les deux se tairaient et personne ne serait prévenu.
         let nas = node(1, &[]);
-        let candidates =
-            [candidate("a@1", "rule_a", &nas, 0), candidate("b@1", "rule_b", &nas, 1)];
+        let candidates = [candidate("a@1", "rule_a", &nas, 0), candidate("b@1", "rule_b", &nas, 1)];
         let links = correlate(
             &with(vec![
                 rule(2, &["rule_b"], &["rule_a"], CorrelationScope::Device),
@@ -545,9 +544,12 @@ mod tests {
 
     #[test]
     fn la_regle_se_relit_telle_qu_elle_a_ete_ecrite() {
-        let correlation = rule(3, &["ups_on_battery"], &["http_down"], CorrelationScope::Tag {
-            key: "rack".into(),
-        });
+        let correlation = rule(
+            3,
+            &["ups_on_battery"],
+            &["http_down"],
+            CorrelationScope::Tag { key: "rack".into() },
+        );
         let json = serde_json::to_string(&correlation).expect("serialisable");
         assert!(json.contains("\"kind\":\"tag\""), "{json}");
         let back: CorrelationRule = serde_json::from_str(&json).expect("readable");

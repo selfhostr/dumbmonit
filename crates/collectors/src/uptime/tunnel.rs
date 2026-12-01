@@ -152,10 +152,8 @@ fn unreachable(what: &str, error: impl std::fmt::Display) -> ProbeError {
 async fn connect(spec: &Spec, timeout: Duration) -> Result<Session, ProbeError> {
     let seen = Arc::new(Mutex::new(None));
     let handler = Pinned { pinned: spec.fingerprint.clone(), seen: seen.clone() };
-    let config = Arc::new(client::Config {
-        inactivity_timeout: Some(timeout),
-        ..client::Config::default()
-    });
+    let config =
+        Arc::new(client::Config { inactivity_timeout: Some(timeout), ..client::Config::default() });
     let address = (spec.host.as_str(), spec.port);
     let connected = tokio::time::timeout(timeout, client::connect(config, address, handler)).await;
     let seen = seen.lock().ok().and_then(|seen| seen.clone());

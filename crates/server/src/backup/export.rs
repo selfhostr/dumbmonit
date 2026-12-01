@@ -1211,6 +1211,7 @@ pub fn sections() -> BTreeMap<&'static str, &'static str> {
             "Metrics you defined from other metrics (ratio, sum, change, average).",
         ),
         ("dashboards", "Each account's dashboards: their widgets, time range and sharing."),
+        (
             "auto_children",
             "Automatic child monitors: each parent's settings, and the children it already \
              knows, so none is created twice.",
@@ -1260,10 +1261,7 @@ pub fn sections() -> BTreeMap<&'static str, &'static str> {
             "netscan_schedules",
             "Scheduled network scans, with the devices you marked as known or ignored.",
         ),
-        (
-            "variables",
-            "Global variables (secret ones included, with their value) and value maps.",
-        ),
+        ("variables", "Global variables (secret ones included, with their value) and value maps."),
         ("snmp_trap_users", "SNMPv3 users of the trap receiver, with their passwords."),
     ])
 }

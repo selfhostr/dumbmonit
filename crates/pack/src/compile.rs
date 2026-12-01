@@ -857,10 +857,8 @@ fn derive_input(
 ) -> String {
     let full = format!("{prefix}{short}");
     if !produced.contains(&format!("{METRIC_PREFIX}{full}")) {
-        problems.error(
-            at,
-            format!("\"{short}\" is not a metric of this pack, read or derived above"),
-        );
+        problems
+            .error(at, format!("\"{short}\" is not a metric of this pack, read or derived above"));
     }
     full
 }
@@ -946,10 +944,8 @@ fn nodata_condition(
     let after = match parse_duration(&nodata.after) {
         Some(secs) if (MIN_NODATA_SECS..=MAX_NODATA_SECS).contains(&secs) => secs,
         _ => {
-            problems.error(
-                at,
-                "nodata: \"after\" is a duration of 1 minute to 3 days, like 15m or 1h",
-            );
+            problems
+                .error(at, "nodata: \"after\" is a duration of 1 minute to 3 days, like 15m or 1h");
             return None;
         }
     };
@@ -1190,8 +1186,7 @@ fn rule(
 
     if let Some(nodata) = &spec.nodata {
         let prefix = prefix_for(&manifest.id);
-        let (expr, threshold) =
-            nodata_condition(spec, nodata, &prefix, produced, at, problems)?;
+        let (expr, threshold) = nodata_condition(spec, nodata, &prefix, produced, at, problems)?;
         return Some(PackRule {
             uid: format!("pack:{}:{}", manifest.id, spec.name),
             name: spec.name.clone(),

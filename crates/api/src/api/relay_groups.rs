@@ -332,8 +332,7 @@ pub async fn create(
         .map_err(name_conflict)?;
     db::relay_groups::set_members(&state.pool, id, &checked.members).await?;
     let subject = format!("{id} ({}): {} relays", checked.name, checked.members.len());
-    audit::record(&state.pool, Some(&me.username), "relay_group.created", Some(&subject), ip)
-        .await;
+    audit::record(&state.pool, Some(&me.username), "relay_group.created", Some(&subject), ip).await;
     Ok((StatusCode::CREATED, Json(view(&state, id).await?)))
 }
 
@@ -354,8 +353,7 @@ pub async fn update(
         .map_err(name_conflict)?;
     db::relay_groups::set_members(&state.pool, id, &checked.members).await?;
     let subject = format!("{id} ({}): {} relays", checked.name, checked.members.len());
-    audit::record(&state.pool, Some(&me.username), "relay_group.updated", Some(&subject), ip)
-        .await;
+    audit::record(&state.pool, Some(&me.username), "relay_group.updated", Some(&subject), ip).await;
     Ok(Json(view(&state, id).await?))
 }
 
@@ -380,7 +378,6 @@ pub async fn remove(
         return Err(not_found(id));
     }
     let subject = format!("{id} ({})", group.name);
-    audit::record(&state.pool, Some(&me.username), "relay_group.deleted", Some(&subject), ip)
-        .await;
+    audit::record(&state.pool, Some(&me.username), "relay_group.deleted", Some(&subject), ip).await;
     Ok(StatusCode::NO_CONTENT)
 }

@@ -49,10 +49,8 @@ fn all_needs_every_component() {
 #[test]
 fn all_ignores_a_warning_but_worst_reports_it() {
     let alert = AlertInfo { name: "Disk full".to_string(), down: false };
-    let mut with_alert = snapshot(
-        service(Aggregation::All, 1, &[1, 2]),
-        vec![(1, info("smtp")), (2, info("imap"))],
-    );
+    let mut with_alert =
+        snapshot(service(Aggregation::All, 1, &[1, 2]), vec![(1, info("smtp")), (2, info("imap"))]);
     with_alert.alerts.insert(2, vec![alert]);
     assert_eq!(evaluate(&with_alert, 100).state, State::Ok);
 

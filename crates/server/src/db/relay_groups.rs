@@ -89,12 +89,11 @@ pub async fn list(pool: &Db) -> Result<Vec<RelayGroup>> {
     .await
     .context("lecture des groupes de relais")?;
     let mut groups = rows.iter().map(row_to_group).collect::<Result<Vec<_>>>()?;
-    let members = db::query(
-        "SELECT group_id, agent_id FROM relay_group_members ORDER BY group_id, agent_id",
-    )
-    .fetch_all(pool)
-    .await
-    .context("lecture des membres des groupes de relais")?;
+    let members =
+        db::query("SELECT group_id, agent_id FROM relay_group_members ORDER BY group_id, agent_id")
+            .fetch_all(pool)
+            .await
+            .context("lecture des membres des groupes de relais")?;
     for row in members {
         let group: i64 = row.try_get("group_id")?;
         if let Some(found) = groups.iter_mut().find(|g| g.id == group) {
@@ -436,12 +435,11 @@ pub fn unrouted_message(group: &str) -> String {
 
 /// Nombre de moniteurs de chaque groupe.
 pub async fn target_counts(pool: &Db) -> Result<HashMap<i64, usize>> {
-    let rows = db::query(
-        "SELECT group_id, COUNT(*) AS n FROM relay_group_targets GROUP BY group_id",
-    )
-    .fetch_all(pool)
-    .await
-    .context("décompte des moniteurs des groupes de relais")?;
+    let rows =
+        db::query("SELECT group_id, COUNT(*) AS n FROM relay_group_targets GROUP BY group_id")
+            .fetch_all(pool)
+            .await
+            .context("décompte des moniteurs des groupes de relais")?;
     rows.into_iter()
         .map(|row| Ok((row.try_get("group_id")?, row.try_get::<i64, _>("n")?.max(0) as usize)))
         .collect()

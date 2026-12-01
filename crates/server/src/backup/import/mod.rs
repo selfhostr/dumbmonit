@@ -135,9 +135,7 @@ pub async fn restore(
     }
     report.push(restore_topology_corrections(&mut tx, bundle, &refs).await?);
     report.push(restore_topology_rules(&mut tx, bundle, &refs).await?);
-    report.push(
-        crate::backup::network_maps::restore(&mut tx, &bundle.network_maps, &refs).await?,
-    );
+    report.push(crate::backup::network_maps::restore(&mut tx, &bundle.network_maps, &refs).await?);
     report.push(restore_lun_links(&mut tx, bundle, &refs).await?);
     report.push(restore_upgrade_notes(&mut tx, bundle).await?);
 
@@ -175,9 +173,7 @@ pub async fn restore(
     let auto_children = &bundle.auto_children;
     report.push(crate::backup::auto_children::restore(&mut tx, auto_children, &refs).await?);
     report.push(crate::backup::telegraf::restore(&mut tx, &bundle.telegraf, &refs).await?);
-    report.push(
-        crate::backup::business::restore(&mut tx, &bundle.business_services, &refs).await?,
-    );
+    report.push(crate::backup::business::restore(&mut tx, &bundle.business_services, &refs).await?);
     // Après les comptes, à qui les tableaux appartiennent.
     report.push(crate::backup::dashboards::restore(&mut tx, &bundle.dashboards).await?);
     report.push(crate::backup::relay_groups::restore(&mut tx, &bundle.relay_groups, &refs).await?);

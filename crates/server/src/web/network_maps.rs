@@ -164,9 +164,7 @@ pub async fn missing_hosts(pool: &Db, nodes: &[Placed]) -> Result<Vec<String>> {
         .collect();
     Ok(nodes
         .iter()
-        .filter(|p| {
-            topology_edits::parse_node(&p.node).is_some_and(|n| !known.contains(&n.host()))
-        })
+        .filter(|p| topology_edits::parse_node(&p.node).is_some_and(|n| !known.contains(&n.host())))
         .map(|p| p.node.clone())
         .collect())
 }
@@ -335,16 +333,15 @@ pub async fn set_background(
     width: i64,
     height: i64,
 ) -> Result<bool> {
-    let done = db::query(
-        "UPDATE network_maps SET width = ?, height = ?, updated_at = ? WHERE id = ?",
-    )
-    .bind(width)
-    .bind(height)
-    .bind(db::now())
-    .bind(id)
-    .execute(&mut **tx)
-    .await
-    .context("dimensions de la carte")?;
+    let done =
+        db::query("UPDATE network_maps SET width = ?, height = ?, updated_at = ? WHERE id = ?")
+            .bind(width)
+            .bind(height)
+            .bind(db::now())
+            .bind(id)
+            .execute(&mut **tx)
+            .await
+            .context("dimensions de la carte")?;
     if done.rows_affected() == 0 {
         return Ok(false);
     }

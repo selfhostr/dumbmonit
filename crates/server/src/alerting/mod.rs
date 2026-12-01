@@ -43,8 +43,8 @@
 //! résolution.
 
 pub mod baseline;
-pub mod correlate;
 pub mod calc_store;
+pub mod correlate;
 pub mod cycle;
 pub mod derived;
 pub mod drift;

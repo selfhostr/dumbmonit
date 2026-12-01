@@ -171,13 +171,7 @@ impl UsmUser {
 
 /// Vérifie la signature d'un message : HMAC du message entier, la place de la
 /// signature remise à zéro, comparé en temps constant aux octets reçus.
-pub fn verify(
-    user: &UsmUser,
-    engine_id: &[u8],
-    message: &[u8],
-    start: usize,
-    end: usize,
-) -> bool {
+pub fn verify(user: &UsmUser, engine_id: &[u8], message: &[u8], start: usize, end: usize) -> bool {
     if start > end || end > message.len() || end - start != user.auth.mac_len() {
         return false;
     }

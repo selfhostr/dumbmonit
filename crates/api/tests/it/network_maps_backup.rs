@@ -64,7 +64,9 @@ async fn les_cartes_dessinees_sont_restaurees() {
     let guest = salle.nodes.iter().find(|p| p.node.child.is_some()).expect("l'invité");
     assert_eq!(guest.node.target, "dummy|10.0.5.20", "désigné par son hyperviseur");
     assert_eq!(guest.node.child.as_deref(), Some("g:web"));
-    assert!(salle.nodes.iter().any(|p| p.node.target == "dummy|10.0.5.2" && p.node.child.is_none()));
+    assert!(
+        salle.nodes.iter().any(|p| p.node.target == "dummy|10.0.5.2" && p.node.child.is_none())
+    );
     assert!(salle.background.is_some());
 
     let target_dir = tempfile::tempdir().unwrap();

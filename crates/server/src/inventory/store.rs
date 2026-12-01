@@ -480,11 +480,7 @@ mod tests {
         let summary: Vec<(Kind, &str)> = deltas.iter().map(|d| (d.kind, d.key.as_str())).collect();
         assert_eq!(
             summary,
-            vec![
-                (Kind::Changed, "Drive 0"),
-                (Kind::Removed, "Drive 1"),
-                (Kind::Added, "openssl"),
-            ]
+            vec![(Kind::Changed, "Drive 0"), (Kind::Removed, "Drive 1"), (Kind::Added, "openssl"),]
         );
         assert_eq!(deltas[0].old_value.as_deref(), Some("WD · SN1"));
         assert_eq!(deltas[0].new_value.as_deref(), Some("WD · SN9"));
