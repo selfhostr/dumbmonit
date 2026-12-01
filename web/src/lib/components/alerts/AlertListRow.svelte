@@ -24,7 +24,7 @@
 		parseServerDate,
 		type ProbeStatus
 	} from '#lib/format.js';
-	import { alertDetail, coveringSilence, formatAlertValue } from './helpers';
+	import { alertDetail, coveringSilence, formatAlertValue, targetsById } from './helpers';
 	import { isFlagUnit } from './rules/units';
 	import { operatorSymbol, recentTransitions, secondsSince } from './facts';
 	import { fingerprintsOf, type Folded } from './list';
@@ -45,6 +45,8 @@
 	import SnoozeControl from './SnoozeControl.svelte';
 	import { auth } from '#lib/stores/auth.svelte.js';
 	import AlertRemediation from '#lib/components/remediation/AlertRemediation.svelte';
+	import { alertsStore } from '#lib/stores/alerts.svelte.js';
+	import { incidentRole, symptomsText } from './correlation/summary';
 
 	interface Props {
 		folded: Folded;
@@ -216,6 +218,9 @@
 	/** The message split around the parent's name, so the name stays a link. */
 	const suppressedParts = $derived(m.alerts_row_suppressed_by({ parent: '\u0000' }).split('\u0000'));
 	const suppressed = $derived(alert?.effective_phase === 'suppressed');
+	/** Its place in a correlated incident: the symptom of a cause, or the cause of symptoms. */
+	const storeTargets = $derived(targetsById(alertsStore.targets));
+	const incident = $derived(alert ? incidentRole(alert, alertsStore.alerts, storeTargets) : null);
 
 	function onmain() {
 		if (selecting) {
@@ -459,11 +464,25 @@
 					{suppressed ? m.alerts_row_learning_suppressed() : m.alerts_row_learning({ days: 14 })}
 				</p>
 			{/if}
-			{#if suppressed && row.kind === 'alert' && row.parent && row.parent.id === alert?.target_id}
+			{#if incident?.role === 'symptom'}
+				<p class="mt-2 text-ink-2">
+					{incident.cause && incident.causeTarget
+						? m.alerts_row_correlated_symptom({
+								cause: incident.cause.rule_name || incident.cause.rule_uid,
+								device: incident.causeTarget.name
+							})
+						: m.alerts_row_correlated_symptom_unknown()}
+				</p>
+			{:else if suppressed && row.kind === 'alert' && row.parent && row.parent.id === alert?.target_id}
 				<p class="mt-2 text-ink-2">{m.alerts_row_suppressed_self()}</p>
 			{:else if suppressed && row.kind === 'alert' && row.parent}
 				<p class="mt-2 text-ink-2">
 					{suppressedParts[0]}<a href={withBase(`/targets/${row.parent.id}`)} class="font-medium text-ink underline decoration-line-strong underline-offset-2 hover:decoration-ink">{row.parent.name}</a>{suppressedParts[1]}
+				</p>
+			{/if}
+			{#if incident?.role === 'cause'}
+				<p class="mt-2 text-ink-2">
+					{m.alerts_row_correlated_cause({ symptoms: symptomsText(incident.symptoms, storeTargets) })}
 				</p>
 			{/if}
 			{#if alert?.acked}

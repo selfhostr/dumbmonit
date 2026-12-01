@@ -22,6 +22,13 @@ All notable changes to this project are documented here. The format follows
   under Status, Services. A service is also a monitor, so SLOs, SLA reports and status pages take
   it as is, and an optional *Service down* alert covers it. REST API under
   `/api/business-services`; part of backups.
+- **Event correlation.** A correlation rule (Alerts, Rules, *Correlation*) turns several alerts
+  into one incident: when an alert matching the cause and alerts matching the symptoms start
+  less than N minutes apart on the same device, site or tag value, the cause notifies and the
+  symptoms are suppressed (`suppressed_by` the device of the cause, `correlated_to` its
+  fingerprint) until it clears. The *Now* list says which alert a symptom belongs to.
+  `GET/POST /api/alerts/correlations`, `PUT/DELETE /api/alerts/correlations/{id}`; part of
+  the configuration backup.
 - **Database switch from the web interface, both ways.** Settings, Database shows the engine
   in use and suggests PostgreSQL only for a measured reason (file over 2 GiB, more than 500
   monitors, repeated SQLite lock waits, high availability). Test a PostgreSQL URL, schedule the

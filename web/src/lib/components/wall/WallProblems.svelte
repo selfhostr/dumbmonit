@@ -56,7 +56,8 @@
 			if (cause.code === 'relay_silent') return m.wall_problems_relay_silent({ duration: formatDuration(cause.seconds) });
 			return cause.text || row.plate;
 		}
-		if (row.parent) return m.wall_problems_parent_down({ rule: row.alert.rule_name, parent: row.parent.name });
+		// A symptom of a correlated incident is not behind a down parent.
+		if (row.parent && !row.alert.correlated_to) return m.wall_problems_parent_down({ rule: row.alert.rule_name, parent: row.parent.name });
 		return row.alert.rule_name;
 	}
 

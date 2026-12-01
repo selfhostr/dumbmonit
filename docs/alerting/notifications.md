@@ -10,7 +10,7 @@ out of the box.
 
 ```
 evaluate (hysteresis, per-monitor overrides)
-  → deduplicate → suppress by dependency → silence → group by monitor
+  → deduplicate → suppress by dependency → correlate → silence → group by monitor
     → flap hold → channel severity filter → channel routing filter
       → resolved on/off → cooldown → quiet hours → batch window
         → hourly cap → send (+ deep link)

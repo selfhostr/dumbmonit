@@ -286,6 +286,9 @@ pub struct Bundle {
     /// de `settings`). Absent tant qu'il n'a jamais été réglé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub flows: Option<Value>,
+    /// Règles de corrélation d'événements (migration 0420).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub alert_correlations: Vec<crate::backup::correlations::BundleCorrelation>,
 }
 
 /// Serveur de courriel enregistré et son mot de passe.
@@ -339,6 +342,7 @@ impl Bundle {
             ("invitations".to_string(), self.accounts.invitations.len()),
             ("notification_prefs".to_string(), self.accounts.notification_prefs.len()),
             ("custom_roles".to_string(), self.accounts.roles.len()),
+            ("alert_correlations".to_string(), self.alert_correlations.len()),
         ])
     }
 }

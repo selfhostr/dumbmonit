@@ -41,3 +41,4 @@ export * from './status_pages';
 export * from './onboarding';
 export * from './overview';
 export * from './business';
+export * from './correlations';

@@ -4,6 +4,7 @@ pub mod alert_insights;
 pub mod alerts;
 mod backend;
 pub mod copy;
+pub mod correlations;
 pub mod lun_links;
 pub mod monitor_templates;
 pub mod multisite;

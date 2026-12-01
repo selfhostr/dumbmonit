@@ -436,7 +436,7 @@ pub async fn load_states(pool: &Db) -> Result<Vec<StoredAlert>> {
                 suppressed_by, silenced, learning, value, score, condition_since,
                 firing_since, last_eval_at, last_notified_at, notify_count, resolved_at,
                 unacked_relayed_at, acked_until, acked_by, ack_note, dismissed_at,
-                dismissed_by
+                dismissed_by, correlated_to, correlation_id
          FROM alert_state",
     )
     .fetch_all(pool)
@@ -464,6 +464,8 @@ pub async fn load_states(pool: &Db) -> Result<Vec<StoredAlert>> {
                     unacked_relayed_at: from_sql(row.try_get("unacked_relayed_at")?),
                     suppressed: row.try_get::<i64, _>("suppressed")? != 0,
                     suppressed_by: row.try_get("suppressed_by")?,
+                    correlated_to: row.try_get("correlated_to")?,
+                    correlation_id: row.try_get("correlation_id")?,
                     silenced: row.try_get::<i64, _>("silenced")? != 0,
                     learning: row.try_get::<i64, _>("learning")? != 0,
                     value: row.try_get("value")?,
@@ -502,8 +504,9 @@ pub async fn save_states(pool: &Db, alerts: &[AlertOutcome]) -> Result<()> {
                   suppressed_by, silenced, learning, severity, value, score, condition_since,
                   firing_since, last_eval_at, last_notified_at, notify_count, resolved_at,
                   unacked_relayed_at, acked_until, acked_by, ack_note, dismissed_at,
-                  dismissed_by)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                  dismissed_by, correlated_to, correlation_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                     ?)
              ON CONFLICT(fingerprint) DO UPDATE SET
                  rule_uid = excluded.rule_uid, target_id = excluded.target_id,
                  series_key = excluded.series_key, labels = excluded.labels,
@@ -516,6 +519,8 @@ pub async fn save_states(pool: &Db, alerts: &[AlertOutcome]) -> Result<()> {
                  last_notified_at = excluded.last_notified_at,
                  notify_count = excluded.notify_count, resolved_at = excluded.resolved_at,
                  unacked_relayed_at = excluded.unacked_relayed_at,
+                 correlated_to = excluded.correlated_to,
+                 correlation_id = excluded.correlation_id,
                  acked_until = CASE WHEN excluded.phase IN ('pending', 'firing')
                                      AND alert_state.acked_until > excluded.last_eval_at
                                     THEN alert_state.acked_until END,
@@ -555,6 +560,8 @@ pub async fn save_states(pool: &Db, alerts: &[AlertOutcome]) -> Result<()> {
         .bind(&alert.state.ack_note)
         .bind(alert.state.dismissed_at.map(to_sql))
         .bind(&alert.state.dismissed_by)
+        .bind(&alert.state.correlated_to)
+        .bind(alert.state.correlation_id)
         .execute(&mut *tx)
         .await
         .context("écriture de l'état d'une alerte")?;
@@ -660,7 +667,8 @@ pub async fn purge_states(pool: &Db, cycle_start: DateTime<Utc>) -> Result<u64> 
 const ACTIVE_ALERT_COLUMNS: &str = "fingerprint, rule_uid, target_id, series_key, labels, phase, \
      suppressed, suppressed_by, silenced, learning, value, score, condition_since, \
      firing_since, last_eval_at, last_notified_at, notify_count, resolved_at, \
-     unacked_relayed_at, acked_until, acked_by, ack_note, dismissed_at, dismissed_by";
+     unacked_relayed_at, acked_until, acked_by, ack_note, dismissed_at, dismissed_by, \
+     correlated_to, correlation_id";
 
 fn row_to_stored_alert(row: &db::Row) -> Result<StoredAlert> {
     let labels: String = row.try_get("labels")?;
@@ -682,6 +690,8 @@ fn row_to_stored_alert(row: &db::Row) -> Result<StoredAlert> {
             unacked_relayed_at: from_sql(row.try_get("unacked_relayed_at")?),
             suppressed: row.try_get::<i64, _>("suppressed")? != 0,
             suppressed_by: row.try_get("suppressed_by")?,
+            correlated_to: row.try_get("correlated_to")?,
+            correlation_id: row.try_get("correlation_id")?,
             silenced: row.try_get::<i64, _>("silenced")? != 0,
             learning: row.try_get::<i64, _>("learning")? != 0,
             value: row.try_get("value")?,
