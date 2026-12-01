@@ -268,7 +268,9 @@ fn check_tunnel_format(tags: &BTreeMap<String, String>) -> ApiResult<()> {
     let bad = |message: String| Err(ApiError::BadRequest(message));
     if let Some(raw) = tags.get("ssh_tunnel").map(|v| v.trim()).filter(|v| !v.is_empty()) {
         let Some((user, rest)) = raw.split_once('@') else {
-            return bad(format!("\"ssh_tunnel\" must read \"user@bastion[:port]\", got \"{raw}\"."));
+            return bad(format!(
+                "\"ssh_tunnel\" must read \"user@bastion[:port]\", got \"{raw}\"."
+            ));
         };
         if user.is_empty() || user.chars().any(|c| c.is_whitespace() || c.is_control()) {
             return bad("\"ssh_tunnel\" needs a user name before the @.".into());

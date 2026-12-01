@@ -53,8 +53,7 @@ pub async fn create_rule(
     store_condition(&state.pool, rule.id, condition.as_ref()).await?;
     // Créée dans la vue d'un client : elle lui appartient.
     clients::adopt(&state.pool, &access, clients::Kind::Rule, rule.id).await?;
-    audit::record(&state.pool, Some(&who.label()), "alert_rule.created", Some(&rule.uid), ip)
-        .await;
+    audit::record(&state.pool, Some(&who.label()), "alert_rule.created", Some(&rule.uid), ip).await;
     Ok((StatusCode::CREATED, Json(view_with_overrides(&state.pool, rule).await?)))
 }
 
@@ -78,8 +77,7 @@ pub async fn update_rule(
     if current.enabled && !rule.enabled {
         db::alerts::set_rule_enabled(&state.pool, rule.id, false).await?;
     }
-    audit::record(&state.pool, Some(&who.label()), "alert_rule.updated", Some(&rule.uid), ip)
-        .await;
+    audit::record(&state.pool, Some(&who.label()), "alert_rule.updated", Some(&rule.uid), ip).await;
     Ok(Json(view_with_overrides(&state.pool, rule).await?))
 }
 

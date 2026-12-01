@@ -96,8 +96,8 @@ impl VariablePayload {
             ));
         }
         VariableInput { name: self.name, description: self.description, secret, value: self.value }
-        .validated()
-        .map_err(ApiError::BadRequest)
+            .validated()
+            .map_err(ApiError::BadRequest)
     }
 }
 
