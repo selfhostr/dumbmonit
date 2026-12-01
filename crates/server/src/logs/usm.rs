@@ -12,7 +12,7 @@
 use std::sync::{Arc, LazyLock, RwLock};
 
 use aes::Aes128;
-use aes::cipher::{BlockCipherEncrypt, KeyInit as _};
+use aes::cipher::BlockCipherEncrypt;
 use hmac::{Hmac, KeyInit, Mac};
 use sha2::Digest;
 use subtle::ConstantTimeEq;

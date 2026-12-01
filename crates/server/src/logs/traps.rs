@@ -868,7 +868,7 @@ mod tests {
     /// Une trap SNMPv3 linkDown de l'utilisateur `alice` (HMAC-SHA-256), en
     /// clair ou chiffrée en AES-128-CFB, telle que l'enverrait un équipement.
     fn v3_link_down(private: bool, boots: u32, time: u32) -> Vec<u8> {
-        use aes::cipher::{BlockCipherEncrypt, KeyInit as _};
+        use aes::cipher::BlockCipherEncrypt;
         use hmac::{Hmac, KeyInit, Mac};
 
         let protocol = usm::AuthProtocol::Sha256;

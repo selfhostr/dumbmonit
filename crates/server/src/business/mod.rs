@@ -485,7 +485,7 @@ fn height(id: i64, services: &HashMap<i64, ServiceDef>, budget: usize) -> usize 
 /// Vrai si un service posé sur `components` tiendrait dans [`MAX_DEPTH`] niveaux.
 pub fn fits_depth(components: &[i64], services: &HashMap<i64, ServiceDef>) -> bool {
     let below = components.iter().map(|c| height(*c, services, MAX_DEPTH)).max().unwrap_or(0);
-    1 + below <= MAX_DEPTH
+    below < MAX_DEPTH
 }
 
 // --------------------------------------------------------------------------
