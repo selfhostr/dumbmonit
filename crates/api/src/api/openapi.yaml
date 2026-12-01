@@ -19683,6 +19683,11 @@ components:
         rule_id: { type: [integer, "null"], format: int64, description: The learned rule that drew it. }
         from_port: { type: [string, "null"], description: "Switch port at the `from` end (`lldp` and `l2` links)." }
         to_port: { type: [string, "null"], description: "Switch port at the `to` end." }
+        relay_group:
+          type: string
+          description: >-
+            `relay` link of a monitor given to a relay group: the group's name. The link
+            starts at the relay the group chose for it now. Absent otherwise.
         traffic:
           oneOf:
             - $ref: "#/components/schemas/TopologyEdgeTraffic"
