@@ -9980,6 +9980,7 @@
 	"topology_correction_parent_alerts": "{to}, {parent} altına uyarılar için de eklendi",
 	"topology_correction_site": "{to}, {site} sitesine taşındı",
 	"topology_correction_site_main": "{to} ana siteye taşındı",
+	"topology_edge_relay_group": "{label}, aktarıcı grubu {group}",
 	"topology_edit_accept": "Kuralı uygula",
 	"topology_edit_alerts": "Uyarılar için de kullan (üst öğe kapalıyken uyarılarını sustur)",
 	"topology_edit_alerts_unavailable": "Yalnızca haritada: bir uç izlenen bir cihaz değil, bu yüzden uyarılar onu izleyemez.",

@@ -184,6 +184,10 @@ pub struct EdgeView {
     /// compteurs d'interface sont connus. Voir [`super::topology_traffic`].
     #[serde(skip_serializing_if = "Option::is_none")]
     pub traffic: Option<super::topology_traffic::EdgeTraffic>,
+    /// Lien `relay` d'un moniteur confié à un groupe de relais : le nom du
+    /// groupe (le lien part du relais que le groupe lui a choisi).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub relay_group: Option<String>,
 }
 
 impl EdgeView {
@@ -199,6 +203,7 @@ impl EdgeView {
             from_port: None,
             to_port: None,
             traffic: None,
+            relay_group: None,
         }
     }
 }
@@ -211,7 +216,11 @@ pub struct TargetRow {
     pub address: String,
     pub kind: String,
     pub parent_id: Option<TargetId>,
+    /// Relais qui interroge la cible : celui qu'on lui a choisi, ou celui que
+    /// son groupe de relais lui a attribué.
     pub via_agent: Option<TargetId>,
+    /// Groupe de relais de la cible, s'il y en a un.
+    pub relay_group: Option<String>,
     pub group_name: String,
     /// Étiquette `site` de la cible, si elle en a une non vide.
     pub site_tag: Option<String>,
@@ -459,6 +468,7 @@ pub(crate) async fn load_targets(state: &AppState) -> ApiResult<Vec<TargetRow>> 
                 kind: row.try_get("kind")?,
                 parent_id: row.try_get("parent_id")?,
                 via_agent: row.try_get("via_agent")?,
+                relay_group: None,
                 group_name: row.try_get("group_name")?,
                 site_tag: site_tag(&row.try_get::<String, _>("tags")?),
                 hostname: row
@@ -469,6 +479,20 @@ pub(crate) async fn load_targets(state: &AppState) -> ApiResult<Vec<TargetRow>> 
         })
         .collect::<Result<Vec<_>, sqlx::Error>>()
         .map_err(anyhow::Error::from)?;
+    // Groupes de relais : le moniteur suit le relais que son groupe lui a
+    // choisi (seulement s'il est valable : `db::relay_groups`), et garde le
+    // nom du groupe pour la carte.
+    let mut targets = targets;
+    let views = db::relay_groups::target_views(&state.pool).await?;
+    let mut names = db::relay_groups::group_names(&state.pool).await?;
+    for target in &mut targets {
+        if let Some(view) = views.get(&target.id) {
+            target.relay_group = names.remove(&target.id);
+            if target.via_agent.is_none() {
+                target.via_agent = view.agent_id;
+            }
+        }
+    }
     Ok(targets)
 }
 
@@ -953,6 +977,14 @@ pub fn build_full(
     for t in targets {
         if let Some(relay) = t.via_agent.filter(|r| by_id.contains_key(r)) {
             link(node_id(relay), node_id(t.id), "relay", &mut edges);
+            // Un moniteur d'un groupe de relais : le lien dit le groupe.
+            if let Some(group) = &t.relay_group
+                && let Some(edge) = edges.last_mut()
+                && edge.source == "relay"
+                && edge.to == node_id(t.id)
+            {
+                edge.relay_group = Some(group.clone());
+            }
         }
     }
 
@@ -1272,6 +1304,7 @@ mod tests {
             kind: kind.into(),
             parent_id: None,
             via_agent: None,
+            relay_group: None,
             group_name: String::new(),
             site_tag: None,
             hostname: None,
@@ -1320,6 +1353,22 @@ mod tests {
         assert_eq!(nodes[2].site_source, Some("agent"));
         assert_eq!(nodes[0].site, None, "sans indice, le site principal");
         assert_eq!(nodes[0].group_name, "Bureau");
+    }
+
+    #[test]
+    fn un_moniteur_de_groupe_de_relais_est_relie_au_relais_choisi_avec_le_groupe() {
+        let relay = row(2, "relais-lyon-1", "relais-lyon-1", "agent");
+        let mut nas = row(3, "nas", "10.0.0.3", "synology");
+        nas.via_agent = Some(2);
+        nas.relay_group = Some("Lyon".into());
+        let mut web = row(4, "web", "10.0.0.4", "http");
+        web.via_agent = Some(2);
+        let sites = HashMap::from([(2, "Lyon".to_string())]);
+        let (nodes, edges) = build(&[relay, nas, web], &sites, &[], &[]);
+        assert_eq!(sources(&edges), vec![("t2", "t3", "relay"), ("t2", "t4", "relay")]);
+        assert_eq!(edges[0].relay_group.as_deref(), Some("Lyon"));
+        assert_eq!(edges[1].relay_group, None, "un relais choisi à la main n'a pas de groupe");
+        assert_eq!(nodes[1].site.as_deref(), Some("Lyon"), "le site suit le relais du groupe");
     }
 
     #[test]

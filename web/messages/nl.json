@@ -9980,6 +9980,7 @@
 	"topology_correction_parent_alerts": "{to} onder {parent} gehangen, ook voor alerts",
 	"topology_correction_site": "{to} verplaatst naar de locatie {site}",
 	"topology_correction_site_main": "{to} verplaatst naar de hoofdlocatie",
+	"topology_edge_relay_group": "{label}, relaygroep {group}",
 	"topology_edit_accept": "De regel toepassen",
 	"topology_edit_alerts": "Ook voor alerts gebruiken (zijn alerts dempen wanneer de bovenliggende offline is)",
 	"topology_edit_alerts_unavailable": "Alleen op de kaart: één uiteinde is geen bewaakt apparaat, dus alerts kunnen hem niet volgen.",

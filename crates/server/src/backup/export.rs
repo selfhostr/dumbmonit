@@ -590,6 +590,7 @@ async fn targets(
     .await
     .context("lecture des équipements")?;
     let mut multisite = crate::db::multisite::all(pool).await?;
+    let mut relay_groups = crate::db::relay_groups::group_names(pool).await?;
     let mut policies: HashMap<i64, Vec<BundleContainerPolicy>> = HashMap::new();
     for row in db::query(
         "SELECT target_id, container, auto_restart, auto_update, prune_old_image,
@@ -636,6 +637,7 @@ async fn targets(
             via_agent: row
                 .try_get::<Option<i64>, _>("via_agent")?
                 .and_then(|p| refs.get(&p).cloned()),
+            relay_group: relay_groups.remove(&id),
             interval_secs: row.try_get("interval_secs")?,
             enabled: row.try_get::<i64, _>("enabled")? != 0,
             cve_scan: row.try_get::<i64, _>("cve_scan")? != 0,

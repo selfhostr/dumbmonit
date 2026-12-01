@@ -10366,6 +10366,7 @@
 	"topology_correction_parent_alerts": "رُبط {to} تحت {parent}، وكذلك للتنبيهات",
 	"topology_correction_site": "نُقل {to} إلى الموقع {site}",
 	"topology_correction_site_main": "نُقل {to} إلى الموقع الرئيسي",
+	"topology_edge_relay_group": "{label}، مجموعة المرحّلات {group}",
 	"topology_edit_accept": "تطبيق القاعدة",
 	"topology_edit_alerts": "استخدامها للتنبيهات أيضاً (كتم تنبيهاته عند تعطل الأصل)",
 	"topology_edit_alerts_unavailable": "على الخريطة فقط: أحد الطرفين ليس جهازاً مراقَباً، لذا لا يمكن للتنبيهات اتباعه.",

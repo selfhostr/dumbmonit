@@ -433,6 +433,19 @@ pub fn unrouted_message(group: &str) -> String {
     )
 }
 
+/// Nom du groupe de chaque moniteur confié à un groupe (export, GitOps,
+/// carte de topologie).
+pub async fn group_names(pool: &Db) -> Result<HashMap<TargetId, String>> {
+    let rows = db::query(
+        "SELECT g.target_id, r.name FROM relay_group_targets g
+         JOIN relay_groups r ON r.id = g.group_id",
+    )
+    .fetch_all(pool)
+    .await
+    .context("lecture des groupes de relais des moniteurs")?;
+    rows.into_iter().map(|row| Ok((row.try_get("target_id")?, row.try_get("name")?))).collect()
+}
+
 /// Nombre de moniteurs de chaque groupe.
 pub async fn target_counts(pool: &Db) -> Result<HashMap<i64, usize>> {
     let rows =

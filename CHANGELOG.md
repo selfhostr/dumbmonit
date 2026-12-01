@@ -50,7 +50,13 @@ All notable changes to this project are documented here. The format follows
   monitor goes to the least loaded connected relay, a relay silent for the failover delay (2
   minutes by default) hands its monitors to the others, and gets its share back gradually once
   it has stayed up as long. A relay only receives the monitors of its own group and their
-  credentials; it must connect directly (no relay behind a relay). Groups are part of backups.
+  credentials; it must connect directly (no relay behind a relay). Configuration backups and
+  integration packs go through a group too. The topology map draws a grouped monitor from the
+  relay its group chose and names the group; configuration files give a monitor to a group by
+  name (`relay_group`). Groups are part of backups.
+- **Integration packs through a relay.** A pack's monitor can be reached through a relay agent
+  or a relay group: the server sends the pack's YAML with each probe and in the outage schedule,
+  and the relay runs it with the same engine and limits (relay agent of this version needed).
 - **Child monitors of hypervisors and clusters.** Turn it on for a Proxmox VE, vSphere,
   Kubernetes, XCP-ng, Hyper-V or Nutanix monitor (or an agent with libvirt guests) and DumbMonit
   creates a ping monitor for each node, VM and container, under the right parent, so dependency

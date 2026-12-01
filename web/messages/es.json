@@ -9980,6 +9980,7 @@
 	"topology_correction_parent_alerts": "{to} asociado bajo {parent}, también para las alertas",
 	"topology_correction_site": "{to} movido al sitio {site}",
 	"topology_correction_site_main": "{to} movido al sitio principal",
+	"topology_edge_relay_group": "{label}, grupo de relés {group}",
 	"topology_edit_accept": "Aplicar la regla",
 	"topology_edit_alerts": "Usar también para las alertas (silenciar sus alertas cuando el padre está caído)",
 	"topology_edit_alerts_unavailable": "Solo en el mapa: un extremo no es un dispositivo monitorizado, así que las alertas no pueden seguirlo.",

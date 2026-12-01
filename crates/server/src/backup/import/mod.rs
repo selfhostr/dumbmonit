@@ -236,6 +236,7 @@ pub(crate) async fn restore_config(
     sections.push(restore_overrides(tx, bundle, &refs).await?);
     sections.push(restore_silences(tx, bundle, &refs).await?);
     sections.push(restore_status_pages(tx, bundle, &refs).await?);
+    sections.push(crate::backup::relay_groups::restore_target_groups(tx, &bundle.targets).await?);
     Ok(sections)
 }
 

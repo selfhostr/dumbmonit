@@ -670,7 +670,6 @@ pub async fn create(
     super::locations::check_location(&state.pool, location).await?;
     check_parent(&state, input.parent_id).await?;
     check_relay(&state, input.via_agent).await?;
-    check_pack_relay(&input)?;
     let multisite = check_multisite(&state, None, &input, multisite).await?;
     check_client_links(&state, client, &input, multisite.as_ref()).await?;
     check_relay_group(&state, &input, relay_group, client, multisite.as_ref()).await?;
@@ -807,7 +806,6 @@ pub async fn update(
     if keep_profile {
         input.profile_id = before.profile_id;
     }
-    check_pack_relay(&input)?;
     // Le garde a vérifié la gestion du dossier d'origine ; un déplacement exige
     // aussi celle du dossier d'arrivée.
     check_team_placement(&state, &access, &input).await?;
@@ -884,8 +882,8 @@ const GROUP_AND_LOCATIONS: &str = "A monitor probed from several locations canno
 
 /// Un moniteur confié à un groupe de relais : le groupe existe, il est du
 /// même client que le moniteur (ses relais recevront ses identifiants), et le
-/// type passe par un relais. La sauvegarde de configuration et les paquets
-/// d'intégration restent à un relais choisi ou au serveur.
+/// type passe par un relais — sauvegarde de configuration et paquets
+/// d'intégration compris (le paquet voyage avec la sonde).
 async fn check_relay_group(
     state: &AppState,
     input: &db::targets::TargetInput,
@@ -900,10 +898,7 @@ async fn check_relay_group(
     let group = db::relay_groups::get(&state.pool, group_id)
         .await?
         .ok_or_else(|| ApiError::BadRequest(format!("Relay group {group_id} not found.")))?;
-    if !super::relay::relayable(&input.kind)
-        || input.kind == crate::netconfig::KIND
-        || dumbmonit_pack::id_from_kind(&input.kind).is_some()
-    {
+    if !super::relay::relayable(&input.kind) {
         return Err(ApiError::BadRequest(format!(
             "Monitors of type \"{}\" cannot go through a relay group.",
             input.kind
@@ -1234,19 +1229,6 @@ pub(super) async fn check_relay(state: &AppState, via_agent: Option<TargetId>) -
         ))),
         Some(_) => Ok(()),
     }
-}
-
-/// Un paquet d'intégration tourne sur le serveur : les agents relais ne le
-/// connaissent pas, une sonde déléguée échouerait à chaque cycle.
-fn check_pack_relay(input: &db::targets::TargetInput) -> ApiResult<()> {
-    if input.via_agent.is_some() && dumbmonit_pack::id_from_kind(&input.kind).is_some() {
-        return Err(ApiError::BadRequest(
-            "Monitors of an integration pack are probed by the server itself: relay agents \
-             cannot probe them yet."
-                .into(),
-        ));
-    }
-    Ok(())
 }
 
 #[derive(Serialize)]

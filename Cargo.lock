@@ -1334,6 +1334,7 @@ dependencies = [
  "chrono",
  "crc32fast",
  "dumbmonit-collectors",
+ "dumbmonit-pack",
  "dumbmonit-proto",
  "flate2",
  "futures-util",

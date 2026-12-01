@@ -122,6 +122,8 @@ export interface TopologyEdge {
 	to_port?: string | null;
 	/** Weathermap: traffic of the link's port, when its interface counters are known. */
 	traffic?: TopologyEdgeTraffic | null;
+	/** `relay` link of a monitor given to a relay group: the group's name (the link starts at the relay it chose). */
+	relay_group?: string | null;
 }
 
 /** Traffic of a link, read from `if_octets_*` and `if_speed_bps`. Mirrors `EdgeTraffic` in `api/topology_traffic.rs`. */

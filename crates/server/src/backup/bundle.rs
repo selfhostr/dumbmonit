@@ -404,6 +404,12 @@ pub struct BundleTarget {
     /// Référence de l'agent relais qui interroge cet équipement.
     #[serde(default)]
     pub via_agent: Option<String>,
+    /// Nom du groupe de relais auquel l'équipement est confié (même client).
+    /// Informatif dans une sauvegarde, où la section `relay_groups` fait foi ;
+    /// appliqué par un fichier de configuration (GitOps), où il remplace
+    /// `via_agent`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relay_group: Option<String>,
     pub interval_secs: i64,
     pub enabled: bool,
     /// Contrôle des failles connues (CVE) de l'équipement (migration 0235).
@@ -1256,6 +1262,7 @@ mod tests {
                 profile_id: None,
                 parent: None,
                 via_agent: None,
+                relay_group: None,
                 interval_secs: 60,
                 enabled: true,
                 cve_scan: true,

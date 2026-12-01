@@ -40,6 +40,12 @@ targets:
     enabled: true
     parent: "http|https://example.org"   # a reference: kind|address
     credential: { type: snmp_community, community: "${file:/run/secrets/snmp}" }
+  - kind: snmp
+    address: 10.20.0.2
+    name: Lyon switch
+    interval_secs: 60
+    enabled: true
+    relay_group: Lyon office             # a relay group, by name (instead of via_agent)
 
 rules:
   - uid: website-slow
@@ -79,6 +85,12 @@ field. Objects are found by their natural key and never by an internal id: a
 monitor by `kind` + `address`, a rule by `uid`, a channel by `name`, a status
 page by `slug`, a maintenance window by `name` (plus its monitor, if it has
 one). The file is therefore portable from one instance to another.
+
+`relay_group` gives a monitor to a [relay group](../install/remote-site.md#relay-groups)
+of its client, by name. The group itself is created in the interface or the
+API; a file naming a group that does not exist is refused whole. As everything
+in a file, it is declarative: a declared monitor without `relay_group` leaves
+its group. It cannot be combined with `via_agent`.
 
 Not covered by files: users and tokens, incidents, agent enrolment, the world
 map, packs. Monitors created by [Docker labels](docker-labels.md) or found by an
