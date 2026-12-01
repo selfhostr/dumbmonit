@@ -144,7 +144,8 @@ async fn enable(app: &TestApp, admin: &str, id: i64, rules: Value) {
 }
 
 async fn sync(app: &TestApp, admin: &str, id: i64) -> Value {
-    let reply = app.post(&format!("/api/targets/{id}/auto-children/sync"), json!({}), Some(admin));
+    let path = format!("/api/targets/{id}/auto-children/sync");
+    let reply = app.post(&path, json!({}), Some(admin));
     let reply = reply.await;
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
     reply.body
