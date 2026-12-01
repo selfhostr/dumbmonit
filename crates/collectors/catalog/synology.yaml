@@ -54,6 +54,9 @@ metrics:
   - { name: synology_drive_team_folders, label: "Drive team folders" }
   - { name: synology_drive_team_folder_info, label: "Drive team folder", kind: info }
   - { name: synology_photos_installed, label: "Photos installed", unit: "bool" }
+  - { name: synology_vm_running, label: "VM running", unit: "bool" }
+  - { name: synology_vm_mac_info, label: "VM MAC", kind: info }
+  - { name: synology_container_running, label: "Container running", unit: "bool" }
   - { name: synology_autoblock_enabled, label: "Autoblock enabled", unit: "bool" }
   - { name: synology_firewall_enabled, label: "Firewall enabled", unit: "bool" }
   - { name: synology_admin_account_enabled, label: "Admin account enabled", unit: "bool" }

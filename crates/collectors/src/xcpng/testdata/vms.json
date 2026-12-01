@@ -12,7 +12,8 @@
       "is_a_template": false,
       "is_control_domain": false,
       "ha_restart_priority": "restart",
-      "metrics": "OpaqueRef:vm-web-metrics"
+      "metrics": "OpaqueRef:vm-web-metrics",
+      "guest_metrics": "OpaqueRef:vm-web-guest"
     },
     "OpaqueRef:vm-down": {
       "uuid": "9f9a1b9e-0000-0000-0000-000000000012",

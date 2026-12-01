@@ -4,12 +4,15 @@
 //! synchronisations simultanées ou répétées, deux parents du même cluster et
 //! une migration entre nœuds ne créent jamais un second moniteur ; un enfant
 //! disparu est marqué, mis en pause, et supprimé seulement après le délai.
+//! Une VM vSphere déplacée par vMotion garde son moniteur et change d'ESXi.
 
 use crate::common;
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use axum::Router;
+use axum::extract::Query;
 use axum::http::StatusCode;
 use axum::routing::get;
 use dumbmonit_server::db;
@@ -22,6 +25,9 @@ use common::TestApp;
 #[derive(Clone, Default)]
 struct Fake {
     series: Arc<Mutex<Vec<Value>>>,
+    /// Réponse à `tlast_over_time` (dates des séries de placement) ; absente,
+    /// toute requête reçoit `series`.
+    placements: Arc<Mutex<Option<Vec<Value>>>>,
 }
 
 impl Fake {
@@ -32,8 +38,13 @@ impl Fake {
         let address = listener.local_addr().expect("adresse");
         let router = Router::new().route(
             "/api/v1/query",
-            get(move || {
-                let result = served.series.lock().expect("séries").clone();
+            get(move |Query(params): Query<HashMap<String, String>>| {
+                let query = params.get("query").cloned().unwrap_or_default();
+                let placements = served.placements.lock().expect("dates").clone();
+                let result = match placements {
+                    Some(placements) if query.starts_with("tlast_over_time") => placements,
+                    _ => served.series.lock().expect("séries").clone(),
+                };
                 async move {
                     axum::Json(json!({
                         "status": "success",
@@ -50,6 +61,10 @@ impl Fake {
 
     fn set(&self, series: Vec<Value>) {
         *self.series.lock().expect("séries") = series;
+    }
+
+    fn set_placements(&self, placements: Vec<Value>) {
+        *self.placements.lock().expect("dates") = Some(placements);
     }
 }
 
@@ -423,4 +438,50 @@ async fn les_regles_trient_et_les_reglages_invalides_sont_refuses() {
     let reply = app.put(&uri, json!({ "enabled": true }), Some(&viewer)).await;
     assert_eq!(reply.status, StatusCode::FORBIDDEN);
     assert_eq!(app.get(&uri, Some(&viewer)).await.status, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn une_vm_vsphere_se_range_sous_son_esxi_et_le_suit_apres_un_vmotion() {
+    let (app, admin, fake) = lab().await;
+    let pool = app.db.db();
+    let root = insert(&pool, "vcenter", "https://vcenter.lab.lan", "vsphere").await;
+    let host = |esxi: &str| serie("vsphere_host_connection_state", root, &[("esxi", esxi)], "0");
+    let runs_on = |esxi: &str| {
+        serie("vsphere_vm_host_info", root, &[("vm", "web01"), ("esxi", esxi)], "1")
+    };
+    let mut published = vec![
+        host("esx1.lab.lan"),
+        host("esx2.lab.lan"),
+        serie("vsphere_vm_power_state", root, &[("vm", "web01")], "0"),
+        serie("vsphere_vm_ip_info", root, &[("vm", "web01"), ("ip", "10.0.0.70")], "1"),
+    ];
+    let mut before = published.clone();
+    before.push(runs_on("esx1.lab.lan"));
+    fake.set(before);
+    enable(&app, &admin, root, json!({})).await;
+    let done = sync(&app, &admin, root).await;
+    assert_eq!(done["outcome"]["created"], 3, "deux ESXi et la VM : {done}");
+    let esx1 = ping_at(&pool, "esx1.lab.lan").await;
+    let esx2 = ping_at(&pool, "esx2.lab.lan").await;
+    let web = ping_at(&pool, "10.0.0.70").await;
+    assert_eq!((esx1.len(), esx2.len(), web.len()), (1, 1, 1));
+    assert_eq!(parent_of(&pool, web[0]).await, Some(esx1[0]), "rangée sous son ESXi");
+    let total = count(&pool, "SELECT COUNT(*) FROM targets").await;
+
+    // vMotion vers esx2 : l'ancienne série reste dans la fenêtre, lue en
+    // premier ; sa date dit qu'elle est dépassée.
+    let (old, new) = (runs_on("esx1.lab.lan"), runs_on("esx2.lab.lan"));
+    let dated = |line: &Value, at: f64| {
+        json!({ "metric": line["metric"].clone(), "value": [1.0, at.to_string()] })
+    };
+    fake.set_placements(vec![dated(&old, 1_000.0), dated(&new, 1_600.0)]);
+    published.extend([old, new]);
+    fake.set(published);
+    for _ in 0..2 {
+        let report = sync(&app, &admin, root).await;
+        assert_eq!(report["outcome"]["created"], 0, "{report}");
+        assert_eq!(ping_at(&pool, "10.0.0.70").await, web, "même moniteur");
+        assert_eq!(parent_of(&pool, web[0]).await, Some(esx2[0]), "suit le vMotion");
+    }
+    assert_eq!(count(&pool, "SELECT COUNT(*) FROM targets").await, total);
 }

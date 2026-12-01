@@ -67,6 +67,17 @@ All notable changes to this project are documented here. The format follows
   pattern and Proxmox tag, a preview of what will be created or linked before turning it on, and
   children that disappear are paused, then removed after a configurable delay (never at once). The
   Proxmox collector now also publishes `proxmox_guest_tags_info` and `proxmox_guest_mac_info`.
+- **Child monitors: vSphere hosts, guest addresses and NAS guests.** vSphere VMs now go under the
+  ESXi host that runs them (`vsphere_vm_host_info`, from `runtime.host`) and follow a vMotion with
+  the same monitor; after a migration or a vMotion, the most recent host wins while both are still
+  in the metrics window. Guests can now be created, not only linked, on more hypervisors: XCP-ng
+  (`xcpng_vm_ip_info`, guest tools), Hyper-V (`hyperv_vm_ip_info`, integration services), Nutanix
+  (`nutanix_vm_ip_info`), the agent's libvirt (`agent_libvirt_domain_ip_info`, `virsh domifaddr`)
+  and vSphere (every card of `guest.net`), at most four addresses per VM. Synology (Virtual
+  Machine Manager and Container Manager: `synology_vm_running`, `synology_vm_mac_info`,
+  `synology_container_running`), TrueNAS (VMs and apps) and Unraid (VMs, new `unraid_vm_running`,
+  and Docker containers) list their guests on the topology map and can turn on child monitors; a
+  container, which shares the NAS address, is only linked, never created.
 - **Database switch from the web interface, both ways.** Settings, Database shows the engine
   in use and suggests PostgreSQL only for a measured reason (file over 2 GiB, more than 500
   monitors, repeated SQLite lock waits, high availability). Test a PostgreSQL URL, schedule the

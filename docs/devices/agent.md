@@ -47,7 +47,7 @@ cannot write into another machine's series, even by forging its labels.
 | Sensors | `agent_sensor_temperature_celsius`, `agent_sensor_temperature_critical_celsius` (the threshold the hardware itself declares), `agent_sensor_fan_rpm` | `sensor`, `fan` |
 | Graphics cards | `gpu_utilization_percent`, `gpu_memory_used_bytes`, `gpu_memory_total_bytes`, `gpu_memory_used_percent`, `gpu_temperature_celsius`, `gpu_power_watts`, `gpu_frequency_mhz` — only what the card and its driver expose; see [Graphics cards](#graphics-cards) | `gpu` (`nvidia0`, `amd1`, `intel0`), `name`, `vendor` |
 | Disk health (SMART) | `agent_disk_smart_ok` (1 = the disk passes its own self-assessment), `agent_disk_temperature_celsius`, `agent_disk_power_on_hours`, `agent_disk_wearout_percent`, `agent_disk_reallocated_sectors`, `agent_disk_pending_sectors`, `agent_disk_media_errors` | `device`, `model` |
-| KVM / libvirt | `agent_libvirt_domains`, `agent_libvirt_domains_running`, `agent_libvirt_pools`; per domain `agent_libvirt_domain_state_info`, `agent_libvirt_domain_running`, `agent_libvirt_domain_crashed`, `agent_libvirt_domain_vcpus`, `agent_libvirt_domain_memory_max_bytes`, `agent_libvirt_domain_memory_used_bytes`; per storage pool `agent_libvirt_pool_state_info`, `agent_libvirt_pool_active`, `agent_libvirt_pool_capacity_bytes`, `agent_libvirt_pool_allocation_bytes`, `agent_libvirt_pool_used_percent` — see [KVM virtual machines through libvirt](#kvm-virtual-machines-through-libvirt) | `domain`, `pool`, `state` |
+| KVM / libvirt | `agent_libvirt_domains`, `agent_libvirt_domains_running`, `agent_libvirt_pools`; per domain `agent_libvirt_domain_state_info`, `agent_libvirt_domain_running`, `agent_libvirt_domain_crashed`, `agent_libvirt_domain_vcpus`, `agent_libvirt_domain_memory_max_bytes`, `agent_libvirt_domain_memory_used_bytes`, `agent_libvirt_domain_ip_info` (running domains); per storage pool `agent_libvirt_pool_state_info`, `agent_libvirt_pool_active`, `agent_libvirt_pool_capacity_bytes`, `agent_libvirt_pool_allocation_bytes`, `agent_libvirt_pool_used_percent` — see [KVM virtual machines through libvirt](#kvm-virtual-machines-through-libvirt) | `domain`, `pool`, `state`, `ip` |
 | ZFS | `agent_zfs_pool_health` (0 online, 1 degraded, 2 worse), `agent_zfs_pool_size/used/free_bytes`, `agent_zfs_pool_used_percent`, `agent_zfs_pool_fragmentation_percent`, `agent_zfs_pool_device_errors`, `agent_zfs_pool_data_errors`, `agent_zfs_pool_scrub_running`, `agent_zfs_pool_scrub_errors`, `agent_zfs_pool_scrub_age_seconds` | `pool` |
 | WireGuard | `agent_wireguard_interface_peers`; per peer `agent_wireguard_peer_handshake_age_seconds`, `agent_wireguard_peer_has_handshake`, `agent_wireguard_peer_keepalive_seconds`, `agent_wireguard_peer_rx_bytes`, `agent_wireguard_peer_tx_bytes` (counters) — see [WireGuard tunnels](#wireguard-tunnels) | `interface`, `peer`, `allowed_ips`, `name` |
 | IPsec (strongSwan) | `agent_ipsec_tunnel_up`; when up, `agent_ipsec_tunnel_bytes_in/out` (counters) and `agent_ipsec_tunnel_rekey_seconds` — see [IPsec tunnels](#ipsec-tunnels) | `connection`, `tunnel` |
@@ -917,6 +917,14 @@ off: libvirt only knows its configured maximum. Storage pool sizes come from
 `virsh`'s human-readable output, rounded to two decimals, so
 `agent_libvirt_pool_used_percent` is an approximation, close enough to warn
 before a pool fills up. At most 200 domains and 64 pools are detailed.
+
+For a running domain, the agent also asks `virsh domifaddr --domain <name>` for
+its addresses: first from the QEMU guest agent (`--source agent`), then from the
+DHCP lease of a libvirt network (`--source lease`), then from the host's ARP
+table (`--source arp`). Up to four addresses, loopback and link-local left out,
+go to `agent_libvirt_domain_ip_info`: the [topology map](../using/topology.md)
+and [child monitors](../using/auto-children.md) use them to recognise or create
+the guest's monitor.
 
 Next to it, `/etc/dumbmonit/agent-secret` (`C:\ProgramData\DumbMonit\agent-secret`
 on Windows) holds the binding secret the server handed this machine. The agent

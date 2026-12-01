@@ -307,6 +307,9 @@ pub fn samples(core: &Value, extras: &Extras, ts_ms: i64) -> Vec<Sample> {
                     .with_label("state", state.to_ascii_lowercase()),
             );
             out.push(flag("unraid_vm_crashed", state == "CRASHED", ts_ms).with_label("vm", name));
+            // L'état en une série stable (l'étiquette `state` change avec lui) :
+            // la carte et les moniteurs enfants y lisent si la VM tourne.
+            out.push(flag("unraid_vm_running", state == "RUNNING", ts_ms).with_label("vm", name));
         }
     }
     if let Some(unread) =
@@ -536,6 +539,8 @@ mod tests {
         assert_eq!(value(&s, "unraid_vms_running", &[]), 1.0);
         assert_eq!(value(&s, "unraid_vm_crashed", &[("vm", "win11")]), 0.0);
         assert_eq!(value(&s, "unraid_vm_crashed", &[("vm", "buildbox")]), 1.0);
+        assert_eq!(value(&s, "unraid_vm_running", &[("vm", "win11")]), 1.0);
+        assert_eq!(value(&s, "unraid_vm_running", &[("vm", "buildbox")]), 0.0);
         assert_eq!(value(&s, "unraid_notifications_unread", &[("importance", "warning")]), 1.0);
         assert_eq!(value(&s, "unraid_notifications_unread", &[("importance", "alert")]), 0.0);
     }
