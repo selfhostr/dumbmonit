@@ -160,11 +160,6 @@ tags:
     description: Tokens for scripts and assistants. Session only — a token never creates another token.
   - name: Devices
     description: Monitored devices and services (targets).
-  - name: Inventory
-    description: >-
-      Hardware and software inventory sheet of each device (model, serial number,
-      firmware, operating system, processors, memory, disks, packages) and the
-      history of what changed.
   - name: Device types
     description: The catalogue of kinds this server can monitor.
   - name: Discovery
@@ -191,16 +186,8 @@ tags:
     description: Incidents and maintenance announcements shown on status pages.
   - name: SLOs
     description: Service level objectives, their error budget and burn rates.
-  - name: Business services
-    description: Services made of monitors, whose state is computed by an aggregation rule.
   - name: Annotations
     description: Change markers (deployments, updates, maintenance) drawn on the charts.
-  - name: Calculated metrics
-    description: Metrics defined in the UI from other metrics (ratio, sum, change, sliding average).
-  - name: Dashboards
-    description: >-
-      Each account's dashboards: a small grid of widgets (chart, single value,
-      folder state, top N, map), private or shared with the other accounts. Session only.
   - name: Public status
     description: What a published status page exposes, without authentication.
   - name: Agents
@@ -258,15 +245,28 @@ tags:
     description: Read access for an existing Prometheus or Grafana, outside `/api`.
   - name: OpenTelemetry
     description: OTLP/HTTP reception of metrics and logs, outside `/api`.
-  - name: Variables
-    description: >-
-      Global variables (`{$NAME}`) cited in monitor and pack settings, and
-      value maps that put words on metric codes.
   - name: Telegraf
     description: >-
       Reception of the InfluxDB line protocol sent by Telegraf, under an
       ingestion token, and the management of those tokens and host mappings.
 
+  - name: Inventory
+    description: >-
+      Hardware and software inventory sheet of each device (model, serial number,
+      firmware, operating system, processors, memory, disks, packages) and the
+      history of what changed.
+  - name: Business services
+    description: Services made of monitors, whose state is computed by an aggregation rule.
+  - name: Calculated metrics
+    description: Metrics defined in the UI from other metrics (ratio, sum, change, sliding average).
+  - name: Dashboards
+    description: >-
+      Each account's dashboards: a small grid of widgets (chart, single value,
+      folder state, top N, map), private or shared with the other accounts. Session only.
+  - name: Variables
+    description: >-
+      Global variables (`{$NAME}`) cited in monitor and pack settings, and
+      value maps that put words on metric codes.
 paths:
   # ------------------------------------------------------------------ santé
   /api/health:
@@ -4034,117 +4034,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
-  /api/targets/{id}/auto-children:
-    parameters:
-      - $ref: "#/components/parameters/TargetId"
-    get:
-      operationId: getAutoChildren
-      tags: [Devices]
-      summary: Automatic child monitors of a hypervisor or cluster
-      description: >-
-        Whether this monitor creates monitors for the nodes and guests it sees
-        (Proxmox VE, vSphere, XCP-ng, Hyper-V, Nutanix, Kubernetes, an agent's
-        libvirt), with its rules and the last sync. `supported` is false for
-        any other type.
-      x-token-scope: read
-      responses:
-        "200":
-          description: The settings.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/AutoChildrenSettings" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-    put:
-      operationId: putAutoChildren
-      tags: [Devices]
-      summary: Turn automatic child monitors on or off, and set their rules
-      description: >-
-        Nothing is created here: preview first, then sync now or wait for the
-        background sync (every five minutes). Turning it off keeps the monitors
-        already created. `400` for a type that has no nodes or guests, or
-        invalid rules.
-      x-token-scope: write
-      x-permissions: [monitors.manage]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [enabled]
-              properties:
-                enabled: { type: boolean }
-                rules: { $ref: "#/components/schemas/AutoChildrenRules" }
-      responses:
-        "200":
-          description: The saved settings.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/AutoChildrenSettings" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
-  /api/targets/{id}/auto-children/preview:
-    parameters:
-      - $ref: "#/components/parameters/TargetId"
-    post:
-      operationId: previewAutoChildren
-      tags: [Devices]
-      summary: What a sync would create, link, update or remove
-      description: >-
-        Writes nothing. `rules` tries rules before saving them; without it the
-        saved rules apply. Existing monitors of the same machine (same MAC tag,
-        IP address, agent host name or machine name) are linked, never doubled.
-      x-token-scope: write
-      x-permissions: [monitors.manage]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                rules: { $ref: "#/components/schemas/AutoChildrenRules" }
-      responses:
-        "200":
-          description: The plan.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/AutoChildrenReport" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
-  /api/targets/{id}/auto-children/sync:
-    parameters:
-      - $ref: "#/components/parameters/TargetId"
-    post:
-      operationId: syncAutoChildren
-      tags: [Devices]
-      summary: Sync the child monitors now
-      description: >-
-        Runs the plan and says what was done (`outcome`). One sync at a time;
-        a child is recorded under a unique origin key, so concurrent syncs and
-        restarts never create a second monitor. `409` while turned off.
-      x-token-scope: write
-      x-permissions: [monitors.manage]
-      responses:
-        "200":
-          description: The plan and what was done.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/AutoChildrenReport" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-        "409": { $ref: "#/components/responses/Conflict" }
-
   /api/summary:
     get:
       operationId: getSummary
@@ -4910,85 +4799,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
-  /api/alerts/{fingerprint}/severity:
-    parameters:
-      - name: fingerprint
-        in: path
-        required: true
-        schema: { type: string }
-    put:
-      operationId: setAlertSeverity
-      tags: [Alerts]
-      summary: Change the severity of an alert by hand
-      description: >-
-        Sets the severity of the current occurrence (`info`, `warning`,
-        `critical`), shown and used by the next notifications instead of the
-        rule's; `null` gives the rule's severity back. It ends with the
-        occurrence: once the condition clears, a new alert takes the rule's
-        severity again. Audited (`alert.severity_changed`).
-      x-token-scope: write
-      x-permissions: [alerts.operate]
-      x-roles: [admin, operator]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                severity:
-                  oneOf:
-                    - { $ref: "#/components/schemas/Severity" }
-                    - { type: "null" }
-      responses:
-        "200":
-          description: The alert.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ActiveAlert" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
-  /api/alerts/{fingerprint}/close:
-    parameters:
-      - name: fingerprint
-        in: path
-        required: true
-        schema: { type: string }
-    post:
-      operationId: closeAlert
-      tags: [Alerts]
-      summary: Close an alert by hand
-      description: >-
-        Closes the current occurrence: it becomes resolved at once, without a
-        resolution message, and leaves the active views. While its condition
-        still holds the engine keeps it closed instead of firing again; once
-        the condition clears, a later return is a new alert, notified as usual.
-        The history records the transition as "closed by …". Audited
-        (`alert.closed`).
-      x-token-scope: write
-      x-permissions: [alerts.operate]
-      x-roles: [admin, operator]
-      responses:
-        "200":
-          description: What was closed.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [fingerprint, rule_uid, closed_by, closed_at]
-                properties:
-                  fingerprint: { type: string }
-                  rule_uid: { type: string }
-                  target_id: { type: [integer, "null"], format: int64 }
-                  closed_by: { type: string }
-                  closed_at: { type: string, format: date-time }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
   /api/alerts/rules:
     get:
       operationId: listRules
@@ -5360,92 +5170,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
-  /api/alerts/correlations:
-    get:
-      operationId: listCorrelations
-      tags: [Rules]
-      summary: Every event correlation rule
-      description: >-
-        A correlation rule turns several alerts into one incident: when an
-        alert matching `cause` and alerts matching `symptom` start less than
-        `window_secs` apart on the same device, site or tag value, the cause
-        notifies and the symptoms are suppressed (`effective_phase:
-        suppressed`, `suppressed_by` the device of the cause, `correlated_to`
-        its fingerprint). Rules apply in increasing `id` order, at every
-        evaluation.
-      x-token-scope: read
-      responses:
-        "200":
-          description: Correlation rules.
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/CorrelationRule" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-    post:
-      operationId: createCorrelation
-      tags: [Rules]
-      summary: Create an event correlation rule
-      x-token-scope: write
-      x-permissions: [monitors.manage]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/CorrelationPayload" }
-      responses:
-        "201":
-          description: The rule.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/CorrelationRule" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "409": { $ref: "#/components/responses/Conflict" }
-
-  /api/alerts/correlations/{id}:
-    parameters:
-      - $ref: "#/components/parameters/Id"
-    put:
-      operationId: updateCorrelation
-      tags: [Rules]
-      summary: Edit an event correlation rule
-      description: Replaces the whole rule. The change applies at the next evaluation.
-      x-token-scope: write
-      x-permissions: [monitors.manage]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/CorrelationPayload" }
-      responses:
-        "200":
-          description: The updated rule.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/CorrelationRule" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-        "409": { $ref: "#/components/responses/Conflict" }
-    delete:
-      operationId: deleteCorrelation
-      tags: [Rules]
-      summary: Delete an event correlation rule
-      description: The symptoms it was suppressing speak again at the next evaluation.
-      x-token-scope: write
-      x-permissions: [monitors.manage]
-      responses:
-        "204": { description: Rule deleted. }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
-  # ---------------------------------------------------------- notifications
   /api/notify/kinds:
     get:
       operationId: listChannelKinds
@@ -6795,105 +6519,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
-  /api/business-services:
-    get:
-      operationId: listBusinessServices
-      tags: [Business services]
-      summary: Every business service, with its current state
-      description: >-
-        A business service groups monitors (or other business services) and turns
-        their states into one, by an aggregation rule. Each service is also a
-        monitor of type `business` (`target_id`): SLOs, SLA reports and status
-        pages measure it like any availability check. The state is computed from
-        the database on every call.
-      x-token-scope: read
-      responses:
-        "200":
-          description: Business services, by name.
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/BusinessService" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-    post:
-      operationId: createBusinessService
-      tags: [Business services]
-      summary: Create a business service
-      x-token-scope: write
-      x-permissions: [monitors.manage]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/BusinessServicePayload" }
-      responses:
-        "201":
-          description: The service.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/BusinessServiceDetail" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "409": { $ref: "#/components/responses/Conflict" }
-
-  /api/business-services/{id}:
-    parameters:
-      - $ref: "#/components/parameters/Id"
-    get:
-      operationId: getBusinessService
-      tags: [Business services]
-      summary: One business service, the tree of its state and its latest changes
-      x-token-scope: read
-      responses:
-        "200":
-          description: The service.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/BusinessServiceDetail" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-    put:
-      operationId: updateBusinessService
-      tags: [Business services]
-      summary: Replace a business service
-      description: >-
-        A service cannot contain itself, directly or through another service, and
-        the tree is at most 8 levels deep (400).
-      x-token-scope: write
-      x-permissions: [monitors.manage]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/BusinessServicePayload" }
-      responses:
-        "200":
-          description: The service.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/BusinessServiceDetail" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-        "409": { $ref: "#/components/responses/Conflict" }
-    delete:
-      operationId: deleteBusinessService
-      tags: [Business services]
-      summary: Delete a business service and its monitor
-      x-token-scope: write
-      x-permissions: [monitors.manage]
-      responses:
-        "204": { description: Service deleted. }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
-  # -------------------------------------------------- repères de changement
   /api/annotations:
     get:
       operationId: listAnnotations
@@ -7020,252 +6645,6 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
 
   # -------------------------------------------------- métriques calculées
-  /api/calculated-metrics:
-    get:
-      operationId: listCalculatedMetrics
-      tags: [Calculated metrics]
-      summary: Metrics defined from other metrics
-      description: >-
-        A calculated metric is a ratio, a sum, a change or a sliding average of
-        existing metrics. It is not stored: it is translated to MetricsQL and
-        evaluated by VictoriaMetrics wherever a query cites its `metric` name
-        (`dumbmonit_calc_<name>`): in an alert rule, in `GET /api/metrics/query`
-        and `GET /api/metrics/query_range`, and in a rule backtest.
-      x-token-scope: read
-      responses:
-        "200":
-          description: Definitions, by name.
-  # -------------------------------------------------- tableaux de bord
-  /api/dashboards:
-    get:
-      operationId: listDashboards
-      tags: [Dashboards]
-      summary: Dashboards of this account, then the shared ones
-      description: >-
-        The account's own dashboards first, then those other accounts share, by name. An
-        account limited by its teams or clients only gets its own. Session only.
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      responses:
-        "200":
-          description: The dashboards, widgets included.
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/CalculatedMetric" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-    post:
-      operationId: createCalculatedMetric
-      tags: [Calculated metrics]
-      summary: Define a calculated metric
-      description: At most 200 definitions. The name is unique.
-      x-token-scope: write
-      x-permissions: [monitors.manage]
-                items: { $ref: "#/components/schemas/Dashboard" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-    post:
-      operationId: createDashboard
-      tags: [Dashboards]
-      summary: Create or import a dashboard
-      description: >-
-        Every account may create dashboards (100 at most); the new one belongs to it. A file
-        exported from the interface is accepted as is: unknown keys are ignored. Widgets are
-        checked and only the keys of their type are kept. An account limited by its teams or
-        clients cannot share. Session only.
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/CalculatedMetricPayload" }
-            example:
-              name: memory_used_percent
-              description: Memory in use, in percent of the total.
-              unit: "%"
-              calculation:
-                kind: ratio
-                numerator: dumbmonit_mem_used_bytes
-                denominator: dumbmonit_mem_total_bytes
-                percent: true
-      responses:
-        "201":
-          description: The definition.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/CalculatedMetric" }
-            schema: { $ref: "#/components/schemas/DashboardPayload" }
-      responses:
-        "201":
-          description: The dashboard.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Dashboard" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "409": { $ref: "#/components/responses/Conflict" }
-
-  /api/calculated-metrics/preview:
-    post:
-      operationId: previewCalculatedMetric
-      tags: [Calculated metrics]
-      summary: Show what a definition gives now
-      description: >-
-        The MetricsQL expression and the current values (50 series at most),
-        without saving anything. Team-restricted accounts see their own monitors.
-      x-token-scope: write
-      x-permissions: [monitors.manage]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [calculation]
-              properties:
-                calculation: { $ref: "#/components/schemas/Calculation" }
-      responses:
-        "200":
-          description: The expression and its series.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/CalculatedPreview" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "502": { $ref: "#/components/responses/BadGateway" }
-
-  /api/calculated-metrics/{id}:
-    parameters:
-      - $ref: "#/components/parameters/Id"
-    put:
-      operationId: updateCalculatedMetric
-      tags: [Calculated metrics]
-      summary: Change a calculated metric
-      description: >-
-        Renaming a metric breaks the rules and queries that cite its old name.
-      x-token-scope: write
-      x-permissions: [monitors.manage]
-  /api/dashboards/{id}:
-    parameters:
-      - $ref: "#/components/parameters/Id"
-    get:
-      operationId: getDashboard
-      tags: [Dashboards]
-      summary: One dashboard
-      description: >-
-        Your own, or one shared by another account (the link the interface copies). A private
-        dashboard of someone else answers 404. Session only.
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      responses:
-        "200":
-          description: The dashboard.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Dashboard" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-    put:
-      operationId: updateDashboard
-      tags: [Dashboards]
-      summary: Replace a dashboard
-      description: >-
-        Its owner, or an administrator for a shared one. Only the owner shares it or stops
-        sharing it. The dashboard keeps its owner. Session only.
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/CalculatedMetricPayload" }
-      responses:
-        "200":
-          description: The definition.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/CalculatedMetric" }
-            schema: { $ref: "#/components/schemas/DashboardPayload" }
-      responses:
-        "200":
-          description: The dashboard.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Dashboard" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-        "409": { $ref: "#/components/responses/Conflict" }
-    delete:
-      operationId: deleteCalculatedMetric
-      tags: [Calculated metrics]
-      summary: Delete a calculated metric
-      description: A rule that still cites it stops matching any series.
-      x-token-scope: write
-      x-permissions: [monitors.manage]
-      responses:
-        "204": { description: Definition deleted. }
-      operationId: deleteDashboard
-      tags: [Dashboards]
-      summary: Delete a dashboard
-      description: Its owner, or an administrator for a shared one. Session only.
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      responses:
-        "204": { description: Dashboard deleted. }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
-  /api/alerts/conditions/preview:
-    post:
-      operationId: previewGuidedCondition
-      tags: [Rules]
-      summary: Turn a guided condition into a rule and show what it gives now
-      description: >-
-        The guided editor's conditions (no data for X, changed, N occurrences in
-        X minutes, above X for Y, combined with AND / OR) are translated to the
-        query, operator, threshold and hold duration of an ordinary rule, which
-        is what `POST /api/alerts/rules` stores when the body carries the same
-        condition in `condition`. The answer also lists the series the query
-        returns now (50 at most, those that breach first) and how many breach.
-        Nothing is written.
-      x-token-scope: write
-      x-permissions: [monitors.manage]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [condition]
-              properties:
-                condition: { $ref: "#/components/schemas/GuidedCondition" }
-            example:
-              condition:
-                type: all
-                conditions:
-                  - { type: threshold, metric: dumbmonit_cpu_usage_percent, operator: ">", value: 90, for_secs: 300 }
-                  - { type: no_data, metric: dumbmonit_up, window_secs: 600 }
-      responses:
-        "200":
-          description: The rule and its current effect.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/GuidedPreview" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "502": { $ref: "#/components/responses/BadGateway" }
-
-  # -------------------------------------------------- pages de statut publiques
   /api/public/status:
     get:
       operationId: listPublicStatusPages
@@ -8558,301 +7937,6 @@ paths:
                 items: { $ref: "#/components/schemas/Relay" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
-
-  /api/network-maps:
-    get:
-      operationId: listNetworkMaps
-      tags: [Devices]
-      summary: Drawn network maps
-      description: |
-        The maps drawn by hand (name, plan size, whether a background image is set, how many
-        devices are placed), by name. The drawing itself is `GET /api/network-maps/{id}`.
-      x-token-scope: read
-      x-wall: true
-      responses:
-        "200":
-          description: The maps.
-  /api/relay-groups:
-    get:
-      operationId: listRelayGroups
-      tags: [Agents]
-      summary: Relay groups of the remote sites
-      description: "Each group, its relays with their state (`online`, `offline` past the failover delay, `not_relay`, `ineligible`: behind another relay or of another client) and the monitors each one probes right now. Session only."
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      responses:
-        "200":
-          description: Groups, by name.
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/NetworkMap" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-    post:
-      operationId: createNetworkMap
-      tags: [Devices]
-      summary: Create a drawn network map
-      description: |
-        At most 50 maps. `nodes` places devices (positions are fractions of the plan, 0 to 1);
-        the background image is set with `PUT /api/network-maps/{id}/background`.
-      x-token-scope: write
-                items: { $ref: "#/components/schemas/RelayGroup" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-    post:
-      operationId: createRelayGroup
-      tags: [Agents]
-      summary: Create a relay group
-      description: "Monitors given to the group (`relay_group_id` on a device) are spread over its live relays, the least loaded first; a relay silent for longer than `failover_delay_secs` hands them over to the others, and gets its share back gradually once it has been up as long. A relay belongs to one group and always connects directly (never behind another relay); all relays of a group belong to the same client. Administrator session only, recorded in the audit log (`relay_group.created`)."
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/NetworkMapInput" }
-      responses:
-        "201":
-          description: The map.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/NetworkMapDetail" }
-            schema: { $ref: "#/components/schemas/RelayGroupPayload" }
-      responses:
-        "201":
-          description: The group.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RelayGroup" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "409": { $ref: "#/components/responses/Conflict" }
-
-  /api/network-maps/import:
-    post:
-      operationId: importNetworkMap
-      tags: [Devices]
-      summary: Import a network map from an export file
-      description: |
-        Creates a map from the JSON of `GET /api/network-maps/{id}/export`. A name already
-        taken gets a number (`Rack (2)`). Devices are matched by type and address; those this
-        instance does not know are left out and counted in `skipped`.
-      x-token-scope: write
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/NetworkMapDocument" }
-      responses:
-        "201":
-          description: The new map.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [map, skipped]
-                properties:
-                  map: { $ref: "#/components/schemas/NetworkMapDetail" }
-                  skipped: { type: integer }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "409": { $ref: "#/components/responses/Conflict" }
-
-  /api/network-maps/{id}:
-    parameters:
-      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
-    get:
-      operationId: getNetworkMap
-      tags: [Devices]
-      summary: A drawn network map and the position of its devices
-      description: |
-        A team-restricted account only gets the devices of its own monitors.
-      x-token-scope: read
-      responses:
-        "200":
-          description: The map.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/NetworkMapDetail" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-    put:
-      operationId: updateNetworkMap
-      tags: [Devices]
-      summary: Rename a map, change its links, move its devices
-      description: |
-        Whatever is missing from the body stays as it is. `nodes` replaces every placed device
-        (this is how a dragged position is saved).
-      x-token-scope: write
-  /api/relay-groups/{id}:
-    parameters:
-      - name: id
-        in: path
-        required: true
-        schema: { type: integer, format: int64 }
-    put:
-      operationId: updateRelayGroup
-      tags: [Agents]
-      summary: Rename a relay group, change its failover delay or its relays
-      description: "The monitors of a relay taken out of the group go to the others within fifteen seconds. Administrator session only, recorded in the audit log (`relay_group.updated`)."
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/NetworkMapUpdate" }
-      responses:
-        "200":
-          description: The map.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/NetworkMapDetail" }
-            schema: { $ref: "#/components/schemas/RelayGroupPayload" }
-      responses:
-        "200":
-          description: The group.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RelayGroup" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-        "409": { $ref: "#/components/responses/Conflict" }
-    delete:
-      operationId: deleteNetworkMap
-      tags: [Devices]
-      summary: Delete a drawn network map
-      x-token-scope: write
-      responses:
-        "204": { description: Map deleted, with its background. }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
-  /api/network-maps/{id}/view:
-    parameters:
-      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
-    get:
-      operationId: getNetworkMapView
-      tags: [Devices]
-      summary: What it takes to draw a network map
-      description: |
-        The placed devices that exist in the topology (`placed`, `nodes`) and the topology links
-        between them (`edges`), with the traffic of the switch ports (`traffic`, same fields as
-        `GET /api/topology`). With `links: network` only cabling (`lldp`, `l2`) and links drawn
-        by hand (`manual`) are returned; `all` returns every topology link. `missing` lists
-        placed nodes the topology no longer knows. States are read from `GET /api/targets`.
-        A team-restricted account only gets its own devices.
-      x-token-scope: read
-      x-wall: true
-      responses:
-        "200":
-          description: The view.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/NetworkMapView" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
-  /api/network-maps/{id}/export:
-    parameters:
-      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
-    get:
-      operationId: exportNetworkMap
-      tags: [Devices]
-      summary: Export a network map as portable JSON
-      description: |
-        Devices are designated by type and address, so the file can be imported on another
-        instance. The background image is included in base64. Administrators only.
-      x-token-scope: read
-      responses:
-        "200":
-          description: The document.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/NetworkMapDocument" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
-  /api/network-maps/{id}/background:
-    parameters:
-      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
-    get:
-      operationId: getNetworkMapBackground
-      tags: [Devices]
-      summary: Background image of a network map
-      x-token-scope: read
-      x-wall: true
-      responses:
-        "200":
-          description: The image.
-          content:
-            image/png: { schema: { type: string, format: binary } }
-            image/jpeg: { schema: { type: string, format: binary } }
-            image/webp: { schema: { type: string, format: binary } }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-    put:
-      operationId: uploadNetworkMapBackground
-      tags: [Devices]
-      summary: Set the background image of a network map
-      description: |
-        PNG, JPEG or WebP, recognised by its signature (never SVG), 2 MiB at most. `width` and
-        `height` are the image's pixel size (100 to 8192): they set the plan's aspect ratio.
-      x-token-scope: write
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [data, width, height]
-              properties:
-                data: { type: string, description: "The file in base64, with or without a `data:` prefix." }
-                width: { type: integer }
-                height: { type: integer }
-      responses:
-        "200":
-          description: The map.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/NetworkMapDetail" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-    delete:
-      operationId: deleteNetworkMapBackground
-      tags: [Devices]
-      summary: Remove the background image of a network map
-      x-token-scope: write
-      responses:
-        "204": { description: Background removed; the map keeps its plan size. }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-      operationId: deleteRelayGroup
-      tags: [Agents]
-      summary: Delete an empty relay group
-      description: "Refused (409) while monitors go through the group: without it, the server would probe them from a network that is not theirs. Administrator session only, recorded in the audit log (`relay_group.deleted`)."
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      responses:
-        "204": { description: Deleted. }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-        "409": { $ref: "#/components/responses/Conflict" }
 
   /api/topology:
     get:
@@ -12673,152 +11757,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
-  /api/inventory:
-    get:
-      operationId: listInventory
-      tags: [Inventory]
-      summary: Inventory of all devices, filterable
-      description: >-
-        One row per inventory fact, sorted by device then category. `category`
-        is one of `system`, `firmware`, `os`, `cpu`, `memory`, `disk`, `package`;
-        `q` searches the item name and value without regard to case. `categories`
-        counts the rows of each category ignoring the `category` filter. Serial
-        numbers are values here, never metric labels. Read from the database: no
-        device is queried.
-      x-token-scope: read
-      parameters:
-        - { name: target, in: query, schema: { type: integer } }
-        - { name: category, in: query, schema: { type: string } }
-        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
-        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 200 } }
-        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
-      responses:
-        "200":
-          description: A page of inventory rows.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/InventoryList" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-
-  /api/inventory/changes:
-    get:
-      operationId: listInventoryChanges
-      tags: [Inventory]
-      summary: What changed across the fleet (firmware, disks, packages)
-      description: >-
-        Newest first. The first reading of a source only sets the reference and
-        records no change. History is kept for one year.
-      x-token-scope: read
-      parameters:
-        - { name: target, in: query, schema: { type: integer } }
-        - { name: category, in: query, schema: { type: string } }
-        - { name: kind, in: query, schema: { type: string, enum: [added, removed, changed] } }
-        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
-        - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 365 } }
-        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 200 } }
-      responses:
-        "200":
-          description: The changes.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/InventoryChangeList" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-
-  /api/inventory/export.csv:
-    get:
-      operationId: exportInventory
-      tags: [Inventory]
-      summary: Inventory as a CSV file
-      description: >-
-        Same filters as `GET /api/inventory`, without paging (250 000 rows at most).
-        Cells that a spreadsheet would read as a formula are neutralised.
-      x-token-scope: read
-      parameters:
-        - { name: target, in: query, schema: { type: integer } }
-        - { name: category, in: query, schema: { type: string } }
-        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
-      responses:
-        "200":
-          description: The file.
-          content:
-            text/csv:
-              schema: { type: string }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-
-  /api/inventory/refresh:
-    post:
-      operationId: refreshInventory
-      tags: [Inventory]
-      summary: Read every device's inventory now
-      description: >-
-        Asks the collectors (Redfish, SNMP) for their inventory without waiting
-        for the daily pass. Answers 202; administrators only.
-      x-token-scope: write
-      responses:
-        "202":
-          description: The refresh was requested.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  started: { type: boolean }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-
-  /api/targets/{id}/inventory:
-    get:
-      operationId: getTargetInventory
-      tags: [Inventory]
-      summary: Inventory sheet of one device
-      description: >-
-        Same shape as `GET /api/inventory` for one device, without paging.
-      x-token-scope: read
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
-        - { name: category, in: query, schema: { type: string } }
-        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
-      responses:
-        "200":
-          description: The sheet.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/InventoryList" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
-  /api/targets/{id}/inventory/changes:
-    get:
-      operationId: getTargetInventoryChanges
-      tags: [Inventory]
-      summary: Inventory history of one device
-      x-token-scope: read
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
-        - { name: category, in: query, schema: { type: string } }
-        - { name: kind, in: query, schema: { type: string, enum: [added, removed, changed] } }
-        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
-        - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 365 } }
-        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 200 } }
-      responses:
-        "200":
-          description: The changes.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/InventoryChangeList" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
   /api/security/cves/settings:
     get:
       operationId: getCveSettings
@@ -13319,318 +12257,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
-
-  /api/traps/users:
-    get:
-      operationId: listTrapUsers
-      tags: [Logs]
-      summary: List the SNMPv3 users of the trap receiver
-      description: Name, authentication protocol and whether encryption is set. Passwords are never returned. Admin only.
-      x-token-scope: read
-      responses:
-        "200":
-          description: The users.
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/TrapUser" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-    post:
-      operationId: createTrapUser
-      tags: [Logs]
-      summary: Declare an SNMPv3 user of the trap receiver
-      description: >-
-        Authentication is required (`sha`, `sha224`, `sha256`, `sha384`,
-        `sha512`); `privacy: true` adds AES-128 encryption (authPriv) and needs
-        `priv_password`. Passwords are 8 to 256 characters, encrypted with the
-        instance key; the receiver uses the new user at once. Returns every
-        user. Audited (`trap_user.created`). Admin only.
-      x-token-scope: write
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/TrapUserInput" }
-      responses:
-        "201":
-          description: Every user.
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/TrapUser" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "409": { $ref: "#/components/responses/Conflict" }
-
-  /api/traps/users/{id}:
-    parameters:
-      - name: id
-        in: path
-        required: true
-        schema: { type: integer, format: int64 }
-    put:
-      operationId: updateTrapUser
-      tags: [Logs]
-      summary: Update an SNMPv3 user of the trap receiver
-      description: >-
-        A password left out keeps the stored one; `privacy: false` removes the
-        encryption. Returns every user. Audited (`trap_user.updated`). Admin only.
-      x-token-scope: write
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/TrapUserInput" }
-      responses:
-        "200":
-          description: Every user.
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/TrapUser" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-        "409": { $ref: "#/components/responses/Conflict" }
-    delete:
-      operationId: deleteTrapUser
-      tags: [Logs]
-      summary: Delete an SNMPv3 user of the trap receiver
-      description: Its traps are refused from then on. Audited (`trap_user.deleted`). Admin only.
-      x-token-scope: write
-      responses:
-        "204": { description: Deleted. }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
-  /api/variables:
-    get:
-      operationId: listVariables
-      tags: [Variables]
-      summary: List the global variables
-      description: >-
-        Every `{$NAME}` variable, with the monitors that cite it in their
-        address, options or credentials. The value of a secret variable is
-        never returned (`value: null`, `has_value`). Admin only.
-      x-token-scope: read
-      responses:
-        "200":
-          description: The variables.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  allOf:
-                    - { $ref: "#/components/schemas/Variable" }
-                    - type: object
-                      properties:
-                        used_by:
-                          type: array
-                          items:
-                            type: object
-                            properties:
-                              id: { type: integer, format: int64 }
-                              name: { type: string }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-    post:
-      operationId: createVariable
-      tags: [Variables]
-      summary: Create a global variable
-      description: >-
-        `name` takes capital letters, digits, `_` and `.` (`SNMP_COMMUNITY`;
-        `{$SNMP_COMMUNITY}` is accepted too). The value is encrypted with the
-        instance key. A secret variable is only expanded in credentials and in
-        options whose name says secret. Audited (`variable.created`). Admin only.
-      x-token-scope: write
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/VariableInput" }
-      responses:
-        "201":
-          description: The variable.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Variable" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "409": { $ref: "#/components/responses/Conflict" }
-
-  /api/variables/{id}:
-    parameters:
-      - name: id
-        in: path
-        required: true
-        schema: { type: integer, format: int64 }
-    put:
-      operationId: updateVariable
-      tags: [Variables]
-      summary: Update a global variable
-      description: >-
-        Omit `value` to keep the stored one (rename a secret without typing it
-        again). Monitors citing it use the new value from their next probe.
-        Audited (`variable.updated`). Admin only.
-      x-token-scope: write
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/VariableInput" }
-      responses:
-        "200":
-          description: The variable.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Variable" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-        "409": { $ref: "#/components/responses/Conflict" }
-    delete:
-      operationId: deleteVariable
-      tags: [Variables]
-      summary: Delete a global variable
-      description: >-
-        Monitors still citing it keep the `{$NAME}` text, and their probe says
-        so. Audited (`variable.deleted`). Admin only.
-      x-token-scope: write
-      responses:
-        "204": { description: Deleted. }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
-  /api/value-maps:
-    get:
-      operationId: listValueMaps
-      tags: [Variables]
-      summary: List the value maps
-      description: >-
-        Reusable value maps (`1` → "OK"). A map attached to metrics turns them
-        into `state` metrics in `GET /api/collectors`: the device pages show
-        the word and its tone instead of the code; the series keep the code.
-      x-token-scope: read
-      responses:
-        "200":
-          description: The value maps.
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/ValueMap" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-    post:
-      operationId: createValueMap
-      tags: [Variables]
-      summary: Create a value map
-      description: Audited (`value_map.created`). Admin only.
-      x-token-scope: write
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/ValueMap" }
-      responses:
-        "201":
-          description: The value map.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ValueMap" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "409": { $ref: "#/components/responses/Conflict" }
-
-  /api/value-maps/{id}:
-    parameters:
-      - name: id
-        in: path
-        required: true
-        schema: { type: integer, format: int64 }
-    put:
-      operationId: updateValueMap
-      tags: [Variables]
-      summary: Replace a value map
-      description: Audited (`value_map.updated`). Admin only.
-      x-token-scope: write
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/ValueMap" }
-      responses:
-        "200":
-          description: The value map.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ValueMap" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-        "409": { $ref: "#/components/responses/Conflict" }
-    delete:
-      operationId: deleteValueMap
-      tags: [Variables]
-      summary: Delete a value map
-      description: Audited (`value_map.deleted`). Admin only.
-      x-token-scope: write
-      responses:
-        "204": { description: Deleted. }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
-  /api/value-maps/import-zabbix:
-    post:
-      operationId: importZabbixValueMaps
-      tags: [Variables]
-      summary: Import the value maps of a Zabbix export
-      description: >-
-        Reads the value maps of a Zabbix template or host export (YAML or XML,
-        5.x `value_maps` and 6.0/7.0 `valuemaps`) and creates one value map per
-        name; a name that already exists is left as it is. Only exact numeric
-        values are taken; ranges, patterns and defaults are counted in
-        `skipped_mappings`. Attach the maps to metrics afterwards. Audited
-        (`value_map.imported`). Admin only.
-      x-token-scope: write
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [text]
-              properties:
-                text: { type: string, description: The export file, as is (2 MiB at most). }
-      responses:
-        "200":
-          description: What was created.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  created: { type: array, items: { type: string } }
-                  existing: { type: array, items: { type: string } }
-                  empty: { type: array, items: { type: string } }
-                  skipped_mappings: { type: integer }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
 
   /api/telegraf/tokens:
     get:
@@ -14870,6 +13496,1431 @@ paths:
               schema: { type: string }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /api/inventory:
+    get:
+      operationId: listInventory
+      tags: [Inventory]
+      summary: Inventory of all devices, filterable
+      description: >-
+        One row per inventory fact, sorted by device then category. `category`
+        is one of `system`, `firmware`, `os`, `cpu`, `memory`, `disk`, `package`;
+        `q` searches the item name and value without regard to case. `categories`
+        counts the rows of each category ignoring the `category` filter. Serial
+        numbers are values here, never metric labels. Read from the database: no
+        device is queried.
+      x-token-scope: read
+      parameters:
+        - { name: target, in: query, schema: { type: integer } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 200 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        "200":
+          description: A page of inventory rows.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InventoryList" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/inventory/changes:
+    get:
+      operationId: listInventoryChanges
+      tags: [Inventory]
+      summary: What changed across the fleet (firmware, disks, packages)
+      description: >-
+        Newest first. The first reading of a source only sets the reference and
+        records no change. History is kept for one year.
+      x-token-scope: read
+      parameters:
+        - { name: target, in: query, schema: { type: integer } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: kind, in: query, schema: { type: string, enum: [added, removed, changed] } }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 365 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 200 } }
+      responses:
+        "200":
+          description: The changes.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InventoryChangeList" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/inventory/export.csv:
+    get:
+      operationId: exportInventory
+      tags: [Inventory]
+      summary: Inventory as a CSV file
+      description: >-
+        Same filters as `GET /api/inventory`, without paging (250 000 rows at most).
+        Cells that a spreadsheet would read as a formula are neutralised.
+      x-token-scope: read
+      parameters:
+        - { name: target, in: query, schema: { type: integer } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+      responses:
+        "200":
+          description: The file.
+          content:
+            text/csv:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/inventory/refresh:
+    post:
+      operationId: refreshInventory
+      tags: [Inventory]
+      summary: Read every device's inventory now
+      description: >-
+        Asks the collectors (Redfish, SNMP) for their inventory without waiting
+        for the daily pass. Answers 202; administrators only.
+      x-token-scope: write
+      responses:
+        "202":
+          description: The refresh was requested.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  started: { type: boolean }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/targets/{id}/inventory:
+    get:
+      operationId: getTargetInventory
+      tags: [Inventory]
+      summary: Inventory sheet of one device
+      description: >-
+        Same shape as `GET /api/inventory` for one device, without paging.
+      x-token-scope: read
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+      responses:
+        "200":
+          description: The sheet.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InventoryList" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/targets/{id}/inventory/changes:
+    get:
+      operationId: getTargetInventoryChanges
+      tags: [Inventory]
+      summary: Inventory history of one device
+      x-token-scope: read
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: kind, in: query, schema: { type: string, enum: [added, removed, changed] } }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 365 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 200 } }
+      responses:
+        "200":
+          description: The changes.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InventoryChangeList" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/business-services:
+    get:
+      operationId: listBusinessServices
+      tags: [Business services]
+      summary: Every business service, with its current state
+      description: >-
+        A business service groups monitors (or other business services) and turns
+        their states into one, by an aggregation rule. Each service is also a
+        monitor of type `business` (`target_id`): SLOs, SLA reports and status
+        pages measure it like any availability check. The state is computed from
+        the database on every call.
+      x-token-scope: read
+      responses:
+        "200":
+          description: Business services, by name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/BusinessService" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createBusinessService
+      tags: [Business services]
+      summary: Create a business service
+      x-token-scope: write
+      x-permissions: [monitors.manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BusinessServicePayload" }
+      responses:
+        "201":
+          description: The service.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BusinessServiceDetail" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/business-services/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: getBusinessService
+      tags: [Business services]
+      summary: One business service, the tree of its state and its latest changes
+      x-token-scope: read
+      responses:
+        "200":
+          description: The service.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BusinessServiceDetail" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      operationId: updateBusinessService
+      tags: [Business services]
+      summary: Replace a business service
+      description: >-
+        A service cannot contain itself, directly or through another service, and
+        the tree is at most 8 levels deep (400).
+      x-token-scope: write
+      x-permissions: [monitors.manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BusinessServicePayload" }
+      responses:
+        "200":
+          description: The service.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BusinessServiceDetail" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      operationId: deleteBusinessService
+      tags: [Business services]
+      summary: Delete a business service and its monitor
+      x-token-scope: write
+      x-permissions: [monitors.manage]
+      responses:
+        "204": { description: Service deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  # -------------------------------------------------- repères de changement
+  /api/alerts/correlations:
+    get:
+      operationId: listCorrelations
+      tags: [Rules]
+      summary: Every event correlation rule
+      description: >-
+        A correlation rule turns several alerts into one incident: when an
+        alert matching `cause` and alerts matching `symptom` start less than
+        `window_secs` apart on the same device, site or tag value, the cause
+        notifies and the symptoms are suppressed (`effective_phase:
+        suppressed`, `suppressed_by` the device of the cause, `correlated_to`
+        its fingerprint). Rules apply in increasing `id` order, at every
+        evaluation.
+      x-token-scope: read
+      responses:
+        "200":
+          description: Correlation rules.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CorrelationRule" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createCorrelation
+      tags: [Rules]
+      summary: Create an event correlation rule
+      x-token-scope: write
+      x-permissions: [monitors.manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CorrelationPayload" }
+      responses:
+        "201":
+          description: The rule.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CorrelationRule" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/alerts/correlations/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    put:
+      operationId: updateCorrelation
+      tags: [Rules]
+      summary: Edit an event correlation rule
+      description: Replaces the whole rule. The change applies at the next evaluation.
+      x-token-scope: write
+      x-permissions: [monitors.manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CorrelationPayload" }
+      responses:
+        "200":
+          description: The updated rule.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CorrelationRule" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      operationId: deleteCorrelation
+      tags: [Rules]
+      summary: Delete an event correlation rule
+      description: The symptoms it was suppressing speak again at the next evaluation.
+      x-token-scope: write
+      x-permissions: [monitors.manage]
+      responses:
+        "204": { description: Rule deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  # ---------------------------------------------------------- notifications
+  /api/calculated-metrics:
+    get:
+      operationId: listCalculatedMetrics
+      tags: [Calculated metrics]
+      summary: Metrics defined from other metrics
+      description: >-
+        A calculated metric is a ratio, a sum, a change or a sliding average of
+        existing metrics. It is not stored: it is translated to MetricsQL and
+        evaluated by VictoriaMetrics wherever a query cites its `metric` name
+        (`dumbmonit_calc_<name>`): in an alert rule, in `GET /api/metrics/query`
+        and `GET /api/metrics/query_range`, and in a rule backtest.
+      x-token-scope: read
+      responses:
+        "200":
+          description: Definitions, by name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CalculatedMetric" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createCalculatedMetric
+      tags: [Calculated metrics]
+      summary: Define a calculated metric
+      description: At most 200 definitions. The name is unique.
+      x-token-scope: write
+      x-permissions: [monitors.manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CalculatedMetricPayload" }
+            example:
+              name: memory_used_percent
+              description: Memory in use, in percent of the total.
+              unit: "%"
+              calculation:
+                kind: ratio
+                numerator: dumbmonit_mem_used_bytes
+                denominator: dumbmonit_mem_total_bytes
+                percent: true
+      responses:
+        "201":
+          description: The definition.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CalculatedMetric" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/calculated-metrics/preview:
+    post:
+      operationId: previewCalculatedMetric
+      tags: [Calculated metrics]
+      summary: Show what a definition gives now
+      description: >-
+        The MetricsQL expression and the current values (50 series at most),
+        without saving anything. Team-restricted accounts see their own monitors.
+      x-token-scope: write
+      x-permissions: [monitors.manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [calculation]
+              properties:
+                calculation: { $ref: "#/components/schemas/Calculation" }
+      responses:
+        "200":
+          description: The expression and its series.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CalculatedPreview" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "502": { $ref: "#/components/responses/BadGateway" }
+
+  /api/calculated-metrics/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    put:
+      operationId: updateCalculatedMetric
+      tags: [Calculated metrics]
+      summary: Change a calculated metric
+      description: >-
+        Renaming a metric breaks the rules and queries that cite its old name.
+      x-token-scope: write
+      x-permissions: [monitors.manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CalculatedMetricPayload" }
+      responses:
+        "200":
+          description: The definition.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CalculatedMetric" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      operationId: deleteCalculatedMetric
+      tags: [Calculated metrics]
+      summary: Delete a calculated metric
+      description: A rule that still cites it stops matching any series.
+      x-token-scope: write
+      x-permissions: [monitors.manage]
+      responses:
+        "204": { description: Definition deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/alerts/conditions/preview:
+    post:
+      operationId: previewGuidedCondition
+      tags: [Rules]
+      summary: Turn a guided condition into a rule and show what it gives now
+      description: >-
+        The guided editor's conditions (no data for X, changed, N occurrences in
+        X minutes, above X for Y, combined with AND / OR) are translated to the
+        query, operator, threshold and hold duration of an ordinary rule, which
+        is what `POST /api/alerts/rules` stores when the body carries the same
+        condition in `condition`. The answer also lists the series the query
+        returns now (50 at most, those that breach first) and how many breach.
+        Nothing is written.
+      x-token-scope: write
+      x-permissions: [monitors.manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [condition]
+              properties:
+                condition: { $ref: "#/components/schemas/GuidedCondition" }
+            example:
+              condition:
+                type: all
+                conditions:
+                  - { type: threshold, metric: dumbmonit_cpu_usage_percent, operator: ">", value: 90, for_secs: 300 }
+                  - { type: no_data, metric: dumbmonit_up, window_secs: 600 }
+      responses:
+        "200":
+          description: The rule and its current effect.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GuidedPreview" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "502": { $ref: "#/components/responses/BadGateway" }
+
+  # -------------------------------------------------- pages de statut publiques
+  /api/network-maps:
+    get:
+      operationId: listNetworkMaps
+      tags: [Devices]
+      summary: Drawn network maps
+      description: |
+        The maps drawn by hand (name, plan size, whether a background image is set, how many
+        devices are placed), by name. The drawing itself is `GET /api/network-maps/{id}`.
+      x-token-scope: read
+      x-wall: true
+      responses:
+        "200":
+          description: The maps.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/NetworkMap" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createNetworkMap
+      tags: [Devices]
+      summary: Create a drawn network map
+      description: |
+        At most 50 maps. `nodes` places devices (positions are fractions of the plan, 0 to 1);
+        the background image is set with `PUT /api/network-maps/{id}/background`.
+      x-token-scope: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NetworkMapInput" }
+      responses:
+        "201":
+          description: The map.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NetworkMapDetail" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/network-maps/import:
+    post:
+      operationId: importNetworkMap
+      tags: [Devices]
+      summary: Import a network map from an export file
+      description: |
+        Creates a map from the JSON of `GET /api/network-maps/{id}/export`. A name already
+        taken gets a number (`Rack (2)`). Devices are matched by type and address; those this
+        instance does not know are left out and counted in `skipped`.
+      x-token-scope: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NetworkMapDocument" }
+      responses:
+        "201":
+          description: The new map.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [map, skipped]
+                properties:
+                  map: { $ref: "#/components/schemas/NetworkMapDetail" }
+                  skipped: { type: integer }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/network-maps/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      operationId: getNetworkMap
+      tags: [Devices]
+      summary: A drawn network map and the position of its devices
+      description: |
+        A team-restricted account only gets the devices of its own monitors.
+      x-token-scope: read
+      responses:
+        "200":
+          description: The map.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NetworkMapDetail" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      operationId: updateNetworkMap
+      tags: [Devices]
+      summary: Rename a map, change its links, move its devices
+      description: |
+        Whatever is missing from the body stays as it is. `nodes` replaces every placed device
+        (this is how a dragged position is saved).
+      x-token-scope: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NetworkMapUpdate" }
+      responses:
+        "200":
+          description: The map.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NetworkMapDetail" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      operationId: deleteNetworkMap
+      tags: [Devices]
+      summary: Delete a drawn network map
+      x-token-scope: write
+      responses:
+        "204": { description: Map deleted, with its background. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/network-maps/{id}/view:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      operationId: getNetworkMapView
+      tags: [Devices]
+      summary: What it takes to draw a network map
+      description: |
+        The placed devices that exist in the topology (`placed`, `nodes`) and the topology links
+        between them (`edges`), with the traffic of the switch ports (`traffic`, same fields as
+        `GET /api/topology`). With `links: network` only cabling (`lldp`, `l2`) and links drawn
+        by hand (`manual`) are returned; `all` returns every topology link. `missing` lists
+        placed nodes the topology no longer knows. States are read from `GET /api/targets`.
+        A team-restricted account only gets its own devices.
+      x-token-scope: read
+      x-wall: true
+      responses:
+        "200":
+          description: The view.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NetworkMapView" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/network-maps/{id}/export:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      operationId: exportNetworkMap
+      tags: [Devices]
+      summary: Export a network map as portable JSON
+      description: |
+        Devices are designated by type and address, so the file can be imported on another
+        instance. The background image is included in base64. Administrators only.
+      x-token-scope: read
+      responses:
+        "200":
+          description: The document.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NetworkMapDocument" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/network-maps/{id}/background:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      operationId: getNetworkMapBackground
+      tags: [Devices]
+      summary: Background image of a network map
+      x-token-scope: read
+      x-wall: true
+      responses:
+        "200":
+          description: The image.
+          content:
+            image/png: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      operationId: uploadNetworkMapBackground
+      tags: [Devices]
+      summary: Set the background image of a network map
+      description: |
+        PNG, JPEG or WebP, recognised by its signature (never SVG), 2 MiB at most. `width` and
+        `height` are the image's pixel size (100 to 8192): they set the plan's aspect ratio.
+      x-token-scope: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data, width, height]
+              properties:
+                data: { type: string, description: "The file in base64, with or without a `data:` prefix." }
+                width: { type: integer }
+                height: { type: integer }
+      responses:
+        "200":
+          description: The map.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NetworkMapDetail" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      operationId: deleteNetworkMapBackground
+      tags: [Devices]
+      summary: Remove the background image of a network map
+      x-token-scope: write
+      responses:
+        "204": { description: Background removed; the map keeps its plan size. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/dashboards:
+    get:
+      operationId: listDashboards
+      tags: [Dashboards]
+      summary: Dashboards of this account, then the shared ones
+      description: >-
+        The account's own dashboards first, then those other accounts share, by name. An
+        account limited by its teams or clients only gets its own. Session only.
+      security: [{ cookieAuth: [] }]
+      x-token-scope: none
+      responses:
+        "200":
+          description: The dashboards, widgets included.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Dashboard" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createDashboard
+      tags: [Dashboards]
+      summary: Create or import a dashboard
+      description: >-
+        Every account may create dashboards (100 at most); the new one belongs to it. A file
+        exported from the interface is accepted as is: unknown keys are ignored. Widgets are
+        checked and only the keys of their type are kept. An account limited by its teams or
+        clients cannot share. Session only.
+      security: [{ cookieAuth: [] }]
+      x-token-scope: none
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DashboardPayload" }
+      responses:
+        "201":
+          description: The dashboard.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Dashboard" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/dashboards/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: getDashboard
+      tags: [Dashboards]
+      summary: One dashboard
+      description: >-
+        Your own, or one shared by another account (the link the interface copies). A private
+        dashboard of someone else answers 404. Session only.
+      security: [{ cookieAuth: [] }]
+      x-token-scope: none
+      responses:
+        "200":
+          description: The dashboard.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Dashboard" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      operationId: updateDashboard
+      tags: [Dashboards]
+      summary: Replace a dashboard
+      description: >-
+        Its owner, or an administrator for a shared one. Only the owner shares it or stops
+        sharing it. The dashboard keeps its owner. Session only.
+      security: [{ cookieAuth: [] }]
+      x-token-scope: none
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DashboardPayload" }
+      responses:
+        "200":
+          description: The dashboard.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Dashboard" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      operationId: deleteDashboard
+      tags: [Dashboards]
+      summary: Delete a dashboard
+      description: Its owner, or an administrator for a shared one. Session only.
+      security: [{ cookieAuth: [] }]
+      x-token-scope: none
+      responses:
+        "204": { description: Dashboard deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  # -------------------------------------------------- pages de statut publiques
+  /api/relay-groups:
+    get:
+      operationId: listRelayGroups
+      tags: [Agents]
+      summary: Relay groups of the remote sites
+      description: "Each group, its relays with their state (`online`, `offline` past the failover delay, `not_relay`, `ineligible`: behind another relay or of another client) and the monitors each one probes right now. Session only."
+      security: [{ cookieAuth: [] }]
+      x-token-scope: none
+      responses:
+        "200":
+          description: Groups, by name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/RelayGroup" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createRelayGroup
+      tags: [Agents]
+      summary: Create a relay group
+      description: "Monitors given to the group (`relay_group_id` on a device) are spread over its live relays, the least loaded first; a relay silent for longer than `failover_delay_secs` hands them over to the others, and gets its share back gradually once it has been up as long. A relay belongs to one group and always connects directly (never behind another relay); all relays of a group belong to the same client. Administrator session only, recorded in the audit log (`relay_group.created`)."
+      security: [{ cookieAuth: [] }]
+      x-token-scope: none
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RelayGroupPayload" }
+      responses:
+        "201":
+          description: The group.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RelayGroup" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/relay-groups/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    put:
+      operationId: updateRelayGroup
+      tags: [Agents]
+      summary: Rename a relay group, change its failover delay or its relays
+      description: "The monitors of a relay taken out of the group go to the others within fifteen seconds. Administrator session only, recorded in the audit log (`relay_group.updated`)."
+      security: [{ cookieAuth: [] }]
+      x-token-scope: none
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RelayGroupPayload" }
+      responses:
+        "200":
+          description: The group.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RelayGroup" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      operationId: deleteRelayGroup
+      tags: [Agents]
+      summary: Delete an empty relay group
+      description: "Refused (409) while monitors go through the group: without it, the server would probe them from a network that is not theirs. Administrator session only, recorded in the audit log (`relay_group.deleted`)."
+      security: [{ cookieAuth: [] }]
+      x-token-scope: none
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/targets/{id}/auto-children:
+    parameters:
+      - $ref: "#/components/parameters/TargetId"
+    get:
+      operationId: getAutoChildren
+      tags: [Devices]
+      summary: Automatic child monitors of a hypervisor or cluster
+      description: >-
+        Whether this monitor creates monitors for the nodes and guests it sees
+        (Proxmox VE, vSphere, XCP-ng, Hyper-V, Nutanix, Kubernetes, an agent's
+        libvirt), with its rules and the last sync. `supported` is false for
+        any other type.
+      x-token-scope: read
+      responses:
+        "200":
+          description: The settings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutoChildrenSettings" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      operationId: putAutoChildren
+      tags: [Devices]
+      summary: Turn automatic child monitors on or off, and set their rules
+      description: >-
+        Nothing is created here: preview first, then sync now or wait for the
+        background sync (every five minutes). Turning it off keeps the monitors
+        already created. `400` for a type that has no nodes or guests, or
+        invalid rules.
+      x-token-scope: write
+      x-permissions: [monitors.manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+                rules: { $ref: "#/components/schemas/AutoChildrenRules" }
+      responses:
+        "200":
+          description: The saved settings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutoChildrenSettings" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/targets/{id}/auto-children/preview:
+    parameters:
+      - $ref: "#/components/parameters/TargetId"
+    post:
+      operationId: previewAutoChildren
+      tags: [Devices]
+      summary: What a sync would create, link, update or remove
+      description: >-
+        Writes nothing. `rules` tries rules before saving them; without it the
+        saved rules apply. Existing monitors of the same machine (same MAC tag,
+        IP address, agent host name or machine name) are linked, never doubled.
+      x-token-scope: write
+      x-permissions: [monitors.manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                rules: { $ref: "#/components/schemas/AutoChildrenRules" }
+      responses:
+        "200":
+          description: The plan.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutoChildrenReport" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/targets/{id}/auto-children/sync:
+    parameters:
+      - $ref: "#/components/parameters/TargetId"
+    post:
+      operationId: syncAutoChildren
+      tags: [Devices]
+      summary: Sync the child monitors now
+      description: >-
+        Runs the plan and says what was done (`outcome`). One sync at a time;
+        a child is recorded under a unique origin key, so concurrent syncs and
+        restarts never create a second monitor. `409` while turned off.
+      x-token-scope: write
+      x-permissions: [monitors.manage]
+      responses:
+        "200":
+          description: The plan and what was done.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutoChildrenReport" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/alerts/{fingerprint}/severity:
+    parameters:
+      - name: fingerprint
+        in: path
+        required: true
+        schema: { type: string }
+    put:
+      operationId: setAlertSeverity
+      tags: [Alerts]
+      summary: Change the severity of an alert by hand
+      description: >-
+        Sets the severity of the current occurrence (`info`, `warning`,
+        `critical`), shown and used by the next notifications instead of the
+        rule's; `null` gives the rule's severity back. It ends with the
+        occurrence: once the condition clears, a new alert takes the rule's
+        severity again. Audited (`alert.severity_changed`).
+      x-token-scope: write
+      x-permissions: [alerts.operate]
+      x-roles: [admin, operator]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                severity:
+                  oneOf:
+                    - { $ref: "#/components/schemas/Severity" }
+                    - { type: "null" }
+      responses:
+        "200":
+          description: The alert.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActiveAlert" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/alerts/{fingerprint}/close:
+    parameters:
+      - name: fingerprint
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      operationId: closeAlert
+      tags: [Alerts]
+      summary: Close an alert by hand
+      description: >-
+        Closes the current occurrence: it becomes resolved at once, without a
+        resolution message, and leaves the active views. While its condition
+        still holds the engine keeps it closed instead of firing again; once
+        the condition clears, a later return is a new alert, notified as usual.
+        The history records the transition as "closed by …". Audited
+        (`alert.closed`).
+      x-token-scope: write
+      x-permissions: [alerts.operate]
+      x-roles: [admin, operator]
+      responses:
+        "200":
+          description: What was closed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [fingerprint, rule_uid, closed_by, closed_at]
+                properties:
+                  fingerprint: { type: string }
+                  rule_uid: { type: string }
+                  target_id: { type: [integer, "null"], format: int64 }
+                  closed_by: { type: string }
+                  closed_at: { type: string, format: date-time }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/traps/users:
+    get:
+      operationId: listTrapUsers
+      tags: [Logs]
+      summary: List the SNMPv3 users of the trap receiver
+      description: Name, authentication protocol and whether encryption is set. Passwords are never returned. Admin only.
+      x-token-scope: read
+      responses:
+        "200":
+          description: The users.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/TrapUser" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createTrapUser
+      tags: [Logs]
+      summary: Declare an SNMPv3 user of the trap receiver
+      description: >-
+        Authentication is required (`sha`, `sha224`, `sha256`, `sha384`,
+        `sha512`); `privacy: true` adds AES-128 encryption (authPriv) and needs
+        `priv_password`. Passwords are 8 to 256 characters, encrypted with the
+        instance key; the receiver uses the new user at once. Returns every
+        user. Audited (`trap_user.created`). Admin only.
+      x-token-scope: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TrapUserInput" }
+      responses:
+        "201":
+          description: Every user.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/TrapUser" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/traps/users/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    put:
+      operationId: updateTrapUser
+      tags: [Logs]
+      summary: Update an SNMPv3 user of the trap receiver
+      description: >-
+        A password left out keeps the stored one; `privacy: false` removes the
+        encryption. Returns every user. Audited (`trap_user.updated`). Admin only.
+      x-token-scope: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TrapUserInput" }
+      responses:
+        "200":
+          description: Every user.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/TrapUser" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      operationId: deleteTrapUser
+      tags: [Logs]
+      summary: Delete an SNMPv3 user of the trap receiver
+      description: Its traps are refused from then on. Audited (`trap_user.deleted`). Admin only.
+      x-token-scope: write
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/variables:
+    get:
+      operationId: listVariables
+      tags: [Variables]
+      summary: List the global variables
+      description: >-
+        Every `{$NAME}` variable, with the monitors that cite it in their
+        address, options or credentials. The value of a secret variable is
+        never returned (`value: null`, `has_value`). Admin only.
+      x-token-scope: read
+      responses:
+        "200":
+          description: The variables.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  allOf:
+                    - { $ref: "#/components/schemas/Variable" }
+                    - type: object
+                      properties:
+                        used_by:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              id: { type: integer, format: int64 }
+                              name: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createVariable
+      tags: [Variables]
+      summary: Create a global variable
+      description: >-
+        `name` takes capital letters, digits, `_` and `.` (`SNMP_COMMUNITY`;
+        `{$SNMP_COMMUNITY}` is accepted too). The value is encrypted with the
+        instance key. A secret variable is only expanded in credentials and in
+        options whose name says secret. Audited (`variable.created`). Admin only.
+      x-token-scope: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VariableInput" }
+      responses:
+        "201":
+          description: The variable.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Variable" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/variables/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    put:
+      operationId: updateVariable
+      tags: [Variables]
+      summary: Update a global variable
+      description: >-
+        Omit `value` to keep the stored one (rename a secret without typing it
+        again). Monitors citing it use the new value from their next probe.
+        Audited (`variable.updated`). Admin only.
+      x-token-scope: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VariableInput" }
+      responses:
+        "200":
+          description: The variable.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Variable" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      operationId: deleteVariable
+      tags: [Variables]
+      summary: Delete a global variable
+      description: >-
+        Monitors still citing it keep the `{$NAME}` text, and their probe says
+        so. Audited (`variable.deleted`). Admin only.
+      x-token-scope: write
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/value-maps:
+    get:
+      operationId: listValueMaps
+      tags: [Variables]
+      summary: List the value maps
+      description: >-
+        Reusable value maps (`1` → "OK"). A map attached to metrics turns them
+        into `state` metrics in `GET /api/collectors`: the device pages show
+        the word and its tone instead of the code; the series keep the code.
+      x-token-scope: read
+      responses:
+        "200":
+          description: The value maps.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ValueMap" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createValueMap
+      tags: [Variables]
+      summary: Create a value map
+      description: Audited (`value_map.created`). Admin only.
+      x-token-scope: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ValueMap" }
+      responses:
+        "201":
+          description: The value map.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValueMap" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/value-maps/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    put:
+      operationId: updateValueMap
+      tags: [Variables]
+      summary: Replace a value map
+      description: Audited (`value_map.updated`). Admin only.
+      x-token-scope: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ValueMap" }
+      responses:
+        "200":
+          description: The value map.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValueMap" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      operationId: deleteValueMap
+      tags: [Variables]
+      summary: Delete a value map
+      description: Audited (`value_map.deleted`). Admin only.
+      x-token-scope: write
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/value-maps/import-zabbix:
+    post:
+      operationId: importZabbixValueMaps
+      tags: [Variables]
+      summary: Import the value maps of a Zabbix export
+      description: >-
+        Reads the value maps of a Zabbix template or host export (YAML or XML,
+        5.x `value_maps` and 6.0/7.0 `valuemaps`) and creates one value map per
+        name; a name that already exists is left as it is. Only exact numeric
+        values are taken; ranges, patterns and defaults are counted in
+        `skipped_mappings`. Attach the maps to metrics afterwards. Audited
+        (`value_map.imported`). Admin only.
+      x-token-scope: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, description: The export file, as is (2 MiB at most). }
+      responses:
+        "200":
+          description: What was created.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  created: { type: array, items: { type: string } }
+                  existing: { type: array, items: { type: string } }
+                  empty: { type: array, items: { type: string } }
+                  skipped_mappings: { type: integer }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -15149,67 +15200,6 @@ components:
           schema: { type: string }
 
   schemas:
-    AutoChildrenRules:
-      type: object
-      properties:
-        nodes: { type: boolean, description: "Cluster nodes (Proxmox VE, ESXi hosts, Kubernetes nodes). Default true." }
-        vms: { type: boolean, description: Virtual machines. Default true. }
-        containers: { type: boolean, description: LXC containers. Default true. }
-        include: { type: array, items: { type: string }, description: "Name patterns (`*`, `?`, any case); empty: all." }
-        exclude: { type: array, items: { type: string }, description: Name patterns left out; they win over `include`. }
-        tags: { type: array, items: { type: string }, description: "Hypervisor tags; a guest needs one of them. Empty: no filter. Nodes are not filtered." }
-        running_only: { type: boolean, description: New guests are taken only while running. }
-        grace_days: { type: integer, minimum: 1, maximum: 365, description: "Days between a child disappearing and its monitor being removed. Default 7." }
-        folder: { type: string, description: Folder of the created monitors; empty is the parent's. }
-    AutoChildrenSettings:
-      type: object
-      required: [supported, enabled, rules, children]
-      properties:
-        supported: { type: boolean }
-        enabled: { type: boolean }
-        rules: { $ref: "#/components/schemas/AutoChildrenRules" }
-        last_sync_at: { type: [string, "null"], description: UTC, no suffix. }
-        last_error: { type: [string, "null"] }
-        children: { type: integer, description: Monitors this parent created or linked. }
-    AutoChildrenStep:
-      type: object
-      required: [key, kind, name, action]
-      properties:
-        key: { type: string, description: "Origin key, stable and unique (`proxmox/cluster=lab/guest/100`)." }
-        kind: { type: string, enum: [node, vm, container] }
-        name: { type: string }
-        node: { type: [string, "null"] }
-        action: { type: string, enum: [create, link, keep, update, skip, missing, remove, release] }
-        reason: { type: [string, "null"], enum: [dismissed, stopped, no_address, ambiguous, linked_elsewhere, represented_by_parent, would_loop, gone, excluded, null] }
-        target_id: { type: [integer, "null"], format: int64 }
-        target_name: { type: [string, "null"] }
-        matched_by: { type: [string, "null"], enum: [origin, mac, ip, agent, name, null] }
-        address: { type: [string, "null"], description: Address of the ping monitor to create, or its new address. }
-        parent_id: { type: [integer, "null"], format: int64 }
-        parent_key: { type: [string, "null"], description: The node created in the same sync. }
-        parent_name: { type: [string, "null"] }
-        remove_after: { type: [string, "null"], description: "Missing child: when its monitor goes (UTC, no suffix)." }
-        changes: { type: array, items: { type: string, enum: [parent, name, address, restore] } }
-        adopted: { type: boolean, description: "The monitor existed before being linked: never deleted, only unlinked." }
-    AutoChildrenReport:
-      type: object
-      required: [metrics_available, observed, steps]
-      properties:
-        metrics_available: { type: boolean, description: "False: VictoriaMetrics did not answer; nothing was read or changed." }
-        observed: { type: boolean, description: "False: the parent published nothing; no child counts as gone." }
-        steps: { type: array, items: { $ref: "#/components/schemas/AutoChildrenStep" } }
-        outcome:
-          type: object
-          description: What the sync did (absent from a preview).
-          properties:
-            created: { type: integer }
-            linked: { type: integer }
-            updated: { type: integer }
-            marked: { type: integer }
-            removed: { type: integer }
-            released: { type: integer }
-            raced: { type: integer, description: Writes another sync had already made. }
-            errors: { type: array, items: { type: string } }
     ScimSettings:
       type: object
       required: [enabled, base_url, token_set, token_created_at, default_role]
@@ -17879,64 +17869,6 @@ components:
     EffectivePhase:
       type: string
       enum: [ok, pending, firing, resolved, suppressed]
-    TrapUser:
-      type: object
-      required: [id, name, auth_protocol, priv_protocol, created_at]
-      properties:
-        id: { type: integer, format: int64 }
-        name: { type: string }
-        auth_protocol: { type: string, enum: [sha, sha224, sha256, sha384, sha512] }
-        priv_protocol: { type: string, enum: [aes, ""], description: Empty for authNoPriv. }
-        created_at: { type: string }
-    TrapUserInput:
-      type: object
-      required: [name, auth_protocol]
-      properties:
-        name: { type: string, maxLength: 32 }
-        auth_protocol: { type: string, description: "sha, sha224, sha256, sha384 or sha512 (SHA-256 is accepted too)." }
-        auth_password: { type: string, minLength: 8, maxLength: 256, writeOnly: true }
-        privacy: { type: boolean, default: false }
-        priv_password: { type: string, minLength: 8, maxLength: 256, writeOnly: true }
-    Variable:
-      type: object
-      required: [id, name, reference, description, secret, has_value, updated_at]
-      properties:
-        id: { type: integer, format: int64 }
-        name: { type: string, example: SNMP_COMMUNITY }
-        reference: { type: string, example: "{$SNMP_COMMUNITY}" }
-        description: { type: string }
-        secret: { type: boolean }
-        value: { type: [string, "null"], description: Null for a secret variable. }
-        has_value: { type: boolean }
-        updated_at: { type: string }
-    VariableInput:
-      type: object
-      required: [name]
-      properties:
-        name: { type: string, maxLength: 64 }
-        description: { type: string, maxLength: 300 }
-        secret: { type: boolean }
-        value: { type: string, description: Required to create; omitted on update, the stored value is kept. }
-    ValueMap:
-      type: object
-      required: [name, mappings]
-      properties:
-        id: { type: integer, format: int64, readOnly: true }
-        name: { type: string, maxLength: 80 }
-        mappings:
-          type: array
-          items:
-            type: object
-            required: [value, label]
-            properties:
-              value: { type: number }
-              label: { type: string, maxLength: 80 }
-              tone: { type: string, enum: [ok, warning, critical, neutral, ""] }
-        metrics:
-          type: array
-          description: Metric families it applies to, without the `dumbmonit_` prefix.
-          items: { type: string }
-        updated_at: { type: string, readOnly: true }
     ActiveAlert:
       type: object
       required: [fingerprint, rule_uid, rule_name, severity, series_key, labels, phase, effective_phase, suppressed, silenced, learning, acked, dismissed, notify_count]
@@ -18257,115 +18189,6 @@ components:
           anyOf:
             - { $ref: "#/components/schemas/GuidedCondition" }
             - { type: "null" }
-    CalculatedMetricPayload:
-      type: object
-      required: [name, calculation]
-      properties:
-        name: { type: string, pattern: "^[a-z][a-z0-9_]*$", maxLength: 48 }
-        description: { type: string, maxLength: 500 }
-        unit: { type: string, maxLength: 16 }
-        calculation: { $ref: "#/components/schemas/Calculation" }
-    CalculatedMetric:
-      type: object
-      required: [id, name, metric, description, unit, calculation, expression, created_at]
-      properties:
-        id: { type: integer, format: int64 }
-        name: { type: string }
-        metric: { type: string, description: "The name to cite in a rule or a query (`dumbmonit_calc_<name>`)." }
-        description: { type: string }
-        unit: { type: string }
-        calculation: { $ref: "#/components/schemas/Calculation" }
-        expression: { type: string, description: The MetricsQL it stands for. }
-        created_at: { type: string }
-    Calculation:
-      description: >-
-        What a calculated metric computes. Every input is a plain selector
-        (`name` or `name{label="value"}`), never an expression, and cannot be
-        another calculated metric. `ratio` is `numerator / denominator` (times
-        100 with `percent`; `on` lists the labels the two sides are matched on,
-        all labels by default). `sum` adds 2 to 10 metrics one series at a time,
-        or, with `group_by`, adds the per-group totals (an empty list gives one
-        total). `delta` is the change over `window_secs` (`increase` for a
-        counter, `delta` for a gauge). `average` applies `function` (`avg`,
-        `min`, `max` or `sum`) over `window_secs`. Windows run from 60 seconds to
-        14 days.
-      oneOf:
-        - type: object
-          required: [kind, numerator, denominator]
-          properties:
-            kind: { type: string, enum: [ratio] }
-            numerator: { type: string }
-            denominator: { type: string }
-            percent: { type: boolean }
-            on: { type: [array, "null"], items: { type: string } }
-        - type: object
-          required: [kind, inputs]
-          properties:
-            kind: { type: string, enum: [sum] }
-            inputs: { type: array, items: { type: string }, minItems: 2, maxItems: 10 }
-            group_by: { type: [array, "null"], items: { type: string } }
-        - type: object
-          required: [kind, metric, window_secs]
-          properties:
-            kind: { type: string, enum: [delta] }
-            metric: { type: string }
-            window_secs: { type: integer, minimum: 60, maximum: 1209600 }
-            counter: { type: boolean }
-        - type: object
-          required: [kind, metric, window_secs]
-          properties:
-            kind: { type: string, enum: [average] }
-            metric: { type: string }
-            window_secs: { type: integer, minimum: 60, maximum: 1209600 }
-            function: { type: string, enum: [avg, min, max, sum] }
-    PreviewSeries:
-      type: object
-      required: [labels, value]
-      properties:
-        labels: { type: object, additionalProperties: { type: string } }
-        value: { type: number }
-        firing: { type: boolean, description: "Condition previews only: the condition holds for this series now (before the hold duration)." }
-    CalculatedPreview:
-      type: object
-      required: [expression, series, total]
-      properties:
-        expression: { type: string }
-        series: { type: array, items: { $ref: "#/components/schemas/PreviewSeries" } }
-        total: { type: integer, description: Series returned in all; at most 50 are listed. }
-    GuidedCondition:
-      description: >-
-        A condition of the guided rule editor. `threshold`: `metric` compared to
-        `value` (`>`, `>=`, `<`, `<=`, `==`, `!=`), held for `for_secs`. `no_data`:
-        a series that was reporting has sent nothing for `window_secs`. `changed`:
-        the value changed at least `min_changes` times (1 by default) over
-        `window_secs`. `count`: the metric met the comparison at least `min_count`
-        times over `window_secs` (counted per minute). `all` (AND) and `any` (OR)
-        combine up to 10 conditions, 2 levels deep, matched per monitor.
-        `metric` is a plain selector. Windows run from 60 seconds to 14 days.
-      type: object
-      required: [type]
-      properties:
-        type: { type: string, enum: [threshold, no_data, changed, count, all, any] }
-        metric: { type: string }
-        operator: { type: string, enum: [">", ">=", "<", "<=", "==", "!="] }
-        value: { type: number }
-        for_secs: { type: integer, minimum: 0, maximum: 604800 }
-        window_secs: { type: integer, minimum: 60, maximum: 1209600 }
-        min_changes: { type: integer, minimum: 1, maximum: 10000 }
-        min_count: { type: integer, minimum: 1, maximum: 10000 }
-        conditions: { type: array, items: { $ref: "#/components/schemas/GuidedCondition" } }
-    GuidedPreview:
-      type: object
-      required: [query, operator, threshold, for_secs, summary, series, total, firing]
-      properties:
-        query: { type: string }
-        operator: { $ref: "#/components/schemas/Operator" }
-        threshold: { type: number }
-        for_secs: { type: integer }
-        summary: { type: string, description: The condition in one English sentence. }
-        series: { type: array, items: { $ref: "#/components/schemas/PreviewSeries" } }
-        total: { type: integer }
-        firing: { type: integer, description: Series that breach now, before the hold duration. }
     EnableRequest:
       type: object
       required: [enabled]
@@ -18495,47 +18318,6 @@ components:
         exclude:
           type: array
           items: { $ref: "#/components/schemas/MatchCondition" }
-    CorrelationScope:
-      description: "What the cause and its symptoms share: the device, the site (the `site` tag, or else the relay agent that polls the device) or the value of a tag."
-      oneOf:
-        - type: object
-          required: [kind]
-          properties:
-            kind: { enum: [device, site] }
-        - type: object
-          required: [kind, key]
-          properties:
-            kind: { const: tag }
-            key: { type: string, minLength: 1 }
-    CorrelationPayload:
-      type: object
-      required: [name, cause, symptom, scope, window_secs]
-      properties:
-        name: { type: string, maxLength: 100, description: Unique. }
-        enabled: { type: boolean, default: true }
-        cause:
-          allOf: [{ $ref: "#/components/schemas/ChannelMatcher" }]
-          description: The alerts that explain the incident. At least one required condition.
-        symptom:
-          allOf: [{ $ref: "#/components/schemas/ChannelMatcher" }]
-          description: The alerts it explains. At least one required condition.
-        scope: { $ref: "#/components/schemas/CorrelationScope" }
-        window_secs:
-          type: integer
-          minimum: 60
-          maximum: 86400
-          description: Largest gap between the start of the cause and the start of a symptom, either way round.
-    CorrelationRule:
-      type: object
-      required: [id, name, enabled, cause, symptom, scope, window_secs]
-      properties:
-        id: { type: integer, format: int64 }
-        name: { type: string }
-        enabled: { type: boolean }
-        cause: { $ref: "#/components/schemas/ChannelMatcher" }
-        symptom: { $ref: "#/components/schemas/ChannelMatcher" }
-        scope: { $ref: "#/components/schemas/CorrelationScope" }
-        window_secs: { type: integer }
     ChannelPolicy:
       type: object
       properties:
@@ -19317,125 +19099,6 @@ components:
                 minItems: 2
                 maxItems: 2
                 items: { type: number }
-    BusinessServicePayload:
-      type: object
-      required: [name, components]
-      properties:
-        name: { type: string, maxLength: 80 }
-        description: { type: string, maxLength: 500 }
-        group: { type: string, maxLength: 80, description: Folder of the service's monitor. }
-        aggregation:
-          type: string
-          enum: [all, at_least, worst]
-          default: all
-          description: >-
-            `all`: down as soon as one component is down (a warning does not
-            count). `at_least`: down below `min_ok` healthy components, degraded
-            above it while some are down. `worst`: the worst state of the
-            components, warnings included.
-        min_ok: { type: integer, minimum: 1, default: 1, description: "Healthy components required by `at_least`; between 1 and the number of components." }
-        alert: { type: boolean, default: true, description: Raise a "Service down" alert when the service goes down. }
-        components:
-          type: array
-          minItems: 1
-          maxItems: 100
-          description: Monitor ids, which may be the `target_id` of another business service.
-          items: { type: integer, format: int64 }
-    BusinessService:
-      type: object
-      required: [id, target_id, name, description, group, aggregation, min_ok, alert, enabled, components, state, total, healthy, created_at, updated_at]
-      properties:
-        id: { type: integer, format: int64 }
-        target_id: { type: integer, format: int64, description: "The monitor (type `business`) that carries the service: use it in SLO scopes, SLA reports and status pages." }
-        name: { type: string }
-        description: { type: string }
-        group: { type: string }
-        aggregation: { type: string, enum: [all, at_least, worst] }
-        min_ok: { type: integer }
-        alert: { type: boolean }
-        enabled: { type: boolean }
-        components: { type: array, items: { type: integer, format: int64 } }
-        state: { $ref: "#/components/schemas/BusinessState" }
-        cause: { type: [string, "null"], description: Why the service is not healthy. }
-        state_since: { type: [string, "null"], description: UTC without suffix; null until the periodic evaluation has seen the state. }
-        total: { type: integer, description: Components evaluated (paused and unknown ones are left out). }
-        healthy: { type: integer }
-        created_at: { type: string }
-        updated_at: { type: string }
-    BusinessState:
-      type: string
-      enum: [ok, warning, down, unknown, paused]
-    BusinessNode:
-      type: object
-      required: [target_id, name, kind, state, children]
-      properties:
-        target_id: { type: integer, format: int64 }
-        name: { type: string }
-        kind: { type: string }
-        state: { $ref: "#/components/schemas/BusinessState" }
-        reason: { type: [string, "null"] }
-        aggregation: { type: [string, "null"], enum: [all, at_least, worst, null] }
-        min_ok: { type: [integer, "null"] }
-        children: { type: array, items: { $ref: "#/components/schemas/BusinessNode" } }
-    BusinessServiceDetail:
-      allOf:
-        - $ref: "#/components/schemas/BusinessService"
-        - type: object
-          required: [tree, history]
-          properties:
-            tree: { $ref: "#/components/schemas/BusinessNode" }
-            history:
-              type: array
-              description: State changes, newest first (50 at most).
-              items:
-                type: object
-                required: [state, cause, at]
-                properties:
-                  state: { $ref: "#/components/schemas/BusinessState" }
-                  cause: { type: string }
-                  at: { type: string }
-    DashboardWidget:
-      type: object
-      required: [id, type, x, y, w, h]
-      description: >-
-        One widget on the 12-column grid. `config` by type: `chart` `{series: [{query, label}]
-        (1 to 4), unit}`; `stat` `{query, unit, direction: above|below, warn?, crit?}`;
-        `group` `{folder}` (empty: every monitor); `top` `{query, unit, limit (1 to 20),
-        order: desc|asc}`; `map` `{}`. Queries are MetricsQL.
-      properties:
-        id: { type: string, pattern: "^[A-Za-z0-9_-]{1,40}$" }
-        type: { type: string, enum: [chart, stat, group, top, map] }
-        title: { type: string, maxLength: 80 }
-        x: { type: integer, minimum: 0, maximum: 11 }
-        y: { type: integer, minimum: 0 }
-        w: { type: integer, minimum: 1, maximum: 12 }
-        h: { type: integer, minimum: 1, maximum: 24 }
-        config: { type: object, additionalProperties: true }
-    DashboardPayload:
-      type: object
-      required: [name]
-      properties:
-        name: { type: string, maxLength: 80 }
-        shared: { type: boolean, description: Readable by every other account. }
-        range_secs:
-          type: integer
-          enum: [900, 3600, 21600, 86400, 604800, 2592000]
-          description: Time window of the charts; one hour when omitted.
-        widgets: { type: array, maxItems: 40, items: { $ref: "#/components/schemas/DashboardWidget" } }
-    Dashboard:
-      type: object
-      required: [id, name, shared, owner, mine, can_edit, range_secs, widgets, created_at, updated_at]
-      properties:
-        id: { type: integer, format: int64 }
-        name: { type: string }
-        shared: { type: boolean }
-        owner: { type: string, description: Username of the account it belongs to. }
-        mine: { type: boolean, description: It belongs to the signed-in account. }
-        can_edit: { type: boolean, description: The signed-in account may change or delete it. }
-        range_secs: { type: integer }
-        widgets: { type: array, items: { $ref: "#/components/schemas/DashboardWidget" } }
-        created_at: { type: string, description: UTC without suffix. }
-        updated_at: { type: string, description: UTC without suffix. }
     AnnotationScope:
       description: >-
         Where a marker applies: the whole instance (`global`), these monitors, a
@@ -19713,39 +19376,6 @@ components:
         gateway_port: { type: [integer, "null"], description: Port the relay reports its gateway listening on. }
         gateway_host: { type: [string, "null"], description: Address the site reaches the relay at. }
         client_id: { type: [integer, "null"], format: int64, description: Client of the agent; a relay only carries machines of its own client. }
-    RelayGroup:
-      type: object
-      required: [id, name, client_id, failover_delay_secs, members, monitors, unassigned]
-      properties:
-        id: { type: integer, format: int64 }
-        name: { type: string }
-        client_id: { type: integer, format: int64, description: "MSP mode: the client of the group, of its relays and of its monitors." }
-        failover_delay_secs: { type: integer, minimum: 60, maximum: 3600, description: "Silence after which a relay's monitors go to the others, and time a relay back must stay up before it gets monitors again." }
-        monitors: { type: integer, description: Monitors given to the group. }
-        unassigned: { type: integer, description: "Monitors no relay of the group probes (none available): the server does not probe them in their place." }
-        members:
-          type: array
-          items:
-            type: object
-            required: [agent_id, name, status, monitors]
-            properties:
-              agent_id: { type: integer, format: int64 }
-              name: { type: string }
-              site: { type: [string, "null"] }
-              status: { type: string, enum: [online, offline, not_relay, ineligible] }
-              monitors: { type: integer, description: Monitors of the group this relay probes right now. }
-    RelayGroupPayload:
-      type: object
-      required: [name]
-      properties:
-        name: { type: string, maxLength: 80 }
-        failover_delay_secs: { type: integer, minimum: 60, maximum: 3600, default: 120 }
-        members:
-          type: array
-          maxItems: 32
-          description: Ids of the relay agents (`agent` devices that connect directly).
-          items: { type: integer, format: int64 }
-        client_id: { type: integer, format: int64, description: "MSP mode: client of the group. Absent: the client of its relays, else the default client." }
     MetricsCatalog:
       type: object
       required: [metrics, truncated]
@@ -19898,112 +19528,6 @@ components:
             latitude: { type: number }
             longitude: { type: number }
         geoip: { $ref: "#/components/schemas/GeoipStatus" }
-    NetworkMap:
-      type: object
-      required: [id, name, width, height, links, has_background, node_count, created_by, created_at, updated_at]
-      properties:
-        id: { type: integer, format: int64 }
-        name: { type: string }
-        width: { type: integer, description: "Plan width; only the width to height ratio matters." }
-        height: { type: integer }
-        links:
-          type: string
-          enum: [network, all]
-          description: "`network`: cabling (`lldp`, `l2`) and links drawn by hand; `all`: every topology link."
-        has_background: { type: boolean }
-        background_version:
-          type: [string, "null"]
-          description: Date of the background image, to append to its address as `?v=`.
-        node_count: { type: integer }
-        created_by: { type: string }
-        created_at: { type: string, description: UTC, without suffix. }
-        updated_at: { type: string, description: UTC, without suffix. }
-    NetworkMapPlaced:
-      type: object
-      required: [node, x, y]
-      properties:
-        node:
-          type: string
-          description: "A topology node id: `t<id>`, `g<host>:<name>` (guest) or `n<host>:<node>` (cluster node)."
-        x: { type: number, minimum: 0, maximum: 1, description: Fraction of the plan width. }
-        y: { type: number, minimum: 0, maximum: 1, description: Fraction of the plan height. }
-    NetworkMapDetail:
-      allOf:
-        - $ref: "#/components/schemas/NetworkMap"
-        - type: object
-          required: [nodes]
-          properties:
-            nodes:
-              type: array
-              items: { $ref: "#/components/schemas/NetworkMapPlaced" }
-    NetworkMapInput:
-      type: object
-      required: [name]
-      properties:
-        name: { type: string, maxLength: 80 }
-        links: { type: string, enum: [network, all], default: network }
-        nodes:
-          type: array
-          maxItems: 500
-          items: { $ref: "#/components/schemas/NetworkMapPlaced" }
-    NetworkMapUpdate:
-      type: object
-      properties:
-        name: { type: string, maxLength: 80 }
-        links: { type: string, enum: [network, all] }
-        nodes:
-          type: array
-          maxItems: 500
-          items: { $ref: "#/components/schemas/NetworkMapPlaced" }
-    NetworkMapView:
-      type: object
-      required: [map, placed, nodes, edges, missing, metrics_available]
-      properties:
-        map: { $ref: "#/components/schemas/NetworkMap" }
-        placed:
-          type: array
-          items: { $ref: "#/components/schemas/NetworkMapPlaced" }
-        nodes:
-          type: array
-          items: { $ref: "#/components/schemas/TopologyNode" }
-        edges:
-          type: array
-          items: { $ref: "#/components/schemas/TopologyEdge" }
-        missing:
-          type: array
-          items: { type: string }
-        metrics_available: { type: boolean }
-    NetworkMapDocument:
-      type: object
-      required: [name]
-      description: "A map outside this instance: the export file, the import file and a backup entry."
-      properties:
-        format: { type: string, const: dumbmonit-network-map }
-        version: { type: integer, const: 1 }
-        name: { type: string }
-        width: { type: integer }
-        height: { type: integer }
-        links: { type: string, enum: [network, all] }
-        background:
-          type: object
-          required: [image_type, data]
-          properties:
-            image_type: { type: string }
-            data: { type: string, description: Image bytes in base64. }
-        nodes:
-          type: array
-          items:
-            type: object
-            required: [node, x, y]
-            properties:
-              node:
-                type: object
-                required: [target]
-                properties:
-                  target: { type: string, description: "Device reference: `type|address`." }
-                  child: { type: [string, "null"], description: "`g:<name>` (guest) or `n:<node>` (cluster node)." }
-              x: { type: number }
-              y: { type: number }
     Topology:
       type: object
       required: [nodes, edges, metrics_available]
@@ -22080,51 +21604,6 @@ components:
               last_success: { type: [string, "null"] }
               last_error: { type: [string, "null"] }
               items: { type: integer }
-    InventoryList:
-      type: object
-      properties:
-        items:
-          type: array
-          items:
-            type: object
-            properties:
-              target_id: { type: integer }
-              target_name: { type: string }
-              target_kind: { type: string }
-              category: { type: string, enum: [system, firmware, os, cpu, memory, disk, package] }
-              key: { type: string }
-              label: { type: string }
-              value: { type: string }
-              source: { type: string, enum: [agent, metrics, probe] }
-              changed_at: { type: string, description: UTC without suffix }
-        total: { type: integer, description: Rows matching the filter before paging }
-        categories:
-          type: array
-          items:
-            type: object
-            properties:
-              category: { type: string }
-              count: { type: integer }
-        synced_at: { type: [string, "null"], description: Latest successful reading }
-    InventoryChangeList:
-      type: object
-      properties:
-        changes:
-          type: array
-          items:
-            type: object
-            properties:
-              id: { type: integer }
-              target_id: { type: integer }
-              target_name: { type: string }
-              at: { type: string, description: UTC without suffix }
-              category: { type: string }
-              key: { type: string }
-              label: { type: string }
-              kind: { type: string, enum: [added, removed, changed] }
-              old_value: { type: [string, "null"] }
-              new_value: { type: [string, "null"] }
-              source: { type: string }
     CveInventory:
       type: object
       properties:
@@ -22436,3 +21915,575 @@ components:
       type: object
       properties:
         url: { type: string }
+    InventoryList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              target_id: { type: integer }
+              target_name: { type: string }
+              target_kind: { type: string }
+              category: { type: string, enum: [system, firmware, os, cpu, memory, disk, package] }
+              key: { type: string }
+              label: { type: string }
+              value: { type: string }
+              source: { type: string, enum: [agent, metrics, probe] }
+              changed_at: { type: string, description: UTC without suffix }
+        total: { type: integer, description: Rows matching the filter before paging }
+        categories:
+          type: array
+          items:
+            type: object
+            properties:
+              category: { type: string }
+              count: { type: integer }
+        synced_at: { type: [string, "null"], description: Latest successful reading }
+    InventoryChangeList:
+      type: object
+      properties:
+        changes:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              target_id: { type: integer }
+              target_name: { type: string }
+              at: { type: string, description: UTC without suffix }
+              category: { type: string }
+              key: { type: string }
+              label: { type: string }
+              kind: { type: string, enum: [added, removed, changed] }
+              old_value: { type: [string, "null"] }
+              new_value: { type: [string, "null"] }
+              source: { type: string }
+    BusinessServicePayload:
+      type: object
+      required: [name, components]
+      properties:
+        name: { type: string, maxLength: 80 }
+        description: { type: string, maxLength: 500 }
+        group: { type: string, maxLength: 80, description: Folder of the service's monitor. }
+        aggregation:
+          type: string
+          enum: [all, at_least, worst]
+          default: all
+          description: >-
+            `all`: down as soon as one component is down (a warning does not
+            count). `at_least`: down below `min_ok` healthy components, degraded
+            above it while some are down. `worst`: the worst state of the
+            components, warnings included.
+        min_ok: { type: integer, minimum: 1, default: 1, description: "Healthy components required by `at_least`; between 1 and the number of components." }
+        alert: { type: boolean, default: true, description: Raise a "Service down" alert when the service goes down. }
+        components:
+          type: array
+          minItems: 1
+          maxItems: 100
+          description: Monitor ids, which may be the `target_id` of another business service.
+          items: { type: integer, format: int64 }
+    BusinessService:
+      type: object
+      required: [id, target_id, name, description, group, aggregation, min_ok, alert, enabled, components, state, total, healthy, created_at, updated_at]
+      properties:
+        id: { type: integer, format: int64 }
+        target_id: { type: integer, format: int64, description: "The monitor (type `business`) that carries the service: use it in SLO scopes, SLA reports and status pages." }
+        name: { type: string }
+        description: { type: string }
+        group: { type: string }
+        aggregation: { type: string, enum: [all, at_least, worst] }
+        min_ok: { type: integer }
+        alert: { type: boolean }
+        enabled: { type: boolean }
+        components: { type: array, items: { type: integer, format: int64 } }
+        state: { $ref: "#/components/schemas/BusinessState" }
+        cause: { type: [string, "null"], description: Why the service is not healthy. }
+        state_since: { type: [string, "null"], description: UTC without suffix; null until the periodic evaluation has seen the state. }
+        total: { type: integer, description: Components evaluated (paused and unknown ones are left out). }
+        healthy: { type: integer }
+        created_at: { type: string }
+        updated_at: { type: string }
+    BusinessState:
+      type: string
+      enum: [ok, warning, down, unknown, paused]
+    BusinessNode:
+      type: object
+      required: [target_id, name, kind, state, children]
+      properties:
+        target_id: { type: integer, format: int64 }
+        name: { type: string }
+        kind: { type: string }
+        state: { $ref: "#/components/schemas/BusinessState" }
+        reason: { type: [string, "null"] }
+        aggregation: { type: [string, "null"], enum: [all, at_least, worst, null] }
+        min_ok: { type: [integer, "null"] }
+        children: { type: array, items: { $ref: "#/components/schemas/BusinessNode" } }
+    BusinessServiceDetail:
+      allOf:
+        - $ref: "#/components/schemas/BusinessService"
+        - type: object
+          required: [tree, history]
+          properties:
+            tree: { $ref: "#/components/schemas/BusinessNode" }
+            history:
+              type: array
+              description: State changes, newest first (50 at most).
+              items:
+                type: object
+                required: [state, cause, at]
+                properties:
+                  state: { $ref: "#/components/schemas/BusinessState" }
+                  cause: { type: string }
+                  at: { type: string }
+    CorrelationScope:
+      description: "What the cause and its symptoms share: the device, the site (the `site` tag, or else the relay agent that polls the device) or the value of a tag."
+      oneOf:
+        - type: object
+          required: [kind]
+          properties:
+            kind: { enum: [device, site] }
+        - type: object
+          required: [kind, key]
+          properties:
+            kind: { const: tag }
+            key: { type: string, minLength: 1 }
+    CorrelationPayload:
+      type: object
+      required: [name, cause, symptom, scope, window_secs]
+      properties:
+        name: { type: string, maxLength: 100, description: Unique. }
+        enabled: { type: boolean, default: true }
+        cause:
+          allOf: [{ $ref: "#/components/schemas/ChannelMatcher" }]
+          description: The alerts that explain the incident. At least one required condition.
+        symptom:
+          allOf: [{ $ref: "#/components/schemas/ChannelMatcher" }]
+          description: The alerts it explains. At least one required condition.
+        scope: { $ref: "#/components/schemas/CorrelationScope" }
+        window_secs:
+          type: integer
+          minimum: 60
+          maximum: 86400
+          description: Largest gap between the start of the cause and the start of a symptom, either way round.
+    CorrelationRule:
+      type: object
+      required: [id, name, enabled, cause, symptom, scope, window_secs]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        enabled: { type: boolean }
+        cause: { $ref: "#/components/schemas/ChannelMatcher" }
+        symptom: { $ref: "#/components/schemas/ChannelMatcher" }
+        scope: { $ref: "#/components/schemas/CorrelationScope" }
+        window_secs: { type: integer }
+    CalculatedMetricPayload:
+      type: object
+      required: [name, calculation]
+      properties:
+        name: { type: string, pattern: "^[a-z][a-z0-9_]*$", maxLength: 48 }
+        description: { type: string, maxLength: 500 }
+        unit: { type: string, maxLength: 16 }
+        calculation: { $ref: "#/components/schemas/Calculation" }
+    CalculatedMetric:
+      type: object
+      required: [id, name, metric, description, unit, calculation, expression, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        metric: { type: string, description: "The name to cite in a rule or a query (`dumbmonit_calc_<name>`)." }
+        description: { type: string }
+        unit: { type: string }
+        calculation: { $ref: "#/components/schemas/Calculation" }
+        expression: { type: string, description: The MetricsQL it stands for. }
+        created_at: { type: string }
+    Calculation:
+      description: >-
+        What a calculated metric computes. Every input is a plain selector
+        (`name` or `name{label="value"}`), never an expression, and cannot be
+        another calculated metric. `ratio` is `numerator / denominator` (times
+        100 with `percent`; `on` lists the labels the two sides are matched on,
+        all labels by default). `sum` adds 2 to 10 metrics one series at a time,
+        or, with `group_by`, adds the per-group totals (an empty list gives one
+        total). `delta` is the change over `window_secs` (`increase` for a
+        counter, `delta` for a gauge). `average` applies `function` (`avg`,
+        `min`, `max` or `sum`) over `window_secs`. Windows run from 60 seconds to
+        14 days.
+      oneOf:
+        - type: object
+          required: [kind, numerator, denominator]
+          properties:
+            kind: { type: string, enum: [ratio] }
+            numerator: { type: string }
+            denominator: { type: string }
+            percent: { type: boolean }
+            on: { type: [array, "null"], items: { type: string } }
+        - type: object
+          required: [kind, inputs]
+          properties:
+            kind: { type: string, enum: [sum] }
+            inputs: { type: array, items: { type: string }, minItems: 2, maxItems: 10 }
+            group_by: { type: [array, "null"], items: { type: string } }
+        - type: object
+          required: [kind, metric, window_secs]
+          properties:
+            kind: { type: string, enum: [delta] }
+            metric: { type: string }
+            window_secs: { type: integer, minimum: 60, maximum: 1209600 }
+            counter: { type: boolean }
+        - type: object
+          required: [kind, metric, window_secs]
+          properties:
+            kind: { type: string, enum: [average] }
+            metric: { type: string }
+            window_secs: { type: integer, minimum: 60, maximum: 1209600 }
+            function: { type: string, enum: [avg, min, max, sum] }
+    PreviewSeries:
+      type: object
+      required: [labels, value]
+      properties:
+        labels: { type: object, additionalProperties: { type: string } }
+        value: { type: number }
+        firing: { type: boolean, description: "Condition previews only: the condition holds for this series now (before the hold duration)." }
+    CalculatedPreview:
+      type: object
+      required: [expression, series, total]
+      properties:
+        expression: { type: string }
+        series: { type: array, items: { $ref: "#/components/schemas/PreviewSeries" } }
+        total: { type: integer, description: Series returned in all; at most 50 are listed. }
+    GuidedCondition:
+      description: >-
+        A condition of the guided rule editor. `threshold`: `metric` compared to
+        `value` (`>`, `>=`, `<`, `<=`, `==`, `!=`), held for `for_secs`. `no_data`:
+        a series that was reporting has sent nothing for `window_secs`. `changed`:
+        the value changed at least `min_changes` times (1 by default) over
+        `window_secs`. `count`: the metric met the comparison at least `min_count`
+        times over `window_secs` (counted per minute). `all` (AND) and `any` (OR)
+        combine up to 10 conditions, 2 levels deep, matched per monitor.
+        `metric` is a plain selector. Windows run from 60 seconds to 14 days.
+      type: object
+      required: [type]
+      properties:
+        type: { type: string, enum: [threshold, no_data, changed, count, all, any] }
+        metric: { type: string }
+        operator: { type: string, enum: [">", ">=", "<", "<=", "==", "!="] }
+        value: { type: number }
+        for_secs: { type: integer, minimum: 0, maximum: 604800 }
+        window_secs: { type: integer, minimum: 60, maximum: 1209600 }
+        min_changes: { type: integer, minimum: 1, maximum: 10000 }
+        min_count: { type: integer, minimum: 1, maximum: 10000 }
+        conditions: { type: array, items: { $ref: "#/components/schemas/GuidedCondition" } }
+    GuidedPreview:
+      type: object
+      required: [query, operator, threshold, for_secs, summary, series, total, firing]
+      properties:
+        query: { type: string }
+        operator: { $ref: "#/components/schemas/Operator" }
+        threshold: { type: number }
+        for_secs: { type: integer }
+        summary: { type: string, description: The condition in one English sentence. }
+        series: { type: array, items: { $ref: "#/components/schemas/PreviewSeries" } }
+        total: { type: integer }
+        firing: { type: integer, description: Series that breach now, before the hold duration. }
+    NetworkMap:
+      type: object
+      required: [id, name, width, height, links, has_background, node_count, created_by, created_at, updated_at]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        width: { type: integer, description: "Plan width; only the width to height ratio matters." }
+        height: { type: integer }
+        links:
+          type: string
+          enum: [network, all]
+          description: "`network`: cabling (`lldp`, `l2`) and links drawn by hand; `all`: every topology link."
+        has_background: { type: boolean }
+        background_version:
+          type: [string, "null"]
+          description: Date of the background image, to append to its address as `?v=`.
+        node_count: { type: integer }
+        created_by: { type: string }
+        created_at: { type: string, description: UTC, without suffix. }
+        updated_at: { type: string, description: UTC, without suffix. }
+    NetworkMapPlaced:
+      type: object
+      required: [node, x, y]
+      properties:
+        node:
+          type: string
+          description: "A topology node id: `t<id>`, `g<host>:<name>` (guest) or `n<host>:<node>` (cluster node)."
+        x: { type: number, minimum: 0, maximum: 1, description: Fraction of the plan width. }
+        y: { type: number, minimum: 0, maximum: 1, description: Fraction of the plan height. }
+    NetworkMapDetail:
+      allOf:
+        - $ref: "#/components/schemas/NetworkMap"
+        - type: object
+          required: [nodes]
+          properties:
+            nodes:
+              type: array
+              items: { $ref: "#/components/schemas/NetworkMapPlaced" }
+    NetworkMapInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 80 }
+        links: { type: string, enum: [network, all], default: network }
+        nodes:
+          type: array
+          maxItems: 500
+          items: { $ref: "#/components/schemas/NetworkMapPlaced" }
+    NetworkMapUpdate:
+      type: object
+      properties:
+        name: { type: string, maxLength: 80 }
+        links: { type: string, enum: [network, all] }
+        nodes:
+          type: array
+          maxItems: 500
+          items: { $ref: "#/components/schemas/NetworkMapPlaced" }
+    NetworkMapView:
+      type: object
+      required: [map, placed, nodes, edges, missing, metrics_available]
+      properties:
+        map: { $ref: "#/components/schemas/NetworkMap" }
+        placed:
+          type: array
+          items: { $ref: "#/components/schemas/NetworkMapPlaced" }
+        nodes:
+          type: array
+          items: { $ref: "#/components/schemas/TopologyNode" }
+        edges:
+          type: array
+          items: { $ref: "#/components/schemas/TopologyEdge" }
+        missing:
+          type: array
+          items: { type: string }
+        metrics_available: { type: boolean }
+    NetworkMapDocument:
+      type: object
+      required: [name]
+      description: "A map outside this instance: the export file, the import file and a backup entry."
+      properties:
+        format: { type: string, const: dumbmonit-network-map }
+        version: { type: integer, const: 1 }
+        name: { type: string }
+        width: { type: integer }
+        height: { type: integer }
+        links: { type: string, enum: [network, all] }
+        background:
+          type: object
+          required: [image_type, data]
+          properties:
+            image_type: { type: string }
+            data: { type: string, description: Image bytes in base64. }
+        nodes:
+          type: array
+          items:
+            type: object
+            required: [node, x, y]
+            properties:
+              node:
+                type: object
+                required: [target]
+                properties:
+                  target: { type: string, description: "Device reference: `type|address`." }
+                  child: { type: [string, "null"], description: "`g:<name>` (guest) or `n:<node>` (cluster node)." }
+              x: { type: number }
+              y: { type: number }
+    DashboardWidget:
+      type: object
+      required: [id, type, x, y, w, h]
+      description: >-
+        One widget on the 12-column grid. `config` by type: `chart` `{series: [{query, label}]
+        (1 to 4), unit}`; `stat` `{query, unit, direction: above|below, warn?, crit?}`;
+        `group` `{folder}` (empty: every monitor); `top` `{query, unit, limit (1 to 20),
+        order: desc|asc}`; `map` `{}`. Queries are MetricsQL.
+      properties:
+        id: { type: string, pattern: "^[A-Za-z0-9_-]{1,40}$" }
+        type: { type: string, enum: [chart, stat, group, top, map] }
+        title: { type: string, maxLength: 80 }
+        x: { type: integer, minimum: 0, maximum: 11 }
+        y: { type: integer, minimum: 0 }
+        w: { type: integer, minimum: 1, maximum: 12 }
+        h: { type: integer, minimum: 1, maximum: 24 }
+        config: { type: object, additionalProperties: true }
+    DashboardPayload:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 80 }
+        shared: { type: boolean, description: Readable by every other account. }
+        range_secs:
+          type: integer
+          enum: [900, 3600, 21600, 86400, 604800, 2592000]
+          description: Time window of the charts; one hour when omitted.
+        widgets: { type: array, maxItems: 40, items: { $ref: "#/components/schemas/DashboardWidget" } }
+    Dashboard:
+      type: object
+      required: [id, name, shared, owner, mine, can_edit, range_secs, widgets, created_at, updated_at]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        shared: { type: boolean }
+        owner: { type: string, description: Username of the account it belongs to. }
+        mine: { type: boolean, description: It belongs to the signed-in account. }
+        can_edit: { type: boolean, description: The signed-in account may change or delete it. }
+        range_secs: { type: integer }
+        widgets: { type: array, items: { $ref: "#/components/schemas/DashboardWidget" } }
+        created_at: { type: string, description: UTC without suffix. }
+        updated_at: { type: string, description: UTC without suffix. }
+    RelayGroup:
+      type: object
+      required: [id, name, client_id, failover_delay_secs, members, monitors, unassigned]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        client_id: { type: integer, format: int64, description: "MSP mode: the client of the group, of its relays and of its monitors." }
+        failover_delay_secs: { type: integer, minimum: 60, maximum: 3600, description: "Silence after which a relay's monitors go to the others, and time a relay back must stay up before it gets monitors again." }
+        monitors: { type: integer, description: Monitors given to the group. }
+        unassigned: { type: integer, description: "Monitors no relay of the group probes (none available): the server does not probe them in their place." }
+        members:
+          type: array
+          items:
+            type: object
+            required: [agent_id, name, status, monitors]
+            properties:
+              agent_id: { type: integer, format: int64 }
+              name: { type: string }
+              site: { type: [string, "null"] }
+              status: { type: string, enum: [online, offline, not_relay, ineligible] }
+              monitors: { type: integer, description: Monitors of the group this relay probes right now. }
+    RelayGroupPayload:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 80 }
+        failover_delay_secs: { type: integer, minimum: 60, maximum: 3600, default: 120 }
+        members:
+          type: array
+          maxItems: 32
+          description: Ids of the relay agents (`agent` devices that connect directly).
+          items: { type: integer, format: int64 }
+        client_id: { type: integer, format: int64, description: "MSP mode: client of the group. Absent: the client of its relays, else the default client." }
+    AutoChildrenRules:
+      type: object
+      properties:
+        nodes: { type: boolean, description: "Cluster nodes (Proxmox VE, ESXi hosts, Kubernetes nodes). Default true." }
+        vms: { type: boolean, description: Virtual machines. Default true. }
+        containers: { type: boolean, description: LXC containers. Default true. }
+        include: { type: array, items: { type: string }, description: "Name patterns (`*`, `?`, any case); empty: all." }
+        exclude: { type: array, items: { type: string }, description: Name patterns left out; they win over `include`. }
+        tags: { type: array, items: { type: string }, description: "Hypervisor tags; a guest needs one of them. Empty: no filter. Nodes are not filtered." }
+        running_only: { type: boolean, description: New guests are taken only while running. }
+        grace_days: { type: integer, minimum: 1, maximum: 365, description: "Days between a child disappearing and its monitor being removed. Default 7." }
+        folder: { type: string, description: Folder of the created monitors; empty is the parent's. }
+    AutoChildrenSettings:
+      type: object
+      required: [supported, enabled, rules, children]
+      properties:
+        supported: { type: boolean }
+        enabled: { type: boolean }
+        rules: { $ref: "#/components/schemas/AutoChildrenRules" }
+        last_sync_at: { type: [string, "null"], description: UTC, no suffix. }
+        last_error: { type: [string, "null"] }
+        children: { type: integer, description: Monitors this parent created or linked. }
+    AutoChildrenStep:
+      type: object
+      required: [key, kind, name, action]
+      properties:
+        key: { type: string, description: "Origin key, stable and unique (`proxmox/cluster=lab/guest/100`)." }
+        kind: { type: string, enum: [node, vm, container] }
+        name: { type: string }
+        node: { type: [string, "null"] }
+        action: { type: string, enum: [create, link, keep, update, skip, missing, remove, release] }
+        reason: { type: [string, "null"], enum: [dismissed, stopped, no_address, ambiguous, linked_elsewhere, represented_by_parent, would_loop, gone, excluded, null] }
+        target_id: { type: [integer, "null"], format: int64 }
+        target_name: { type: [string, "null"] }
+        matched_by: { type: [string, "null"], enum: [origin, mac, ip, agent, name, null] }
+        address: { type: [string, "null"], description: Address of the ping monitor to create, or its new address. }
+        parent_id: { type: [integer, "null"], format: int64 }
+        parent_key: { type: [string, "null"], description: The node created in the same sync. }
+        parent_name: { type: [string, "null"] }
+        remove_after: { type: [string, "null"], description: "Missing child: when its monitor goes (UTC, no suffix)." }
+        changes: { type: array, items: { type: string, enum: [parent, name, address, restore] } }
+        adopted: { type: boolean, description: "The monitor existed before being linked: never deleted, only unlinked." }
+    AutoChildrenReport:
+      type: object
+      required: [metrics_available, observed, steps]
+      properties:
+        metrics_available: { type: boolean, description: "False: VictoriaMetrics did not answer; nothing was read or changed." }
+        observed: { type: boolean, description: "False: the parent published nothing; no child counts as gone." }
+        steps: { type: array, items: { $ref: "#/components/schemas/AutoChildrenStep" } }
+        outcome:
+          type: object
+          description: What the sync did (absent from a preview).
+          properties:
+            created: { type: integer }
+            linked: { type: integer }
+            updated: { type: integer }
+            marked: { type: integer }
+            removed: { type: integer }
+            released: { type: integer }
+            raced: { type: integer, description: Writes another sync had already made. }
+            errors: { type: array, items: { type: string } }
+    TrapUser:
+      type: object
+      required: [id, name, auth_protocol, priv_protocol, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        auth_protocol: { type: string, enum: [sha, sha224, sha256, sha384, sha512] }
+        priv_protocol: { type: string, enum: [aes, ""], description: Empty for authNoPriv. }
+        created_at: { type: string }
+    TrapUserInput:
+      type: object
+      required: [name, auth_protocol]
+      properties:
+        name: { type: string, maxLength: 32 }
+        auth_protocol: { type: string, description: "sha, sha224, sha256, sha384 or sha512 (SHA-256 is accepted too)." }
+        auth_password: { type: string, minLength: 8, maxLength: 256, writeOnly: true }
+        privacy: { type: boolean, default: false }
+        priv_password: { type: string, minLength: 8, maxLength: 256, writeOnly: true }
+    Variable:
+      type: object
+      required: [id, name, reference, description, secret, has_value, updated_at]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string, example: SNMP_COMMUNITY }
+        reference: { type: string, example: "{$SNMP_COMMUNITY}" }
+        description: { type: string }
+        secret: { type: boolean }
+        value: { type: [string, "null"], description: Null for a secret variable. }
+        has_value: { type: boolean }
+        updated_at: { type: string }
+    VariableInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 64 }
+        description: { type: string, maxLength: 300 }
+        secret: { type: boolean }
+        value: { type: string, description: Required to create; omitted on update, the stored value is kept. }
+    ValueMap:
+      type: object
+      required: [name, mappings]
+      properties:
+        id: { type: integer, format: int64, readOnly: true }
+        name: { type: string, maxLength: 80 }
+        mappings:
+          type: array
+          items:
+            type: object
+            required: [value, label]
+            properties:
+              value: { type: number }
+              label: { type: string, maxLength: 80 }
+              tone: { type: string, enum: [ok, warning, critical, neutral, ""] }
+        metrics:
+          type: array
+          description: Metric families it applies to, without the `dumbmonit_` prefix.
+          items: { type: string }
+        updated_at: { type: string, readOnly: true }
