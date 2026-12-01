@@ -13652,7 +13652,9 @@ paths:
         their states into one, by an aggregation rule. Each service is also a
         monitor of type `business` (`target_id`): SLOs, SLA reports and status
         pages measure it like any availability check. The state is computed from
-        the database on every call.
+        the database on every call. Changes are recorded in the audit log
+        (`business_service.created`, `.updated`, `.deleted`); business services
+        go into backups but stay out of configuration files (`/api/config`).
       x-token-scope: read
       responses:
         "200":
@@ -13753,7 +13755,10 @@ paths:
         notifies and the symptoms are suppressed (`effective_phase:
         suppressed`, `suppressed_by` the device of the cause, `correlated_to`
         its fingerprint). Rules apply in increasing `id` order, at every
-        evaluation.
+        evaluation. With `hold_secs`, a symptom that fires before its cause
+        waits that long before notifying (`effective_phase: suppressed`,
+        `correlation_id` set, no `correlated_to`). Changes are recorded in the
+        audit log (`alert_correlation.created`, `.updated`, `.deleted`).
       x-token-scope: read
       responses:
         "200":
@@ -22067,9 +22072,15 @@ components:
           minimum: 60
           maximum: 86400
           description: Largest gap between the start of the cause and the start of a symptom, either way round.
+        hold_secs:
+          type: integer
+          minimum: 0
+          maximum: 600
+          default: 0
+          description: "How long a symptom that fires without its cause waits before notifying: it stays silent for good if the cause arrives meanwhile. 0: it notifies at once. Only alerts this rule names as symptoms are held, never one it could also name as the cause, nor one already announced."
     CorrelationRule:
       type: object
-      required: [id, name, enabled, cause, symptom, scope, window_secs]
+      required: [id, name, enabled, cause, symptom, scope, window_secs, hold_secs]
       properties:
         id: { type: integer, format: int64 }
         name: { type: string }
@@ -22078,6 +22089,7 @@ components:
         symptom: { $ref: "#/components/schemas/ChannelMatcher" }
         scope: { $ref: "#/components/schemas/CorrelationScope" }
         window_secs: { type: integer }
+        hold_secs: { type: integer, description: "Seconds a symptom without its cause waits before notifying (0: none)." }
     CalculatedMetricPayload:
       type: object
       required: [name, calculation]

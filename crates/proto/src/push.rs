@@ -397,6 +397,10 @@ pub struct SoftwareInventory {
     pub hotfixes: Vec<String>,
     #[serde(default)]
     pub packages: Vec<InstalledPackage>,
+    /// Linux : carte mère, BIOS et disques lus dans `/sys` le même jour.
+    /// Absent chez un agent antérieur ; un serveur antérieur ignore le champ.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hardware: Option<crate::inventory::HardwareInventory>,
 }
 
 /// Un paquet (ou programme) installé.

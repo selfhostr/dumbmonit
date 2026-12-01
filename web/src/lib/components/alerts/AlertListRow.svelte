@@ -474,6 +474,8 @@
 							})
 						: m.alerts_row_correlated_symptom_unknown()}
 				</p>
+			{:else if incident?.role === 'held'}
+				<p class="mt-2 text-ink-2">{m.alerts_row_correlated_held()}</p>
 			{:else if suppressed && row.kind === 'alert' && row.parent && row.parent.id === alert?.target_id}
 				<p class="mt-2 text-ink-2">{m.alerts_row_suppressed_self()}</p>
 			{:else if suppressed && row.kind === 'alert' && row.parent}

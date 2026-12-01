@@ -59,7 +59,7 @@
 		if (mode === 'guided') {
 			const built = conditionFrom(draft);
 			if ('problem' in built) {
-				formError = problemText(built.problem, built.row);
+				formError = problemText(built.problem, built.row, built.sub);
 				return;
 			}
 			saving = true;

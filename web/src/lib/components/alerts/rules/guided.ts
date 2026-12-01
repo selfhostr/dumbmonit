@@ -1,10 +1,14 @@
 /**
- * The guided rule editor's draft: a flat list of conditions joined by AND or OR,
- * edited as text fields and turned into the server's `GuidedCondition`.
- * Free of Svelte and of the message catalogue so it is testable with node.
+ * The guided rule editor's draft: conditions joined by AND or OR, each one a
+ * single condition or a group of conditions with its own AND or OR ("A and
+ * (B or C)"), edited as text fields and turned into the server's
+ * `GuidedCondition`. Free of Svelte and of the message catalogue so it is
+ * testable with node.
  *
- * The server also accepts nested combinations (through the API); a rule that has
- * one is not editable here (`draftFrom` returns null) and stays in expert mode.
+ * The server nests combinations two levels deep: the rule, then groups of plain
+ * conditions. That is exactly what the draft holds, so every guided condition
+ * the server accepts opens here; only one that does not (deeper, or more than
+ * ten conditions) makes `draftFrom` return null and stays in expert mode.
  */
 import type { GuidedComparison, GuidedCondition } from '#lib/api/types.js';
 import type { DurationUnit } from './units';
@@ -61,12 +65,40 @@ export interface GuidedRow {
 	times: Typed;
 }
 
-export interface GuidedDraft {
+/** Conditions combined among themselves before joining the others: the parentheses. */
+export interface GuidedGroup {
+	/** Stable key for the list, not sent. */
+	key: number;
+	type: 'group';
 	join: Join;
 	rows: GuidedRow[];
 }
 
+/** A line of the rule: one condition, or a group of them. */
+export type GuidedEntry = GuidedRow | GuidedGroup;
+
+export interface GuidedDraft {
+	join: Join;
+	rows: GuidedEntry[];
+}
+
 export type GuidedProblem = 'empty' | 'metric' | 'value' | 'window' | 'hold' | 'times';
+
+/** Where a problem is: the line, and the condition inside it when the line is a group. */
+export interface GuidedProblemAt {
+	problem: GuidedProblem;
+	row: number;
+	sub?: number;
+}
+
+export function isGroup(entry: GuidedEntry): entry is GuidedGroup {
+	return entry.type === 'group';
+}
+
+/** How many single conditions the draft holds, groups opened up (the server takes ten). */
+export function leafCount(draft: GuidedDraft): number {
+	return draft.rows.reduce((total, entry) => total + (isGroup(entry) ? entry.rows.length : 1), 0);
+}
 
 let counter = 0;
 
@@ -88,6 +120,12 @@ export function newRow(type: RowType = 'threshold'): GuidedRow {
 
 export function newDraft(): GuidedDraft {
 	return { join: 'all', rows: [newRow()] };
+}
+
+/** A new group of two conditions, joined the other way round from the rule (its usual use). */
+export function newGroup(outer: Join): GuidedGroup {
+	counter += 1;
+	return { key: counter, type: 'group', join: outer === 'all' ? 'any' : 'all', rows: [newRow(), newRow()] };
 }
 
 function rowFrom(leaf: GuidedCondition): GuidedRow | null {
@@ -113,16 +151,26 @@ function rowFrom(leaf: GuidedCondition): GuidedRow | null {
 	return row;
 }
 
-/** The draft of a stored condition; null when it is not flat (expert only). */
+/** A line of a stored combination: a condition, or a group of plain conditions; null when deeper. */
+function entryFrom(condition: GuidedCondition): GuidedEntry | null {
+	if (condition.type !== 'all' && condition.type !== 'any') return rowFrom(condition);
+	const rows = condition.conditions.map(rowFrom);
+	if (rows.length === 0 || rows.some((row) => row === null)) return null;
+	counter += 1;
+	return { key: counter, type: 'group', join: condition.type, rows: rows as GuidedRow[] };
+}
+
+/** The draft of a stored condition; null when the editor cannot show it (expert only). */
 export function draftFrom(condition: GuidedCondition | null | undefined): GuidedDraft | null {
 	if (!condition) return null;
-	const leaves = condition.type === 'all' || condition.type === 'any' ? condition.conditions : [condition];
-	const rows = leaves.map(rowFrom);
-	if (rows.length === 0 || rows.length > MAX_ROWS || rows.some((row) => row === null)) return null;
-	return {
+	const combined = condition.type === 'all' || condition.type === 'any';
+	const entries = (combined ? condition.conditions : [condition]).map(entryFrom);
+	if (entries.length === 0 || entries.some((entry) => entry === null)) return null;
+	const draft: GuidedDraft = {
 		join: condition.type === 'any' ? 'any' : 'all',
-		rows: rows as GuidedRow[]
+		rows: entries as GuidedEntry[]
 	};
+	return leafCount(draft) > MAX_ROWS ? null : draft;
 }
 
 function finite(text: Typed): number | null {
@@ -164,15 +212,26 @@ export function leafFrom(row: GuidedRow): GuidedCondition | GuidedProblem {
 	return { type: 'count', metric, operator: row.operator, value, window_secs: window, min_count: times };
 }
 
-/** The draft as the server's condition, or the first problem with the row that has it. */
-export function conditionFrom(draft: GuidedDraft): { condition: GuidedCondition } | { problem: GuidedProblem; row: number } {
+/** The draft as the server's condition, or the first problem and where it is. */
+export function conditionFrom(draft: GuidedDraft): { condition: GuidedCondition } | GuidedProblemAt {
 	if (draft.rows.length === 0) return { problem: 'empty', row: -1 };
-	const leaves: GuidedCondition[] = [];
-	for (const [index, row] of draft.rows.entries()) {
-		const leaf = leafFrom(row);
-		if (typeof leaf === 'string') return { problem: leaf, row: index };
-		leaves.push(leaf);
+	const parts: GuidedCondition[] = [];
+	for (const [index, entry] of draft.rows.entries()) {
+		if (!isGroup(entry)) {
+			const leaf = leafFrom(entry);
+			if (typeof leaf === 'string') return { problem: leaf, row: index };
+			parts.push(leaf);
+			continue;
+		}
+		if (entry.rows.length === 0) return { problem: 'empty', row: index };
+		const inner: GuidedCondition[] = [];
+		for (const [sub, row] of entry.rows.entries()) {
+			const leaf = leafFrom(row);
+			if (typeof leaf === 'string') return { problem: leaf, row: index, sub };
+			inner.push(leaf);
+		}
+		parts.push({ type: entry.join, conditions: inner });
 	}
-	if (leaves.length === 1) return { condition: leaves[0] };
-	return { condition: { type: draft.join, conditions: leaves } };
+	if (parts.length === 1) return { condition: parts[0] };
+	return { condition: { type: draft.join, conditions: parts } };
 }
