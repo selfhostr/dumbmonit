@@ -5,42 +5,32 @@
 	 * (not saved), a refresh every minute while the tab is visible, the link to
 	 * copy when it is shared, and the JSON export. Edit mode (its owner, or an
 	 * administrator for a shared one): name, saved range and sharing, widgets
-	 * to add, drag, resize, set up and remove, then one Save for all of it.
+	 * to add (the Overview's panels among them), drag, resize, set up and
+	 * remove, then one Save for all of it. Any dashboard the account can open
+	 * can become its home page, shown at `/` instead of the Overview.
 	 */
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '#lib/navigation.js';
 	import { withBase } from '#lib/paths.js';
 	import { copyText } from '#lib/clipboard.js';
-	import { Activity, Check, Download, Gauge, Link, ListOrdered, Map as MapIcon, Pencil, Plus, RefreshCw, Server, X } from 'lucide-svelte';
+	import { Check, Download, Gauge, House, Link, Pencil, Plus, RefreshCw, X } from 'lucide-svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { deleteDashboard, getDashboard, updateDashboard, type Dashboard, type DashboardWidget, type WidgetKind } from '#lib/api/dashboards.js';
 	import { getMetricsCatalog } from '#lib/api/metrics-catalog.js';
 	import type { CatalogMetric } from '#lib/api/types.js';
 	import { auth } from '#lib/stores/auth.svelte.js';
 	import { compact, slotFor } from '#lib/dashboards/grid.js';
-	import { DEFAULT_SIZE, MAX_NAME, MAX_WIDGETS, RANGES, REFRESH_MS, WIDGET_KINDS, defaultConfig, exportFile, exportFileName, newWidgetId } from '#lib/dashboards/widgets.js';
-	import { Button, Confirm, EmptyState, ErrorNotice, Field, PageHeader, Panel, Skeleton, Toggle } from '#lib/ui/index.js';
+	import { DEFAULT_SIZE, MAX_NAME, MAX_WIDGETS, OVERVIEW_KINDS, RANGES, REFRESH_MS, SET_UP_KINDS, defaultConfig, exportFile, exportFileName, newWidgetId } from '#lib/dashboards/widgets.js';
+	import { homeStore } from '#lib/stores/home.svelte.js';
+	import { Button, Confirm, EmptyState, ErrorNotice, Field, PageHeader, Panel, Plate, Skeleton, Toggle } from '#lib/ui/index.js';
+	import { KIND_ICON, KIND_LABEL, RANGE_LABEL, widgetTitle } from '#lib/components/dashboards/kinds.js';
 	import DashboardGrid from '#lib/components/dashboards/DashboardGrid.svelte';
 	import WidgetEditor from '#lib/components/dashboards/WidgetEditor.svelte';
 	import WidgetView from '#lib/components/dashboards/WidgetView.svelte';
 
-	const KIND_LABEL: Record<WidgetKind, () => string> = {
-		chart: () => m.dashboards_kind_chart(),
-		stat: () => m.dashboards_kind_stat(),
-		group: () => m.dashboards_kind_group(),
-		top: () => m.dashboards_kind_top(),
-		map: () => m.dashboards_kind_map()
-	};
-	const KIND_ICON = { chart: Activity, stat: Gauge, group: Server, top: ListOrdered, map: MapIcon } as const;
-	const RANGE_LABEL: Record<number, () => string> = {
-		900: () => m.dash_range_15m(),
-		3600: () => m.dash_range_1h(),
-		21600: () => m.dash_range_6h(),
-		86400: () => m.dash_range_24h(),
-		604800: () => m.dash_range_7d(),
-		2592000: () => m.dash_range_30d()
-	};
+	/** The kinds set up by hand, then the Overview's panels. */
+	const OWN_KINDS: WidgetKind[] = ['chart', 'stat', 'group', 'top', 'map'];
 
 	const id = $derived(Number(page.params.id));
 
@@ -100,8 +90,28 @@
 	const editedWidget = $derived(draft.widgets.find((w) => w.id === editingWidget) ?? null);
 	const rangeOptions = RANGES.map((value) => ({ value, label: RANGE_LABEL[value]() }));
 
-	function titleOf(widget: DashboardWidget): string {
-		return widget.title || KIND_LABEL[widget.type]?.() || widget.type;
+	const titleOf = widgetTitle;
+
+	// Whether this dashboard is the account's home page.
+	$effect(() => {
+		const controller = new AbortController();
+		void homeStore.load(controller.signal);
+		return () => controller.abort();
+	});
+	const isHome = $derived(dashboard !== null && homeStore.dashboard?.id === dashboard.id);
+	let homeBusy = $state(false);
+	let homeError = $state<unknown>(null);
+	async function makeHome() {
+		if (!dashboard) return;
+		homeBusy = true;
+		homeError = null;
+		try {
+			await homeStore.choose('dashboard', dashboard.id);
+		} catch (cause) {
+			homeError = cause;
+		} finally {
+			homeBusy = false;
+		}
 	}
 
 	function startEditing(from: Dashboard | null = dashboard) {
@@ -164,8 +174,8 @@
 		const widgetId = newWidgetId(draft.widgets.map((w) => w.id));
 		const widget: DashboardWidget = { id: widgetId, type: kind, title: '', ...slotFor(draft.widgets), ...size, config: defaultConfig(kind) };
 		draft.widgets = compact([...draft.widgets, widget]);
-		// The map needs no setting; the others open their editor at once.
-		editingWidget = kind === 'map' ? null : widgetId;
+		// The map and the Overview's panels need no setting; the others open their editor at once.
+		editingWidget = SET_UP_KINDS.includes(kind) ? widgetId : null;
 	}
 
 	function applyWidget(next: DashboardWidget) {
@@ -208,6 +218,11 @@
 				<Button variant="ghost" onclick={() => (tick += 1)} aria-label={m.dashboards_refresh()} title={m.dashboards_refresh()}>
 					<RefreshCw class="size-4" aria-hidden="true" />
 				</Button>
+				{#if isHome}
+					<Plate tone="info" label={m.dashboards_home_yours()} />
+				{:else}
+					<Button onclick={makeHome} loading={homeBusy}><House class="size-4" aria-hidden="true" />{m.dashboards_home_make()}</Button>
+				{/if}
 				{#if dashboard.shared}
 					<Button onclick={() => copyText(link)}><Link class="size-4" aria-hidden="true" />{m.dashboards_copy_link()}</Button>
 				{/if}
@@ -220,6 +235,7 @@
 	</PageHeader>
 
 	<div class="flex flex-col gap-4">
+		{#if homeError}<ErrorNotice error={homeError} compact />{/if}
 		{#if editing}
 			<Panel title={m.dashboards_settings_title()}>
 				<div class="grid gap-4 sm:grid-cols-2">
@@ -245,14 +261,20 @@
 				</div>
 			</Panel>
 
-			<div class="flex flex-wrap items-center gap-2" role="group" aria-label={m.dashboards_add_label()}>
-				<span class="text-sm font-medium text-ink-2" aria-hidden="true">{m.dashboards_add_label()}</span>
-				{#each WIDGET_KINDS as kind (kind)}
-					{@const Icon = KIND_ICON[kind]}
-					<Button size="sm" onclick={() => addWidget(kind)} disabled={draft.widgets.length >= MAX_WIDGETS}>
-						<Plus class="size-4" aria-hidden="true" /><Icon class="size-4" aria-hidden="true" />{KIND_LABEL[kind]()}
-					</Button>
-				{/each}
+			{#snippet adders(label: string, kinds: readonly WidgetKind[])}
+				<div class="flex flex-wrap items-center gap-2" role="group" aria-label={label}>
+					<span class="text-sm font-medium text-ink-2" aria-hidden="true">{label}</span>
+					{#each kinds as kind (kind)}
+						{@const Icon = KIND_ICON[kind]}
+						<Button size="sm" onclick={() => addWidget(kind)} disabled={draft.widgets.length >= MAX_WIDGETS}>
+							<Plus class="size-4" aria-hidden="true" /><Icon class="size-4" aria-hidden="true" />{KIND_LABEL[kind]()}
+						</Button>
+					{/each}
+				</div>
+			{/snippet}
+			<div class="flex flex-col gap-2">
+				{@render adders(m.dashboards_add_label(), OWN_KINDS)}
+				{@render adders(m.dashboards_add_overview_label(), OVERVIEW_KINDS)}
 			</div>
 
 			{#if editedWidget}

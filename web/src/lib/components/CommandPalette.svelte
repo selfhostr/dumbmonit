@@ -17,6 +17,7 @@
 		Building2,
 		Compass,
 		LayoutDashboard,
+		LayoutTemplate,
 		House,
 		Search,
 		Server,
@@ -106,13 +107,14 @@
 	// A function: labels follow the active language when the palette opens.
 	// Search keywords stay in English on purpose (they are matched, not shown).
 	const staticEntries = (): Entry[] => ([
-		{ id: 'page:/', group: 'pages', unscoped: true, label: m.misc_nav_overview(), keywords: 'home bulletin sky', icon: House, href: '/', run: go('/') },
+		{ id: 'page:/', group: 'pages', unscoped: true, label: m.misc_nav_overview(), keywords: 'home bulletin sky', icon: House, href: '/overview', run: go('/overview') },
 		{ id: 'page:/targets', group: 'pages', label: m.misc_nav_devices(), keywords: 'rack targets hosts', icon: Activity, href: '/targets', run: go('/targets') },
 		{ id: 'page:/targets?tab=map', group: 'pages', label: m.topology_title(), detail: m.topology_palette_detail(), keywords: 'map topology graph diagram network tree print export pdf', icon: Network, href: '/targets?tab=map', run: go('/targets?tab=map') },
 		{ id: 'page:/alerts', group: 'pages', label: m.misc_nav_alerts(), keywords: 'needs you warnings advisories', icon: Bell, href: '/alerts', run: go('/alerts') },
 		{ id: 'page:/alerts?tab=automation', group: 'pages', unscoped: true, label: m.remediation_page_title(), keywords: 'actions automation remediation runbooks policies scripts restart fix', icon: Wrench, href: '/alerts?tab=automation', run: go('/alerts?tab=automation') },
 		{ id: 'page:/settings/notifications#notifications-channels', group: 'pages', label: m.misc_palette_notifications(), detail: m.misc_palette_notifications_detail(), keywords: 'channels policy quiet hours alerts', icon: BellRing, href: '/settings/notifications#notifications-channels', run: go('/settings/notifications#notifications-channels') },
 		{ id: 'page:/dashboards', group: 'pages', label: m.dashboards_title(), detail: m.dashboards_palette_detail(), keywords: 'dashboards dashboard board widgets charts grid custom', icon: LayoutDashboard, href: '/dashboards', run: go('/dashboards') },
+		{ id: 'page:/dashboards?start=overview', group: 'pages', label: m.dashboards_from_overview(), detail: m.dashboards_from_overview_detail(), keywords: 'home page overview template customize dashboard', icon: LayoutTemplate, href: '/dashboards?start=overview', run: go('/dashboards?start=overview') },
 		{ id: 'page:/explore', group: 'pages', label: m.explore_title(), detail: m.explore_palette_detail(), keywords: 'metrics explorer promql metricsql query victoriametrics labels', icon: Compass, href: '/explore', run: go('/explore') },
 		{ id: 'page:/targets?tab=security', group: 'pages', label: m.misc_palette_security(), detail: m.misc_palette_security_detail(), keywords: 'security cve vulnerabilities kev nvd osv exploit patch', icon: ShieldAlert, href: '/targets?tab=security', run: go('/targets?tab=security') },
 		{ id: 'page:/targets?tab=inventory', group: 'pages', label: m.inventory_title(), detail: m.inventory_palette_detail(), keywords: 'inventory serial number firmware bios hardware model packages software asset', icon: Boxes, href: '/targets?tab=inventory', run: go('/targets?tab=inventory') },

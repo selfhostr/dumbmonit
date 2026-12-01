@@ -3,6 +3,7 @@
 //! même lot ne change rien, et un tableau dont le compte manque est signalé.
 
 use dumbmonit_server::backup::{ExportOptions, collect, restore};
+use dumbmonit_server::dashboards::home::{self, Choice};
 use dumbmonit_server::dashboards::{Payload, Widget, store, validate};
 use dumbmonit_server::db;
 use dumbmonit_server::db::Db;
@@ -33,10 +34,10 @@ fn widgets() -> Vec<Widget> {
     .expect("widgets")
 }
 
-async fn add(pool: &Db, owner: i64, name: &str, shared: bool) {
+async fn add(pool: &Db, owner: i64, name: &str, shared: bool) -> i64 {
     let payload = Payload { name: name.into(), shared, range_secs: 86_400, widgets: widgets() };
     let draft = validate(payload).expect("tableau valide");
-    store::insert(pool, owner, &draft).await.expect("insertion");
+    store::insert(pool, owner, &draft).await.expect("insertion")
 }
 
 #[tokio::test]
@@ -89,4 +90,51 @@ async fn un_tableau_sans_son_compte_est_ecarte() {
     assert_eq!((section.created, section.skipped), (0, 1), "{section:?}");
     assert!(!section.notes.is_empty());
     assert!(store::all(&target).await.expect("lecture").is_empty());
+}
+
+async fn choice_of(pool: &Db, username: &str) -> Choice {
+    let id: i64 = db::query_scalar("SELECT id FROM users WHERE username = ?")
+        .bind(username)
+        .fetch_one(pool)
+        .await
+        .expect("compte");
+    home::account(pool, id).await.expect("choix")
+}
+
+#[tokio::test]
+async fn les_pages_d_accueil_survivent_a_une_sauvegarde() {
+    let (source, cipher, _dir) = instance().await;
+    let marie = account(&source, "marie").await;
+    let paul = account(&source, "paul").await;
+    let jean = account(&source, "jean").await;
+    let shared = add(&source, marie, "Rack", true).await;
+    let own = add(&source, paul, "Mine", false).await;
+    home::set_instance(&source, Some(shared)).await.expect("accueil de l'instance");
+    home::set_account(&source, paul, Choice::Dashboard(own)).await.expect("choix de paul");
+    home::set_account(&source, jean, Choice::Overview).await.expect("choix de jean");
+
+    let exported = collect(&source, &cipher, ExportOptions::default()).await.expect("export");
+    let homes = &exported.dashboard_homes;
+    let instance_ref = homes.instance.as_ref().expect("accueil de l'instance");
+    assert_eq!((instance_ref.owner.as_str(), instance_ref.name.as_str()), ("marie", "Rack"));
+    assert_eq!(homes.accounts.len(), 2);
+
+    // Instance neuve : des identifiants décalés, les choix retrouvés par nom.
+    let (target, cipher, _other) = instance().await;
+    account(&target, "someone").await;
+    let report = restore(&target, &cipher, &exported, true).await.expect("restauration");
+    let section = report.sections.iter().find(|s| s.section == "dashboard_homes").expect("section");
+    assert_eq!((section.created, section.skipped), (3, 0), "{section:?}");
+
+    let restored = store::all(&target).await.expect("lecture");
+    let id_of = |name: &str| restored.iter().find(|d| d.name == name).expect("tableau").id;
+    assert_eq!(home::instance(&target).await.expect("instance"), Some(id_of("Rack")));
+    assert_eq!(choice_of(&target, "paul").await, Choice::Dashboard(id_of("Mine")));
+    assert_eq!(choice_of(&target, "jean").await, Choice::Overview);
+    assert_eq!(choice_of(&target, "marie").await, Choice::Inherit);
+
+    // Relire le même lot ne change rien.
+    let again = restore(&target, &cipher, &exported, true).await.expect("relecture");
+    let section = again.sections.iter().find(|s| s.section == "dashboard_homes").expect("section");
+    assert_eq!((section.created, section.updated, section.skipped), (0, 0, 3), "{section:?}");
 }
