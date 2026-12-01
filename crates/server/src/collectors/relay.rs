@@ -66,6 +66,9 @@ impl Job {
             target: self.target.clone(),
             timeout_secs: self.timeout.as_secs().max(1),
             discover: self.discover,
+            // Un paquet d'intégration voyage avec sa sonde : le relais n'en a
+            // pas d'autre copie.
+            pack: crate::packs::relay_source(&self.target.kind).map(|yaml| yaml.to_string()),
         }
         .into_command(self.id, now_ms)
     }
@@ -470,7 +473,8 @@ pub async fn plan_for(state: &AppState, agent_id: TargetId) -> anyhow::Result<Re
         .map(|target| {
             let timeout =
                 dumbmonit_collectors::Registry::deadline_for(&target, state.config.probe_timeout);
-            PlannedProbe { target, timeout_secs: timeout.as_secs().max(1) }
+            let pack = crate::packs::relay_source(&target.kind).map(|yaml| yaml.to_string());
+            PlannedProbe { target, timeout_secs: timeout.as_secs().max(1), pack }
         })
         .collect();
     Ok(RelayPlan { probes, issued_at_ms: chrono::Utc::now().timestamp_millis() })

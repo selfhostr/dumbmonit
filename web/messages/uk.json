@@ -10164,6 +10164,7 @@
 	"topology_correction_parent_alerts": "{to} додається під {parent}, також для сповіщень",
 	"topology_correction_site": "{to} перенесено на сайт {site}",
 	"topology_correction_site_main": "{to} перенесено на головний сайт",
+	"topology_edge_relay_group": "{label}, група ретрансляторів {group}",
 	"topology_edit_accept": "Застосуйте правило",
 	"topology_edit_alerts": "Також використовувати для сповіщень (вимкнути його сповіщення, коли батьківський пристрій не працює)",
 	"topology_edit_alerts_unavailable": "Лише на карті: один кінець не є контрольованим пристроєм, тому сповіщення не можуть відслідковувати його.",

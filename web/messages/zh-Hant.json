@@ -9888,6 +9888,7 @@
 	"topology_correction_parent_alerts": "{to} 已掛在 {parent} 之下（警示同樣適用）",
 	"topology_correction_site": "{to} 已移至站點 {site}",
 	"topology_correction_site_main": "{to} 已移至主站點",
+	"topology_edge_relay_group": "{label}，中繼群組 {group}",
 	"topology_edit_accept": "套用規則",
 	"topology_edit_alerts": "同時用於警示（上層中斷時，靜音其警示）",
 	"topology_edit_alerts_unavailable": "僅限地圖：其中一端不是受監控的裝置，因此警示無法連動。",

@@ -9980,6 +9980,7 @@
 	"topology_correction_parent_alerts": "{to} associado abaixo de {parent}, também para os alertas",
 	"topology_correction_site": "{to} movido para o site {site}",
 	"topology_correction_site_main": "{to} movido para o site principal",
+	"topology_edge_relay_group": "{label}, grupo de relays {group}",
 	"topology_edit_accept": "Aplicar a regra",
 	"topology_edit_alerts": "Usar também para os alertas (silenciar seus alertas quando o pai está fora do ar)",
 	"topology_edit_alerts_unavailable": "Só no mapa: uma ponta não é um dispositivo monitorado, então os alertas não podem acompanhá-la.",

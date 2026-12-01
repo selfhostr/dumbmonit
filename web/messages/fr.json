@@ -9980,6 +9980,7 @@
 	"topology_correction_parent_alerts": "{to} rattaché sous {parent}, y compris pour les alertes",
 	"topology_correction_site": "{to} déplacé vers le site {site}",
 	"topology_correction_site_main": "{to} déplacé vers le site principal",
+	"topology_edge_relay_group": "{label}, groupe de relais {group}",
 	"topology_edit_accept": "Appliquer la règle",
 	"topology_edit_alerts": "Utiliser aussi pour les alertes (couper ses alertes quand le parent est en panne)",
 	"topology_edit_alerts_unavailable": "Sur la carte seulement : une extrémité n’est pas un appareil surveillé, les alertes ne peuvent donc pas la suivre.",

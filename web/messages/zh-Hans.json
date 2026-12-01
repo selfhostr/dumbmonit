@@ -9889,6 +9889,7 @@
 	"topology_correction_parent_alerts": "{to} 已挂到 {parent} 下（同时用于告警）",
 	"topology_correction_site": "{to} 已移到站点 {site}",
 	"topology_correction_site_main": "{to} 已移到主站点",
+	"topology_edge_relay_group": "{label}，中继组 {group}",
 	"topology_edit_accept": "应用规则",
 	"topology_edit_alerts": "同时用于告警（父级故障时抑制其告警）",
 	"topology_edit_alerts_unavailable": "仅限地图：其中一端不是受监控的设备，告警无法随之传递。",

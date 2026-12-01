@@ -9888,6 +9888,7 @@
 	"topology_correction_parent_alerts": "{to}を{parent}の下に接続しました（アラートにも適用）",
 	"topology_correction_site": "{to}を拠点{site}に移動しました",
 	"topology_correction_site_main": "{to}をメイン拠点に移動しました",
+	"topology_edge_relay_group": "{label}、リレーグループ {group}",
 	"topology_edit_accept": "ルールを適用",
 	"topology_edit_alerts": "アラートにも使う（親がダウンしたら、そのアラートをミュート）",
 	"topology_edit_alerts_unavailable": "マップ上のみ：一方の端が監視対象のデバイスではないため、アラートは連動できません。",

@@ -9980,6 +9980,7 @@
 	"topology_correction_parent_alerts": "{to} associato sotto {parent}, anche per gli avvisi",
 	"topology_correction_site": "{to} spostato nel sito {site}",
 	"topology_correction_site_main": "{to} spostato nel sito principale",
+	"topology_edge_relay_group": "{label}, gruppo di relay {group}",
 	"topology_edit_accept": "Applica la regola",
 	"topology_edit_alerts": "Usa anche per gli avvisi (silenzia i suoi avvisi quando il genitore non è raggiungibile)",
 	"topology_edit_alerts_unavailable": "Solo sulla mappa: un’estremità non è un dispositivo monitorato, quindi gli avvisi non possono seguirla.",

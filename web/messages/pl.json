@@ -10164,6 +10164,7 @@
 	"topology_correction_parent_alerts": "{to} dołączono pod {parent}, także dla alertów",
 	"topology_correction_site": "{to} przeniesiono do lokalizacji {site}",
 	"topology_correction_site_main": "{to} przeniesiono do lokalizacji głównej",
+	"topology_edge_relay_group": "{label}, grupa przekaźników {group}",
 	"topology_edit_accept": "Zastosuj regułę",
 	"topology_edit_alerts": "Użyj także dla alertów (wycisz jego alerty, gdy element nadrzędny nie działa)",
 	"topology_edit_alerts_unavailable": "Tylko na mapie: jeden koniec nie jest monitorowanym urządzeniem, więc alerty nie mogą za nim podążać.",

@@ -10148,6 +10148,7 @@
 	"topology_correction_parent_alerts": "{to} привязано к {parent}, в том числе для оповещений",
 	"topology_correction_site": "{to} перенесено на площадку {site}",
 	"topology_correction_site_main": "{to} перенесено на основную площадку",
+	"topology_edge_relay_group": "{label}, группа ретрансляторов {group}",
 	"topology_edit_accept": "Применить правило",
 	"topology_edit_alerts": "Использовать и для оповещений (приглушать его оповещения, когда родитель недоступен)",
 	"topology_edit_alerts_unavailable": "Только на карте: один из концов не является отслеживаемым устройством, поэтому оповещения за ним не последуют.",

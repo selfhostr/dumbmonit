@@ -13,7 +13,7 @@ administrator can [correct the map](#correct-the-map) where it is wrong.
 | Link | Source | Drawn as |
 |---|---|---|
 | Depends on | The **parent** set on a monitor, the same one alert suppression follows. | solid line |
-| Reached through a relay | The **relay agent** that polls a monitor on a remote site. | long dashes |
+| Reached through a relay | The **relay agent** that polls a monitor on a remote site; for a monitor of a relay group, the relay the group chose for it now (the group is named on hover). | long dashes |
 | Hosted by a hypervisor | The guests Proxmox VE, XCP-ng, Nutanix, vSphere or a Linux agent's libvirt module reported in the last 30 minutes. | short dashes |
 | Runs on a guest | A monitor whose IP address is one the hypervisor reports for a VM or container (Proxmox guest agent, container interfaces or static configuration; VMware Tools on vSphere). | short dashes, tighter |
 | Cabled to (LLDP) | An **LLDP neighbour** an SNMP switch sees on one of its ports (the `ethernet-switch` profile). | dots |

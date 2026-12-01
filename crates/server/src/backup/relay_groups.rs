@@ -63,6 +63,81 @@ pub async fn collect(pool: &Db, refs: &HashMap<i64, String>) -> Result<Vec<Bundl
         .collect())
 }
 
+/// Fichier de configuration (GitOps) : le groupe de relais de chaque
+/// équipement déclaré, désigné par son nom (`relay_group`) parmi les groupes
+/// de son client. Déclaratif : un équipement sans `relay_group` quitte son
+/// groupe. Un groupe inconnu, ou un groupe et un relais à la fois, est une
+/// note — donc un refus du fichier entier. Les groupes eux-mêmes se créent
+/// dans l'interface ou par l'API ; le relais que le groupe choisit reste
+/// calculé par le serveur.
+pub(crate) async fn restore_target_groups(
+    tx: &mut db::Tx,
+    targets: &[crate::backup::bundle::BundleTarget],
+) -> Result<SectionReport> {
+    let mut report = SectionReport::new("target_relay_groups");
+    for target in targets {
+        let row = db::query("SELECT id, client_id FROM targets WHERE kind = ? AND address = ?")
+            .bind(&target.kind)
+            .bind(&target.address)
+            .fetch_optional(&mut **tx)
+            .await
+            .context("recherche de l'équipement")?;
+        let Some(row) = row else { continue };
+        let id: i64 = row.try_get("id")?;
+        let client: i64 = row.try_get("client_id")?;
+        let Some(name) = target.relay_group.as_deref().map(str::trim) else {
+            let gone = db::query("DELETE FROM relay_group_targets WHERE target_id = ?")
+                .bind(id)
+                .execute(&mut **tx)
+                .await
+                .context("retrait d'un équipement de son groupe de relais")?;
+            if gone.rows_affected() > 0 {
+                report.updated += 1;
+            }
+            continue;
+        };
+        let what = format!("Target \"{}\"", target.name);
+        if target.via_agent.is_some() {
+            report.notes.push(format!(
+                "{what}: choose either via_agent or relay_group, not both."
+            ));
+            continue;
+        }
+        let group: Option<i64> =
+            db::query_scalar("SELECT id FROM relay_groups WHERE client_id = ? AND name = ?")
+                .bind(client)
+                .bind(name)
+                .fetch_optional(&mut **tx)
+                .await
+                .context("recherche du groupe de relais")?;
+        let Some(group) = group else {
+            report.notes.push(format!(
+                "{what}: no relay group named \"{name}\" (create it in Settings first)."
+            ));
+            continue;
+        };
+        let changed = db::query(
+            "INSERT INTO relay_group_targets (target_id, group_id, agent_id, assigned_at)
+             VALUES (?, ?, NULL, NULL)
+             ON CONFLICT(target_id) DO UPDATE SET
+                 agent_id = CASE WHEN relay_group_targets.group_id = excluded.group_id
+                                 THEN relay_group_targets.agent_id END,
+                 assigned_at = CASE WHEN relay_group_targets.group_id = excluded.group_id
+                                    THEN relay_group_targets.assigned_at END,
+                 group_id = excluded.group_id",
+        )
+        .bind(id)
+        .bind(group)
+        .execute(&mut **tx)
+        .await
+        .context("affectation d'un équipement à un groupe de relais")?;
+        if changed.rows_affected() > 0 {
+            report.updated += 1;
+        }
+    }
+    Ok(report)
+}
+
 pub(crate) async fn restore(
     tx: &mut db::Tx,
     groups: &[BundleRelayGroup],

@@ -9980,6 +9980,7 @@
 	"topology_correction_parent_alerts": "{to} unter {parent} eingeordnet, auch für Alarme",
 	"topology_correction_site": "{to} an den Standort {site} verschoben",
 	"topology_correction_site_main": "{to} an den Hauptstandort verschoben",
+	"topology_edge_relay_group": "{label}, Relay-Gruppe {group}",
 	"topology_edit_accept": "Regel anwenden",
 	"topology_edit_alerts": "Auch für Alarme verwenden (Alarme unterdrücken, wenn der übergeordnete Monitor ausgefallen ist)",
 	"topology_edit_alerts_unavailable": "Nur auf der Karte: Ein Ende ist kein überwachtes Gerät, daher können Alarme ihm nicht folgen.",

@@ -9980,6 +9980,7 @@
 	"topology_correction_parent_alerts": "{to} attached under {parent}, also for alerts",
 	"topology_correction_site": "{to} moved to the site {site}",
 	"topology_correction_site_main": "{to} moved to the main site",
+	"topology_edge_relay_group": "{label}, relay group {group}",
 	"topology_edit_accept": "Apply the rule",
 	"topology_edit_alerts": "Also use for alerts (silence its alerts when the parent is down)",
 	"topology_edit_alerts_unavailable": "On the map only: one end is not a monitored device, so alerts cannot follow it.",

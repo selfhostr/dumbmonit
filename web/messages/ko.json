@@ -9888,6 +9888,7 @@
 	"topology_correction_parent_alerts": "{to}을(를) {parent} 아래에 연결함(경보에도 적용)",
 	"topology_correction_site": "{to}을(를) 사이트 {site}(으)로 이동함",
 	"topology_correction_site_main": "{to}을(를) 메인 사이트로 이동함",
+	"topology_edge_relay_group": "{label}, 릴레이 그룹 {group}",
 	"topology_edit_accept": "규칙 적용",
 	"topology_edit_alerts": "경보에도 사용(상위 장치가 다운되면 이 장치의 경보를 음소거)",
 	"topology_edit_alerts_unavailable": "지도에만 해당: 한쪽 끝이 모니터링 중인 장치가 아니라서 경보가 따라갈 수 없습니다.",
