@@ -199,10 +199,10 @@ pub use truenas::TruenasCollector;
 pub use unifi::UnifiCollector;
 pub use unraid::UnraidCollector;
 pub use uptime::{
-    DnsCollector, GrpcCollector, HttpCollector, HttpStepsCollector, ImapCollector, MqttCollector,
-    MysqlCollector, NtpCollector, PingCollector, Pop3Collector, PostgresCollector,
-    ProviderCollector, RadiusCollector, SmtpCollector, SnmpOidCollector, SshCollector,
-    TcpCollector, TlsCollector, UdpCollector, WebsocketCollector,
+    DnsCollector, GameServerCollector, GrpcCollector, HttpCollector, HttpStepsCollector,
+    ImapCollector, MqttCollector, MysqlCollector, NtpCollector, PingCollector, Pop3Collector,
+    PostgresCollector, ProviderCollector, RadiusCollector, SmtpCollector, SnmpOidCollector,
+    SshCollector, TcpCollector, TlsCollector, UdpCollector, WebsocketCollector,
 };
 pub use veeam::VeeamCollector;
 pub use vsphere::VsphereCollector;
@@ -350,6 +350,7 @@ impl Registry {
         registry.register(Arc::new(SnmpOidCollector::new()));
         registry.register(Arc::new(RadiusCollector::new()));
         registry.register(Arc::new(GrpcCollector::new()));
+        registry.register(Arc::new(GameServerCollector::new()));
         registry
     }
 
@@ -510,9 +511,27 @@ impl Registry {
         })?;
 
         let timeout = Self::deadline_for(target, timeout);
-        let mut samples = tokio::time::timeout(timeout, collector.probe(target))
+        // Tunnel SSH (`uptime::tunnel`) : la sonde voit une copie de la cible qui
+        // vise l'écouteur local, ouvert le temps de la mesure. Le délai couvre
+        // l'ouverture du tunnel et la sonde ensemble.
+        let started = std::time::Instant::now();
+        let routed = match uptime::tunnel::spec(target)? {
+            None => None,
+            Some(spec) => Some(
+                tokio::time::timeout(timeout, uptime::tunnel::route(target, &spec, timeout))
+                    .await
+                    .map_err(|_| ProbeError::Timeout(timeout))??,
+            ),
+        };
+        let probed = routed.as_ref().map_or(target, |(routed, _, _)| routed);
+        let remaining = timeout.saturating_sub(started.elapsed());
+        let mut samples = tokio::time::timeout(remaining, collector.probe(probed))
             .await
             .map_err(|_| ProbeError::Timeout(timeout))??;
+        if let Some((_, _, relabel)) = &routed {
+            relabel.apply(&mut samples);
+        }
+        drop(routed);
 
         // Témoin de disponibilité, posé ici et non dans les collecteurs : c'est la
         // seule façon qu'il existe pour *toutes* les cibles, quel que soit le type,

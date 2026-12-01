@@ -43,7 +43,7 @@ export const CATEGORY_KINDS: Record<Exclude<CategoryId, 'packs'>, string[]> = {
 	security: ['activedirectory', 'keycloak', 'authentik', 'entra', 'vaultwarden', 'crowdsec', 'pihole', 'adguard'],
 	cloud: ['m365', 'azure', 'aws', 'gcp', 'cloudflare', 'hetzner', 'ovh', 'infomaniak', 'domain', 'provider'],
 	apps: ['nextcloud', 'immich', 'paperless', 'papra', 'gitlab', 'forgejo'],
-	media: ['jellyfin', 'plex', 'sonarr', 'radarr', 'lidarr', 'prowlarr', 'qbittorrent', 'homeassistant', 'frigate']
+	media: ['jellyfin', 'plex', 'sonarr', 'radarr', 'lidarr', 'prowlarr', 'qbittorrent', 'homeassistant', 'frigate', 'gameserver']
 };
 
 const CATEGORY_OF = new Map<string, CategoryId>(
