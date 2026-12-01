@@ -94,7 +94,8 @@ info:
     `GET /api/targets` (without addresses, options or credentials),
     `GET /api/alerts`, `GET /api/alerts/rules`, `GET /api/metrics/query`,
     `GET /api/metrics/query_range`, `GET /api/incidents`,
-    `GET /api/alerts/silences` and `GET /api/wall/weather`. Everything else answers
+    `GET /api/alerts/silences`, `GET /api/wall/weather` and the reads of a drawn network
+    map (`GET /api/network-maps`, its `/view` and its `/background`). Everything else answers
     `403`, reads
     included. Its session is renewed while the screen shows the wall, so
     `DUMBMONIT_SESSION_DAYS` is how long it may stay idle rather than how
@@ -8279,6 +8280,241 @@ paths:
                 items: { $ref: "#/components/schemas/Relay" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/network-maps:
+    get:
+      operationId: listNetworkMaps
+      tags: [Devices]
+      summary: Drawn network maps
+      description: |
+        The maps drawn by hand (name, plan size, whether a background image is set, how many
+        devices are placed), by name. The drawing itself is `GET /api/network-maps/{id}`.
+      x-token-scope: read
+      x-wall: true
+      responses:
+        "200":
+          description: The maps.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/NetworkMap" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createNetworkMap
+      tags: [Devices]
+      summary: Create a drawn network map
+      description: |
+        At most 50 maps. `nodes` places devices (positions are fractions of the plan, 0 to 1);
+        the background image is set with `PUT /api/network-maps/{id}/background`.
+      x-token-scope: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NetworkMapInput" }
+      responses:
+        "201":
+          description: The map.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NetworkMapDetail" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/network-maps/import:
+    post:
+      operationId: importNetworkMap
+      tags: [Devices]
+      summary: Import a network map from an export file
+      description: |
+        Creates a map from the JSON of `GET /api/network-maps/{id}/export`. A name already
+        taken gets a number (`Rack (2)`). Devices are matched by type and address; those this
+        instance does not know are left out and counted in `skipped`.
+      x-token-scope: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NetworkMapDocument" }
+      responses:
+        "201":
+          description: The new map.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [map, skipped]
+                properties:
+                  map: { $ref: "#/components/schemas/NetworkMapDetail" }
+                  skipped: { type: integer }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/network-maps/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      operationId: getNetworkMap
+      tags: [Devices]
+      summary: A drawn network map and the position of its devices
+      description: |
+        A team-restricted account only gets the devices of its own monitors.
+      x-token-scope: read
+      responses:
+        "200":
+          description: The map.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NetworkMapDetail" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      operationId: updateNetworkMap
+      tags: [Devices]
+      summary: Rename a map, change its links, move its devices
+      description: |
+        Whatever is missing from the body stays as it is. `nodes` replaces every placed device
+        (this is how a dragged position is saved).
+      x-token-scope: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NetworkMapUpdate" }
+      responses:
+        "200":
+          description: The map.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NetworkMapDetail" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      operationId: deleteNetworkMap
+      tags: [Devices]
+      summary: Delete a drawn network map
+      x-token-scope: write
+      responses:
+        "204": { description: Map deleted, with its background. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/network-maps/{id}/view:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      operationId: getNetworkMapView
+      tags: [Devices]
+      summary: What it takes to draw a network map
+      description: |
+        The placed devices that exist in the topology (`placed`, `nodes`) and the topology links
+        between them (`edges`), with the traffic of the switch ports (`traffic`, same fields as
+        `GET /api/topology`). With `links: network` only cabling (`lldp`, `l2`) and links drawn
+        by hand (`manual`) are returned; `all` returns every topology link. `missing` lists
+        placed nodes the topology no longer knows. States are read from `GET /api/targets`.
+        A team-restricted account only gets its own devices.
+      x-token-scope: read
+      x-wall: true
+      responses:
+        "200":
+          description: The view.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NetworkMapView" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/network-maps/{id}/export:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      operationId: exportNetworkMap
+      tags: [Devices]
+      summary: Export a network map as portable JSON
+      description: |
+        Devices are designated by type and address, so the file can be imported on another
+        instance. The background image is included in base64. Administrators only.
+      x-token-scope: read
+      responses:
+        "200":
+          description: The document.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NetworkMapDocument" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/network-maps/{id}/background:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      operationId: getNetworkMapBackground
+      tags: [Devices]
+      summary: Background image of a network map
+      x-token-scope: read
+      x-wall: true
+      responses:
+        "200":
+          description: The image.
+          content:
+            image/png: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      operationId: uploadNetworkMapBackground
+      tags: [Devices]
+      summary: Set the background image of a network map
+      description: |
+        PNG, JPEG or WebP, recognised by its signature (never SVG), 2 MiB at most. `width` and
+        `height` are the image's pixel size (100 to 8192): they set the plan's aspect ratio.
+      x-token-scope: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data, width, height]
+              properties:
+                data: { type: string, description: "The file in base64, with or without a `data:` prefix." }
+                width: { type: integer }
+                height: { type: integer }
+      responses:
+        "200":
+          description: The map.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NetworkMapDetail" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      operationId: deleteNetworkMapBackground
+      tags: [Devices]
+      summary: Remove the background image of a network map
+      x-token-scope: write
+      responses:
+        "204": { description: Background removed; the map keeps its plan size. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /api/topology:
     get:
@@ -18812,6 +19048,112 @@ components:
             latitude: { type: number }
             longitude: { type: number }
         geoip: { $ref: "#/components/schemas/GeoipStatus" }
+    NetworkMap:
+      type: object
+      required: [id, name, width, height, links, has_background, node_count, created_by, created_at, updated_at]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        width: { type: integer, description: "Plan width; only the width to height ratio matters." }
+        height: { type: integer }
+        links:
+          type: string
+          enum: [network, all]
+          description: "`network`: cabling (`lldp`, `l2`) and links drawn by hand; `all`: every topology link."
+        has_background: { type: boolean }
+        background_version:
+          type: [string, "null"]
+          description: Date of the background image, to append to its address as `?v=`.
+        node_count: { type: integer }
+        created_by: { type: string }
+        created_at: { type: string, description: UTC, without suffix. }
+        updated_at: { type: string, description: UTC, without suffix. }
+    NetworkMapPlaced:
+      type: object
+      required: [node, x, y]
+      properties:
+        node:
+          type: string
+          description: "A topology node id: `t<id>`, `g<host>:<name>` (guest) or `n<host>:<node>` (cluster node)."
+        x: { type: number, minimum: 0, maximum: 1, description: Fraction of the plan width. }
+        y: { type: number, minimum: 0, maximum: 1, description: Fraction of the plan height. }
+    NetworkMapDetail:
+      allOf:
+        - $ref: "#/components/schemas/NetworkMap"
+        - type: object
+          required: [nodes]
+          properties:
+            nodes:
+              type: array
+              items: { $ref: "#/components/schemas/NetworkMapPlaced" }
+    NetworkMapInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 80 }
+        links: { type: string, enum: [network, all], default: network }
+        nodes:
+          type: array
+          maxItems: 500
+          items: { $ref: "#/components/schemas/NetworkMapPlaced" }
+    NetworkMapUpdate:
+      type: object
+      properties:
+        name: { type: string, maxLength: 80 }
+        links: { type: string, enum: [network, all] }
+        nodes:
+          type: array
+          maxItems: 500
+          items: { $ref: "#/components/schemas/NetworkMapPlaced" }
+    NetworkMapView:
+      type: object
+      required: [map, placed, nodes, edges, missing, metrics_available]
+      properties:
+        map: { $ref: "#/components/schemas/NetworkMap" }
+        placed:
+          type: array
+          items: { $ref: "#/components/schemas/NetworkMapPlaced" }
+        nodes:
+          type: array
+          items: { $ref: "#/components/schemas/TopologyNode" }
+        edges:
+          type: array
+          items: { $ref: "#/components/schemas/TopologyEdge" }
+        missing:
+          type: array
+          items: { type: string }
+        metrics_available: { type: boolean }
+    NetworkMapDocument:
+      type: object
+      required: [name]
+      description: "A map outside this instance: the export file, the import file and a backup entry."
+      properties:
+        format: { type: string, const: dumbmonit-network-map }
+        version: { type: integer, const: 1 }
+        name: { type: string }
+        width: { type: integer }
+        height: { type: integer }
+        links: { type: string, enum: [network, all] }
+        background:
+          type: object
+          required: [image_type, data]
+          properties:
+            image_type: { type: string }
+            data: { type: string, description: Image bytes in base64. }
+        nodes:
+          type: array
+          items:
+            type: object
+            required: [node, x, y]
+            properties:
+              node:
+                type: object
+                required: [target]
+                properties:
+                  target: { type: string, description: "Device reference: `type|address`." }
+                  child: { type: [string, "null"], description: "`g:<name>` (guest) or `n:<node>` (cluster node)." }
+              x: { type: number }
+              y: { type: number }
     Topology:
       type: object
       required: [nodes, edges, metrics_available]

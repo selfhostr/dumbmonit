@@ -97,6 +97,8 @@ mod my_notifications_api;
 mod netconfig_api;
 mod netscan_backup;
 mod netscan_inventory_api;
+mod network_maps_api;
+mod network_maps_backup;
 mod notify_guard_api;
 mod notify_policy_store_api;
 mod oidc_api;

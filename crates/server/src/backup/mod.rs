@@ -31,6 +31,7 @@ pub mod export;
 pub mod import;
 pub mod local;
 pub mod monitor_templates;
+pub mod network_maps;
 pub mod offsite;
 pub mod oncall;
 pub mod telegraf;

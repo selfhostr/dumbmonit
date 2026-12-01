@@ -135,6 +135,9 @@ pub async fn restore(
     }
     report.push(restore_topology_corrections(&mut tx, bundle, &refs).await?);
     report.push(restore_topology_rules(&mut tx, bundle, &refs).await?);
+    report.push(
+        crate::backup::network_maps::restore(&mut tx, &bundle.network_maps, &refs).await?,
+    );
     report.push(restore_lun_links(&mut tx, bundle, &refs).await?);
     report.push(restore_upgrade_notes(&mut tx, bundle).await?);
 

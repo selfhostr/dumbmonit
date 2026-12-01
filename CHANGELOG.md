@@ -37,6 +37,14 @@ All notable changes to this project are documented here. The format follows
   preview in `POST /api/alerts/conditions/preview`) and generates the ordinary rule, expert mode
   untouched. Packs gain `derive` steps (ratio, sum, difference computed at each poll) and
   `nodata` rules. Calculated metrics are part of backups.
+- **Drawn network maps.** Monitors, Map, Drawn: as many named maps as you want, with devices
+  dragged where they stand (position kept as a fraction of the plan, saved by itself, arrow keys
+  as an alternative), an optional background image (PNG, JPEG or WebP checked from its content,
+  2 MiB at most, SVG refused), links from the topology (cabling, or every link) coloured and
+  thickened by the load of their port from the interface counters already collected, and
+  devices marked by state. Export and import as portable JSON, part of the configuration backup
+  (`network_maps`), shown full screen on the wall with `/wall?map=<id>`. The automatic map stays
+  the default. API: `/api/network-maps` (migration 0520).
 - **Database switch from the web interface, both ways.** Settings, Database shows the engine
   in use and suggests PostgreSQL only for a measured reason (file over 2 GiB, more than 500
   monitors, repeated SQLite lock waits, high availability). Test a PostgreSQL URL, schedule the

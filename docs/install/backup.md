@@ -77,6 +77,7 @@ recovery**: a bundle whose passphrase is lost is lost.
 | `monitor_templates` | Monitor templates: name, type, settings and tags (never a secret), check interval and notification channels, by name. |
 | `target_channels` | The notification channels each monitor picked for itself, by channel name. |
 | `business_services` | Business services: aggregation rule, minimum of healthy components and components, by monitor reference. |
+| `network_maps` | Drawn network maps: placed devices (by type and address), links setting and background image. |
 | `annotations` | Change markers drawn on the charts, with the monitors, folder or tags they apply to. |
 | `calculated_metrics` | Metrics you defined from other metrics (ratio, sum, change, average). |
 | `users` | Accounts: username, display name, email address, role, SSO link, enabled or not. |

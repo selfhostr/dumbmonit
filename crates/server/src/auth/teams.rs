@@ -460,6 +460,12 @@ pub const SCOPED_ROUTES: &[(&str, &str, RouteRule)] = &[
     ("GET", "/alerts/silences", RouteRule::Open),
     ("POST", "/alerts/silences", RouteRule::Open),
     ("GET", "/topology", RouteRule::Open),
+    // Cartes réseau dessinées : le gestionnaire ne montre que les nœuds des
+    // équipements visibles (`api::network_maps`).
+    ("GET", "/network-maps", RouteRule::Open),
+    ("GET", "/network-maps/*", RouteRule::Open),
+    ("GET", "/network-maps/*/view", RouteRule::Open),
+    ("GET", "/network-maps/*/background", RouteRule::Open),
     // Repères de changement : le gestionnaire filtre la lecture et exige le
     // niveau `operate` sur chaque moniteur concerné pour écrire.
     ("GET", "/annotations", RouteRule::Open),

@@ -236,6 +236,7 @@ nav:
       - Monitors from Docker labels: using/docker-labels.md
       - Import from other tools: using/imports.md
       - Topology map: using/topology.md
+      - Drawn network maps: using/network-maps.md
       - World map: using/world-map.md
       - Metrics explorer: using/dashboards.md
       - Security score: using/security-score.md
