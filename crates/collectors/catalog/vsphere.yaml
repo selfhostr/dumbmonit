@@ -19,6 +19,7 @@ metrics:
   - { name: vsphere_vm_status, label: "VM status" }
   - { name: vsphere_vm_tools_status, label: "VM tools status" }
   - { name: vsphere_vm_ip_info, label: "VM IP", kind: info }
+  - { name: vsphere_vm_host_info, label: "VM host", kind: info }
   - { name: vsphere_datastore_accessible, label: "Datastore accessible", unit: "bool" }
   - { name: vsphere_datastore_status, label: "Datastore status" }
   - { name: vsphere_datastore_capacity_bytes, label: "Datastore capacity", unit: "B" }

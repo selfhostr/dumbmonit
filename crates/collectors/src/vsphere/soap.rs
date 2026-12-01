@@ -45,18 +45,28 @@ pub const HOST_PATHS: &[&str] = &[
 ];
 /// `guest.ipAddress` : l'adresse principale que VMware Tools rapporte (vide
 /// sans Tools) ; la carte s'en sert pour relier la VM à ce qui tourne dessus.
+/// `guest.net` : les cartes vues par VMware Tools et toutes leurs adresses,
+/// résumées à la lecture en [`GUEST_NET_IPS`].
+/// `runtime.host` : l'ESXi qui exécute la VM (référence `HostSystem`) ; un
+/// vMotion le change.
 /// `runtime.consolidationNeeded` et `snapshot.rootSnapshotList` : les disques
 /// à consolider et l'arbre des instantanés (absent d'une VM qui n'en a pas).
 pub const VM_PATHS: &[&str] = &[
     "name",
     "runtime.powerState",
     "runtime.consolidationNeeded",
+    "runtime.host",
     "overallStatus",
     "guest.toolsStatus",
     "guest.ipAddress",
+    GUEST_NET,
     "config.template",
     SNAPSHOT_TREE,
 ];
+/// Les cartes réseau vues par VMware Tools (`GuestNicInfo[]`).
+pub const GUEST_NET: &str = "guest.net";
+/// Adresses de toutes les cartes de `guest.net`, séparées par une espace.
+pub const GUEST_NET_IPS: &str = "guest.net.ips";
 /// L'arbre des instantanés d'une VM (`VirtualMachineSnapshotTree`, imbriqués
 /// par `childSnapshotList`). Résumé à la lecture en deux propriétés simples.
 pub const SNAPSHOT_TREE: &str = "snapshot.rootSnapshotList";
@@ -429,6 +439,23 @@ pub fn decode_page(response: Node) -> Result<Page, ProbeError> {
                 if let Some(oldest) = created.iter().min() {
                     props.insert(SNAPSHOT_OLDEST.to_string(), oldest.to_string());
                 }
+            } else if name == GUEST_NET {
+                // `GuestNicInfo.ipAddress` (texte) et, dans `ipConfig`,
+                // `NetIpConfigInfoIpAddress.ipAddress` : seules les feuilles
+                // portent une adresse.
+                let mut ips: Vec<&str> = Vec::new();
+                for leaf in val.descendants().filter(|n| {
+                    n.is_element()
+                        && n.tag_name().name() == "ipAddress"
+                        && n.children().all(|c| !c.is_element())
+                }) {
+                    if let Some(ip) = leaf.text().map(str::trim).filter(|t| !t.is_empty())
+                        && !ips.contains(&ip)
+                    {
+                        ips.push(ip);
+                    }
+                }
+                props.insert(GUEST_NET_IPS.to_string(), ips.join(" "));
             }
         }
         let missing = children(object, "missingSet")
@@ -549,6 +576,37 @@ mod tests {
         let without = &page.objects[1];
         assert_eq!(without.text(SNAPSHOT_COUNT), None);
         assert_eq!(without.flag("runtime.consolidationNeeded"), Some(false));
+    }
+
+    // Forme documentée de `guest.net` (type GuestNicInfo) et de `runtime.host`
+    // (ManagedObjectReference), telle que `RetrievePropertiesEx` la rend.
+    const GUEST_NET_DOC: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/"
+ xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<soapenv:Body><RetrievePropertiesExResponse xmlns="urn:vim25"><returnval>
+<objects><obj type="VirtualMachine">vm-42</obj>
+<propSet><name>name</name><val xsi:type="xsd:string">web01</val></propSet>
+<propSet><name>runtime.host</name>
+<val type="HostSystem" xsi:type="ManagedObjectReference">host-21</val></propSet>
+<propSet><name>guest.net</name><val xsi:type="ArrayOfGuestNicInfo">
+<GuestNicInfo xsi:type="GuestNicInfo"><network>VM Network</network>
+<ipAddress>10.0.0.42</ipAddress><ipAddress>fe80::250:56ff:fe9a:1</ipAddress>
+<macAddress>00:50:56:9a:00:01</macAddress><connected>true</connected>
+<deviceConfigId>4000</deviceConfigId>
+<ipConfig><ipAddress><ipAddress>10.0.0.42</ipAddress><prefixLength>24</prefixLength>
+<state>preferred</state></ipAddress></ipConfig></GuestNicInfo>
+<GuestNicInfo xsi:type="GuestNicInfo"><network>Backup</network>
+<ipAddress>172.16.0.42</ipAddress><macAddress>00:50:56:9a:00:02</macAddress>
+<connected>true</connected><deviceConfigId>4001</deviceConfigId></GuestNicInfo>
+</val></propSet></objects>
+</returnval></RetrievePropertiesExResponse></soapenv:Body></soapenv:Envelope>"#;
+
+    #[test]
+    fn les_adresses_de_guest_net_et_lhote_de_la_vm_sont_lus() {
+        let page = read(GUEST_NET_DOC, decode_page).unwrap().unwrap();
+        let vm = &page.objects[0];
+        assert_eq!(vm.text("runtime.host"), Some("host-21"));
+        assert_eq!(vm.text(GUEST_NET_IPS), Some("10.0.0.42 fe80::250:56ff:fe9a:1 172.16.0.42"));
     }
 
     #[test]

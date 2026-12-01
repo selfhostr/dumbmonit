@@ -5,6 +5,7 @@
 //! n'exécute de commande ni de script sur la machine.
 
 use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
 
 use dumbmonit_proto::ProbeError;
 
@@ -181,8 +182,18 @@ pub fn parse_page(xml: &str) -> Result<Page, ProbeError> {
             let mut row = Row::new();
             for property in instance.children().filter(|n| n.is_element()) {
                 // `xsi:nil="true"` : propriété sans valeur.
-                if let Some(value) = property_text(property) {
-                    row.insert(local(property).to_string(), value);
+                let Some(value) = property_text(property) else { continue };
+                // Un tableau WMI (`IPAddresses`) répète l'élément : ses valeurs
+                // sont gardées toutes, une par ligne.
+                match row.entry(local(property).to_string()) {
+                    Entry::Occupied(mut slot) => {
+                        let joined = slot.get_mut();
+                        joined.push('\n');
+                        joined.push_str(&value);
+                    }
+                    Entry::Vacant(slot) => {
+                        slot.insert(value);
+                    }
                 }
             }
             page.rows.push(row);
@@ -254,6 +265,24 @@ mod tests {
         let last = parse_page(DISKS_LAST).unwrap();
         assert_eq!(last.rows[0]["DeviceID"], "D:");
         assert_eq!(last.context, None);
+    }
+
+    #[test]
+    fn un_tableau_wmi_garde_toutes_ses_valeurs() {
+        let xml = concat!(
+            r#"<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" "#,
+            r#"xmlns:n="http://schemas.xmlsoap.org/ws/2004/09/enumeration">"#,
+            r#"<s:Body><n:PullResponse><n:Items><p:Msvm_GuestNetworkAdapterConfiguration "#,
+            r#"xmlns:p="http://schemas.microsoft.com/wbem/wsman/1/wmi/root/virtualization/v2/"#,
+            r#"Msvm_GuestNetworkAdapterConfiguration">"#,
+            r#"<p:IPAddresses>10.0.0.5</p:IPAddresses><p:IPAddresses>fe80::1</p:IPAddresses>"#,
+            r#"<p:InstanceID>Microsoft:GuestNetwork\A1\B2</p:InstanceID>"#,
+            r#"</p:Msvm_GuestNetworkAdapterConfiguration></n:Items><n:EndOfSequence/>"#,
+            r#"</n:PullResponse></s:Body></s:Envelope>"#,
+        );
+        let page = parse_page(xml).unwrap();
+        assert_eq!(page.rows[0]["IPAddresses"], "10.0.0.5\nfe80::1");
+        assert_eq!(page.rows[0]["InstanceID"], "Microsoft:GuestNetwork\\A1\\B2");
     }
 
     #[test]
