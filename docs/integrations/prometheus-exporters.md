@@ -25,6 +25,9 @@ document; check your version's `/metrics` page for the exact names.
     `{"name":"nas-1","kind":"prometheus","address":"nas-1.lan","interval_secs":60,"tags":{"preset":"node_exporter"}}`.
     See [Terraform and Ansible](automation.md).
 
+Java applications are watched the same way, through the JMX exporter: see
+[Java applications (JMX)](java-jmx.md).
+
 The exporter must be reachable from the DumbMonit server, or from a relay agent
 chosen on the monitor for a remote site. Bind exporters to a trusted interface
 or put them behind basic auth or a bearer token (the monitor supports both).
