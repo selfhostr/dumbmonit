@@ -35,6 +35,7 @@ export * from './types/flows.js';
 export * from './types/telegraf.js';
 export * from './types/business.js';
 export * from './types/calculated.js';
+export * from './types/auto-children.js';
 
 /** Settings → Database: names used by the settings section (types in `types/database.ts`). */
 export type DatabaseStatus = import('./types/database.js').DatabaseSettings;

@@ -88,6 +88,15 @@ pub fn inventory(entries: &[ResourceEntry], ts_ms: i64) -> Inventory {
             *pools.entry(pool.to_string()).or_default() += 1;
         }
 
+        // Les étiquettes Proxmox de l'invité, normalisées (minuscules, triées,
+        // séparées par `;`) : les règles de création automatique des moniteurs
+        // enfants trient les invités par étiquette.
+        if let Some(tags) = entry.tags.as_deref().and_then(normalized_tags) {
+            inventory.samples.push(identity(
+                metrics::gauge("guest_tags_info", 1.0, ts_ms).with_label("tags", tags),
+            ));
+        }
+
         // Un verrou est normal pendant une sauvegarde ou une migration ; laissé
         // en place, il empêche toute opération sur la machine. La série n'existe
         // que tant que le verrou est posé, ce qui rend sa durée lisible telle
@@ -120,6 +129,20 @@ pub fn inventory(entries: &[ResourceEntry], ts_ms: i64) -> Inventory {
     inventory.samples.push(metrics::gauge("cluster_templates_total", f64::from(templates), ts_ms));
 
     inventory
+}
+
+/// Étiquettes d'un invité telles que Proxmox les rend (`prod;web`, parfois
+/// séparées par des virgules ou des espaces), en minuscules, triées et sans
+/// doublon ; `None` quand il n'y en a aucune.
+pub fn normalized_tags(raw: &str) -> Option<String> {
+    let mut tags: Vec<String> = raw
+        .split([';', ',', ' '])
+        .map(|tag| tag.trim().to_lowercase())
+        .filter(|tag| !tag.is_empty())
+        .collect();
+    tags.sort();
+    tags.dedup();
+    (!tags.is_empty()).then(|| tags.join(";"))
 }
 
 #[cfg(test)]
@@ -187,6 +210,20 @@ mod tests {
             valeur(&inventory.samples, &format!("proxmox_guest_uptime_seconds{vm}")),
             Some(864000.0)
         );
+    }
+
+    #[test]
+    fn les_etiquettes_dun_invite_sont_publiees_normalisees() {
+        let inventory = inventory(&extraire(RESOURCES), 1000);
+        assert_eq!(
+            valeur(
+                &inventory.samples,
+                r#"proxmox_guest_tags_info{name="router-vm",node="pve1",tags="prod",type="qemu",vmid="100"}"#
+            ),
+            Some(1.0)
+        );
+        assert_eq!(normalized_tags("Web; prod,web").as_deref(), Some("prod;web"));
+        assert_eq!(normalized_tags(" "), None);
     }
 
     #[test]

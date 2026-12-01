@@ -105,6 +105,7 @@
 	import HeaderIdentity from '#lib/components/devices/detail/HeaderIdentity.svelte';
 	import HeaderNotices from '#lib/components/devices/detail/HeaderNotices.svelte';
 	import KindPanelSection from '#lib/components/devices/detail/KindPanelSection.svelte';
+	import AutoChildrenCard, { AUTO_CHILDREN_KINDS } from '#lib/components/devices/AutoChildrenCard.svelte';
 	import ServiceInstruments from '#lib/components/devices/detail/ServiceInstruments.svelte';
 
 	const id = $derived(Number(page.params.id));
@@ -736,6 +737,13 @@
 	<!-- What this kind of device has to show beyond charts (guests, backup calendar, disks…) -->
 	{#if hasKindPanel(target.kind) && !idle}
 		<KindPanelSection {target} />
+	{/if}
+
+	<!-- Monitors this hypervisor or cluster creates for its nodes and guests (Zabbix-like prototypes) -->
+	{#if AUTO_CHILDREN_KINDS.includes(target.kind)}
+		{#key target.id}
+			<AutoChildrenCard {target} />
+		{/key}
 	{/if}
 
 	<!-- A browser scenario: the steps of its latest run and the screenshot of its last failure -->

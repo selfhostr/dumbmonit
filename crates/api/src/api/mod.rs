@@ -15,6 +15,7 @@ mod alert_noise;
 pub(crate) mod alerts;
 mod annotations;
 mod auth;
+mod auto_children;
 mod backends;
 mod backup;
 mod backup_destinations;
@@ -102,6 +103,7 @@ mod slos;
 pub(crate) mod spa;
 pub(crate) mod status_pages;
 mod step_up;
+pub use auto_children::spawn as spawn_auto_children;
 pub use status_pages::delivery::spawn as spawn_status_deliveries;
 mod storage;
 mod summary;
@@ -483,6 +485,8 @@ pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> 
         .merge(dashboards::routes())
         // Groupes de relais d'un site : composition et état (`relay_groups.rs`).
         .merge(relay_groups::routes())
+        // Moniteurs enfants automatiques : réglage, aperçu, synchronisation (`auto_children/`).
+        .merge(auto_children::routes())
         // `route_layer` plutôt que `layer` : le garde ne s'applique qu'aux routes
         // effectivement déclarées ici, jamais au repli qui sert l'interface.
         // Objets « gérés par fichier » : refus de les modifier à la main. Posé avant

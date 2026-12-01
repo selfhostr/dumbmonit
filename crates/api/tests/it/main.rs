@@ -33,6 +33,8 @@ mod api_tokens_api;
 mod auth_api;
 mod auth_hardening_api;
 mod auth_policy_backup;
+mod auto_children_api;
+mod auto_children_backup;
 mod backup_api;
 mod backup_offsite;
 mod backup_report_layout;
