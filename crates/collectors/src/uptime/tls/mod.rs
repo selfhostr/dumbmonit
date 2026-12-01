@@ -103,7 +103,35 @@ pub(super) async fn measure(
     allow_private: bool,
     timeout: Duration,
 ) -> Result<(), ProbeError> {
-    let observed = match handshake::inspect(host, port, server_name, allow_private, timeout).await {
+    let target = Endpoint { host, port, server_name };
+    measure_through(report, None, target, allow_untrusted, allow_private, timeout).await
+}
+
+/// Le service dont on relève le certificat : hôte, port, nom présenté (SNI).
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Endpoint<'a> {
+    pub host: &'a str,
+    pub port: u16,
+    pub server_name: &'a str,
+}
+
+/// [`measure`], au besoin à travers le mandataire local d'un tunnel SSH
+/// (`proxy`, voir `uptime::tunnel`) : le certificat est relevé de bout en bout
+/// dans le canal du bastion, et rapporté sous les mêmes métriques.
+pub(super) async fn measure_through(
+    report: &mut Report,
+    proxy: Option<&str>,
+    endpoint: Endpoint<'_>,
+    allow_untrusted: bool,
+    allow_private: bool,
+    timeout: Duration,
+) -> Result<(), ProbeError> {
+    let Endpoint { host, port, server_name } = endpoint;
+    let inspected = match proxy {
+        Some(proxy) => handshake::inspect_via(proxy, host, port, server_name, timeout).await,
+        None => handshake::inspect(host, port, server_name, allow_private, timeout).await,
+    };
+    let observed = match inspected {
         Ok(observed) => observed,
         Err(HandshakeError::Refused(error)) => return Err(error),
         Err(error) => {

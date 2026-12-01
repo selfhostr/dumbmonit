@@ -172,3 +172,6 @@ russh = { version = "0.65.1", default-features = false, features = ["flate2", "r
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "test-util"] }
 # Faux services HTTP (DSM, PVE) montés dans les tests unitaires.
 axum = { version = "0.8", features = ["ws"] }
+# Certificat d'un faux service TLS (relevé à travers le mandataire d'un tunnel
+# SSH). Même version et mêmes options que le serveur, déjà dans le verrou.
+rcgen.workspace = true

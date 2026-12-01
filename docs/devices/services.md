@@ -1441,7 +1441,9 @@ channel to the service — the bastion's `AllowTcpForwarding` must allow it. TCP
 TLS, SSH and Minecraft checks connect to that listener (a TLS check keeps the
 service's name for SNI); an HTTP check keeps its URL, host name and certificate,
 and uses the listener as its proxy, which forwards to the URL's host only. The
-certificate expiry of an HTTPS check is not read through a tunnel. UDP checks
+certificate of an HTTPS check is read through the same proxy, end to end inside
+the bastion's channel: expiry, issuer, validity and TLS version are reported as
+without a tunnel. UDP checks
 (Source game servers, DNS, NTP, UDP) cannot go through SSH and are refused.
 The session is closed after each check.
 
