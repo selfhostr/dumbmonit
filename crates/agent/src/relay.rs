@@ -357,6 +357,9 @@ fn refused(error: &PushError) -> bool {
 /// Équipement dont le résultat vaut d'être gardé pour le rattrapage : une
 /// mesure ordinaire, pas une identification ni un relevé de configuration.
 fn keepable(command: &AgentCommand) -> Option<TargetId> {
+    if command.kind != dumbmonit_proto::CMD_PROBE {
+        return None;
+    }
     let job = ProbeJob::from_command(command).ok()?;
     if job.discover || job.target.kind == dumbmonit_collectors::netconfig::KIND {
         return None;
@@ -574,6 +577,7 @@ pub async fn execute(registry: &Registry, command: &AgentCommand) -> ProbeOutcom
                 samples: Vec::new(),
                 profile_id: None,
                 netconfig: None,
+                inventory: Vec::new(),
             };
         }
     };
@@ -601,6 +605,27 @@ pub async fn execute(registry: &Registry, command: &AgentCommand) -> ProbeOutcom
             samples: Vec::new(),
             profile_id: None,
             netconfig: Some(capture),
+            inventory: Vec::new(),
+        };
+    }
+
+    // Fiche d'inventaire (une fois par jour) : rien n'est mesuré, seule la
+    // fiche repart, rangée par le serveur comme s'il l'avait lue lui-même.
+    if command.kind == dumbmonit_proto::CMD_PROBE_INVENTORY {
+        let (inventory, error) = match registry.inventory(target, timeout).await {
+            Ok(facts) => (facts, None),
+            Err(error) => (Vec::new(), Some(error.to_string())),
+        };
+        let duration_ms = started.elapsed().as_millis() as u64;
+        let facts = inventory.len();
+        debug!(id = command.id, target = target.id, facts, duration_ms, "relayed inventory done");
+        return ProbeOutcome {
+            duration_ms,
+            error,
+            samples: Vec::new(),
+            profile_id: None,
+            netconfig: None,
+            inventory,
         };
     }
 
@@ -628,7 +653,7 @@ pub async fn execute(registry: &Registry, command: &AgentCommand) -> ProbeOutcom
             debug!(id = command.id, target = target.id, %error, duration_ms, "relayed probe failed")
         }
     }
-    ProbeOutcome { duration_ms, error, samples, profile_id, netconfig: None }
+    ProbeOutcome { duration_ms, error, samples, profile_id, netconfig: None, inventory: Vec::new() }
 }
 
 #[cfg(test)]
@@ -670,6 +695,20 @@ mod tests {
         let outcome = execute(&registry, &command).await;
         assert!(outcome.error.as_deref().unwrap_or_default().contains("not a probe"));
         assert!(outcome.samples.is_empty());
+    }
+
+    #[tokio::test]
+    async fn an_inventory_command_reads_the_sheet_and_measures_nothing() {
+        let registry = Registry::remote(Duration::from_secs(1));
+        // Un moniteur HTTP n'a pas de fiche : rien, et pas d'erreur.
+        let target = http_target("http://127.0.0.1:1/");
+        let job = ProbeJob { target, timeout_secs: 1, discover: false };
+        let outcome = execute(&registry, &job.clone().into_inventory_command(5, 0)).await;
+        assert_eq!(outcome.error, None);
+        assert!(outcome.samples.is_empty() && outcome.inventory.is_empty());
+        // Le relevé n'est jamais gardé pour le rattrapage hors ligne.
+        assert_eq!(keepable(&job.clone().into_inventory_command(6, 0)), None);
+        assert_eq!(keepable(&job.into_command(7, 0)), Some(12));
     }
 
     #[tokio::test]

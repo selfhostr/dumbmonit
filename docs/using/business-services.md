@@ -76,7 +76,16 @@ shown on the monitor's alert rules).
 
 ## Backups and API
 
+To change a service, use **Edit** under Status, Services, or **Settings** in
+the menu of its monitor: both open the service's own form (components and
+rule), not the generic monitor form. A business monitor cannot be duplicated
+like other monitors; create a new service instead.
+
 Services and their components are part of [backups](../install/backup.md)
 (section `business_services`; the service's monitor travels with the
-monitors). The REST API is under `/api/business-services`, see the
+monitors). They stay out of [configuration files](config-files.md): an
+export leaves them out, applying a file never prunes them, and a file that
+declares a monitor of type `business` is refused. Creating, editing and
+deleting a service is recorded in the audit log (`business_service.created`,
+`.updated`, `.deleted`). The REST API is under `/api/business-services`, see the
 [API reference](../reference/api.md).

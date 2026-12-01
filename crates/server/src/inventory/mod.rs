@@ -13,7 +13,11 @@
 //!   et mémoire, systèmes des invités Proxmox) et les produits reconnus pour la
 //!   recherche de failles, relus toutes les heures dans VictoriaMetrics ;
 //! * `probe` : la fiche que les collecteurs savent lire (`Collector::inventory`,
-//!   Redfish et SNMP aujourd'hui), relue une fois par jour.
+//!   Redfish et SNMP aujourd'hui), relue une fois par jour — par l'agent relais
+//!   pour un équipement qui passe par un relais, comme ses mesures.
+//!
+//! L'identité de l'agent porte aussi le matériel d'une machine Linux (carte
+//! mère, BIOS, disques lus dans `/sys`), rangé avec la source `agent`.
 //!
 //! Les numéros de série sont des valeurs de la base, jamais des étiquettes de
 //! série de mesures. Le premier relevé d'une source pose la référence ; les
@@ -26,11 +30,14 @@ use std::collections::BTreeMap;
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use dumbmonit_proto::{AgentIdentity, SoftwareInventory, TargetId};
+use dumbmonit_proto::{AgentIdentity, ProbeOutcome, SoftwareInventory, TargetId};
 use tokio::sync::Notify;
+use tokio::time::Instant;
 use tracing::{debug, warn};
 
+use crate::collectors::relay::{self, JobResult};
 use crate::db::Db;
+use crate::db::relay_groups::Route;
 use crate::state::AppState;
 use crate::vulns;
 use crate::vulns::inventory::{Builder, Series};
@@ -144,11 +151,35 @@ pub async fn refresh_metrics(state: &AppState) -> anyhow::Result<usize> {
     Ok(synced)
 }
 
-/// Demande leur fiche aux collecteurs, équipement par équipement.
+/// Demande leur fiche aux collecteurs, équipement par équipement. Un
+/// équipement derrière un relais la fait lire par son relais : les relevés
+/// relayés partent d'abord, et leurs réponses sont rangées à la fin.
 pub async fn refresh_probes(state: &AppState) -> anyhow::Result<usize> {
     let targets = crate::db::targets::list_enabled(&state.pool, &state.cipher).await?;
     let mut synced = 0;
+    let mut direct = Vec::with_capacity(targets.len());
+    let mut relayed = Vec::new();
     for target in targets {
+        match crate::db::relay_groups::route(&state.pool, target.id).await {
+            Ok(Route::Direct) => direct.push(target),
+            Ok(Route::Relay(agent)) => {
+                // Seuls les types qui savent lire une fiche coûtent un aller-retour.
+                if !state.collectors.has_inventory(&target.kind) {
+                    continue;
+                }
+                let deadline = Instant::now() + relay::deadline_for(PROBE_TIMEOUT);
+                let id = target.id;
+                match state.relay().enqueue_inventory(agent, target, PROBE_TIMEOUT, deadline) {
+                    Ok(reply) => relayed.push((id, reply)),
+                    Err(_) => debug!(target = id, agent, "relay busy, inventory skipped"),
+                }
+            }
+            // Personne ne l'interroge : sa dernière fiche reste.
+            Ok(Route::Unrouted(_)) => {}
+            Err(error) => warn!(?error, target = target.id, "route of the monitor not read"),
+        }
+    }
+    for target in direct {
         // Un équipement injoignable garde sa dernière fiche : on ne la vide pas.
         let found = match state.collectors.inventory(&target, PROBE_TIMEOUT).await {
             Ok(found) => facts::sanitize(found),
@@ -165,7 +196,32 @@ pub async fn refresh_probes(state: &AppState) -> anyhow::Result<usize> {
             Err(error) => warn!(?error, target = target.id, "probe inventory not recorded"),
         }
     }
+    for (target_id, reply) in relayed {
+        let found = match reply.await {
+            Ok(JobResult::Done(outcome)) => relayed_facts(outcome),
+            Ok(JobResult::Expired) | Err(_) => None,
+        };
+        // Relais muet ou équipement injoignable : la dernière fiche reste.
+        let Some(found) = found else {
+            debug!(target = target_id, "relayed inventory not read");
+            continue;
+        };
+        match store::sync(&state.pool, target_id, SOURCE_PROBE, &found).await {
+            Ok(_) => synced += 1,
+            Err(error) => warn!(?error, target = target_id, "relayed inventory not recorded"),
+        }
+    }
     Ok(synced)
+}
+
+/// La fiche rapportée par un relais, nettoyée ; `None` quand il n'y a rien à
+/// ranger (erreur, relais antérieur qui ne connaît pas la commande, fiche vide).
+pub fn relayed_facts(outcome: ProbeOutcome) -> Option<Vec<dumbmonit_proto::InventoryFact>> {
+    if outcome.error.is_some() {
+        return None;
+    }
+    let found = facts::sanitize(outcome.inventory);
+    (!found.is_empty()).then_some(found)
 }
 
 /// La tâche de fond : séries toutes les heures, collecteurs une fois par jour (ou
@@ -200,4 +256,36 @@ pub fn spawn(state: AppState) {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use dumbmonit_proto::InventoryFact;
+
+    use super::*;
+
+    fn outcome(error: Option<&str>, inventory: Vec<InventoryFact>) -> ProbeOutcome {
+        ProbeOutcome {
+            duration_ms: 1,
+            error: error.map(str::to_string),
+            samples: Vec::new(),
+            profile_id: None,
+            netconfig: None,
+            inventory,
+        }
+    }
+
+    #[test]
+    fn a_relayed_sheet_is_kept_only_when_it_says_something() {
+        let serial = InventoryFact::new("system", "serial_number", "Serial number", " SN1 ");
+        let bogus = InventoryFact::new("bogus", "k", "k", "v");
+        let kept = relayed_facts(outcome(None, vec![serial, bogus])).expect("a sheet");
+        assert_eq!(kept.len(), 1, "unknown categories dropped");
+        assert_eq!(kept[0].value, "SN1");
+
+        // Un relais antérieur rapporte la commande inconnue en erreur.
+        let refused = outcome(Some("not a probe command: probe.inventory"), Vec::new());
+        assert_eq!(relayed_facts(refused), None);
+        assert_eq!(relayed_facts(outcome(None, Vec::new())), None);
+    }
 }

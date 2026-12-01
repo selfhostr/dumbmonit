@@ -292,6 +292,10 @@ impl Collector for SnmpCollector {
         Ok(samples)
     }
 
+    fn has_inventory(&self) -> bool {
+        true
+    }
+
     async fn inventory(&self, target: &Target) -> Result<Vec<InventoryFact>, ProbeError> {
         let mut session = self.open(target).await?;
         inventory::collect(&mut session).await

@@ -466,6 +466,12 @@ impl Registry {
             .map_err(|_| ProbeError::Timeout(timeout))?
     }
 
+    /// Vrai si le type `kind` sait lire une fiche d'inventaire
+    /// ([`Collector::has_inventory`]).
+    pub fn has_inventory(&self, kind: &str) -> bool {
+        self.get(kind).is_some_and(|collector| collector.has_inventory())
+    }
+
     /// Identifie une cible et propose le profil de collecte adapté.
     ///
     /// Même contrat que [`Registry::probe`] : le délai maximal est appliqué ici, pas
