@@ -282,6 +282,10 @@ pub struct Bundle {
     /// de `settings`). Absent tant qu'il n'a jamais été réglé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub flows: Option<Value>,
+    /// Groupes de relais, leurs relais et leurs moniteurs par référence
+    /// (migration 0480).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub relay_groups: Vec<crate::backup::relay_groups::BundleRelayGroup>,
 }
 
 /// Serveur de courriel enregistré et son mot de passe.
@@ -334,6 +338,7 @@ impl Bundle {
             ("invitations".to_string(), self.accounts.invitations.len()),
             ("notification_prefs".to_string(), self.accounts.notification_prefs.len()),
             ("custom_roles".to_string(), self.accounts.roles.len()),
+            ("relay_groups".to_string(), self.relay_groups.len()),
         ])
     }
 }

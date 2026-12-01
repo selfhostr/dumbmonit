@@ -7,6 +7,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Relay groups for multi-site setups.** Several relays of one site share the monitors given to
+  the group (Settings, Monitoring, Relay groups; *Reached through* in the monitor form): each
+  monitor goes to the least loaded connected relay, a relay silent for the failover delay (2
+  minutes by default) hands its monitors to the others, and gets its share back gradually once
+  it has stayed up as long. A relay only receives the monitors of its own group and their
+  credentials; it must connect directly (no relay behind a relay). Groups are part of backups.
 - **Database switch from the web interface, both ways.** Settings, Database shows the engine
   in use and suggests PostgreSQL only for a measured reason (file over 2 GiB, more than 500
   monitors, repeated SQLite lock waits, high availability). Test a PostgreSQL URL, schedule the

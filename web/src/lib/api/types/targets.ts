@@ -145,6 +145,10 @@ export interface Target {
 	client_id?: number;
 	/** Agent that probes this device from its own network; `null` when the server does. */
 	via_agent: TargetId | null;
+	/** Relay group that probes this device instead of a single relay; `null`: none. Absent on an older server. */
+	relay_group_id?: number | null;
+	/** Relay of the group probing it right now; `null` when none of the group's relays is available. */
+	relay_group_agent?: TargetId | null;
 	/** Probed from several locations with a quorum; `null` when only one place probes. */
 	multisite: MultisiteConfig | null;
 	interval_secs: number;
@@ -251,6 +255,8 @@ export interface TargetPayload {
 	/** MSP mode: the client of the target. Absent: the header's client, the account's only client, or the default one. */
 	client_id?: number;
 	via_agent?: TargetId | null;
+	/** Relay group probing the device; absent on edit keeps it, `null` removes it. Exclusive with `via_agent` and `multisite`. */
+	relay_group_id?: number | null;
 	/** Absent on edit keeps it; `null` turns it off. Exclusive with `via_agent`. */
 	multisite?: MultisiteConfig | null;
 	interval_secs?: number;

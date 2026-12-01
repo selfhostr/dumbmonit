@@ -22,6 +22,7 @@ pub mod pdm_history;
 pub mod pmg_history;
 pub mod push;
 pub mod relay;
+pub mod relay_groups;
 pub mod synology_history;
 pub mod telegraf;
 pub mod truenas_history;

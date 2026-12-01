@@ -184,6 +184,8 @@ mod tests {
             // Reliaison et mode relais : session d'administrateur (`api::agent_trust`).
             "/targets/{id}/agent/rebind",
             "/targets/{id}/agent/relay",
+            // Groupes de relais : session (`Authenticated`, `AdminUser`), comme le mode relais.
+            "/relay-groups",
         ];
         TOKEN_DENIED.iter().chain(BY_HANDLER.iter()).any(|prefix| {
             rest == *prefix || rest.strip_prefix(prefix).is_some_and(|r| r.starts_with('/'))
