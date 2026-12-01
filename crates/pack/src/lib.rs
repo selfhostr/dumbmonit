@@ -34,7 +34,7 @@ pub use collector::PackCollector;
 pub use compile::PackRule;
 pub use extract::Body;
 
-use compile::Source;
+use compile::{Derive, Source};
 use manifest::Manifest;
 
 /// Taille maximale d'un paquet, YAML compris.
@@ -70,6 +70,8 @@ pub struct Pack {
     /// Requêtes d'ouverture et de fermeture de session (`session`), s'il y en a.
     session_login: Option<Source>,
     session_logout: Option<Source>,
+    /// Métriques calculées après la lecture des sources.
+    derive: Vec<Derive>,
     rules: Vec<PackRule>,
     snmp_profiles: Vec<SnmpProfile>,
     /// Noms complets des séries produites (`dumbmonit_shelly_plug_power_watts`).

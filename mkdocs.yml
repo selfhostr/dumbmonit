@@ -220,6 +220,7 @@ nav:
   - Alerting:
       - How alerting works: alerting/index.md
       - Rules: alerting/rules.md
+      - Calculated metrics and guided conditions: alerting/calculated-metrics.md
       - Maintenance windows: alerting/maintenance.md
       - Notification policy: alerting/notifications.md
       - On-call: alerting/oncall.md

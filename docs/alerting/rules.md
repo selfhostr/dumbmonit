@@ -4,6 +4,12 @@ Rules are inserted at first start, then belong to you: DumbMonit never
 rewrites a rule you changed, it only recreates missing ones. Built-in rules can
 be edited and disabled, not deleted.
 
+!!! tip "Rules without MetricsQL"
+    The rule editor builds conditions such as "no data for 10 minutes", "changed",
+    "5 occurrences in 30 minutes" or "above 90 % for 5 minutes", combined with AND / OR,
+    and you can alert on a ratio or a sum you define yourself. See
+    [Calculated metrics and guided conditions](calculated-metrics.md).
+
 ## Built-in rules
 
 Severities are shown with the UI word; the API value is in parentheses. A rule
