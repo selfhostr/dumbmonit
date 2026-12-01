@@ -29,6 +29,14 @@ All notable changes to this project are documented here. The format follows
   fingerprint) until it clears. The *Now* list says which alert a symptom belongs to.
   `GET/POST /api/alerts/correlations`, `PUT/DELETE /api/alerts/correlations/{id}`; part of
   the configuration backup.
+- **Calculated metrics and guided alert conditions.** Define a metric from existing ones (ratio,
+  sum, change, sliding average) in `/api/calculated-metrics`, then cite it as
+  `dumbmonit_calc_<name>` in a rule, a chart query or a backtest: it is translated to MetricsQL,
+  no new engine. A guided rule editor builds "no data for X", "changed", "N occurrences in X
+  minutes", "above X for Y" and AND / OR combinations (`condition` on `POST /api/alerts/rules`,
+  preview in `POST /api/alerts/conditions/preview`) and generates the ordinary rule, expert mode
+  untouched. Packs gain `derive` steps (ratio, sum, difference computed at each poll) and
+  `nodata` rules. Calculated metrics are part of backups.
 - **Database switch from the web interface, both ways.** Settings, Database shows the engine
   in use and suggests PostgreSQL only for a measured reason (file over 2 GiB, more than 500
   monitors, repeated SQLite lock waits, high availability). Test a PostgreSQL URL, schedule the

@@ -241,6 +241,58 @@ pub async fn upsert_rule(pool: &Db, rule: &Rule) -> Result<i64> {
     Ok(row.try_get("id")?)
 }
 
+/// Clé de `alert_rules.params` où la règle garde la condition guidée qui l'a
+/// produite (voir [`crate::alerting::guided`]). Le moteur ne la lit jamais : la
+/// requête, l'opérateur et le seuil de la règle sont déjà ceux de la condition,
+/// et c'est l'éditeur qui rouvre la règle en mode guidé. Elle voyage avec les
+/// réglages dans la sauvegarde.
+pub const CONDITION_KEY: &str = "condition";
+
+/// Pose (ou retire, avec `None`) la condition guidée d'une règle.
+pub async fn set_rule_condition(pool: &Db, id: i64, condition: Option<&Value>) -> Result<()> {
+    let raw: Option<String> = db::query_scalar("SELECT params FROM alert_rules WHERE id = ?")
+        .bind(id)
+        .fetch_optional(pool)
+        .await
+        .context("lecture des réglages de la règle")?;
+    let Some(raw) = raw else { return Ok(()) };
+    let mut params: Value = serde_json::from_str(&raw).unwrap_or(Value::Null);
+    if !params.is_object() {
+        params = Value::Object(serde_json::Map::new());
+    }
+    let Some(map) = params.as_object_mut() else { return Ok(()) };
+    let changed = match condition {
+        Some(value) => map.insert(CONDITION_KEY.to_string(), value.clone()).as_ref() != Some(value),
+        None => map.remove(CONDITION_KEY).is_some(),
+    };
+    if changed {
+        db::query("UPDATE alert_rules SET params = ? WHERE id = ?")
+            .bind(serde_json::to_string(&params)?)
+            .bind(id)
+            .execute(pool)
+            .await
+            .context("enregistrement de la condition guidée")?;
+    }
+    Ok(())
+}
+
+/// Conditions guidées des règles qui en ont une, par identifiant de règle.
+pub async fn rule_conditions(pool: &Db) -> Result<HashMap<i64, Value>> {
+    let rows = db::query("SELECT id, params FROM alert_rules")
+        .fetch_all(pool)
+        .await
+        .context("lecture des conditions guidées")?;
+    let mut out = HashMap::new();
+    for row in &rows {
+        let params: String = row.try_get("params")?;
+        let Ok(mut params) = serde_json::from_str::<Value>(&params) else { continue };
+        if let Some(condition) = params.get_mut(CONDITION_KEY).map(Value::take) {
+            out.insert(row.try_get("id")?, condition);
+        }
+    }
+    Ok(out)
+}
+
 /// Supprime une règle et tout ce qui s'y rattache, en une seule transaction.
 pub async fn delete_rule(pool: &Db, id: i64) -> Result<bool> {
     let mut tx = pool.begin().await.context("ouverture de la transaction de suppression")?;

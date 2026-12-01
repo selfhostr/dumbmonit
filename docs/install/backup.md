@@ -78,6 +78,7 @@ recovery**: a bundle whose passphrase is lost is lost.
 | `target_channels` | The notification channels each monitor picked for itself, by channel name. |
 | `business_services` | Business services: aggregation rule, minimum of healthy components and components, by monitor reference. |
 | `annotations` | Change markers drawn on the charts, with the monitors, folder or tags they apply to. |
+| `calculated_metrics` | Metrics you defined from other metrics (ratio, sum, change, average). |
 | `users` | Accounts: username, display name, email address, role, SSO link, enabled or not. |
 | `auth_policy` | The authentication policy: whether admins and operators must use two-factor authentication. |
 | `agent_tokens` | Agent enrolment tokens, as hashes. Installed agents keep pushing after a restore. Tokens from an older backup are renamed to opaque `tok_…` identifiers. |

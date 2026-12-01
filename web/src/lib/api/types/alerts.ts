@@ -201,6 +201,8 @@ export interface AlertRule {
 	overrides: RuleOverride[];
 	/** Last time the rule went to firing, from the alert history (UTC); `null` = never in the retained history. */
 	last_fired_at: string | null;
+	/** The guided condition the rule was built from; absent for a rule written in expert mode. */
+	condition?: import('./calculated.js').GuidedCondition | null;
 }
 
 /**
@@ -227,6 +229,12 @@ export interface AlertRulePayload {
 	repeat_secs?: number | null;
 	escalate_after_secs?: number | null;
 	enabled?: boolean | null;
+	/**
+	 * A guided condition: the server derives `query`, `operator`, `threshold` and the hold
+	 * duration from it (what is sent next to it is ignored) and keeps it with the rule.
+	 * `null` or absent: expert mode.
+	 */
+	condition?: import('./calculated.js').GuidedCondition | null;
 }
 
 /** Where a capacity forecast stands. */
