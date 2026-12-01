@@ -298,7 +298,7 @@ pub fn choose_address(item: &Item, ctx: &Context<'_>) -> Option<String> {
         IpAddr::V4(_) => 1,
         IpAddr::V6(_) => 2,
     };
-    if let Some(ip) = ips.iter().min_by_key(|ip| score(*ip)) {
+    if let Some(ip) = ips.iter().min_by_key(|ip| score(ip)) {
         return Some(ip.to_string());
     }
     if item.kind == ItemKind::Node { node_host(&item.name, &ctx.root.address) } else { None }
