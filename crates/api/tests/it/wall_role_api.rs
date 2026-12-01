@@ -133,6 +133,45 @@ async fn a_wall_display_reads_what_the_wall_shows() {
 /// Toute opération documentée hors de la liste du mur est refusée au compte
 /// mural, quelle que soit sa méthode : la spécification OpenAPI sert d'inventaire
 /// (son test garantit qu'elle décrit chaque route du routeur).
+/// Une carte réseau dessinée s'affiche sur le mur : la liste, la vue et le fond
+/// se lisent, tout le reste (détail, export, écriture) reste fermé.
+#[tokio::test]
+async fn a_wall_display_reads_a_drawn_map_and_cannot_change_it() {
+    let lab = lab().await;
+    let app = &lab.app;
+    let created = app
+        .post(
+            "/api/network-maps",
+            json!({ "name": "Hall", "nodes": [{ "node": "t1", "x": 0.2, "y": 0.3 }] }),
+            Some(&lab.admin),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    let id = created.body["id"].as_i64().expect("id");
+
+    let list = app.get("/api/network-maps", Some(&lab.wall)).await;
+    assert_eq!(list.status, StatusCode::OK, "{}", list.body);
+    assert_eq!(list.body.as_array().expect("liste").len(), 1);
+    let view = app.get(&format!("/api/network-maps/{id}/view"), Some(&lab.wall)).await;
+    assert_eq!(view.status, StatusCode::OK, "{}", view.body);
+    assert_eq!(view.body["placed"][0]["node"], json!("t1"));
+    // Sans fond : 404, pas le refus du mur.
+    let background = app.get(&format!("/api/network-maps/{id}/background"), Some(&lab.wall)).await;
+    assert_eq!(background.status, StatusCode::NOT_FOUND, "{}", background.body);
+
+    for (verb, uri) in [
+        ("GET", format!("/api/network-maps/{id}")),
+        ("GET", format!("/api/network-maps/{id}/export")),
+        ("DELETE", format!("/api/network-maps/{id}")),
+        ("PUT", format!("/api/network-maps/{id}")),
+        ("POST", "/api/network-maps".to_string()),
+    ] {
+        let body = (verb != "GET" && verb != "DELETE").then(|| json!({}));
+        let reply = app.request(verb, &uri, body, Some(&lab.wall)).await;
+        assert_eq!(reply.status, StatusCode::FORBIDDEN, "{verb} {uri} : {}", reply.body);
+    }
+}
+
 #[tokio::test]
 async fn every_other_route_is_refused_to_a_wall_display() {
     let lab = lab().await;

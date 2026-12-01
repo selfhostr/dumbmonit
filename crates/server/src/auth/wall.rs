@@ -52,6 +52,11 @@ pub const WALL_ROUTES: &[(&str, &str)] = &[
     ("GET", "/alerts/silences"),
     // La météo du dehors, à côté de la date.
     ("GET", "/wall/weather"),
+    // Une carte réseau dessinée affichée sur le mur : la liste, ses nœuds et
+    // ses liens (filtrés par les équipes du compte), et l'image de fond.
+    ("GET", "/network-maps"),
+    ("GET", "/network-maps/*/view"),
+    ("GET", "/network-maps/*/background"),
 ];
 
 /// Message du refus : l'interface d'un écran mural ne l'affiche pas, mais un
@@ -79,6 +84,9 @@ mod tests {
         yes(Method::GET, "/incidents");
         yes(Method::GET, "/metrics/query_range");
         yes(Method::GET, "/wall/weather");
+        yes(Method::GET, "/network-maps");
+        yes(Method::GET, "/network-maps/3/view");
+        yes(Method::GET, "/network-maps/3/background");
         yes(Method::POST, "/api/auth/logout");
         yes(Method::GET, "/auth/me");
 
@@ -93,6 +101,10 @@ mod tests {
         no(Method::GET, "/incidents/1");
         no(Method::GET, "/metrics/catalog");
         no(Method::PUT, "/wall/weather");
+        no(Method::POST, "/network-maps");
+        no(Method::GET, "/network-maps/3");
+        no(Method::GET, "/network-maps/3/export");
+        no(Method::PUT, "/network-maps/3/background");
         no(Method::GET, "/wall/weather/places");
         no(Method::POST, "/auth/password");
         no(Method::GET, "/auth/sessions");

@@ -15,6 +15,10 @@
 	 * monitors. Offered only once a location exists; devices on no location
 	 * are not on it.
 	 *
+	 * The "Drawn" view (`?view=drawn`) holds the maps put together by hand (`DrawnMapsView`):
+	 * devices where they stand, an optional background image, links and load read from the
+	 * topology. The automatic map stays the default.
+	 *
 	 * "Correct the map" (admins): drag a node onto its real parent, mark a link
 	 * wrong, draw one, change a node's site or group — with undo and redo, a
 	 * list of the corrections, and the rules DumbMonit suggests from them.
@@ -56,9 +60,10 @@
 	import { STATE_LABEL, type TargetState } from '#lib/format.js';
 	import { ExportError, exportCsv, exportPng, exportSvg, listCsv, type CsvRowInput } from '#lib/components/topology/export.js';
 	import WorldView from '#lib/components/worldmap/WorldView.svelte';
+	import DrawnMapsView from '#lib/components/netmap/DrawnMapsView.svelte';
 	import { Download, Network, PencilRuler, Redo2, Undo2 } from 'lucide-svelte';
 
-	type View = 'map' | 'list' | 'world';
+	type View = 'map' | 'list' | 'world' | 'drawn';
 
 	const GROUP_KEY = 'dumbmonit.map.byGroup';
 	const SUBNET_KEY = 'dumbmonit.map.bySubnet';
@@ -68,7 +73,7 @@
 	let loadError = $state<unknown>(null);
 	let exportError = $state<unknown>(null);
 	let showGuests = $state(true);
-	const VIEW_IDS: readonly View[] = ['map', 'list', 'world'];
+	const VIEW_IDS: readonly View[] = ['map', 'list', 'world', 'drawn'];
 	let view = $state<View>(
 		(() => {
 			const asked = page.url.searchParams.get('view');
@@ -288,7 +293,8 @@
 	const VIEWS = $derived([
 		{ id: 'map' as const, label: m.topology_view_map() },
 		{ id: 'list' as const, label: m.topology_view_list() },
-		...(hasLocations || view === 'world' ? [{ id: 'world' as const, label: m.worldmap_view_world() }] : [])
+		...(hasLocations || view === 'world' ? [{ id: 'world' as const, label: m.worldmap_view_world() }] : []),
+		{ id: 'drawn' as const, label: m.netmap_view_drawn() }
 	]);
 
 	const subtitle = $derived(new Intl.DateTimeFormat(getLocale(), { dateStyle: 'long', timeStyle: 'short' }).format(printedAt));
@@ -533,6 +539,11 @@
 			<Segmented options={VIEWS} value={view} onchange={setView} label={m.topology_view_label()} />
 		</div>
 		<WorldView />
+	{:else if view === 'drawn'}
+		<div class="mb-3 flex justify-end">
+			<Segmented options={VIEWS} value={view} onchange={setView} label={m.topology_view_label()} />
+		</div>
+		<DrawnMapsView />
 	{:else if loadError && !topology}
 		<ErrorNotice error={loadError} title={m.topology_err_load()} />
 	{:else if loading}

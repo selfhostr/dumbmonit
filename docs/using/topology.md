@@ -1,5 +1,8 @@
 # Topology map
 
+This page describes the automatic map. To place devices yourself, over a floor plan
+or a rack diagram, see [drawn network maps](network-maps.md).
+
 The **Map** page (**⋯ → Map** on the Monitors page, or *Map* in the command
 palette, `/map`) draws your whole infrastructure in one picture. Nothing is
 typed in: every link comes from what DumbMonit already knows, and an
