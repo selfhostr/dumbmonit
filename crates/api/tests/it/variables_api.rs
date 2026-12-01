@@ -138,6 +138,35 @@ async fn a_secret_variable_is_never_returned_and_is_expanded_when_probing() {
     assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{}", reply.body);
     let reply = app.post("/api/targets", tunnel("{$SNMP_COMMUNITY}"), Some(&admin)).await;
     assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
+    // Une variable ordinaire ou inconnue n'est pas un secret de bastion.
+    let reply = app.post("/api/targets", tunnel("{$SITE}"), Some(&admin)).await;
+    assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{}", reply.body);
+    assert!(reply.body.to_string().contains("not a secret"), "{}", reply.body);
+    let reply = app.post("/api/targets", tunnel("{$NOPE_NOT_THERE}"), Some(&admin)).await;
+    assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{}", reply.body);
+    // Hôte, port et empreinte vérifiés à l'enregistrement, pas à la sonde.
+    for (key, value) in [
+        ("ssh_tunnel", "monitor@bad host!"),
+        ("ssh_tunnel", "monitor@bastion:0"),
+        ("ssh_tunnel", "monitor@bastion:70000"),
+        ("ssh_tunnel", "@bastion"),
+        ("ssh_tunnel_fingerprint", "MD5:ab:cd"),
+        ("ssh_tunnel_fingerprint", "SHA256:short"),
+    ] {
+        let mut body = tunnel("{$SNMP_COMMUNITY}");
+        body["name"] = json!(format!("bad-{key}-{value}"));
+        body["tags"][key] = json!(value);
+        let reply = app.post("/api/targets", body, Some(&admin)).await;
+        assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{key}={value}: {}", reply.body);
+    }
+    let mut body = tunnel("{$SNMP_COMMUNITY}");
+    body["name"] = json!("good-fingerprint");
+    body["address"] = json!("https://other.internal/health");
+    body["tags"]["ssh_tunnel"] = json!("monitor@[fd00::1]:2222");
+    body["tags"]["ssh_tunnel_fingerprint"] =
+        json!("SHA256:nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8");
+    let reply = app.post("/api/targets", body, Some(&admin)).await;
+    assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
 
     // Lecteur : rien.
     let viewer = app.viewer_cookie(&admin).await;

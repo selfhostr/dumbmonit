@@ -59,7 +59,11 @@ pub(super) async fn list_rules(state: &AppState) -> ToolResult {
     Ok(ToolOutput::new(text, json!({ "rules": structured })))
 }
 
-pub(super) async fn set_rule_enabled(state: &AppState, args: &Args) -> ToolResult {
+pub(super) async fn set_rule_enabled(
+    state: &AppState,
+    token: &ApiToken,
+    args: &Args,
+) -> ToolResult {
     let enabled = args.required_bool("enabled")?;
     let Json(rules) = alerts::list_rules(team_access(), State(state.clone())).await?;
     let rule = if let Some(id) = args.i64("id") {
@@ -75,8 +79,11 @@ pub(super) async fn set_rule_enabled(state: &AppState, args: &Args) -> ToolResul
             rules.iter().map(|r| r.uid.as_str()).collect::<Vec<_>>().join(", ")
         )));
     };
+    // Audité au nom du jeton, comme le même geste par l'API REST.
     let Json(updated) = alerts::set_rule_enabled(
         State(state.clone()),
+        crate::auth::middleware::Identity(Principal::Token(token.clone())),
+        crate::auth::client_ip::ClientIp(None),
         Path(rule.id),
         Json(EnablePayload { enabled }),
     )
