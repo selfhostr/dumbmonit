@@ -2,8 +2,9 @@
 import { m } from '#lib/paraglide/messages.js';
 import type { GuidedProblem } from './guided';
 
-export function problemText(problem: GuidedProblem, row: number): string {
-	const number = row + 1;
+/** `row` is the line of the rule; `sub`, the condition inside it when the line is a group ("2.1"). */
+export function problemText(problem: GuidedProblem, row: number, sub?: number): string {
+	const number = sub === undefined ? String(row + 1) : `${row + 1}.${sub + 1}`;
 	switch (problem) {
 		case 'empty':
 			return m.alerts_guided_error_empty();

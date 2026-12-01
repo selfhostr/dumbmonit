@@ -1,11 +1,13 @@
 <script lang="ts">
 	/**
 	 * Adds or edits one correlation rule: a name, the cause, the symptoms,
-	 * what they must share (device, site or a tag) and the window, in minutes.
+	 * what they must share (device, site or a tag), the window, in minutes, and
+	 * how long a symptom that fires first waits for its cause, in seconds.
 	 * The sentence under the fields says the rule back before it is saved.
 	 */
 	import { untrack } from 'svelte';
 	import {
+		CORRELATION_HOLD_MAX_SECS,
 		CORRELATION_WINDOW_MAX_SECS,
 		CORRELATION_WINDOW_MIN_SECS,
 		type AlertRule,
@@ -40,6 +42,8 @@
 	const startScope = start?.scope;
 	let tagKey = $state(startScope?.kind === 'tag' ? startScope.key : '');
 	let minutes = $state(Math.round((start?.window_secs ?? 300) / 60));
+	/** Seconds a symptom without its cause waits before notifying; 0: none. */
+	let holdSecs = $state(start?.hold_secs ?? 0);
 	let saving = $state(false);
 	let error = $state<unknown>(null);
 
@@ -54,12 +58,14 @@
 				: { kind: 'device' }
 	);
 	const windowOk = $derived(Number.isInteger(minutes) && minutes >= minMinutes && minutes <= maxMinutes);
+	const holdOk = $derived(Number.isInteger(holdSecs) && holdSecs >= 0 && holdSecs <= CORRELATION_HOLD_MAX_SECS);
 	const ready = $derived(
 		name.trim() !== '' &&
 			cause.include.length > 0 &&
 			symptom.include.length > 0 &&
 			(scopeKind !== 'tag' || tagKey.trim() !== '') &&
-			windowOk
+			windowOk &&
+			holdOk
 	);
 	const sentence = $derived(scopeSentence(scope, windowOk ? minutes * 60 : 0));
 
@@ -69,7 +75,7 @@
 		saving = true;
 		error = null;
 		try {
-			await onsave({ name: name.trim(), enabled, cause, symptom, scope, window_secs: minutes * 60 });
+			await onsave({ name: name.trim(), enabled, cause, symptom, scope, window_secs: minutes * 60, hold_secs: holdSecs });
 		} catch (failure) {
 			error = failure;
 		} finally {
@@ -156,6 +162,24 @@
 				max={maxMinutes}
 				step="1"
 				bind:value={minutes}
+				disabled={saving}
+			/>
+		</Field>
+		<Field
+			label={m.alerts_correlation_hold()}
+			for={`${idPrefix}-hold`}
+			help={m.alerts_correlation_hold_help()}
+			error={holdOk ? null : m.alerts_correlation_hold_range({ max: CORRELATION_HOLD_MAX_SECS })}
+		>
+			<input
+				id={`${idPrefix}-hold`}
+				class="input tnum w-[7rem] max-sm:h-10"
+				type="number"
+				inputmode="numeric"
+				min="0"
+				max={CORRELATION_HOLD_MAX_SECS}
+				step="1"
+				bind:value={holdSecs}
 				disabled={saving}
 			/>
 		</Field>

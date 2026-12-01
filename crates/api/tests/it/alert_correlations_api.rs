@@ -63,6 +63,7 @@ async fn a_correlation_rule_goes_through_its_whole_life() {
     edited["scope"] = json!({ "kind": "tag", "key": "rack" });
     edited["window_secs"] = json!(600);
     edited["enabled"] = json!(false);
+    edited["hold_secs"] = json!(120);
     let uri = format!("/api/alerts/correlations/{id}");
     let updated = app.put(&uri, edited, Some(&admin)).await;
     assert_eq!(updated.status, StatusCode::OK, "{}", updated.body);
@@ -74,6 +75,13 @@ async fn a_correlation_rule_goes_through_its_whole_life() {
     assert_eq!(rules[0]["scope"], json!({ "kind": "tag", "key": "rack" }));
     assert_eq!(rules[0]["window_secs"], json!(600));
     assert_eq!(rules[0]["enabled"], json!(false));
+    assert_eq!(rules[0]["hold_secs"], json!(120));
+
+    // Plus de dix minutes de retenue : refusé.
+    let mut long = power_cut();
+    long["hold_secs"] = json!(601);
+    let refused = app.put(&uri, long, Some(&admin)).await;
+    assert_eq!(refused.status, StatusCode::BAD_REQUEST, "{}", refused.body);
 
     let missing = app.put("/api/alerts/correlations/9999", power_cut(), Some(&admin)).await;
     assert_eq!(missing.status, StatusCode::NOT_FOUND);
@@ -81,6 +89,14 @@ async fn a_correlation_rule_goes_through_its_whole_life() {
     assert_eq!(app.delete(&uri, Some(&admin)).await.status, StatusCode::NOT_FOUND);
     let empty = app.get("/api/alerts/correlations", Some(&admin)).await;
     assert_eq!(empty.body, json!([]));
+
+    let audit = app.get("/api/auth/audit", Some(&admin)).await;
+    let actions: Vec<Value> =
+        audit.body.as_array().expect("audit").iter().map(|e| e["action"].clone()).collect();
+    for verb in ["created", "updated", "deleted"] {
+        let action = format!("alert_correlation.{verb}");
+        assert!(actions.contains(&json!(action)), "{action}: {actions:?}");
+    }
 }
 
 #[tokio::test]
@@ -190,6 +206,7 @@ async fn correlation_rules_survive_a_backup() {
         symptom: serde_json::from_value(power_cut()["symptom"].clone()).expect("symptom"),
         scope: CorrelationScope::Tag { key: "rack".to_string() },
         window_secs: 300,
+        hold_secs: 120,
     };
     db::correlations::insert(&source, &rule).await.expect("insertion");
 
@@ -216,11 +233,12 @@ async fn correlation_rules_survive_a_backup() {
     // Une règle modifiée dans le lot est réécrite, pas doublée.
     let mut changed = exported.clone();
     changed.alert_correlations[0].window_secs = 900;
+    changed.alert_correlations[0].hold_secs = 0;
     let third = restore(&target, &cipher, &changed, true).await.expect("mise à jour");
     let section =
         third.sections.iter().find(|s| s.section == "alert_correlations").expect("section");
     assert_eq!((section.created, section.updated), (0, 1), "{section:?}");
     let restored = db::correlations::list(&target).await.expect("lecture");
     assert_eq!(restored.len(), 1);
-    assert_eq!(restored[0].window_secs, 900);
+    assert_eq!((restored[0].window_secs, restored[0].hold_secs), (900, 0));
 }

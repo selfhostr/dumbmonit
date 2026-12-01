@@ -60,7 +60,9 @@ pub struct Current {
 }
 
 /// Les équipements que le fichier n'a pas à connaître : ceux que les étiquettes
-/// Docker créent et ceux qu'un agent a découverts. Ils se recréent seuls.
+/// Docker créent et ceux qu'un agent a découverts, qui se recréent seuls, et
+/// les services métier, dont la cible ne dit rien sans ses composants (ils se
+/// règlent dans l'interface et partent dans la sauvegarde, pas dans un fichier).
 async fn foreign_targets(pool: &Db) -> Result<(HashSet<String>, HashMap<String, Option<String>>)> {
     let discovered: HashSet<i64> =
         db::query("SELECT target_id FROM agent_modules WHERE target_id IS NOT NULL")
@@ -81,7 +83,11 @@ async fn foreign_targets(pool: &Db) -> Result<(HashSet<String>, HashMap<String, 
         let reference =
             target_ref(&row.try_get::<String, _>("kind")?, &row.try_get::<String, _>("address")?);
         let by: Option<String> = row.try_get("managed_by")?;
-        if discovered.contains(&id) || by.as_deref().is_some_and(|by| by != MANAGED_BY_FILE) {
+        let business = row.try_get::<String, _>("kind")? == crate::business::KIND;
+        if business
+            || discovered.contains(&id)
+            || by.as_deref().is_some_and(|by| by != MANAGED_BY_FILE)
+        {
             foreign.insert(reference.clone());
         }
         managed.insert(reference, by);

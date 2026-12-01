@@ -142,6 +142,7 @@ async fn take_probe(app: &TestApp, token: &str, key: &str) -> (AgentCommand, Pro
                 samples: Vec::new(),
                 profile_id: None,
                 netconfig: None,
+                inventory: Vec::new(),
             };
             let (status, body) = as_agent(
                 app,
@@ -227,8 +228,14 @@ async fn an_http_probe_is_relayed_through_the_agent_and_recorded_on_the_target()
     assert!(samples.iter().any(|s| s.metric == "up"));
 
     // … et rend compte.
-    let outcome =
-        ProbeOutcome { duration_ms: 12, error: None, samples, profile_id: None, netconfig: None };
+    let outcome = ProbeOutcome {
+        duration_ms: 12,
+        error: None,
+        samples,
+        profile_id: None,
+        netconfig: None,
+        inventory: Vec::new(),
+    };
     let (status, body) = as_agent(
         &app,
         "POST",
@@ -295,6 +302,7 @@ async fn a_failed_relayed_probe_lands_in_last_error() {
         samples: Vec::new(),
         profile_id: None,
         netconfig: None,
+        inventory: Vec::new(),
     };
     let (status, _) = as_agent(
         &app,
@@ -347,6 +355,7 @@ async fn the_relay_channel_requires_the_token_and_a_known_machine() {
         samples: vec![],
         profile_id: None,
         netconfig: None,
+        inventory: Vec::new(),
     };
     let (status, _) = as_agent(
         &app,
@@ -524,8 +533,14 @@ async fn an_uptime_monitor_is_probed_from_several_locations() {
         .probe(&job.target, Duration::from_secs(job.timeout_secs))
         .await
         .expect("sonde http locale");
-    let outcome =
-        ProbeOutcome { duration_ms: 12, error: None, samples, profile_id: None, netconfig: None };
+    let outcome = ProbeOutcome {
+        duration_ms: 12,
+        error: None,
+        samples,
+        profile_id: None,
+        netconfig: None,
+        inventory: Vec::new(),
+    };
     let (status, body) = as_agent(
         &app,
         "POST",

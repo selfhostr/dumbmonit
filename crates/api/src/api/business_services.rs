@@ -17,6 +17,9 @@ use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 
 use crate::api::{ApiError, ApiResult};
+use crate::auth::audit;
+use crate::auth::client_ip::ClientIp;
+use crate::auth::middleware::Identity;
 use crate::business::store::{self, Change, Service};
 use crate::business::{self, Aggregation, MAX_SERVICES, Node, ServiceInput, State as Health};
 use crate::state::AppState;
@@ -202,6 +205,8 @@ pub async fn get_one(
 
 pub async fn create(
     State(state): State<AppState>,
+    Identity(principal): Identity,
+    ClientIp(ip): ClientIp,
     Json(payload): Json<Payload>,
 ) -> ApiResult<(StatusCode, Json<ServiceDetail>)> {
     let input = validate(&state, payload, None).await?;
@@ -215,11 +220,16 @@ pub async fn create(
         tracing::warn!(service = id, ?error, "first evaluation of the business service failed");
     }
     tracing::info!(service = id, name = %input.name, "business service created");
+    let actor = principal.label();
+    audit::record(&state.pool, Some(&actor), "business_service.created", Some(&input.name), ip)
+        .await;
     Ok((StatusCode::CREATED, Json(detail(&state, id).await?)))
 }
 
 pub async fn update(
     State(state): State<AppState>,
+    Identity(principal): Identity,
+    ClientIp(ip): ClientIp,
     Path(id): Path<i64>,
     Json(payload): Json<Payload>,
 ) -> ApiResult<Json<ServiceDetail>> {
@@ -231,11 +241,23 @@ pub async fn update(
     if let Err(error) = business::engine::refresh(&state.pool, existing.target_id).await {
         tracing::warn!(service = id, ?error, "evaluation of the business service failed");
     }
+    let actor = principal.label();
+    audit::record(&state.pool, Some(&actor), "business_service.updated", Some(&input.name), ip)
+        .await;
     Ok(Json(detail(&state, id).await?))
 }
 
-pub async fn remove(State(state): State<AppState>, Path(id): Path<i64>) -> ApiResult<StatusCode> {
+pub async fn remove(
+    State(state): State<AppState>,
+    Identity(principal): Identity,
+    ClientIp(ip): ClientIp,
+    Path(id): Path<i64>,
+) -> ApiResult<StatusCode> {
+    let name = store::get(&state.pool, id).await?.map(|service| service.name);
     let Some(target) = store::delete(&state.pool, id).await? else { return Err(not_found(id)) };
     crate::web::targets::forget(&state, target).await;
+    let actor = principal.label();
+    let subject = name.unwrap_or_else(|| id.to_string());
+    audit::record(&state.pool, Some(&actor), "business_service.deleted", Some(&subject), ip).await;
     Ok(StatusCode::NO_CONTENT)
 }

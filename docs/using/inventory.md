@@ -21,13 +21,21 @@ others.
 
 | Source | What it gives | How often |
 | --- | --- | --- |
-| Agent | Host name, operating system, kernel, architecture, distribution, and every installed package (`dpkg`, `rpm`, `apk`, or Windows programs and hotfixes) | Daily, with the agent's software inventory |
+| Agent | Host name, operating system, kernel, architecture, distribution, and every installed package (`dpkg`, `rpm`, `apk`, or Windows programs and hotfixes). On Linux, also the manufacturer, model, motherboard and BIOS (`/sys/class/dmi/id`) and the disks (`/sys/block`: model, size, SSD or HDD, serial number and firmware revision when readable) | Daily, with the agent's software inventory |
 | Metrics | Logical CPUs and memory of agents and Proxmox nodes, the operating system of each Proxmox guest, the product versions the collectors already report (the same list the [CVE scan](cves.md) uses) | Hourly, read from the metrics database |
 | Collector | **Redfish**: manufacturer, model, serial number, SKU or service tag, BIOS, management controller firmware, processors, memory, drives (model, size, media, serial number, firmware revision). **SNMP**: system description, host name and the ENTITY-MIB chassis, stack and module entries (model, serial number, hardware and firmware revisions) | Daily, or on demand |
 
 The collector pass asks the device a few extra read-only questions once a day.
-Devices reached through a relay agent keep the sheet of the other sources. A device
-that does not answer keeps its last sheet.
+A device reached through a relay agent is read by its relay, like its metrics
+(relay agents of this version or later; an older relay simply leaves the sheet
+as it was). A device that does not answer keeps its last sheet.
+
+The Linux agent reads `/sys` without running anything and without root.
+The serial numbers of the machine and of its motherboard are readable by root
+only on most systems: an agent running as an ordinary user leaves them out.
+Placeholder values written by manufacturers ("To Be Filled By O.E.M.",
+`00000000`) are dropped. Virtual, removable and empty block devices (loop,
+device-mapper, software RAID, optical drives, card readers) are not disks.
 
 !!! info "Serial numbers are values, not labels"
     A serial number is stored as a row of the inventory tables in the database.
@@ -83,4 +91,6 @@ A collector implements the optional `Collector::inventory` method and returns
 item between two readings: reuse the same key for the same thing (a drive slot, a
 package name), and put what may change, such as a serial number or a version, in
 the value. The default implementation returns nothing, so a monitor type with no
-hardware to describe does not appear in the inventory.
+hardware to describe does not appear in the inventory. Override `Collector::has_inventory` to
+return `true` as well: devices behind a relay agent are only asked for a sheet
+when their type says it has one.
