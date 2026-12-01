@@ -204,8 +204,13 @@ pub struct ActiveAlertView {
     pub phase: Phase,
     pub effective_phase: EffectivePhase,
     pub suppressed: bool,
-    /// Identifiant de l'équipement injoignable qui masque cette alerte.
+    /// Identifiant de l'équipement injoignable qui masque cette alerte, ou
+    /// celui de la cause quand l'alerte est le symptôme d'un incident corrélé.
     pub suppressed_by: Option<i64>,
+    /// Symptôme d'un incident corrélé : l'empreinte de sa cause.
+    pub correlated_to: Option<String>,
+    /// Règle de corrélation qui a fait le lien.
+    pub correlation_id: Option<i64>,
     pub silenced: bool,
     pub learning: bool,
     /// Vrai tant que l'acquittement court : plus de rappel, la résolution reste
@@ -257,6 +262,8 @@ impl ActiveAlertView {
             labels: alert.labels,
             suppressed: alert.state.suppressed,
             suppressed_by: alert.state.suppressed_by,
+            correlated_to: alert.state.correlated_to,
+            correlation_id: alert.state.correlation_id,
             silenced: alert.state.silenced,
             learning: alert.state.learning,
             acked: alert.state.is_acked(now),

@@ -14,6 +14,7 @@ use tokio::time::{MissedTickBehavior, interval};
 use tracing::{debug, info, warn};
 
 use crate::alerting::baseline;
+use crate::alerting::correlate::Correlations;
 use crate::alerting::cycle::{self, CycleInput, RuleObservations};
 use crate::alerting::derived;
 use crate::alerting::log_source;
@@ -275,6 +276,21 @@ async fn occurrences(pool: &Db) -> HashMap<(String, i64), cycle::Occurrence> {
     found
 }
 
+/// Règles de corrélation d'événements ([`crate::alerting::correlate`]), avec
+/// le client de chaque équipement (mode MSP). Une lecture qui échoue
+/// n'empêche pas le cycle : sans règle, aucun symptôme n'est rattaché et tout
+/// notifie comme avant.
+async fn correlations(pool: &Db, target_clients: &HashMap<i64, i64>) -> Correlations {
+    let rules = match db::correlations::list(pool).await {
+        Ok(rules) => rules,
+        Err(error) => {
+            warn!(?error, "correlation rules not read for alerting");
+            Vec::new()
+        }
+    };
+    Correlations { rules, clients: target_clients.clone() }
+}
+
 /// Exécute un cycle complet et renvoie son bilan.
 ///
 /// Testable indépendamment de la boucle : `now` et la source de métriques sont des
@@ -373,6 +389,7 @@ pub async fn evaluate_once(
     // règle.
     let global = policy_store::load_global(pool).await?;
     let occurrences = occurrences(pool).await;
+    let correlations = correlations(pool, &target_clients).await;
     let mut outcome = cycle::plan_cycle(
         CycleInput {
             now,
@@ -385,6 +402,7 @@ pub async fn evaluate_once(
             resolutions_during_silence: global.resolutions_during_silence,
             occurrences,
             annotations,
+            correlations,
         },
         &mut baselines,
     );

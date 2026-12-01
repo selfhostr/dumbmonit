@@ -143,6 +143,8 @@ pub async fn restore(
 
     report.push(restore_rules(&mut tx, bundle, &refs, &channels).await?);
     report.push(restore_overrides(&mut tx, bundle, &refs).await?);
+    let correlations = &bundle.alert_correlations;
+    report.push(crate::backup::correlations::restore(&mut tx, correlations).await?);
     report.push(restore_notify_policy(&mut tx, bundle).await?);
     report.push(restore_agent_enrolment(&mut tx, bundle).await?);
     report.push(restore_backup_schedule(&mut tx, bundle).await?);

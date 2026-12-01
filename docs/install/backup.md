@@ -67,6 +67,7 @@ recovery**: a bundle whose passphrase is lost is lost.
 | `targets` | Monitors: name, kind, address, interval, options, parent, relay agent, and the credential. |
 | `rules` | Alert rules, including built-in ones you have retuned or disabled. |
 | `rule_overrides` | Per-monitor thresholds and exclusions. |
+| `alert_correlations` | [Event correlation](../alerting/correlation.md) rules: cause, symptoms, scope and window. |
 | `channels` | Notification channels, their settings, their per-channel policy and their secrets. |
 | `notify_policy` | The global notification policy (grouping, hourly cap, flapping, public URL). |
 | `silences` | Maintenance windows. |

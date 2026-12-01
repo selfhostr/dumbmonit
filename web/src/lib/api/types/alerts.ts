@@ -99,8 +99,15 @@ export interface Alert {
 	phase: AlertPhase;
 	effective_phase: AlertEffectivePhase;
 	suppressed: boolean;
-	/** Id of the unreachable parent device that masks this alert. */
+	/**
+	 * Id of the unreachable parent device that masks this alert, or of the
+	 * device of the cause when this alert is a symptom of a correlated incident.
+	 */
 	suppressed_by: TargetId | null;
+	/** Symptom of a correlated incident: the fingerprint of its cause. */
+	correlated_to: string | null;
+	/** The correlation rule that linked it to its cause. */
+	correlation_id: number | null;
 	silenced: boolean;
 	/** True while a baseline rule is still learning (silent for its first days). */
 	learning: boolean;
