@@ -279,7 +279,7 @@ impl ActiveAlertView {
             labels: alert.labels,
             suppressed: alert.state.suppressed,
             suppressed_by: alert.state.suppressed_by,
-            correlated_to: alert.state.correlated_to,
+            correlated_to: alert.state.correlated_to.clone(),
             correlation_id: alert.state.correlation_id,
             silenced: alert.state.silenced,
             learning: alert.state.learning,

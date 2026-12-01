@@ -364,7 +364,13 @@ fn expand_json(resolver: &Resolver, value: &mut serde_json::Value) -> bool {
             changed
         }
         serde_json::Value::Array(items) => {
-            items.iter_mut().fold(false, |changed, item| expand_json(resolver, item) || changed)
+            // Chaque élément est développé : pas de court-circuit.
+            items
+                .iter_mut()
+                .map(|item| expand_json(resolver, item))
+                .filter(|changed| *changed)
+                .count()
+                > 0
         }
         serde_json::Value::Object(map) => map
             .iter_mut()
