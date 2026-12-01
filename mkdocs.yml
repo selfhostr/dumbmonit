@@ -221,6 +221,7 @@ nav:
       - How alerting works: alerting/index.md
       - Rules: alerting/rules.md
       - Maintenance windows: alerting/maintenance.md
+      - Event correlation: alerting/correlation.md
       - Notification policy: alerting/notifications.md
       - On-call: alerting/oncall.md
       - Runbooks and remediation: alerting/remediation.md

@@ -94,6 +94,12 @@ pub struct AlertState {
     pub unacked_relayed_at: Option<DateTime<Utc>>,
     pub suppressed: bool,
     pub suppressed_by: Option<i64>,
+    /// Empreinte de la cause quand l'alerte est le symptôme d'un incident
+    /// corrélé ([`crate::alerting::correlate`]) : `suppressed` est alors vrai et
+    /// `suppressed_by` désigne l'équipement de la cause.
+    pub correlated_to: Option<String>,
+    /// Règle de corrélation qui a fait le lien.
+    pub correlation_id: Option<i64>,
     pub silenced: bool,
     pub learning: bool,
     pub value: Option<f64>,
@@ -128,6 +134,8 @@ impl Default for AlertState {
             unacked_relayed_at: None,
             suppressed: false,
             suppressed_by: None,
+            correlated_to: None,
+            correlation_id: None,
             silenced: false,
             learning: false,
             value: None,

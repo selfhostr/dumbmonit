@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use chrono::{DateTime, Utc};
 
 use crate::alerting::baseline::{self, Bucket, SeriesBaseline};
+use crate::alerting::correlate::{self, Correlations};
 use crate::alerting::evaluation;
 use crate::alerting::group::{self, AlertGroup, AlertOutcome};
 use crate::alerting::machine::{AlertState, Phase, Transition};
@@ -133,6 +134,8 @@ pub struct CycleInput {
     pub occurrences: HashMap<(String, TargetId), Occurrence>,
     /// Compléments des séries des règles dérivées, par empreinte.
     pub annotations: HashMap<String, Annotation>,
+    /// Règles de corrélation d'événements ([`correlate`]).
+    pub correlations: Correlations,
 }
 
 /// Le dernier fait qu'une alerte « événement » a constaté.
@@ -461,6 +464,8 @@ pub fn plan_cycle(input: CycleInput, baselines: &mut BaselineStore) -> CycleOutc
             // sont recalculées intégralement plus bas.
             before.suppressed = false;
             before.suppressed_by = None;
+            before.correlated_to = None;
+            before.correlation_id = None;
             before.silenced = false;
 
             // Hystérésis : la condition était vraie au cycle précédent si elle est
@@ -544,6 +549,8 @@ pub fn plan_cycle(input: CycleInput, baselines: &mut BaselineStore) -> CycleOutc
             let mut before = stored.state.clone();
             before.suppressed = false;
             before.suppressed_by = None;
+            before.correlated_to = None;
+            before.correlation_id = None;
             before.silenced = false;
             let dismissed_by = dismissal_author(&before);
             let (state, transition) = evaluation::step(&before, false, now, rule);
@@ -608,17 +615,24 @@ pub fn plan_cycle(input: CycleInput, baselines: &mut BaselineStore) -> CycleOutc
     down.extend(input.targets.iter().filter(|t| t.service_down).map(|t| t.id));
     let outages = suppress::Outages { unreachable, down };
 
-    let mut alerts = Vec::with_capacity(evaluated.len());
-
-    for mut entry in evaluated {
+    for entry in &mut evaluated {
         let rule = &input.observations[entry.rule_index].rule;
-
         if let Some(suppression) =
             suppress::suppression_for(&topology, entry.target_id, rule.is_host_down(), &outages)
         {
             entry.state.suppressed = true;
             entry.state.suppressed_by = entry.target_id.map(|target| suppression.culprit(target));
         }
+    }
+
+    // Corrélation d'événements, après la topologie : une alerte qu'un parent
+    // en panne explique déjà garde cette explication-là.
+    correlate_symptoms(&input, &index, &mut evaluated);
+
+    let mut alerts = Vec::with_capacity(evaluated.len());
+
+    for mut entry in evaluated {
+        let rule = &input.observations[entry.rule_index].rule;
 
         if crate::alerting::silence::first_match(
             &input.silences,
@@ -696,6 +710,48 @@ pub fn plan_cycle(input: CycleInput, baselines: &mut BaselineStore) -> CycleOutc
     CycleOutcome { alerts, groups, history, carried_over }
 }
 
+/// Rattache les symptômes d'un incident corrélé à leur cause : ils passent en
+/// `suppressed`, `suppressed_by` désignant l'équipement de la cause et
+/// `correlated_to` son empreinte (voir [`correlate`]).
+fn correlate_symptoms(input: &CycleInput, index: &TargetIndex, evaluated: &mut [Evaluated]) {
+    if input.correlations.rules.iter().all(|rule| !rule.enabled) {
+        return;
+    }
+    let links = {
+        let candidates: Vec<correlate::Candidate<'_>> = evaluated
+            .iter()
+            .map(|entry| correlate::Candidate {
+                fingerprint: &entry.fingerprint,
+                rule_uid: &input.observations[entry.rule_index].rule.uid,
+                target: entry.target_id.and_then(|id| index.by_id.get(&id)),
+                onset: matches!(entry.state.phase, Phase::Pending | Phase::Firing)
+                    .then(|| entry.state.condition_since.or(entry.state.firing_since))
+                    .flatten(),
+                suppressed: entry.state.suppressed,
+                learning: entry.state.learning,
+            })
+            .collect();
+        correlate::correlate(&input.correlations, &candidates)
+    };
+    // Ce que chaque symptôme retient de sa cause, lu avant toute écriture.
+    let causes: Vec<Option<(String, Option<TargetId>, i64)>> = links
+        .iter()
+        .map(|link| {
+            link.map(|link| {
+                let cause = &evaluated[link.cause];
+                (cause.fingerprint.clone(), cause.target_id, link.rule_id)
+            })
+        })
+        .collect();
+    for (entry, cause) in evaluated.iter_mut().zip(causes) {
+        let Some((fingerprint, target, rule_id)) = cause else { continue };
+        entry.state.suppressed = true;
+        entry.state.suppressed_by = target.or(entry.target_id);
+        entry.state.correlated_to = Some(fingerprint);
+        entry.state.correlation_id = Some(rule_id);
+    }
+}
+
 /// Seuils effectifs d'une règle pour une série : surcharge par équipement,
 /// puis, pour « Monitor unreachable », le plancher qui suit la période
 /// d'interrogation de la cible ([`model::host_down_threshold`]). Sans lui, une
@@ -729,6 +785,8 @@ fn history_reason(state: &AlertState, dismissed_by: Option<&str>, now: DateTime<
     }
     if state.learning {
         "learning: would have fired".to_string()
+    } else if let Some(cause) = state.correlated_to.as_deref().filter(|_| state.suppressed) {
+        format!("correlated: symptom of {cause}")
     } else if state.suppressed {
         match state.suppressed_by {
             Some(culprit) => format!("suppressed: device {culprit} down"),
@@ -946,6 +1004,7 @@ mod tests {
             overrides: Vec::new(),
             occurrences: HashMap::new(),
             annotations: HashMap::new(),
+            correlations: Correlations::default(),
         }
     }
 
@@ -2403,5 +2462,143 @@ mod tests {
         }];
         let cycle2 = plan_cycle(cycle_input, &mut baselines);
         assert_eq!(cycle2.alerts[0].state.phase, Phase::Resolved, "the series is ignored");
+    }
+
+    /// Onduleur sur batterie (cause) et sonde HTTP en échec (symptôme) sur le
+    /// même équipement, à cinq minutes près.
+    fn ups_and_http() -> (Rule, Rule, Correlations) {
+        let ups = rule("ups_on_battery", RuleKind::Threshold, 0.5, 0);
+        let http = rule("http_down", RuleKind::Threshold, 0.5, 0);
+        let by_rule = |uid: &str| crate::alerting::matcher::ChannelMatcher {
+            include: vec![crate::alerting::matcher::Condition::Rule { value: uid.to_string() }],
+            exclude: Vec::new(),
+        };
+        let correlations = Correlations {
+            rules: vec![correlate::CorrelationRule {
+                id: 4,
+                name: "Power cut".to_string(),
+                enabled: true,
+                cause: by_rule("ups_on_battery"),
+                symptom: by_rule("http_down"),
+                scope: correlate::CorrelationScope::Device,
+                window_secs: 300,
+            }],
+            clients: HashMap::new(),
+        };
+        (ups, http, correlations)
+    }
+
+    #[test]
+    fn un_symptome_correle_se_tait_derriere_sa_cause_puis_parle_quand_elle_se_resout() {
+        let (ups, http, correlations) = ups_and_http();
+        let mut baselines = BaselineStore::default();
+        let mut stored: Vec<StoredAlert> = Vec::new();
+        let mut run = |now: i64, ups_on: bool, http_on: bool, stored: &mut Vec<StoredAlert>| {
+            let series = |on: bool| Some(if on { vec![point(1, 1.0)] } else { Vec::new() });
+            let mut cycle = input(
+                at(now),
+                vec![
+                    RuleObservations { rule: ups.clone(), series: series(ups_on) },
+                    RuleObservations { rule: http.clone(), series: series(http_on) },
+                ],
+                vec![node(1, None)],
+                stored.clone(),
+            );
+            cycle.correlations = correlations.clone();
+            let outcome = plan_cycle(cycle, &mut baselines);
+            *stored = to_stored(&outcome);
+            mark_notified(stored, &outcome, at(now));
+            outcome
+        };
+        let alert = |outcome: &CycleOutcome, uid: &str| {
+            outcome.alerts.iter().find(|a| a.rule_uid == uid).cloned().expect("alert")
+        };
+
+        // L'onduleur bascule : il parle.
+        let first = run(0, true, false, &mut stored);
+        assert_eq!(first.groups.len(), 1);
+        let cause = alert(&first, "ups_on_battery").fingerprint;
+
+        // La sonde HTTP tombe deux minutes après : un seul incident.
+        let second = run(120, true, true, &mut stored);
+        let symptom = alert(&second, "http_down");
+        assert_eq!(symptom.state.phase, Phase::Firing, "the engine still tracks it");
+        assert_eq!(symptom.effective_phase(), EffectivePhase::Suppressed);
+        assert_eq!(symptom.state.suppressed_by, Some(1));
+        assert_eq!(symptom.state.correlated_to.as_deref(), Some(cause.as_str()));
+        assert_eq!(symptom.state.correlation_id, Some(4));
+        assert!(second.groups.is_empty(), "the symptom is not announced");
+        let entry = second.history.iter().find(|h| h.rule_uid == "http_down").expect("entry");
+        assert!(entry.reason.starts_with("correlated: symptom of"), "{}", entry.reason);
+        // La cause, elle, n'est le symptôme de personne.
+        let root = alert(&second, "ups_on_battery");
+        assert!(!root.state.suppressed && root.state.correlated_to.is_none());
+
+        // Même jeu d'alertes, même incident : rien ne bouge au cycle suivant.
+        let third = run(180, true, true, &mut stored);
+        assert_eq!(alert(&third, "http_down").state.correlated_to.as_deref(), Some(cause.as_str()));
+        assert!(third.groups.is_empty());
+
+        // Le courant revient mais le site reste muet : ce n'était pas qu'un
+        // symptôme, il est annoncé comme une alerte neuve.
+        let fourth = run(240, false, true, &mut stored);
+        let released = alert(&fourth, "http_down");
+        assert!(!released.state.suppressed && released.state.correlated_to.is_none());
+        let reasons: Vec<(String, NotifyReason)> = fourth
+            .groups
+            .iter()
+            .flat_map(|g| g.items.iter().map(|i| (i.rule_uid.clone(), i.reason)))
+            .collect();
+        assert!(reasons.contains(&("http_down".to_string(), NotifyReason::Firing)), "{reasons:?}");
+        assert!(reasons.contains(&("ups_on_battery".to_string(), NotifyReason::Resolved)));
+    }
+
+    #[test]
+    fn un_symptome_hors_fenetre_ou_sans_regle_notifie_normalement() {
+        let (ups, http, correlations) = ups_and_http();
+        let observe = |rule: &Rule| RuleObservations {
+            rule: rule.clone(),
+            series: Some(vec![point(1, 1.0)]),
+        };
+        let started = |uid: &str, since: i64| StoredAlert {
+            fingerprint: format!("{uid}@1"),
+            rule_uid: uid.to_string(),
+            target_id: Some(1),
+            series_key: model::series_key(&point(1, 1.0).labels),
+            labels: point(1, 1.0).labels,
+            state: AlertState {
+                phase: Phase::Firing,
+                condition_since: Some(at(since)),
+                firing_since: Some(at(since)),
+                last_notified_at: Some(at(since)),
+                notify_count: 1,
+                ..AlertState::default()
+            },
+        };
+
+        // L'onduleur est sur batterie depuis une heure : la panne HTTP qui
+        // arrive maintenant n'a rien à voir.
+        let mut late = input(
+            at(3_600),
+            vec![observe(&ups), observe(&http)],
+            vec![node(1, None)],
+            vec![started("ups_on_battery", 0)],
+        );
+        late.correlations = correlations;
+        let outcome = plan_cycle(late, &mut BaselineStore::default());
+        let symptom = outcome.alerts.iter().find(|a| a.rule_uid == "http_down").expect("alert");
+        assert!(!symptom.state.suppressed);
+        assert_eq!(outcome.groups.len(), 1);
+
+        // Sans règle de corrélation, rien ne change par rapport à avant.
+        let plain = input(
+            at(60),
+            vec![observe(&ups), observe(&http)],
+            vec![node(1, None)],
+            Vec::new(),
+        );
+        let outcome = plan_cycle(plain, &mut BaselineStore::default());
+        assert!(outcome.alerts.iter().all(|a| !a.state.suppressed));
+        assert_eq!(outcome.groups[0].items.len(), 2);
     }
 }

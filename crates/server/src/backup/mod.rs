@@ -24,6 +24,7 @@
 pub mod accounts;
 pub mod annotations;
 pub mod bundle;
+pub mod correlations;
 pub mod export;
 pub mod import;
 pub mod local;

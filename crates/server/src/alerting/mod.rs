@@ -14,7 +14,9 @@
 //!    ([`machine`]), par le pas d'évaluation ([`evaluation`]) que partage le
 //!    rejeu d'une règle sur l'historique ([`replay`]) ;
 //! 3. les alertes des équipements situés derrière un équipement injoignable sont
-//!    supprimées ([`suppress`]) ;
+//!    supprimées ([`suppress`]) ; les règles de corrélation rattachent ensuite
+//!    les symptômes d'un incident à sa cause, et les suppriment de même
+//!    ([`correlate`]) ;
 //! 4. les fenêtres de maintenance font taire ce qu'elles couvrent ([`silence`]) ;
 //! 5. ce qui reste est regroupé par hôte, dédupliqué, éventuellement rappelé ou
 //!    escaladé ([`group`]) ;
@@ -41,6 +43,7 @@
 //! résolution.
 
 pub mod baseline;
+pub mod correlate;
 pub mod cycle;
 pub mod derived;
 pub mod drift;

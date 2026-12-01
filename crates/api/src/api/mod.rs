@@ -10,6 +10,7 @@ mod agent_trust;
 mod agent_updates;
 mod alert_actions;
 mod alert_backtest;
+mod alert_correlations;
 mod alert_noise;
 pub(crate) mod alerts;
 mod annotations;
@@ -303,6 +304,14 @@ pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> 
         .route("/alerts/silences", get(alerts::list_silences).post(alerts::create_silence))
         .route("/alerts/silences/occurrences", get(silence_calendar::occurrences))
         .route("/alerts/silences/{id}", put(alerts::update_silence).delete(alerts::delete_silence))
+        .route(
+            "/alerts/correlations",
+            get(alert_correlations::list).post(alert_correlations::create),
+        )
+        .route(
+            "/alerts/correlations/{id}",
+            put(alert_correlations::update).delete(alert_correlations::delete),
+        )
         .route("/notify/channels", get(channels::list).post(channels::create))
         .route("/notify/channels/{id}", put(channels::update).delete(channels::delete))
         .route("/notify/channels/{id}/test", post(channels::test))
