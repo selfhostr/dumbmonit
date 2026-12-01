@@ -413,8 +413,11 @@ mod tests {
     #[test]
     fn unknown_categories_and_kinds_are_refused() {
         assert!(check_category(Some(&"bogus".to_string())).is_err());
-        assert_eq!(check_category(Some(&"disk".to_string())).unwrap().as_deref(), Some("disk"));
-        assert!(check_category(None).unwrap().is_none());
+        assert_eq!(
+            check_category(Some(&"disk".to_string())).ok().flatten().as_deref(),
+            Some("disk")
+        );
+        assert!(matches!(check_category(None), Ok(None)));
         assert!(check_query(Some(&"x".repeat(101))).is_err());
     }
 }

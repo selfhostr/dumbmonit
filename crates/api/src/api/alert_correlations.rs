@@ -178,7 +178,7 @@ mod tests {
 
     #[test]
     fn a_valid_rule_is_trimmed_and_enabled_by_default() {
-        let rule = payload(valid()).validate(3).expect("valid");
+        let Ok(rule) = payload(valid()).validate(3) else { panic!("valid") };
         assert_eq!(rule.id, 3);
         assert_eq!(rule.name, "Power cut");
         assert!(rule.enabled);
