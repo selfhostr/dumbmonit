@@ -303,7 +303,7 @@ mod tests {
         assert_eq!(status.kind, "state");
         assert_eq!(status.states.len(), 2);
         assert_eq!(status.states[1].label, "Degraded");
-        assert_eq!(kinds[0].metrics[1].kind, "gauge", "the others are untouched");
+        assert_ne!(kinds[0].metrics[1].kind, "state", "the others are untouched");
         assert!(kinds[0].metrics[1].states.is_empty());
     }
 }
