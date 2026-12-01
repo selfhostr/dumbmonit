@@ -120,9 +120,9 @@ async fn a_symptom_names_its_cause_in_the_active_alerts() {
     let web = target.body["id"].as_i64().unwrap();
 
     let outcome = AlertOutcome {
-        fingerprint: "service_down@0000000000000008".to_string(),
-        rule_uid: "service_down".to_string(),
-        rule_name: "Service down".to_string(),
+        fingerprint: "host_down@0000000000000008".to_string(),
+        rule_uid: "host_down".to_string(),
+        rule_name: "Host down".to_string(),
         target_id: Some(web),
         target_name: "web".to_string(),
         series_key: "dumbmonit_http_up{target=\"8\"}".to_string(),
@@ -152,6 +152,8 @@ async fn a_symptom_names_its_cause_in_the_active_alerts() {
         recurred: false,
         detail: None,
     };
+    // Sans sa règle en base, l'écriture retirerait aussitôt l'alerte.
+    db::alerts::seed_builtin_rules(&app.db.db()).await.expect("built-in rules seeded");
     db::alerts::save_states(&app.db.db(), &[outcome]).await.expect("state saved");
 
     let listed = app.get("/api/alerts", Some(&admin)).await;
@@ -159,8 +161,8 @@ async fn a_symptom_names_its_cause_in_the_active_alerts() {
     let alert = listed
         .body
         .as_array()
-        .and_then(|alerts| alerts.iter().find(|a| a["rule_uid"] == json!("service_down")))
-        .expect("alert listed")
+        .and_then(|alerts| alerts.iter().find(|a| a["rule_uid"] == json!("host_down")))
+        .unwrap_or_else(|| panic!("alert listed: {}", listed.body))
         .clone();
     assert_eq!(alert["phase"], json!("firing"), "the engine phase is untouched");
     assert_eq!(alert["effective_phase"], json!("suppressed"));
