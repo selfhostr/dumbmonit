@@ -398,7 +398,7 @@
 							<h1 class="headline min-w-0" aria-live="polite">{verdict.text}</h1>
 						</header>
 					{/key}
-					<WallNotice {now} />
+					<WallNotice />
 					<div class="board-list mt-7 flex min-h-0 flex-1 flex-col gap-4 lg:mt-9" bind:clientHeight={leftRoom}>
 						<WallProblems {sky} {now} room={problemsRoom} bind:listed={problemListed} />
 						<WallDevices {targets} {probes} {sky} {quieted} skip={problemListed} rotateSeconds={prefs.rotateSeconds} />

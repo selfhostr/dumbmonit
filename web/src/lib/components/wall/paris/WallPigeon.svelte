@@ -22,6 +22,8 @@
 		tip?: boolean;
 		sign?: string | null;
 		umbrella?: boolean;
+		/** April 1st: a paper fish stuck on the flank. */
+		fish?: boolean;
 		baguette?: boolean;
 		/** Slow wing beats, for flight. */
 		flap?: boolean;
@@ -38,6 +40,7 @@
 		tip = false,
 		sign = null,
 		umbrella = false,
+		fish = false,
 		baguette = false,
 		flap = false,
 		blinkOffset = 0
@@ -114,6 +117,14 @@
 	<!-- chest -->
 	<path d="M78 190c20 22 46 34 78 34 26 0 44-8 54-20-6 30-34 52-70 52-34 0-56-26-62-66z" fill="var(--pg-chest, #4c9d6f)" />
 	<path d="M110 232c30 2 52-8 64-26" fill="none" stroke="var(--pg-line, #1e2640)" stroke-width="10" stroke-linecap="round" />
+
+	{#if fish}
+		<g transform="translate(206 150) rotate(28)">
+			<path d="M0 0 C18 -24 58 -24 78 0 C58 24 18 24 0 0 Z M78 0 L104 -20 L104 20 Z" fill="var(--pg-sign, #fbf9f4)" stroke="var(--pg-line, #1e2640)" stroke-width="6" stroke-linejoin="round" />
+			<circle cx="18" cy="-5" r="3.5" fill="var(--pg-line, #1e2640)" />
+			<path d="M34 -10 q6 10 0 20 M48 -11 q6 11 0 22" fill="none" stroke="var(--pg-line, #1e2640)" stroke-width="3" stroke-linecap="round" opacity="0.5" />
+		</g>
+	{/if}
 
 	{#if baguette}
 		<g transform="rotate(-24 140 230)">
