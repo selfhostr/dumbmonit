@@ -14,6 +14,11 @@
 //! Les instantanés ne publient de série que pour les VM qui en ont : leur
 //! nombre et l'âge du plus ancien. Une VM sans instantané n'a ni l'un ni
 //! l'autre, et l'alerte « instantané ancien » retombe quand il est supprimé.
+//!
+//! Deux séries d'information décrivent où est une VM, pour la carte et les
+//! moniteurs enfants : `vsphere_vm_host_info{vm, esxi}`, l'ESXi qui l'exécute
+//! (un vMotion en change l'étiquette), et `vsphere_vm_ip_info{vm, ip}`, ses
+//! adresses vues par VMware Tools (au plus quatre).
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -21,7 +26,9 @@ use dumbmonit_proto::Sample;
 
 use crate::rest::gauge;
 
-use super::soap::{About, AlarmState, MoRef, ObjectContent, SNAPSHOT_COUNT, SNAPSHOT_OLDEST};
+use super::soap::{
+    About, AlarmState, GUEST_NET_IPS, MoRef, ObjectContent, SNAPSHOT_COUNT, SNAPSHOT_OLDEST,
+};
 
 /// Au-delà, les VM ne portent plus de série propre : seuls les totaux restent.
 pub const MAX_VMS: usize = 1000;
@@ -101,6 +108,12 @@ pub fn inventory_samples(objects: &[ObjectContent], ts_ms: i64) -> Vec<Sample> {
     let mut templates = 0.0;
     let mut datastores = 0.0;
     let mut vm_series = 0usize;
+    // Nom de chaque ESXi par référence, pour dire où tourne chaque VM.
+    let host_names: HashMap<&str, &str> = objects
+        .iter()
+        .filter(|o| o.obj.kind == "HostSystem")
+        .filter_map(|o| Some((o.obj.id.as_str(), o.text("name")?)))
+        .collect();
 
     for object in objects {
         let Some(name) = object.text("name") else { continue };
@@ -119,7 +132,8 @@ pub fn inventory_samples(objects: &[ObjectContent], ts_ms: i64) -> Vec<Sample> {
                 *vms.entry(state).or_default() += 1.0;
                 if vm_series < MAX_VMS {
                     vm_series += 1;
-                    out.extend(vm_samples(object, name, ts_ms));
+                    let host = object.text("runtime.host").and_then(|id| host_names.get(id));
+                    out.extend(vm_samples(object, name, host.copied(), ts_ms));
                 }
             }
             "Datastore" => {
@@ -186,11 +200,16 @@ fn host_samples(host: &ObjectContent, name: &str, ts_ms: i64) -> Vec<Sample> {
     out
 }
 
-fn vm_samples(vm: &ObjectContent, name: &str, ts_ms: i64) -> Vec<Sample> {
+fn vm_samples(vm: &ObjectContent, name: &str, host: Option<&str>, ts_ms: i64) -> Vec<Sample> {
     let mut out = Vec::new();
     let power = vm.text("runtime.powerState").and_then(vm_power_code);
     if let Some(power) = power {
         out.push(gauge("vsphere_vm_power_state", power, ts_ms).with_label("vm", name));
+    }
+    // L'ESXi qui exécute la VM, allumée ou non (elle y reste inscrite).
+    if let Some(host) = host {
+        let sample = gauge("vsphere_vm_host_info", 1.0, ts_ms).with_label("vm", name);
+        out.push(sample.with_label("esxi", host));
     }
     if let Some(status) = vm.text("overallStatus").and_then(status_code) {
         out.push(gauge("vsphere_vm_status", status, ts_ms).with_label("vm", name));
@@ -201,13 +220,16 @@ fn vm_samples(vm: &ObjectContent, name: &str, ts_ms: i64) -> Vec<Sample> {
     {
         out.push(gauge("vsphere_vm_tools_status", tools, ts_ms).with_label("vm", name));
     }
-    // L'adresse principale vue par VMware Tools, VM allumée seulement : la
-    // boucle locale et le lien local n'identifient aucune machine.
-    if power == Some(0.0)
-        && let Some(ip) = vm.text("guest.ipAddress").and_then(guest_ip)
-    {
-        let sample = gauge("vsphere_vm_ip_info", 1.0, ts_ms).with_label("vm", name);
-        out.push(sample.with_label("ip", ip));
+    // Les adresses vues par VMware Tools, VM allumée seulement : l'adresse
+    // principale, puis celles de toutes les cartes. La boucle locale et le
+    // lien local n'identifient aucune machine.
+    if power == Some(0.0) {
+        let primary = vm.text("guest.ipAddress").into_iter();
+        let all = vm.text(GUEST_NET_IPS).into_iter().flat_map(str::split_whitespace);
+        for ip in crate::ifaddr::guest_ips(primary.chain(all)) {
+            let sample = gauge("vsphere_vm_ip_info", 1.0, ts_ms).with_label("vm", name);
+            out.push(sample.with_label("ip", ip.to_string()));
+        }
     }
     // Après une sauvegarde interrompue, les disques restent éclatés en deltas.
     if let Some(needed) = vm.flag("runtime.consolidationNeeded") {
@@ -224,16 +246,6 @@ fn vm_samples(vm: &ObjectContent, name: &str, ts_ms: i64) -> Vec<Sample> {
         }
     }
     out
-}
-
-/// Une adresse d'invité utile : ni vide, ni boucle locale, ni lien local.
-fn guest_ip(text: &str) -> Option<String> {
-    let ip: std::net::IpAddr = text.trim().parse().ok()?;
-    let link_local = match ip {
-        std::net::IpAddr::V4(v4) => v4.is_link_local(),
-        std::net::IpAddr::V6(v6) => v6.is_unicast_link_local(),
-    };
-    (!ip.is_loopback() && !ip.is_unspecified() && !link_local).then(|| ip.to_string())
 }
 
 fn datastore_samples(ds: &ObjectContent, name: &str, ts_ms: i64) -> Vec<Sample> {
@@ -432,13 +444,53 @@ mod tests {
                 .find(|s| s.metric == "vsphere_vm_ip_info")
                 .map(|s| s.labels["ip"].clone())
         };
-        let seen = |power: &str, address: &str| ip(vm_samples(&vm(power, address), "web", 0));
+        let seen = |power: &str, address: &str| ip(vm_samples(&vm(power, address), "web", None, 0));
         assert_eq!(seen("poweredOn", "10.0.0.7").as_deref(), Some("10.0.0.7"));
         assert_eq!(seen("poweredOn", "2001:db8::7").as_deref(), Some("2001:db8::7"));
         assert_eq!(seen("poweredOff", "10.0.0.7"), None, "VM éteinte");
         assert_eq!(seen("poweredOn", "169.254.1.2"), None);
         assert_eq!(seen("poweredOn", "fe80::1"), None);
         assert_eq!(seen("poweredOn", ""), None, "sans VMware Tools");
+    }
+
+    #[test]
+    fn chaque_vm_dit_son_esxi_et_toutes_ses_adresses() {
+        let host = ObjectContent {
+            obj: soap::MoRef { kind: "HostSystem".into(), id: "host-21".into() },
+            props: BTreeMap::from([("name".to_string(), "esx2.lan".to_string())]),
+            missing: Vec::new(),
+        };
+        let vm = |id: &str, name: &str, power: &str, host: &str| ObjectContent {
+            obj: soap::MoRef { kind: "VirtualMachine".into(), id: id.into() },
+            props: BTreeMap::from([
+                ("name".to_string(), name.to_string()),
+                ("runtime.powerState".to_string(), power.to_string()),
+                ("runtime.host".to_string(), host.to_string()),
+                ("guest.ipAddress".to_string(), "10.0.0.42".to_string()),
+                (GUEST_NET_IPS.to_string(), "10.0.0.42 fe80::1 172.16.0.42".to_string()),
+            ]),
+            missing: Vec::new(),
+        };
+        let objects = [
+            host,
+            vm("vm-1", "web01", "poweredOn", "host-21"),
+            vm("vm-2", "old01", "poweredOff", "host-21"),
+            vm("vm-3", "lost01", "poweredOn", "host-99"),
+        ];
+        let samples = inventory_samples(&objects, 0);
+        let esxi = |vm: &str| {
+            find(&samples, "vsphere_vm_host_info", "vm", vm).map(|s| s.labels["esxi"].clone())
+        };
+        assert_eq!(esxi("web01").as_deref(), Some("esx2.lan"));
+        assert_eq!(esxi("old01").as_deref(), Some("esx2.lan"), "éteinte, toujours inscrite");
+        assert_eq!(esxi("lost01"), None, "hôte hors de l'inventaire lu");
+        let ips: Vec<&str> = samples
+            .iter()
+            .filter(|s| s.metric == "vsphere_vm_ip_info" && s.labels["vm"] == "web01")
+            .map(|s| s.labels["ip"].as_str())
+            .collect();
+        assert_eq!(ips, ["10.0.0.42", "172.16.0.42"]);
+        assert!(find(&samples, "vsphere_vm_ip_info", "vm", "old01").is_none());
     }
 
     #[test]

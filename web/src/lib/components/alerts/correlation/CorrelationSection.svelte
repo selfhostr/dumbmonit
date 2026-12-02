@@ -80,7 +80,8 @@
 			cause: rule.cause,
 			symptom: rule.symptom,
 			scope: rule.scope,
-			window_secs: rule.window_secs
+			window_secs: rule.window_secs,
+			hold_secs: rule.hold_secs
 		};
 	}
 
@@ -177,6 +178,9 @@
 									{/if}
 								</div>
 								<p class="text-[0.8125rem] text-ink-2">{scopeSentence(rule.scope, rule.window_secs)}</p>
+								{#if rule.hold_secs > 0}
+									<p class="text-[0.8125rem] text-ink-2">{m.alerts_correlation_summary_hold({ seconds: rule.hold_secs })}</p>
+								{/if}
 								{@render side(m.alerts_correlation_cause(), rule.cause.include, rule.cause.exclude)}
 								{@render side(m.alerts_correlation_symptom(), rule.symptom.include, rule.symptom.exclude)}
 							</div>

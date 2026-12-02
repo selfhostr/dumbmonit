@@ -52,8 +52,12 @@ export function deleteRelayGroup(id: number): Promise<void> {
 /** Kinds that never go through a relay, whatever the server says: pushed, or checked on the server. */
 const NEVER_RELAYED = new Set(['agent', 'agent_service', 'agent_script', 'push', 'website', 'webchange']);
 
-/** True when a monitor of this kind can be probed through a relay agent. */
+/**
+ * True when a monitor of this kind can be probed through a relay agent. Integration packs
+ * (`pack.*`) too: the server sends the pack with each probe.
+ */
 export function relayable(kind: string, kinds: string[] | null): boolean {
 	if (NEVER_RELAYED.has(kind)) return false;
+	if (kind.startsWith('pack.')) return true;
 	return kinds === null || kinds.includes(kind);
 }

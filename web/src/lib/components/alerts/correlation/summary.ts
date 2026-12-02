@@ -24,13 +24,19 @@ export function conditionText(condition: MatchCondition, rules: Map<string, Aler
 export type IncidentRole =
 	| { role: 'symptom'; cause: Alert | undefined; causeTarget: Target | undefined }
 	| { role: 'cause'; symptoms: Alert[] }
+	| { role: 'held' }
 	| null;
 
 /**
  * The alert's role in a correlated incident, read from the active alerts: a
- * symptom points at its cause (`correlated_to`), a cause is pointed at.
+ * symptom points at its cause (`correlated_to`), a cause is pointed at, and a
+ * symptom that fired first and waits for its cause is held (suppressed by a
+ * correlation rule, with no cause yet).
  */
 export function incidentRole(alert: Alert, alerts: Alert[], targets: Map<number, Target>): IncidentRole {
+	if (!alert.correlated_to && alert.correlation_id !== null && alert.effective_phase === 'suppressed') {
+		return { role: 'held' };
+	}
 	if (alert.correlated_to) {
 		const cause = alerts.find((other) => other.fingerprint === alert.correlated_to);
 		const causeTargetId = cause ? cause.target_id : null;

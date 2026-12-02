@@ -171,6 +171,10 @@ impl Collector for RedfishCollector {
         Ok(samples)
     }
 
+    fn has_inventory(&self) -> bool {
+        true
+    }
+
     async fn inventory(&self, target: &Target) -> Result<Vec<InventoryFact>, ProbeError> {
         let options = Options::from_target(target)?;
         let client = self.client(target, &options)?;

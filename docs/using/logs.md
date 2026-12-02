@@ -61,30 +61,59 @@ that, whose name is the hostname in the message). Port 514 can be redirected to
 
 ## SNMP traps
 
-Off by default (`DUMBMONIT_TRAPS_ENABLED=true`, port `1162/udp`). SNMP v1 and
-v2c traps and v2c informs (acknowledged) are received. Set
-`DUMBMONIT_TRAPS_COMMUNITIES` to accept only your communities.
+Off by default (`DUMBMONIT_TRAPS_ENABLED=true`, port `1162/udp`). SNMP v1 traps,
+and v2c and SNMPv3 traps and informs, are received; informs are acknowledged. Set `DUMBMONIT_TRAPS_COMMUNITIES` to accept only your
+communities.
 
 ### SNMPv3
 
-SNMPv3 traps are received for the users declared in **Settings → System →
-SNMPv3 trap users** (administrators): a user name, an authentication protocol —
-SHA-1, SHA-224, SHA-256, SHA-384 or SHA-512 (RFC 3414, RFC 7860) — and its
-password, and, for **authPriv**, an AES-128 privacy password (RFC 3826).
+SNMPv3 traps and informs are received for the users declared in **Settings →
+System → SNMPv3 trap users** (administrators): a user name, an authentication
+protocol — SHA-1, SHA-224, SHA-256, SHA-384 or SHA-512 (RFC 3414, RFC 7860) —
+and its password, and, for **authPriv**, a privacy protocol and its password.
 Passwords are at least eight characters, encrypted with the instance key, never
-shown again, and part of the configuration backup. A change applies to the
-receiver at once.
+shown again, and part of the configuration backup (with the privacy protocol).
+A change applies to the receiver at once.
 
-Set the same user on the device, with the device as the authoritative engine
-(the default for traps: no engine ID to type on the DumbMonit side). A trap is
-refused — and counted as refused in **Receivers** — when its user is unknown,
-when it is not authenticated (noAuthNoPriv), when its signature does not match,
-when it is encrypted for a user without privacy password, or when it is more
-than 150 seconds older than the last one from the same engine (a replay).
-SNMPv3 **informs** are refused: send traps. The user name stands where a v1 or
-v2c trap has its community. Each trap becomes a line named after the trap
-(`linkDown`, `coldStart`…, or the OID) followed by its variable bindings, which
-are named after the built-in SNMP profiles when they know the OID.
+| Privacy protocol | What it is | Device setting (examples) |
+|---|---|---|
+| AES-128 | AES-128-CFB, RFC 3826 | `priv aes 128`, net-snmp `-x AES` |
+| AES-192, AES-256 (Blumenthal key) | AES-CFB; a key shorter than needed is extended as `Kul ‖ H(Kul)` (draft-blumenthal-aes-usm-04) | net-snmp `-x AES-192` / `-x AES-256` |
+| AES-192, AES-256 (Reeder key, Cisco) | AES-CFB; the key is extended by chaining the password-to-key step (draft-reeder-snmpv3-usm-3desede-00) | Cisco `priv aes 192` / `priv aes 256`, net-snmp `-x AES-192-C` / `-x AES-256-C` |
+| DES (legacy) | DES-CBC, RFC 3414 | `priv des`, net-snmp `-x DES` |
+
+The two AES-192/AES-256 variants only differ when the authentication protocol
+gives a shorter key than the cipher needs (SHA-1 for both, SHA-224 for AES-256);
+with SHA-256 and above they are the same. If a device's encrypted traps are
+refused while its authenticated ones pass, try the other variant. DES has a
+56-bit key: use it only for equipment that offers nothing else.
+
+**Traps.** Set the same user on the device, with the device as the authoritative
+engine (the default for traps: no engine ID to type on the DumbMonit side).
+
+**Informs.** For an inform, the receiver is the authoritative engine: the
+device first asks for its engine ID (discovery), keys the user on it and
+follows its clock, then waits for the receiver's acknowledgement, signed and
+encrypted like the inform. Most devices do this on their own. Those that want
+the engine ID typed in (Cisco: `snmp-server engineID remote <server> <id>` and
+`snmp-server user … remote <server> v3 …`) find it under the users, in the same
+panel (`GET /api/traps/engine`). It is derived from the instance key, so it does
+not change across restarts or upgrades; set `DUMBMONIT_TRAPS_ENGINE_ID` to
+choose it yourself (for example to keep it on a new instance). The receiver's
+clock follows the wall clock, so a restart does not make devices resynchronise.
+
+A trap or inform is refused — and counted as refused in **Receivers** — when its
+user is unknown, when it is not authenticated (noAuthNoPriv), when its signature
+does not match, when it is encrypted for a user without privacy password or
+with another privacy protocol, or when it is more than 150 seconds older than
+the last one from the same engine (a replay). An inform keyed on the device's
+own engine ID, instead of the receiver's, is refused too. An inform whose clock
+drifted gets the receiver's clock back (a signed report) and is sent again by
+the device. Engine discovery is answered only when at least one SNMPv3 user is
+declared. The user name stands where a v1 or v2c trap has its community. Each
+trap becomes a line named after the trap (`linkDown`, `coldStart`…, or the OID)
+followed by its variable bindings, which are named after the built-in SNMP
+profiles when they know the OID.
 
 ## Searching
 

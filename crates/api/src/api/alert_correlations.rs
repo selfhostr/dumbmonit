@@ -13,11 +13,14 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::alerting::correlate::{
-    CorrelationRule, CorrelationScope, MAX_WINDOW_SECS, MIN_WINDOW_SECS,
+    CorrelationRule, CorrelationScope, MAX_HOLD_SECS, MAX_WINDOW_SECS, MIN_WINDOW_SECS,
 };
 use crate::alerting::matcher::ChannelMatcher;
 use crate::api::channels;
 use crate::api::{ApiError, ApiResult};
+use crate::auth::audit;
+use crate::auth::client_ip::ClientIp;
+use crate::auth::middleware::Identity;
 use crate::db;
 use crate::state::AppState;
 
@@ -36,6 +39,9 @@ pub struct CorrelationPayload {
     /// `{"kind": "device"}`, `{"kind": "site"}` ou `{"kind": "tag", "key": "rack"}`.
     pub scope: Value,
     pub window_secs: u32,
+    /// Retenue d'un symptôme sans cause, en secondes (0 : aucune).
+    #[serde(default)]
+    pub hold_secs: u32,
 }
 
 fn enabled_by_default() -> bool {
@@ -81,6 +87,12 @@ impl CorrelationPayload {
                 MAX_WINDOW_SECS / 3600
             )));
         }
+        if self.hold_secs > MAX_HOLD_SECS {
+            return Err(ApiError::BadRequest(format!(
+                "A symptom can be held {} minutes at most.",
+                MAX_HOLD_SECS / 60
+            )));
+        }
         Ok(CorrelationRule {
             id,
             name,
@@ -89,6 +101,7 @@ impl CorrelationPayload {
             symptom,
             scope,
             window_secs: self.window_secs,
+            hold_secs: self.hold_secs,
         })
     }
 }
@@ -126,16 +139,23 @@ pub async fn list(State(state): State<AppState>) -> ApiResult<Json<Vec<Correlati
 
 pub async fn create(
     State(state): State<AppState>,
+    Identity(principal): Identity,
+    ClientIp(ip): ClientIp,
     Json(payload): Json<CorrelationPayload>,
 ) -> ApiResult<(StatusCode, Json<CorrelationRule>)> {
     let mut rule = payload.validate(0)?;
     rule.id =
         db::correlations::insert(&state.pool, &rule).await.map_err(duplicate_name_to_conflict)?;
+    let actor = principal.label();
+    audit::record(&state.pool, Some(&actor), "alert_correlation.created", Some(&rule.name), ip)
+        .await;
     Ok((StatusCode::CREATED, Json(rule)))
 }
 
 pub async fn update(
     State(state): State<AppState>,
+    Identity(principal): Identity,
+    ClientIp(ip): ClientIp,
     Path(id): Path<i64>,
     Json(payload): Json<CorrelationPayload>,
 ) -> ApiResult<Json<CorrelationRule>> {
@@ -145,15 +165,26 @@ pub async fn update(
     if !found {
         return Err(not_found(id));
     }
+    let actor = principal.label();
+    audit::record(&state.pool, Some(&actor), "alert_correlation.updated", Some(&rule.name), ip)
+        .await;
     Ok(Json(rule))
 }
 
-pub async fn delete(State(state): State<AppState>, Path(id): Path<i64>) -> ApiResult<StatusCode> {
-    if db::correlations::delete(&state.pool, id).await? {
-        Ok(StatusCode::NO_CONTENT)
-    } else {
-        Err(not_found(id))
+pub async fn delete(
+    State(state): State<AppState>,
+    Identity(principal): Identity,
+    ClientIp(ip): ClientIp,
+    Path(id): Path<i64>,
+) -> ApiResult<StatusCode> {
+    let name = db::correlations::get(&state.pool, id).await?.map(|rule| rule.name);
+    if !db::correlations::delete(&state.pool, id).await? {
+        return Err(not_found(id));
     }
+    let actor = principal.label();
+    let subject = name.unwrap_or_else(|| id.to_string());
+    audit::record(&state.pool, Some(&actor), "alert_correlation.deleted", Some(&subject), ip).await;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[cfg(test)]
@@ -184,6 +215,11 @@ mod tests {
         assert!(rule.enabled);
         assert_eq!(rule.scope, CorrelationScope::Tag { key: "rack".into() });
         assert_eq!(rule.window_secs, 300);
+        assert_eq!(rule.hold_secs, 0, "no hold unless asked");
+        let mut held = valid();
+        held["hold_secs"] = json!(120);
+        let Ok(rule) = payload(held).validate(3) else { panic!("valid hold") };
+        assert_eq!(rule.hold_secs, 120);
     }
 
     #[test]
@@ -192,6 +228,7 @@ mod tests {
             ("name", json!("   ")),
             ("window_secs", json!(30)),
             ("window_secs", json!(90_000)),
+            ("hold_secs", json!(601)),
             ("scope", json!({"kind": "tag", "key": ""})),
             ("scope", json!({"kind": "planet"})),
             ("cause", json!({"exclude": [{"field": "rule", "value": "x"}]})),

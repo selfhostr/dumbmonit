@@ -1,5 +1,6 @@
-//! Table `alert_correlations` (migration 0420) : les règles de corrélation
-//! d'événements ([`crate::alerting::correlate`]).
+//! Table `alert_correlations` (migrations 0420 et 0600, retenue des
+//! symptômes) : les règles de corrélation d'événements
+//! ([`crate::alerting::correlate`]).
 //!
 //! Les deux filtres (cause, symptômes) sont du JSON au format du filtre d'un
 //! canal ([`crate::alerting::matcher::ChannelMatcher`]) ; le périmètre tient
@@ -7,11 +8,11 @@
 
 use anyhow::{Context, Result};
 
-use crate::alerting::correlate::{CorrelationRule, CorrelationScope};
+use crate::alerting::correlate::{CorrelationRule, CorrelationScope, MAX_HOLD_SECS};
 use crate::alerting::matcher::ChannelMatcher;
 use crate::db::{self, Db};
 
-const COLUMNS: &str = "id, name, enabled, cause, symptom, scope, scope_tag, window_secs";
+const COLUMNS: &str = "id, name, enabled, cause, symptom, scope, scope_tag, window_secs, hold_secs";
 
 fn read(row: &db::Row) -> Result<CorrelationRule> {
     let cause: String = row.try_get("cause")?;
@@ -28,6 +29,7 @@ fn read(row: &db::Row) -> Result<CorrelationRule> {
         symptom: serde_json::from_str(&symptom).unwrap_or_default(),
         scope: scope_from(&scope, tag),
         window_secs: row.try_get::<i64, _>("window_secs")?.clamp(0, i64::from(u32::MAX)) as u32,
+        hold_secs: row.try_get::<i64, _>("hold_secs")?.clamp(0, i64::from(MAX_HOLD_SECS)) as u32,
     })
 }
 
@@ -82,9 +84,9 @@ pub async fn insert(pool: &Db, rule: &CorrelationRule) -> Result<i64> {
     let now = db::now();
     db::query_scalar(
         "INSERT INTO alert_correlations
-             (name, enabled, cause, symptom, scope, scope_tag, window_secs, created_at,
-              updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+             (name, enabled, cause, symptom, scope, scope_tag, window_secs, hold_secs,
+              created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
     )
     .bind(&rule.name)
     .bind(i64::from(rule.enabled))
@@ -93,6 +95,7 @@ pub async fn insert(pool: &Db, rule: &CorrelationRule) -> Result<i64> {
     .bind(scope)
     .bind(tag)
     .bind(i64::from(rule.window_secs))
+    .bind(i64::from(rule.hold_secs.min(MAX_HOLD_SECS)))
     .bind(&now)
     .bind(&now)
     .fetch_one(pool)
@@ -106,7 +109,7 @@ pub async fn update(pool: &Db, rule: &CorrelationRule) -> Result<bool> {
     let result = db::query(
         "UPDATE alert_correlations
          SET name = ?, enabled = ?, cause = ?, symptom = ?, scope = ?, scope_tag = ?,
-             window_secs = ?, updated_at = ?
+             window_secs = ?, hold_secs = ?, updated_at = ?
          WHERE id = ?",
     )
     .bind(&rule.name)
@@ -116,6 +119,7 @@ pub async fn update(pool: &Db, rule: &CorrelationRule) -> Result<bool> {
     .bind(scope)
     .bind(tag)
     .bind(i64::from(rule.window_secs))
+    .bind(i64::from(rule.hold_secs.min(MAX_HOLD_SECS)))
     .bind(db::now())
     .bind(rule.id)
     .execute(pool)

@@ -48,6 +48,7 @@ All metrics are prefixed `dumbmonit_synology_`.
 | Hyper Backup | `backup_tasks`, `backup_running`, `backup_last_result`, `backup_last_run_age_seconds`, `backup_last_success_age_seconds`, `backup_next_run_in_seconds` | per task |
 | Synology Drive | `drive_up`, `drive_team_folders`, `drive_team_folder_info`, `drive_connections` (see below) | `drive_team_folder_info`: `name` |
 | Synology Photos | `photos_installed` (see below) | |
+| Virtual machines and containers | `vm_running`, `vm_mac_info`, `container_running` (see below) | `vm`, `mac`, `container` |
 | Security settings | `update_available`, `admin_account_enabled`, `autoblock_enabled`, `firewall_enabled` (`0`/`1`; read hourly, administrator account only, optional: absent when DSM refuses) | |
 | Collection | `up`, `scrape_errors`, `scrape_duration_seconds` | |
 
@@ -340,6 +341,20 @@ therefore only reports that the package is installed: `dumbmonit_synology_photos
 NAS — the same catalogue `SYNO.API.Info` already answers for every other
 package. The `photos` option (on by default) turns it off.
 
+## Virtual machines and containers
+
+When Virtual Machine Manager or Container Manager runs on the NAS, DumbMonit
+lists their guests: `dumbmonit_synology_vm_running` and
+`dumbmonit_synology_container_running` (`1` running, `0` not) for each virtual
+machine and container, and `dumbmonit_synology_vm_mac_info` for the network
+cards of each virtual machine (up to four). The [topology map](../using/topology.md)
+draws them under the NAS, and [child monitors](../using/auto-children.md) can
+give each one a monitor: a virtual machine is found on the network through its
+MAC address by a [scheduled network scan](../using/discovery.md); a container,
+which shares the NAS address, is only linked to a monitor that already watches
+it. A NAS without these packages is not asked anything, and an account that
+may not read them keeps the rest of the monitoring.
+
 ## What to prepare on the NAS
 
 The steps below are the ones the notice next to the form shows. The principle: an account reserved for monitoring, stripped of everything DSM's API does not need — never the account you log in with.
@@ -432,6 +447,7 @@ used over HTTPS and 5000 over HTTP.
 - The account has to be in the administrators group: DSM's storage API answers no other account. Take its shared folders and applications away, as described above.
 - Two-step verification has to stay off for this account.
 - Certificates, packages and current connections come from DSM APIs that Synology does not document. They are read as optional and have not been checked on a real NAS yet.
+- The container list of Container Manager comes from an API that Synology does not document either; it is read as optional and has not been checked on a real NAS yet.
 - A Hyper Backup task that runs monthly trips the eight-day rule: raise the threshold for that task, or silence it.
 
 ## Common errors

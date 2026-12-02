@@ -226,8 +226,9 @@ static RELAY_KINDS: LazyLock<Vec<String>> = LazyLock::new(|| {
 });
 
 /// Vrai si un équipement de ce type peut être interrogé par un agent relais.
+/// Les paquets d'intégration (`pack.*`) aussi : leur YAML voyage avec la sonde.
 pub fn relayable(kind: &str) -> bool {
-    RELAY_KINDS.iter().any(|known| known == kind)
+    RELAY_KINDS.iter().any(|known| known == kind) || dumbmonit_pack::id_from_kind(kind).is_some()
 }
 
 /// `GET /api/relays/kinds` : les types qu'on peut faire passer par un relais.

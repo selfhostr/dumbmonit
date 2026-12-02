@@ -233,7 +233,7 @@ async fn dispatch(state: &AppState, token: &ApiToken, name: &str, args: Args) ->
         "dismiss_alert" => dismiss_alert(state, &args).await,
         "probe_device" => probe_device(state, &args).await,
         "set_device_enabled" => set_device_enabled(state, &args).await,
-        "set_rule_enabled" => set_rule_enabled(state, &args).await,
+        "set_rule_enabled" => set_rule_enabled(state, token, &args).await,
         "add_device" => add_device(state, &args).await,
         "discover_network" => discover_network(token, &args).await,
         "restart_container" => restart_container(state, token, &args).await,

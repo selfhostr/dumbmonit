@@ -357,6 +357,9 @@ fn refused(error: &PushError) -> bool {
 /// Équipement dont le résultat vaut d'être gardé pour le rattrapage : une
 /// mesure ordinaire, pas une identification ni un relevé de configuration.
 fn keepable(command: &AgentCommand) -> Option<TargetId> {
+    if command.kind != dumbmonit_proto::CMD_PROBE {
+        return None;
+    }
     let job = ProbeJob::from_command(command).ok()?;
     if job.discover || job.target.kind == dumbmonit_collectors::netconfig::KIND {
         return None;
@@ -389,6 +392,7 @@ async fn offline_loop(
                     target: probe.target,
                     timeout_secs: probe.timeout_secs,
                     discover: false,
+                    pack: probe.pack,
                 }
                 .into_command(0, started_at_ms);
                 let outcome = execute(&registry, &command).await;
@@ -574,6 +578,7 @@ pub async fn execute(registry: &Registry, command: &AgentCommand) -> ProbeOutcom
                 samples: Vec::new(),
                 profile_id: None,
                 netconfig: None,
+                inventory: Vec::new(),
             };
         }
     };
@@ -601,6 +606,42 @@ pub async fn execute(registry: &Registry, command: &AgentCommand) -> ProbeOutcom
             samples: Vec::new(),
             profile_id: None,
             netconfig: Some(capture),
+            inventory: Vec::new(),
+        };
+    }
+
+    // Fiche d'inventaire (une fois par jour) : rien n'est mesuré, seule la
+    // fiche repart, rangée par le serveur comme s'il l'avait lue lui-même.
+    if command.kind == dumbmonit_proto::CMD_PROBE_INVENTORY {
+        let (inventory, error) = match registry.inventory(target, timeout).await {
+            Ok(facts) => (facts, None),
+            Err(error) => (Vec::new(), Some(error.to_string())),
+        };
+        let duration_ms = started.elapsed().as_millis() as u64;
+        let facts = inventory.len();
+        debug!(id = command.id, target = target.id, facts, duration_ms, "relayed inventory done");
+        return ProbeOutcome {
+            duration_ms,
+            error,
+            samples: Vec::new(),
+            profile_id: None,
+            netconfig: None,
+            inventory,
+        };
+    }
+
+    // Paquet d'intégration : son YAML arrive avec la sonde, compilé une fois
+    // par version et enregistré dans le registre du relais.
+    if let Some(yaml) = job.pack.as_deref()
+        && let Err(error) = install_pack(registry, &target.kind, yaml)
+    {
+        return ProbeOutcome {
+            duration_ms: 0,
+            error: Some(error),
+            samples: Vec::new(),
+            profile_id: None,
+            netconfig: None,
+            inventory: Vec::new(),
         };
     }
 
@@ -628,7 +669,42 @@ pub async fn execute(registry: &Registry, command: &AgentCommand) -> ProbeOutcom
             debug!(id = command.id, target = target.id, %error, duration_ms, "relayed probe failed")
         }
     }
-    ProbeOutcome { duration_ms, error, samples, profile_id, netconfig: None }
+    ProbeOutcome { duration_ms, error, samples, profile_id, netconfig: None, inventory: Vec::new() }
+}
+
+/// Empreinte SHA-256 du YAML de chaque paquet enregistré, par type.
+static PACKS: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<String, String>>> =
+    std::sync::LazyLock::new(Default::default);
+
+/// Enregistre (ou remplace) le paquet d'intégration envoyé par le serveur pour
+/// le type `kind`. Le même YAML n'est compilé qu'une fois. L'erreur porte le
+/// préfixe d'une erreur de configuration : le serveur l'affiche sans alerter.
+fn install_pack(registry: &Registry, kind: &str, yaml: &str) -> Result<(), String> {
+    use sha2::Digest;
+
+    let refused = |why: String| format!("Invalid configuration: {why}");
+    if dumbmonit_pack::id_from_kind(kind).is_none() {
+        return Err(refused(format!("an integration pack was sent for the type \"{kind}\"")));
+    }
+    let digest = hex::encode(sha2::Sha256::digest(yaml.as_bytes()));
+    let mut known = PACKS.lock().unwrap_or_else(|e| e.into_inner());
+    if known.get(kind) == Some(&digest) && registry.get(kind).is_some() {
+        return Ok(());
+    }
+    let pack = dumbmonit_pack::Pack::parse(yaml).map_err(|error| {
+        refused(format!("the integration pack does not compile on this relay: {error}"))
+    })?;
+    if pack.kind() != kind {
+        return Err(refused(format!(
+            "the integration pack is \"{}\", not \"{kind}\"",
+            pack.kind()
+        )));
+    }
+    registry
+        .register_runtime(Arc::new(dumbmonit_pack::PackCollector::new(Arc::new(pack))))
+        .map_err(refused)?;
+    known.insert(kind.to_string(), digest);
+    Ok(())
 }
 
 #[cfg(test)]
@@ -673,11 +749,26 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn an_inventory_command_reads_the_sheet_and_measures_nothing() {
+        let registry = Registry::remote(Duration::from_secs(1));
+        // Un moniteur HTTP n'a pas de fiche : rien, et pas d'erreur.
+        let target = http_target("http://127.0.0.1:1/");
+        let job = ProbeJob { target, timeout_secs: 1, discover: false, pack: None };
+        let outcome = execute(&registry, &job.clone().into_inventory_command(5, 0)).await;
+        assert_eq!(outcome.error, None);
+        assert!(outcome.samples.is_empty() && outcome.inventory.is_empty());
+        // Le relevé n'est jamais gardé pour le rattrapage hors ligne.
+        assert_eq!(keepable(&job.clone().into_inventory_command(6, 0)), None);
+        assert_eq!(keepable(&job.into_command(7, 0)), Some(12));
+    }
+
+    #[tokio::test]
     async fn an_unknown_kind_is_reported_not_panicked() {
         let registry = Registry::remote(Duration::from_secs(1));
         let mut target = http_target("http://127.0.0.1:1/");
         target.kind = "agent".into();
-        let command = ProbeJob { target, timeout_secs: 1, discover: false }.into_command(2, 0);
+        let command =
+            ProbeJob { target, timeout_secs: 1, discover: false, pack: None }.into_command(2, 0);
         let outcome = execute(&registry, &command).await;
         assert!(outcome.error.as_deref().unwrap_or_default().contains("no collector"));
     }
@@ -705,6 +796,7 @@ mod tests {
             target: http_target(&format!("http://{address}/")),
             timeout_secs: 5,
             discover: false,
+            pack: None,
         }
         .into_command(3, 0);
         let outcome = execute(&registry, &command).await;
@@ -718,6 +810,78 @@ mod tests {
         );
     }
 
+    /// Un paquet minimal : une source HTTP, une métrique lue en JSON.
+    const PACK: &str = r#"
+schema: 1
+id: relay-test
+version: 1.0.0
+label: Relay test
+credentials: [none]
+sources:
+  - id: status
+    type: http
+    path: /status
+    auth: none
+metrics:
+  - name: value
+    source: status
+    json: $.value
+"#;
+
+    #[tokio::test]
+    async fn an_integration_pack_sent_with_the_probe_is_run_by_the_relay() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("écoute");
+        let address = listener.local_addr().expect("adresse");
+        tokio::spawn(async move {
+            use tokio::io::{AsyncReadExt, AsyncWriteExt};
+            while let Ok((mut socket, _)) = listener.accept().await {
+                let mut buffer = [0u8; 2048];
+                let _ = socket.read(&mut buffer).await;
+                let body = r#"{"value": 42}"#;
+                let reply = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\
+                     Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = socket.write_all(reply.as_bytes()).await;
+            }
+        });
+
+        let registry = Registry::remote(Duration::from_secs(2));
+        let mut target = http_target(&format!("http://{address}/"));
+        target.kind = "pack.relay-test".into();
+        // Sans le paquet, le relais ne connaît pas le type.
+        let job = ProbeJob { target: target.clone(), timeout_secs: 5, discover: false, pack: None };
+        let command = job.into_command(5, 0);
+        assert!(execute(&registry, &command).await.error.is_some());
+
+        let command = ProbeJob {
+            target: target.clone(),
+            timeout_secs: 5,
+            discover: false,
+            pack: Some(PACK.to_string()),
+        }
+        .into_command(6, 0);
+        let outcome = execute(&registry, &command).await;
+        assert_eq!(outcome.error, None, "{:?}", outcome.error);
+        assert!(outcome.samples.iter().any(|s| s.metric.ends_with("value") && s.value == 42.0));
+        assert!(outcome.samples.iter().any(|s| s.metric == "up"));
+        // Le même paquet n'est pas recompilé ; il reste enregistré.
+        assert!(install_pack(&registry, "pack.relay-test", PACK).is_ok());
+        assert!(registry.get("pack.relay-test").is_some());
+    }
+
+    #[test]
+    fn a_wrong_or_broken_pack_is_a_configuration_error() {
+        let registry = Registry::remote(Duration::from_secs(1));
+        let error = install_pack(&registry, "pack.other", PACK).unwrap_err();
+        assert!(error.starts_with("Invalid configuration"), "{error}");
+        let error = install_pack(&registry, "http", PACK).unwrap_err();
+        assert!(error.starts_with("Invalid configuration"), "{error}");
+        let error = install_pack(&registry, "pack.relay-test", "not: [a pack").unwrap_err();
+        assert!(error.starts_with("Invalid configuration"), "{error}");
+    }
+
     #[tokio::test]
     async fn an_unreachable_device_is_reported_as_down() {
         // Un moniteur HTTP note l'indisponibilité dans ses mesures ; c'est une
@@ -726,7 +890,8 @@ mod tests {
         let mut target = http_target("127.0.0.1:1");
         target.kind = "proxmox".into();
         target.credential = Credential::ApiToken { token: "user@pam!token=secret".into() };
-        let command = ProbeJob { target, timeout_secs: 2, discover: false }.into_command(4, 0);
+        let command =
+            ProbeJob { target, timeout_secs: 2, discover: false, pack: None }.into_command(4, 0);
         let outcome = execute(&registry, &command).await;
         let error = outcome.error.expect("échec attendu");
         // Le préfixe est ce que le serveur lit pour classer l'échec.

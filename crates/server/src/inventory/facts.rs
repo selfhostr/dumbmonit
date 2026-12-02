@@ -5,9 +5,10 @@
 use std::collections::BTreeMap;
 
 use dumbmonit_proto::{
-    AgentIdentity, INVENTORY_CATEGORIES, INVENTORY_CPU, INVENTORY_MAX_TEXT, INVENTORY_MEMORY,
-    INVENTORY_OS, INVENTORY_PACKAGE, INVENTORY_SYSTEM, InventoryFact, SoftwareInventory,
-    capacity_binary, join_parts,
+    AgentIdentity, HardwareInventory, INVENTORY_CATEGORIES, INVENTORY_CPU, INVENTORY_DISK,
+    INVENTORY_FIRMWARE, INVENTORY_MAX_TEXT, INVENTORY_MEMORY, INVENTORY_OS, INVENTORY_PACKAGE,
+    INVENTORY_SYSTEM, InventoryFact, SoftwareInventory, capacity_binary, capacity_decimal,
+    join_parts,
 };
 
 use crate::vulns::inventory::{Component, Series};
@@ -54,6 +55,10 @@ pub fn agent_facts(
         }
     }
 
+    if let Some(hardware) = &inventory.hardware {
+        facts.extend(hardware_facts(hardware));
+    }
+
     // Un même nom peut revenir en plusieurs versions (RPM) : une seule ligne.
     let mut versions: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for package in &inventory.packages {
@@ -72,6 +77,66 @@ pub fn agent_facts(
             hotfix,
             "hotfix",
         ));
+    }
+    facts
+}
+
+/// Des mots non vides, séparés d'une espace : `Samsung SSD 980 PRO`.
+fn words(parts: &[Option<&str>]) -> Option<String> {
+    let text = parts.iter().flatten().flat_map(|part| part.split_whitespace()).collect::<Vec<_>>();
+    (!text.is_empty()).then(|| text.join(" "))
+}
+
+/// Le matériel que l'agent Linux lit dans `/sys` : constructeur, modèle et
+/// numéros de série lisibles de la machine, carte mère, BIOS et disques. Les
+/// clés sont celles des contrôleurs de gestion (Redfish) : la fiche se lit de
+/// la même façon d'où qu'elle vienne, et un disque remplacé ou un BIOS mis à
+/// jour change une seule valeur, donc une seule ligne d'historique.
+pub fn hardware_facts(hardware: &HardwareInventory) -> Vec<InventoryFact> {
+    let mut facts = Vec::new();
+    let mut add = |category: &str, key: &str, label: &str, value: Option<String>| {
+        if let Some(value) = value.filter(|value| !value.trim().is_empty()) {
+            facts.push(InventoryFact::new(category, key, label, value));
+        }
+    };
+    let text = |value: &Option<String>| value.as_deref().and_then(some);
+    add(INVENTORY_SYSTEM, "manufacturer", "Manufacturer", text(&hardware.system_vendor));
+    add(INVENTORY_SYSTEM, "model", "Model", text(&hardware.product_name));
+    add(INVENTORY_SYSTEM, "model_version", "Model version", text(&hardware.product_version));
+    add(INVENTORY_SYSTEM, "serial_number", "Serial number", text(&hardware.product_serial));
+    let board = words(&[hardware.board_vendor.as_deref(), hardware.board_name.as_deref()]);
+    let board = board.map(|board| join_parts(&[Some(board), text(&hardware.board_version)]));
+    add(INVENTORY_SYSTEM, "board", "Motherboard", board);
+    let board_serial = text(&hardware.board_serial);
+    add(INVENTORY_SYSTEM, "board_serial", "Motherboard serial number", board_serial);
+    let bios = text(&hardware.bios_version)
+        .map(|version| join_parts(&[Some(version), text(&hardware.bios_date)]));
+    add(INVENTORY_FIRMWARE, "bios", "BIOS", bios);
+    add(INVENTORY_FIRMWARE, "bios_vendor", "BIOS vendor", text(&hardware.bios_vendor));
+
+    for disk in &hardware.disks {
+        let name = disk.name.trim();
+        if name.is_empty() {
+            continue;
+        }
+        let media = disk.rotational.map(|spins| String::from(if spins { "HDD" } else { "SSD" }));
+        let value = join_parts(&[
+            words(&[disk.vendor.as_deref(), disk.model.as_deref()]),
+            disk.size_bytes.map(|bytes| capacity_decimal(bytes as f64)),
+            media,
+            text(&disk.serial).map(|serial| format!("SN {serial}")),
+        ]);
+        if !value.is_empty() {
+            facts.push(InventoryFact::named(INVENTORY_DISK, name, value));
+        }
+        if let Some(revision) = text(&disk.firmware) {
+            facts.push(InventoryFact::new(
+                INVENTORY_FIRMWARE,
+                &format!("disk:{name}"),
+                &format!("Disk firmware ({name})"),
+                revision,
+            ));
+        }
     }
     facts
 }
@@ -226,6 +291,59 @@ mod tests {
         assert_eq!(find(&facts, "openssl").unwrap().value, "3.0.15");
         assert_eq!(find(&facts, "gpg-pubkey").unwrap().value, "a, b");
         assert_eq!(find(&facts, "hotfix:KB5044285").unwrap().category, INVENTORY_PACKAGE);
+    }
+
+    #[test]
+    fn the_hardware_of_a_linux_agent_reads_like_a_management_controller() {
+        let hardware = HardwareInventory {
+            system_vendor: Some("LENOVO".into()),
+            product_name: Some("10T7S0B300".into()),
+            product_version: Some("ThinkCentre M720q".into()),
+            board_vendor: Some("LENOVO".into()),
+            board_name: Some("3136".into()),
+            board_version: Some("SDK0J40697 WIN".into()),
+            bios_vendor: Some("LENOVO".into()),
+            bios_version: Some("M1UKT4BA".into()),
+            bios_date: Some("11/20/2023".into()),
+            disks: vec![
+                dumbmonit_proto::HardwareDisk {
+                    name: "nvme0n1".into(),
+                    model: Some("Samsung SSD 980 PRO 500GB".into()),
+                    serial: Some("S5GXNX0T123456".into()),
+                    firmware: Some("5B2QGXA7".into()),
+                    size_bytes: Some(500_000_000_000),
+                    rotational: Some(false),
+                    ..Default::default()
+                },
+                dumbmonit_proto::HardwareDisk {
+                    name: "sda".into(),
+                    size_bytes: Some(8_001_563_222_016),
+                    rotational: Some(true),
+                    ..Default::default()
+                },
+            ],
+            ..HardwareInventory::default()
+        };
+        let inventory = SoftwareInventory {
+            source: "dpkg".into(),
+            hardware: Some(hardware),
+            ..SoftwareInventory::default()
+        };
+        let facts = agent_facts(&identity(), Some(&inventory));
+        assert_eq!(find(&facts, "manufacturer").unwrap().value, "LENOVO");
+        assert_eq!(find(&facts, "model").unwrap().value, "10T7S0B300");
+        assert_eq!(find(&facts, "model_version").unwrap().value, "ThinkCentre M720q");
+        assert!(find(&facts, "serial_number").is_none(), "unreadable without root");
+        assert_eq!(find(&facts, "board").unwrap().value, "LENOVO 3136 · SDK0J40697 WIN");
+        let bios = find(&facts, "bios").unwrap();
+        assert_eq!(bios.category, INVENTORY_FIRMWARE);
+        assert_eq!(bios.value, "M1UKT4BA · 11/20/2023");
+        let nvme = find(&facts, "nvme0n1").unwrap();
+        assert_eq!(nvme.category, INVENTORY_DISK);
+        assert_eq!(nvme.value, "Samsung SSD 980 PRO 500GB · 500 GB · SSD · SN S5GXNX0T123456");
+        assert_eq!(find(&facts, "disk:nvme0n1").unwrap().value, "5B2QGXA7");
+        assert_eq!(find(&facts, "sda").unwrap().value, "8 TB · HDD");
+        assert!(find(&facts, "disk:sda").is_none());
     }
 
     #[test]

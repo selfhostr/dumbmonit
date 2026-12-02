@@ -1,16 +1,25 @@
 //! Tableaux de bord personnalisés (migration 0400) : une grille sobre de
 //! widgets, pas un second Grafana.
 //!
-//! Cinq types de widget, pas un de plus : graphe d'une à quatre requêtes,
-//! valeur unique (avec seuils), état des moniteurs d'un dossier, top N et carte
-//! des emplacements. Un tableau ne porte que sa mise en page et ses requêtes :
-//! les données viennent des routes existantes (`/metrics/query*`, `/targets`,
-//! `/locations`), filtrées pour celui qui regarde. Partager un tableau ne
-//! partage donc jamais une donnée que l'autre ne voit pas déjà.
+//! Cinq types de widget à régler : graphe d'une à quatre requêtes, valeur
+//! unique (avec seuils), état des moniteurs d'un dossier, top N et carte des
+//! emplacements. S'y ajoutent, sans réglage, les panneaux de la vue
+//! d'ensemble ([`OVERVIEW_KINDS`]) : la phrase d'état, les trois chiffres, les
+//! problèmes en cours, ce qui arrive, les sites, les services et les derniers
+//! évènements — les mêmes composants que la page, pour qu'un tableau puisse la
+//! remplacer comme page d'accueil ([`home`]).
+//!
+//! Un tableau ne porte que sa mise en page et ses requêtes : les données
+//! viennent des routes existantes (`/metrics/query*`, `/targets`, `/locations`,
+//! `/overview/widgets`, `/alerts`, `/deadlines`…), filtrées pour celui qui
+//! regarde. Partager un tableau ne partage donc jamais une donnée que l'autre
+//! ne voit pas déjà, et un compte limité par ses équipes ou ses clients ne voit
+//! dans ces panneaux que ses moniteurs.
 //!
 //! L'API est dans `dumbmonit-api` (`api/dashboards.rs`), le stockage dans
-//! [`store`], la sauvegarde dans `backup/dashboards.rs`.
+//! [`store`] et [`home`], la sauvegarde dans `backup/dashboards.rs`.
 
+pub mod home;
 pub mod store;
 
 use serde::{Deserialize, Serialize};
@@ -36,8 +45,26 @@ const MAX_FOLDER_CHARS: usize = 200;
 pub const MAX_SERIES: usize = 4;
 /// Lignes d'un top N.
 pub const MAX_TOP: u64 = 20;
+/// Panneaux de la vue d'ensemble, sans réglage : phrase d'état, trois chiffres,
+/// problèmes en cours, à venir (maintenances, échéances), santé par site,
+/// services, derniers évènements.
+pub const OVERVIEW_KINDS: [&str; 7] =
+    ["status_line", "figures", "problems", "upcoming", "sites", "services", "events"];
 /// Types de widget connus.
-pub const WIDGET_KINDS: [&str; 5] = ["chart", "stat", "group", "top", "map"];
+pub const WIDGET_KINDS: [&str; 12] = [
+    "chart",
+    "stat",
+    "group",
+    "top",
+    "map",
+    "status_line",
+    "figures",
+    "problems",
+    "upcoming",
+    "sites",
+    "services",
+    "events",
+];
 /// Fenêtres de temps proposées, en secondes (15 min à 30 jours).
 pub const RANGES: [i64; 6] = [900, 3600, 21_600, 86_400, 604_800, 2_592_000];
 /// Fenêtre par défaut : une heure.
@@ -175,7 +202,8 @@ pub fn clean_config(kind: &str, raw: &Value) -> Result<Value, String> {
             json!({ "query": query(config)?, "unit": unit, "limit": limit.round() as u64,
                     "order": order })
         }
-        // La carte n'a pas de réglage : les emplacements et leurs moniteurs.
+        // La carte (les emplacements et leurs moniteurs) et les panneaux de la
+        // vue d'ensemble n'ont pas de réglage.
         _ => json!({}),
     })
 }
@@ -314,6 +342,18 @@ mod tests {
         assert_eq!(ok.widgets[0].config["order"], "desc");
         assert!(validate(payload(vec![top(json!({"query": "up", "limit": 50}))])).is_err());
         assert!(validate(payload(vec![top(json!({"query": "up", "order": "up"}))])).is_err());
+    }
+
+    #[test]
+    fn les_panneaux_de_la_vue_d_ensemble_n_ont_pas_de_reglage() {
+        for (i, kind) in OVERVIEW_KINDS.iter().enumerate() {
+            assert!(WIDGET_KINDS.contains(kind), "{kind}");
+            let id = format!("o{i}");
+            let grid = vec![widget(&id, kind, 0, 6, json!({"query": "up", "limit": 3}))];
+            let draft = validate(payload(grid)).expect("panneau valide");
+            assert_eq!(draft.widgets[0].config, json!({}), "{kind}");
+        }
+        assert!(validate(payload(vec![widget("a", "overview", 0, 6, json!({}))])).is_err());
     }
 
     #[test]

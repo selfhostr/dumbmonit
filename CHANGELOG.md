@@ -7,6 +7,29 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Guided conditions with groups.** The guided rule editor adds groups of conditions with their
+  own AND or OR, like parentheses ("disk full AND (service down OR no data)"); a rule written with
+  a nested condition through the API now reopens in guided mode instead of expert mode.
+- **Hold correlated symptoms.** A correlation rule can make a symptom that fires before its cause
+  wait up to ten minutes (`hold_secs`, 0 by default) before notifying: it stays silent for good if
+  the cause arrives meanwhile, and is announced normally otherwise. Alerts no correlation rule
+  names as symptoms are never delayed. Part of backups.
+- **Linux hardware in the inventory sheet.** The Linux agent adds the manufacturer, model,
+  motherboard, BIOS and disks (model, size, SSD or HDD, serial number and firmware when readable
+  without root) read from `/sys`, with the daily software inventory. Devices behind a relay agent
+  now get their Redfish or SNMP sheet read by the relay (`probe.inventory` relay command).
+- **Audit log labels** for network maps, dashboards, calculated metrics, business services and
+  correlation rules; creating, editing and deleting business services and correlation rules is now
+  recorded in the audit log.
+
+- **A dashboard as the home page.** Each account can open one of its dashboards, or a shared
+  one, at `/` in place of the Overview, and an administrator can set a shared dashboard as the
+  home page of every account (each account can still pick its own, or keep the Overview). The
+  Overview stays one click away at `/overview`; the wall is not affected. Dashboards also take
+  the panels of the Overview as widgets (status line, key figures, *Act now*, *Coming up*, fleet
+  by site, services, recent events), filled with each viewer's own access, and **Start from the
+  Overview** creates a dashboard laid out like it, alongside homelab, network and servers
+  templates. `GET|PUT /api/dashboards/home`, `PUT /api/dashboards/home/instance`; part of backups.
 - **Inventory sheet per device**, in the spirit of the Checkmk HW/SW inventory. An **Inventory**
   tab on each monitor and a fleet-wide **Inventory** page (filters, search, CSV export) list the
   model, manufacturer, serial number, BIOS and firmware, operating system, processors, memory,
@@ -50,7 +73,13 @@ All notable changes to this project are documented here. The format follows
   monitor goes to the least loaded connected relay, a relay silent for the failover delay (2
   minutes by default) hands its monitors to the others, and gets its share back gradually once
   it has stayed up as long. A relay only receives the monitors of its own group and their
-  credentials; it must connect directly (no relay behind a relay). Groups are part of backups.
+  credentials; it must connect directly (no relay behind a relay). Configuration backups and
+  integration packs go through a group too. The topology map draws a grouped monitor from the
+  relay its group chose and names the group; configuration files give a monitor to a group by
+  name (`relay_group`). Groups are part of backups.
+- **Integration packs through a relay.** A pack's monitor can be reached through a relay agent
+  or a relay group: the server sends the pack's YAML with each probe and in the outage schedule,
+  and the relay runs it with the same engine and limits (relay agent of this version needed).
 - **Child monitors of hypervisors and clusters.** Turn it on for a Proxmox VE, vSphere,
   Kubernetes, XCP-ng, Hyper-V or Nutanix monitor (or an agent with libvirt guests) and DumbMonit
   creates a ping monitor for each node, VM and container, under the right parent, so dependency
@@ -61,6 +90,17 @@ All notable changes to this project are documented here. The format follows
   pattern and Proxmox tag, a preview of what will be created or linked before turning it on, and
   children that disappear are paused, then removed after a configurable delay (never at once). The
   Proxmox collector now also publishes `proxmox_guest_tags_info` and `proxmox_guest_mac_info`.
+- **Child monitors: vSphere hosts, guest addresses and NAS guests.** vSphere VMs now go under the
+  ESXi host that runs them (`vsphere_vm_host_info`, from `runtime.host`) and follow a vMotion with
+  the same monitor; after a migration or a vMotion, the most recent host wins while both are still
+  in the metrics window. Guests can now be created, not only linked, on more hypervisors: XCP-ng
+  (`xcpng_vm_ip_info`, guest tools), Hyper-V (`hyperv_vm_ip_info`, integration services), Nutanix
+  (`nutanix_vm_ip_info`), the agent's libvirt (`agent_libvirt_domain_ip_info`, `virsh domifaddr`)
+  and vSphere (every card of `guest.net`), at most four addresses per VM. Synology (Virtual
+  Machine Manager and Container Manager: `synology_vm_running`, `synology_vm_mac_info`,
+  `synology_container_running`), TrueNAS (VMs and apps) and Unraid (VMs, new `unraid_vm_running`,
+  and Docker containers) list their guests on the topology map and can turn on child monitors; a
+  container, which shares the NAS address, is only linked, never created.
 - **Database switch from the web interface, both ways.** Settings, Database shows the engine
   in use and suggests PostgreSQL only for a measured reason (file over 2 GiB, more than 500
   monitors, repeated SQLite lock waits, high availability). Test a PostgreSQL URL, schedule the
@@ -103,11 +143,17 @@ All notable changes to this project are documented here. The format follows
   families turn their codes into words on device pages; **Import from Zabbix** creates them from
   the `valuemaps` of a Zabbix export. Both are in the configuration backup. See
   [Variables and value maps](docs/using/variables.md).
-- **SNMPv3 traps.** The trap receiver accepts SNMPv3 (USM) traps, authNoPriv and authPriv, with
-  SHA-1 or SHA-2 (SHA-224 to SHA-512) authentication and AES-128 encryption, for the users
-  declared in Settings → System → SNMPv3 trap users. Passwords are encrypted, never returned,
-  part of the backup; unknown users, bad signatures, unauthenticated messages and replays
-  (outside the 150-second window of their engine) are refused.
+- **SNMPv3 traps and informs.** The trap receiver accepts SNMPv3 (USM) traps and informs,
+  authNoPriv and authPriv, with SHA-1 or SHA-2 (SHA-224 to SHA-512) authentication and AES-128,
+  AES-192 or AES-256 encryption — with the Blumenthal key extension or the Reeder one used by
+  Cisco, chosen per user like net-snmp's `AES-256` / `AES-256-C` — or legacy DES, for the users
+  declared in Settings → System → SNMPv3 trap users. Informs are answered with the receiver's own
+  engine ID (discovery, clock reports and a signed, encrypted response, RFC 3414), derived from
+  the instance key and shown in the same panel (`GET /api/traps/engine`,
+  `DUMBMONIT_TRAPS_ENGINE_ID` to choose it). Passwords are encrypted, never returned, part of the
+  backup with the privacy protocol (migration 0560); unknown users, bad signatures,
+  unauthenticated messages and replays (outside the 150-second window of their engine) are
+  refused.
 - **Log rules: regular expression and deduplication.** A log pattern rule takes a regular
   expression on the message (`_msg:~"…"`) and a deduplication key — monitor, sender, source,
   SNMP trap OID or message text: within the window, lines sharing the value are one alert
@@ -120,7 +166,8 @@ All notable changes to this project are documented here. The format follows
   bastion (`ssh_tunnel` = `user@bastion[:port]`): the password or the Ed25519/ECDSA key is the
   reference of a secret global variable (encrypted, refused in clear), the bastion's host key is
   pinned (`ssh_tunnel_fingerprint`, never trusted on first use), and HTTP checks keep their URL,
-  name and certificate through a local proxy limited to the URL's host.
+  name and certificate through a local proxy limited to the URL's host. The certificate of an
+  HTTPS check (expiry, issuer, validity) is read through the tunnel too, as without one.
 - **Java applications (JMX) documentation.** A new page explains how to watch a JVM and its MBeans
   (Tomcat, Kafka, Cassandra…) with the Prometheus JMX exporter, as a Java agent or standalone,
   read by a Prometheus exporter monitor, with alert rules for heap, garbage collection, deadlocks
@@ -128,6 +175,31 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- A business service monitor opens the business service form from its *Settings* menu, can no
+  longer be duplicated as a generic monitor, and stays out of configuration file exports (a file
+  declaring one is refused).
+### Fixed
+
+- **Global variables**: updating a secret variable without the `secret` field no longer turns it
+  into an ordinary one and sends its value back in clear; omitting `secret` keeps the flag, and
+  making a secret ordinary needs a new value.
+- **Monitor unreachable** no longer fires for a configuration error (no relay available in a relay
+  group, wrong credentials, bad option): the error is shown on the monitor, never notified. Real
+  outages (timeout, unreachable, failed service check) still fire.
+- **Dashboards**: on a phone, a chart widget no longer grows without end; each widget has a fixed
+  height in the one-column layout and its content scrolls inside.
+- **Alerts**: a correlated symptom is filed under *Symptoms of another problem*, not *Suppressed by
+  parent*.
+- **Checked on save**, not at the first probe: the regular expressions of a log pattern rule, the
+  SSH tunnel options (bastion host, port 1-65535, SHA256 fingerprint, secret variables that exist
+  and are secret) and blank automatic child patterns. `POST /api/targets/test` now tests every kind
+  with an active probe, not only SNMP.
+- **API**: network map positions outside 0 to 1 are a 400 instead of being moved to the edge; an
+  alert rule with both a `query` and a guided `condition` that disagree is a 400. Value maps have
+  their own line in the backup sections. Creating, editing, enabling, disabling and deleting alert
+  rules, and saving automatic child monitor settings, are now audited.
+- **Docs**: value map tones (`ok`, `warning`, `critical`, `neutral`), the fleet Inventory tab, the
+  network map background size.
 - **Wall: a tidier Paris rooftop.** The flower box, the chimney stack and the floating Montmartre
   hill are gone, the lamp post now stands on the parapet (its sleeping pigeon a little higher),
   the fly-by now loops past the edge of the problems panel, behind the Eiffel Tower (smaller, farther

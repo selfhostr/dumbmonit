@@ -10,7 +10,8 @@
 //!   d'infrastructure : la carte le dessine autrement ;
 //! - `relay` : l'agent relais qui interroge l'équipement (`via_agent`) ;
 //! - `hypervisor` : un hyperviseur et ses invités, lus dans les dernières
-//!   mesures (Proxmox, XCP-ng, Nutanix, vSphere, libvirt de l'agent) ;
+//!   mesures (Proxmox, XCP-ng, Hyper-V, Nutanix, vSphere, libvirt de l'agent),
+//!   ou un NAS et ses machines et conteneurs (Synology, TrueNAS, Unraid) ;
 //! - `lldp` : un voisin LLDP qu'un commutateur SNMP a vu sur un port ;
 //! - `l2` : un lien de niveau 2 lu dans les tables des commutateurs (LLDP, CDP,
 //!   FDB, ARP, agrégats) : commutateur↔commutateur avec les ports des deux
@@ -22,7 +23,8 @@
 //!
 //! - `hosted` : ce qui tourne sur un invité — une cible dont l'adresse est
 //!   l'une de celles que l'hyperviseur rapporte pour la VM ou le conteneur
-//!   (agent QEMU, interfaces LXC, configuration statique, VMware Tools). Une
+//!   (agent QEMU, interfaces LXC, configuration statique, VMware Tools, outils
+//!   invités XCP-ng, services d'intégration Hyper-V, Nutanix, `domifaddr`). Une
 //!   adresse que plusieurs invités annoncent ne désigne personne, et un parent
 //!   déclaré passe avant. Quand une seule cible « machine » (agent, ping, SNMP,
 //!   pare-feu, PBS…) répond à l'adresse d'un invité inconnu par son nom, c'est
@@ -99,15 +101,33 @@ const MAX_GUESTS_PER_HOST: usize = 200;
 const WINDOW: &str = "30m";
 
 /// Séries d'état des invités, par collecteur : nom de métrique (sans préfixe),
-/// étiquette qui porte le nom de l'invité, et valeur qui veut dire « en marche ».
-const GUEST_SERIES: &[(&str, &str, f64)] = &[
-    ("proxmox_guest_running", "name", 1.0),
-    ("xcpng_vm_running", "vm", 1.0),
-    ("hyperv_vm_running", "vm", 1.0),
-    ("nutanix_vm_running", "vm", 1.0),
+/// étiquette qui porte le nom de l'invité, valeur qui veut dire « en marche »,
+/// et vrai pour un conteneur (un conteneur LXC se reconnaît à `type="lxc"`).
+const GUEST_SERIES: &[(&str, &str, f64, bool)] = &[
+    ("proxmox_guest_running", "name", 1.0, false),
+    ("xcpng_vm_running", "vm", 1.0, false),
+    ("hyperv_vm_running", "vm", 1.0, false),
+    ("nutanix_vm_running", "vm", 1.0, false),
     // vSphere code l'alimentation : 0 = poweredOn, 1 = poweredOff, 2 = suspended.
-    ("vsphere_vm_power_state", "vm", 0.0),
-    ("agent_libvirt_domain_running", "domain", 1.0),
+    ("vsphere_vm_power_state", "vm", 0.0, false),
+    ("agent_libvirt_domain_running", "domain", 1.0, false),
+    ("synology_vm_running", "vm", 1.0, false),
+    ("synology_container_running", "container", 1.0, true),
+    ("truenas_vm_running", "vm", 1.0, false),
+    ("truenas_app_running", "app", 1.0, true),
+    ("unraid_vm_running", "vm", 1.0, false),
+    ("unraid_container_running", "container", 1.0, true),
+];
+
+/// Séries des adresses des invités : nom de métrique (sans préfixe) et
+/// étiquette qui porte le nom de l'invité, celui des séries d'état.
+const GUEST_IP_SERIES: &[(&str, &str)] = &[
+    ("proxmox_guest_ip_info", "name"),
+    ("vsphere_vm_ip_info", "vm"),
+    ("xcpng_vm_ip_info", "vm"),
+    ("hyperv_vm_ip_info", "vm"),
+    ("nutanix_vm_ip_info", "vm"),
+    ("agent_libvirt_domain_ip_info", "domain"),
 ];
 
 #[derive(Debug, Serialize)]
@@ -184,6 +204,10 @@ pub struct EdgeView {
     /// compteurs d'interface sont connus. Voir [`super::topology_traffic`].
     #[serde(skip_serializing_if = "Option::is_none")]
     pub traffic: Option<super::topology_traffic::EdgeTraffic>,
+    /// Lien `relay` d'un moniteur confié à un groupe de relais : le nom du
+    /// groupe (le lien part du relais que le groupe lui a choisi).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub relay_group: Option<String>,
 }
 
 impl EdgeView {
@@ -199,6 +223,7 @@ impl EdgeView {
             from_port: None,
             to_port: None,
             traffic: None,
+            relay_group: None,
         }
     }
 }
@@ -211,7 +236,11 @@ pub struct TargetRow {
     pub address: String,
     pub kind: String,
     pub parent_id: Option<TargetId>,
+    /// Relais qui interroge la cible : celui qu'on lui a choisi, ou celui que
+    /// son groupe de relais lui a attribué.
     pub via_agent: Option<TargetId>,
+    /// Groupe de relais de la cible, s'il y en a un.
+    pub relay_group: Option<String>,
     pub group_name: String,
     /// Étiquette `site` de la cible, si elle en a une non vide.
     pub site_tag: Option<String>,
@@ -259,7 +288,7 @@ pub struct ProxmoxFacts {
     pub guest_ips: Vec<GuestIp>,
 }
 
-/// Une adresse d'invité lue dans `proxmox_guest_ip_info` ou `vsphere_vm_ip_info`.
+/// Une adresse d'invité lue dans l'une des [`GUEST_IP_SERIES`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct GuestIp {
     pub host: TargetId,
@@ -459,6 +488,7 @@ pub(crate) async fn load_targets(state: &AppState) -> ApiResult<Vec<TargetRow>> 
                 kind: row.try_get("kind")?,
                 parent_id: row.try_get("parent_id")?,
                 via_agent: row.try_get("via_agent")?,
+                relay_group: None,
                 group_name: row.try_get("group_name")?,
                 site_tag: site_tag(&row.try_get::<String, _>("tags")?),
                 hostname: row
@@ -469,6 +499,20 @@ pub(crate) async fn load_targets(state: &AppState) -> ApiResult<Vec<TargetRow>> 
         })
         .collect::<Result<Vec<_>, sqlx::Error>>()
         .map_err(anyhow::Error::from)?;
+    // Groupes de relais : le moniteur suit le relais que son groupe lui a
+    // choisi (seulement s'il est valable : `db::relay_groups`), et garde le
+    // nom du groupe pour la carte.
+    let mut targets = targets;
+    let views = db::relay_groups::target_views(&state.pool).await?;
+    let mut names = db::relay_groups::group_names(&state.pool).await?;
+    for target in &mut targets {
+        if let Some(view) = views.get(&target.id) {
+            target.relay_group = names.remove(&target.id);
+            if target.via_agent.is_none() {
+                target.via_agent = view.agent_id;
+            }
+        }
+    }
     Ok(targets)
 }
 
@@ -555,7 +599,7 @@ pub fn site_tag(tags: &str) -> Option<String> {
 }
 
 fn guests_query() -> String {
-    let names: Vec<&str> = GUEST_SERIES.iter().map(|(name, _, _)| *name).collect();
+    let names: Vec<&str> = GUEST_SERIES.iter().map(|(name, ..)| *name).collect();
     format!(
         "last_over_time({{__name__=~\"dumbmonit_({})\"}}[{WINDOW}]) keep_metric_names",
         names.join("|")
@@ -564,14 +608,15 @@ fn guests_query() -> String {
 
 /// Séries qui décrivent Proxmox VE et PBS : état des nœuds, stockages `pbs`
 /// (serveur et datastore visés) et datastores vus par chaque PBS ; réseaux des
-/// pare-feux ; adresses des invités (Proxmox VE, vSphere).
-const FACT_SERIES: &str = "dumbmonit_(proxmox_node_up|proxmox_storage_pbs_info|pbs_datastore_available\
+/// pare-feux. S'y ajoutent les adresses des invités ([`GUEST_IP_SERIES`]).
+const FACT_SERIES: &str = "proxmox_node_up|proxmox_storage_pbs_info|pbs_datastore_available\
     |opnsense_interface_address_info|pfsense_interface_address_info\
-    |fortigate_interface_address_info\
-    |proxmox_guest_ip_info|vsphere_vm_ip_info)";
+    |fortigate_interface_address_info";
 
 fn facts_query() -> String {
-    format!("last_over_time({{__name__=~\"{FACT_SERIES}\"}}[{WINDOW}]) keep_metric_names")
+    let ips: Vec<&str> = GUEST_IP_SERIES.iter().map(|(name, _)| *name).collect();
+    let names = format!("{FACT_SERIES}|{}", ips.join("|"));
+    format!("last_over_time({{__name__=~\"dumbmonit_({names})\"}}[{WINDOW}]) keep_metric_names")
 }
 
 fn lldp_query() -> String {
@@ -598,7 +643,8 @@ pub fn parse_guests(series: &[InstantSeries], known: &[TargetId]) -> Vec<Guest> 
         let Some(host) = target_label(s, known) else { continue };
         let Some(metric) = s.metric.get("__name__") else { continue };
         let metric = metric.strip_prefix(crate::tsdb::METRIC_PREFIX).unwrap_or(metric);
-        let Some((_, label, running_value)) = GUEST_SERIES.iter().find(|(m, _, _)| *m == metric)
+        let Some((_, label, running_value, is_container)) =
+            GUEST_SERIES.iter().find(|(m, ..)| *m == metric)
         else {
             continue;
         };
@@ -617,7 +663,7 @@ pub fn parse_guests(series: &[InstantSeries], known: &[TargetId]) -> Vec<Guest> 
             host,
             node,
             name: name.to_string(),
-            container: s.metric.get("type").is_some_and(|t| t == "lxc"),
+            container: *is_container || s.metric.get("type").is_some_and(|t| t == "lxc"),
             running: value == *running_value,
         });
     }
@@ -665,9 +711,9 @@ pub fn parse_facts(series: &[InstantSeries], known: &[TargetId]) -> ProxmoxFacts
                     facts.datastores.push((host, name.to_string()));
                 }
             }
-            "proxmox_guest_ip_info" | "vsphere_vm_ip_info" => {
-                let name = if metric == "vsphere_vm_ip_info" { "vm" } else { "name" };
-                let Some(name) = label(name) else { continue };
+            m if GUEST_IP_SERIES.iter().any(|(series, _)| *series == m) => {
+                let name = GUEST_IP_SERIES.iter().find(|(series, _)| *series == m).map(|(_, l)| *l);
+                let Some(name) = name.and_then(label) else { continue };
                 let Some(ip) = label("ip").and_then(guest_address) else { continue };
                 if seen.insert(("a", host, name.to_lowercase(), ip.to_string())) {
                     facts.guest_ips.push(GuestIp { host, name: name.to_string(), ip });
@@ -953,6 +999,14 @@ pub fn build_full(
     for t in targets {
         if let Some(relay) = t.via_agent.filter(|r| by_id.contains_key(r)) {
             link(node_id(relay), node_id(t.id), "relay", &mut edges);
+            // Un moniteur d'un groupe de relais : le lien dit le groupe.
+            if let Some(group) = &t.relay_group
+                && let Some(edge) = edges.last_mut()
+                && edge.source == "relay"
+                && edge.to == node_id(t.id)
+            {
+                edge.relay_group = Some(group.clone());
+            }
         }
     }
 
@@ -1272,6 +1326,7 @@ mod tests {
             kind: kind.into(),
             parent_id: None,
             via_agent: None,
+            relay_group: None,
             group_name: String::new(),
             site_tag: None,
             hostname: None,
@@ -1320,6 +1375,22 @@ mod tests {
         assert_eq!(nodes[2].site_source, Some("agent"));
         assert_eq!(nodes[0].site, None, "sans indice, le site principal");
         assert_eq!(nodes[0].group_name, "Bureau");
+    }
+
+    #[test]
+    fn un_moniteur_de_groupe_de_relais_est_relie_au_relais_choisi_avec_le_groupe() {
+        let relay = row(2, "relais-lyon-1", "relais-lyon-1", "agent");
+        let mut nas = row(3, "nas", "10.0.0.3", "synology");
+        nas.via_agent = Some(2);
+        nas.relay_group = Some("Lyon".into());
+        let mut web = row(4, "web", "10.0.0.4", "http");
+        web.via_agent = Some(2);
+        let sites = HashMap::from([(2, "Lyon".to_string())]);
+        let (nodes, edges) = build(&[relay, nas, web], &sites, &[], &[]);
+        assert_eq!(sources(&edges), vec![("t2", "t3", "relay"), ("t2", "t4", "relay")]);
+        assert_eq!(edges[0].relay_group.as_deref(), Some("Lyon"));
+        assert_eq!(edges[1].relay_group, None, "un relais choisi à la main n'a pas de groupe");
+        assert_eq!(nodes[1].site.as_deref(), Some("Lyon"), "le site suit le relais du groupe");
     }
 
     #[test]
@@ -1914,11 +1985,47 @@ mod tests {
             line(pve, ("name", "web"), "fe80::1"),
             line("dumbmonit_vsphere_vm_ip_info", ("vm", "db"), "10.0.0.6"),
             line(pve, ("name", "web"), "pas une adresse"),
+            line("dumbmonit_xcpng_vm_ip_info", ("vm", "x1"), "10.0.0.7"),
+            line("dumbmonit_hyperv_vm_ip_info", ("vm", "h1"), "10.0.0.8"),
+            line("dumbmonit_nutanix_vm_ip_info", ("vm", "n1"), "10.0.0.9"),
+            line("dumbmonit_agent_libvirt_domain_ip_info", ("domain", "k1"), "10.0.0.10"),
         ];
         assert_eq!(
             parse_facts(&series, &[1]).guest_ips,
-            vec![guest_ip(1, "web", "10.0.0.5"), guest_ip(1, "db", "10.0.0.6")]
+            vec![
+                guest_ip(1, "web", "10.0.0.5"),
+                guest_ip(1, "db", "10.0.0.6"),
+                guest_ip(1, "x1", "10.0.0.7"),
+                guest_ip(1, "h1", "10.0.0.8"),
+                guest_ip(1, "n1", "10.0.0.9"),
+                guest_ip(1, "k1", "10.0.0.10"),
+            ]
         );
+        let query = facts_query();
+        assert!(query.contains("|xcpng_vm_ip_info|") && query.contains("pbs_datastore_available"));
+    }
+
+    #[test]
+    fn les_machines_et_conteneurs_dun_nas_sont_des_invites() {
+        let guest = |metric: &str, target: &str, who: (&str, &str), value: &str| {
+            serie(&[("__name__", metric), ("target", target), who], value)
+        };
+        let series = vec![
+            guest("dumbmonit_unraid_container_running", "3", ("container", "plex"), "1"),
+            guest("dumbmonit_unraid_vm_running", "3", ("vm", "win11"), "0"),
+            guest("dumbmonit_truenas_app_running", "4", ("app", "immich"), "1"),
+            guest("dumbmonit_synology_vm_running", "5", ("vm", "hass"), "1"),
+        ];
+        let guests = parse_guests(&series, &[3, 4, 5]);
+        let seen: Vec<(TargetId, &str, bool, bool)> =
+            guests.iter().map(|g| (g.host, g.name.as_str(), g.container, g.running)).collect();
+        let expected: [(TargetId, &str, bool, bool); 4] = [
+            (3, "plex", true, true),
+            (3, "win11", false, false),
+            (4, "immich", true, true),
+            (5, "hass", false, true),
+        ];
+        assert_eq!(seen, expected);
     }
 
     #[test]

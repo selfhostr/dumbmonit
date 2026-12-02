@@ -85,7 +85,7 @@ async fn un_paquet_sinstalle_sert_de_type_puis_se_desinstalle() {
     assert_eq!(overrides[0]["target_id"], target_id);
     assert_eq!(overrides[0]["threshold"], 55.0);
 
-    // Un relais ne sait pas interroger un paquet.
+    // Seul un agent relaie (un paquet passe par un relais : voir `relay_api.rs`).
     let relayed = app
         .post(
             "/api/targets",

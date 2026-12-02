@@ -6,7 +6,10 @@
  */
 import { request } from './client';
 
-export type WidgetKind = 'chart' | 'stat' | 'group' | 'top' | 'map';
+/** The panels of the Overview, placed as they are, without settings. */
+export type OverviewKind = 'status_line' | 'figures' | 'problems' | 'upcoming' | 'sites' | 'services' | 'events';
+
+export type WidgetKind = 'chart' | 'stat' | 'group' | 'top' | 'map' | OverviewKind;
 
 export interface ChartSeries {
 	query: string;
@@ -22,6 +25,13 @@ export interface WidgetConfigs {
 	group: { folder: string };
 	top: { query: string; unit: string; limit: number; order: 'desc' | 'asc' };
 	map: Record<string, never>;
+	status_line: Record<string, never>;
+	figures: Record<string, never>;
+	problems: Record<string, never>;
+	upcoming: Record<string, never>;
+	sites: Record<string, never>;
+	services: Record<string, never>;
+	events: Record<string, never>;
 }
 
 export interface DashboardWidget {
@@ -77,4 +87,33 @@ export function updateDashboard(id: number, payload: DashboardPayload): Promise<
 
 export function deleteDashboard(id: number): Promise<void> {
 	return request<void>(`/dashboards/${id}`, { method: 'DELETE' });
+}
+
+/** The account's choice of home page: the instance's, the Overview, or one dashboard. */
+export type HomeChoice = 'inherit' | 'overview' | 'dashboard';
+
+/** `GET /dashboards/home`: what `/` shows for this account, and why. */
+export interface DashboardHome {
+	/** The dashboard shown instead of the Overview; `null` is the Overview. */
+	dashboard: Dashboard | null;
+	source: 'account' | 'instance' | 'default';
+	choice: HomeChoice;
+	choice_dashboard_id: number | null;
+	/** The instance's home page, when this account can see it. */
+	instance_dashboard_id: number | null;
+	instance_dashboard_name: string | null;
+}
+
+export function getDashboardHome(signal?: AbortSignal): Promise<DashboardHome> {
+	return request<DashboardHome>('/dashboards/home', { signal });
+}
+
+/** The signed-in account's home page. */
+export function setDashboardHome(choice: HomeChoice, dashboardId: number | null = null): Promise<DashboardHome> {
+	return request<DashboardHome>('/dashboards/home', { method: 'PUT', body: { choice, dashboard_id: dashboardId } });
+}
+
+/** Administrators: the home page of every account that has not chosen one (a shared dashboard, or `null`). */
+export function setInstanceHome(dashboardId: number | null): Promise<DashboardHome> {
+	return request<DashboardHome>('/dashboards/home/instance', { method: 'PUT', body: { dashboard_id: dashboardId } });
 }

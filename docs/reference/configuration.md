@@ -213,10 +213,11 @@ container does not run as root; publish the ports you use in
 | `DUMBMONIT_SYSLOG_PORT` | `5514` | UDP and TCP port. |
 | `DUMBMONIT_SYSLOG_BIND` | `0.0.0.0` | Listen address. |
 | `DUMBMONIT_SYSLOG_UDP` / `DUMBMONIT_SYSLOG_TCP` | `true` | Enable each transport. |
-| `DUMBMONIT_TRAPS_ENABLED` | `false` | Start the SNMP trap receiver (v1, v2c, and v3 for the users of Settings → System). |
+| `DUMBMONIT_TRAPS_ENABLED` | `false` | Start the SNMP trap receiver (v1, v2c, and v3 traps and informs for the users of Settings → System). |
 | `DUMBMONIT_TRAPS_PORT` | `1162` | UDP port. |
 | `DUMBMONIT_TRAPS_BIND` | `0.0.0.0` | Listen address. |
 | `DUMBMONIT_TRAPS_COMMUNITIES` | empty | Comma-separated communities to accept (v1, v2c); empty accepts any. SNMPv3 traps are checked against their user instead. |
+| `DUMBMONIT_TRAPS_ENGINE_ID` | derived from the instance key | SNMP engine ID of the receiver, in hexadecimal (5 to 32 bytes), that SNMPv3 informs are keyed on. |
 
 On the machine of an agent, `DUMBMONIT_AGENT_LOGS=off` forbids log collection
 there whatever the server asks.

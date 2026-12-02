@@ -45,14 +45,15 @@ is itself encrypted with your passphrase.
 ## Value maps
 
 A value map gives a word, and a tone, to each code a metric reports: `1` →
-*Online* (good), `2` → *On battery* (advisory), `3` → *Fault* (warning). Attach
+*Online* (`ok`), `2` → *On battery* (`warning`), `3` → *Fault* (`critical`). Attach
 it to one or more metric families, by the name Explore shows (`ups_status`; the
 `dumbmonit_` prefix is accepted and dropped): device pages then show the word
 in the row of figures, coloured by its tone, instead of the bare number. The
 series keep the code, so alert rules still compare numbers (`== 3`).
 
-Tones are *good*, *advisory*, *warning* and *neutral*; the word is always
-written, the colour only adds to it.
+Tones are `ok`, `warning`, `critical` and `neutral` (the default when none is
+given); any other value is refused. The word is always written, the colour
+only adds to it.
 
 ### From Zabbix
 

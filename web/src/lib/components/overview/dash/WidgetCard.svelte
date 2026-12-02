@@ -6,11 +6,13 @@
 	 * the body. The panel takes the height the grid gives it and its body
 	 * scrolls on its own (on a narrow window the panels stack and the page
 	 * scrolls). Rows draw their own hairline (`parts/scale.ts`), so the body
-	 * has no padding: rows run edge to edge.
+	 * has no padding: rows run edge to edge. On a custom dashboard
+	 * (`parts/bare.ts`) the grid draws the frame and the title: only the body.
 	 */
 	import type { Snippet } from 'svelte';
 	import { ChevronRight } from 'lucide-svelte';
 	import { withBase } from '#lib/paths.js';
+	import { isBare } from './parts/bare.js';
 
 	interface Props {
 		title: string;
@@ -22,8 +24,15 @@
 	}
 
 	let { title, href, right, children, class: cls = '' }: Props = $props();
+
+	const bare = isBare();
 </script>
 
+{#if bare}
+	<div class={`min-w-0 ${cls}`}>
+		{@render children()}
+	</div>
+{:else}
 <section class={`flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface ${cls}`}>
 	<header class="flex h-12 shrink-0 items-center gap-3 px-4">
 		<h2 class="m-0 min-w-0 truncate text-base font-semibold tracking-tight text-ink">
@@ -44,3 +53,4 @@
 		{@render children()}
 	</div>
 </section>
+{/if}

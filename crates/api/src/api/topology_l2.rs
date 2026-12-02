@@ -395,6 +395,7 @@ mod tests {
             kind: kind.into(),
             parent_id: None,
             via_agent: None,
+            relay_group: None,
             group_name: String::new(),
             site_tag: None,
             hostname: None,

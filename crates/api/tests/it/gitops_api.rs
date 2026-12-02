@@ -172,3 +172,37 @@ async fn a_broken_file_is_refused_whole_and_viewers_are_refused() {
     let refused = app.get("/api/config/export", Some(&viewer)).await;
     assert_eq!(refused.status, StatusCode::FORBIDDEN);
 }
+
+#[tokio::test]
+async fn a_file_gives_a_monitor_to_a_relay_group_by_name() {
+    let app = TestApp::configured().await;
+    let cookie = app.admin_cookie().await;
+    let body = json!({ "name": "Lyon", "members": [] });
+    let group = app.post("/api/relay-groups", body, Some(&cookie)).await;
+    assert_eq!(group.status, StatusCode::CREATED, "{}", group.body);
+    let group_id = group.body["id"].as_i64().unwrap();
+
+    let grouped = |group: &str| {
+        json!({
+            "version": 1,
+            "targets": [{ "kind": "http", "address": "https://lyon.example.org",
+                          "name": "Lyon web", "interval_secs": 60, "enabled": true,
+                          "relay_group": group }]
+        })
+    };
+    let apply = |group: &str| json!({ "config": grouped(group) });
+    let reply = app.post("/api/config/apply", apply("Lyon"), Some(&cookie)).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    let targets = app.get("/api/targets", Some(&cookie)).await;
+    assert_eq!(targets.body[0]["relay_group_id"], json!(group_id), "{}", targets.body);
+
+    // L'export le redit, et le même fichier ne change plus rien.
+    let export = app.get("/api/config/export?format=json", Some(&cookie)).await;
+    assert!(export.body.to_string().contains("\"relay_group\":\"Lyon\""), "{}", export.body);
+    let again = app.post("/api/config/plan", apply("Lyon"), Some(&cookie)).await;
+    assert_eq!(again.body["changes"].as_array().map(Vec::len), Some(0), "{}", again.body);
+
+    // Un groupe inconnu refuse le fichier entier.
+    let reply = app.post("/api/config/apply", apply("Paris"), Some(&cookie)).await;
+    assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{}", reply.body);
+}

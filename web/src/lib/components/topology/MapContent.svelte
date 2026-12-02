@@ -79,7 +79,8 @@
 		const kind = edge.source === 'wan' ? '' : sourceShort(edge.source);
 		const label = m.topology_edit_edge_label({ from: names.get(edge.from) ?? edge.from, to: names.get(edge.to) ?? edge.to, kind });
 		const ports = portsText(edge.fromPort, edge.toPort);
-		return ports ? m.topology_edit_edge_ports_label({ label, ports }) : label;
+		const labelled = ports ? m.topology_edit_edge_ports_label({ label, ports }) : label;
+		return edge.relayGroup ? m.topology_edge_relay_group({ label: labelled, group: edge.relayGroup }) : labelled;
 	}
 
 	function onedgekey(event: KeyboardEvent, key: string) {

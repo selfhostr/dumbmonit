@@ -34,8 +34,23 @@
 //! - une alerte en apprentissage ne peut pas être une cause : elle ne
 //!   notifiera pas, et ses symptômes ne seraient annoncés par personne ;
 //! - en mode MSP, une cause et ses symptômes appartiennent au même client.
+//!
+//! # Retenir le symptôme
+//!
+//! Un symptôme arrive souvent avant sa cause : la sonde HTTP échoue en trente
+//! secondes, « injoignable » attend trois minutes. Sans rien de plus, le
+//! symptôme notifie aussitôt, puis se tait quand la cause apparaît : un
+//! message de trop. Une règle peut donc **retenir** ses symptômes
+//! `hold_secs` secondes (0 par défaut, dix minutes au plus) : déclenché sans
+//! cause, un symptôme attend ([`holds`]) — `suppressed`, sans `correlated_to`,
+//! la règle dans `correlation_id` — et se tait pour de bon si la cause arrive
+//! dans ce délai ; sinon il notifie à la fin de la retenue, comme une alerte
+//! ordinaire. La retenue ne vise que les alertes que désigne le filtre des
+//! symptômes d'une règle active qui la demande : une alerte qu'aucune règle
+//! de corrélation ne concerne n'est jamais retardée, ni celle qui pourrait
+//! être elle-même la cause, ni celle qui a déjà été annoncée.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
@@ -50,6 +65,10 @@ pub const MIN_WINDOW_SECS: u32 = 60;
 /// Fenêtre maximale, en secondes (un jour). Au-delà, ce n'est plus une
 /// corrélation, c'est une coïncidence.
 pub const MAX_WINDOW_SECS: u32 = 86_400;
+
+/// Retenue maximale d'un symptôme, en secondes (dix minutes) : au-delà, on
+/// retarde une vraie panne plus qu'on n'épargne un message.
+pub const MAX_HOLD_SECS: u32 = 600;
 
 /// Étiquette qui désigne le site d'un équipement.
 pub const SITE_TAG: &str = "site";
@@ -105,11 +124,20 @@ pub struct CorrelationRule {
     /// (une sonde HTTP échoue en trente secondes, « injoignable » en attend
     /// trois minutes).
     pub window_secs: u32,
+    /// Retenue d'un symptôme déclenché sans cause, en secondes : il attend
+    /// avant de notifier, et se tait si la cause arrive entre-temps. 0 : il
+    /// notifie aussitôt (comportement par défaut).
+    #[serde(default)]
+    pub hold_secs: u32,
 }
 
 impl CorrelationRule {
     fn window(&self) -> TimeDelta {
         TimeDelta::seconds(i64::from(self.window_secs))
+    }
+
+    fn hold(&self) -> TimeDelta {
+        TimeDelta::seconds(i64::from(self.hold_secs.min(MAX_HOLD_SECS)))
     }
 }
 
@@ -131,6 +159,10 @@ pub struct Candidate<'a> {
     /// Début de la condition. `None` : l'alerte n'est pas active (ni en
     /// attente ni déclenchée), elle ne participe pas.
     pub onset: Option<DateTime<Utc>>,
+    /// Début du déclenchement d'une alerte déclenchée qui n'a encore rien
+    /// annoncé : c'est de là que court la retenue ([`holds`]). `None` pour
+    /// une alerte en attente ou déjà annoncée, qui n'est jamais retenue.
+    pub unannounced_since: Option<DateTime<Utc>>,
     /// Déjà supprimée par dépendance.
     pub suppressed: bool,
     /// En apprentissage : ne notifiera pas.
@@ -238,6 +270,65 @@ pub fn correlate(correlations: &Correlations, candidates: &[Candidate<'_>]) -> V
     links
 }
 
+/// Un symptôme retenu en attendant sa cause.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Hold {
+    /// Règle de corrélation qui le retient.
+    pub rule_id: i64,
+    /// Fin de la retenue : à partir de cet instant, sans cause, il notifie.
+    pub until: DateTime<Utc>,
+}
+
+/// Les symptômes à retenir encore à `now`, dans l'ordre des candidats.
+///
+/// `links` est le résultat de [`correlate`] sur les mêmes candidats : un
+/// symptôme déjà rattaché à sa cause n'a plus rien à attendre, et une cause
+/// n'est jamais retenue. Pour le reste, une alerte est retenue par la
+/// première règle (par identifiant croissant) qui la désigne comme symptôme,
+/// demande une retenue, ne la désigne pas aussi comme cause possible et lui
+/// trouve une clé de périmètre — tant que la retenue, comptée depuis le
+/// déclenchement, n'est pas écoulée.
+pub fn holds(
+    correlations: &Correlations,
+    candidates: &[Candidate<'_>],
+    links: &[Option<Link>],
+    now: DateTime<Utc>,
+) -> Vec<Option<Hold>> {
+    let mut rules: Vec<&CorrelationRule> =
+        correlations.rules.iter().filter(|rule| rule.enabled && rule.hold_secs > 0).collect();
+    if rules.is_empty() {
+        return vec![None; candidates.len()];
+    }
+    rules.sort_by_key(|rule| rule.id);
+    let causes: HashSet<usize> = links.iter().flatten().map(|link| link.cause).collect();
+
+    candidates
+        .iter()
+        .enumerate()
+        .map(|(index, candidate)| {
+            if links.get(index).copied().flatten().is_some()
+                || causes.contains(&index)
+                || candidate.suppressed
+                || candidate.learning
+                || candidate.onset.is_none()
+            {
+                return None;
+            }
+            let since = candidate.unannounced_since?;
+            let target = candidate.target?;
+            rules
+                .iter()
+                .find(|rule| {
+                    candidate.matches(&rule.symptom)
+                        && !candidate.matches(&rule.cause)
+                        && rule.scope.key(target).is_some()
+                })
+                .map(|rule| Hold { rule_id: rule.id, until: since + rule.hold() })
+                .filter(|hold| now < hold.until)
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -260,6 +351,7 @@ mod tests {
             enabled: true,
             unreachable: false,
             service_down: false,
+            misconfigured: false,
         }
     }
 
@@ -279,6 +371,7 @@ mod tests {
             symptom: rules(symptom),
             scope,
             window_secs: 300,
+            hold_secs: 0,
         }
     }
 
@@ -293,6 +386,7 @@ mod tests {
             rule_uid,
             target: Some(target),
             onset: Some(at(onset)),
+            unannounced_since: None,
             suppressed: false,
             learning: false,
         }
@@ -409,6 +503,7 @@ mod tests {
             symptom: all,
             scope: CorrelationScope::Tag { key: "rack".into() },
             window_secs: 300,
+            hold_secs: 0,
         };
         // Données volontairement dans le désordre.
         let candidates = [
@@ -554,5 +649,108 @@ mod tests {
         assert!(json.contains("\"kind\":\"tag\""), "{json}");
         let back: CorrelationRule = serde_json::from_str(&json).expect("readable");
         assert_eq!(back, correlation);
+    }
+
+    fn held_rule(hold_secs: u32) -> Correlations {
+        let mut correlation = rule(1, &["host_down"], &["http_down"], CorrelationScope::Device);
+        correlation.hold_secs = hold_secs;
+        with(vec![correlation])
+    }
+
+    fn firing<'a>(
+        fingerprint: &'a str,
+        rule_uid: &'a str,
+        target: &'a TargetNode,
+        minutes: i64,
+    ) -> Candidate<'a> {
+        let mut alert = candidate(fingerprint, rule_uid, target, minutes);
+        alert.unannounced_since = Some(at(minutes));
+        alert
+    }
+
+    #[test]
+    fn un_symptome_sans_cause_est_retenu_le_temps_demande() {
+        let web = node(1, &[]);
+        let candidates = [firing("http@1", "http_down", &web, 0)];
+        let correlations = held_rule(120);
+        let links = correlate(&correlations, &candidates);
+        assert_eq!(links, vec![None]);
+        assert_eq!(
+            holds(&correlations, &candidates, &links, at(1)),
+            vec![Some(Hold { rule_id: 1, until: at(2) })]
+        );
+        // La retenue écoulée, il parle.
+        assert_eq!(holds(&correlations, &candidates, &links, at(2)), vec![None]);
+        // Sans retenue (le défaut), rien n'attend.
+        assert_eq!(holds(&held_rule(0), &candidates, &links, at(1)), vec![None]);
+    }
+
+    #[test]
+    fn la_retenue_ne_vise_que_les_symptomes_pas_encore_annonces_et_sans_cause() {
+        let web = node(1, &[]);
+        let correlations = held_rule(300);
+        let now = at(1);
+
+        // Rattaché à sa cause : plus rien à attendre, et la cause n'attend pas.
+        let candidates =
+            [firing("http@1", "http_down", &web, 0), firing("down@1", "host_down", &web, 1)];
+        let links = correlate(&correlations, &candidates);
+        assert_eq!(links, vec![Some(Link { cause: 1, rule_id: 1 }), None]);
+        assert_eq!(holds(&correlations, &candidates, &links, now), vec![None, None]);
+
+        // Déjà annoncé, en attente (`for`), en apprentissage, supprimé par la
+        // topologie, sans équipement, ou désigné par aucune règle : jamais retenu.
+        let announced = candidate("http@1", "http_down", &web, 0);
+        let mut learning = firing("http@1", "http_down", &web, 0);
+        learning.learning = true;
+        let mut behind = firing("http@1", "http_down", &web, 0);
+        behind.suppressed = true;
+        let mut orphan = firing("http@1", "http_down", &web, 0);
+        orphan.target = None;
+        let other = firing("disk@1", "disk_full", &web, 0);
+        for alone in [announced, learning, behind, orphan, other] {
+            let candidates = [alone];
+            let links = correlate(&correlations, &candidates);
+            assert_eq!(holds(&correlations, &candidates, &links, now), vec![None]);
+        }
+
+        // Une alerte que la règle pourrait aussi désigner comme cause n'attend
+        // pas : elle serait la première à parler.
+        let mut both = rule(1, &["http_down"], &["http_down"], CorrelationScope::Device);
+        both.hold_secs = 300;
+        let candidates = [firing("http@1", "http_down", &web, 0)];
+        let both = with(vec![both]);
+        let links = correlate(&both, &candidates);
+        assert_eq!(holds(&both, &candidates, &links, now), vec![None]);
+    }
+
+    #[test]
+    fn une_regle_desactivee_ou_sans_cle_de_perimetre_ne_retient_rien() {
+        let web = node(1, &[]);
+        let candidates = [firing("http@1", "http_down", &web, 0)];
+        let mut off = rule(1, &["host_down"], &["http_down"], CorrelationScope::Device);
+        off.hold_secs = 300;
+        off.enabled = false;
+        let off = with(vec![off]);
+        assert_eq!(holds(&off, &candidates, &[None], at(1)), vec![None]);
+
+        // Périmètre par étiquette : sans l'étiquette, aucun incident possible.
+        let scope = CorrelationScope::Tag { key: "rack".into() };
+        let mut rack = rule(1, &["host_down"], &["http_down"], scope);
+        rack.hold_secs = 300;
+        let rack = with(vec![rack]);
+        assert_eq!(holds(&rack, &candidates, &[None], at(1)), vec![None]);
+    }
+
+    #[test]
+    fn la_retenue_est_bornee_a_dix_minutes() {
+        let web = node(1, &[]);
+        let candidates = [firing("http@1", "http_down", &web, 0)];
+        let correlations = held_rule(3_600);
+        assert_eq!(
+            holds(&correlations, &candidates, &[None], at(1)),
+            vec![Some(Hold { rule_id: 1, until: at(10) })]
+        );
+        assert_eq!(holds(&correlations, &candidates, &[None], at(10)), vec![None]);
     }
 }

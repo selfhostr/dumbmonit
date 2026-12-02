@@ -171,16 +171,15 @@ impl Collector for HttpCollector {
         let mut report = Report::new(self.kind()).label("url", options.url_label());
         let started = Instant::now();
 
-        // À travers un tunnel SSH, le relevé de certificat ouvrirait sa propre
-        // connexion, directe : il n'a pas lieu.
-        if tunnel.is_none()
-            && let Some((host, port)) = options.tls_endpoint()
-        {
-            super::tls::measure(
+        // À travers un tunnel SSH, le certificat est relevé par le même
+        // mandataire local que la requête : de bout en bout, dans le canal
+        // du bastion.
+        if let Some((host, port)) = options.tls_endpoint() {
+            let endpoint = super::tls::Endpoint { host: &host, port, server_name: &host };
+            super::tls::measure_through(
                 &mut report,
-                &host,
-                port,
-                &host,
+                tunnel,
+                endpoint,
                 options.insecure_tls,
                 allow_private,
                 options.timeout / CERTIFICATE_BUDGET_RATIO,

@@ -68,8 +68,10 @@ async fn list(
     Ok(Json(views))
 }
 
-/// Corps de création et de mise à jour. `value` omise à la mise à jour : la
-/// valeur enregistrée est gardée (un secret se renomme sans être ressaisi).
+/// Corps de création et de mise à jour. À la mise à jour, `value` omise garde
+/// la valeur enregistrée (un secret se renomme sans être ressaisi) et `secret`
+/// omis garde le drapeau : un formulaire partiel ne fait jamais d'un secret une
+/// variable ordinaire, dont l'API renverrait la valeur en clair.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct VariablePayload {
@@ -77,21 +79,25 @@ pub struct VariablePayload {
     #[serde(default)]
     description: String,
     #[serde(default)]
-    secret: bool,
+    secret: Option<bool>,
     #[serde(default)]
     value: Option<String>,
 }
 
 impl VariablePayload {
-    fn input(self) -> ApiResult<VariableInput> {
-        VariableInput {
-            name: self.name,
-            description: self.description,
-            secret: self.secret,
-            value: self.value,
+    /// `stored_secret` : le drapeau enregistré (mise à jour), `false` à la création.
+    fn input(self, stored_secret: bool) -> ApiResult<VariableInput> {
+        let secret = self.secret.unwrap_or(stored_secret);
+        // Lever le drapeau sans ressaisir la valeur rendrait lisible un secret
+        // que personne n'a retapé : refusé.
+        if stored_secret && !secret && self.value.is_none() {
+            return Err(ApiError::BadRequest(
+                "To make a secret variable ordinary, type its new value.".into(),
+            ));
         }
-        .validated()
-        .map_err(ApiError::BadRequest)
+        VariableInput { name: self.name, description: self.description, secret, value: self.value }
+            .validated()
+            .map_err(ApiError::BadRequest)
     }
 }
 
@@ -106,7 +112,7 @@ async fn create(
     ClientIp(ip): ClientIp,
     Json(payload): Json<VariablePayload>,
 ) -> ApiResult<(StatusCode, Json<VariableView>)> {
-    let input = payload.input()?;
+    let input = payload.input(false)?;
     if input.value.is_none() {
         return Err(ApiError::BadRequest("A new variable needs a value.".into()));
     }
@@ -137,7 +143,10 @@ async fn update(
     Path(id): Path<i64>,
     Json(payload): Json<VariablePayload>,
 ) -> ApiResult<Json<VariableView>> {
-    let input = payload.input()?;
+    let stored = variables::get(&state.pool, &state.cipher, id)
+        .await?
+        .ok_or_else(|| ApiError::NotFound(format!("Variable {id} not found.")))?;
+    let input = payload.input(stored.secret)?;
     if name_taken(&state, &input.name, Some(id)).await? {
         return Err(ApiError::Conflict(format!("A variable named {} already exists.", input.name)));
     }

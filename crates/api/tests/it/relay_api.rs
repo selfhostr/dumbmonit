@@ -142,6 +142,7 @@ async fn take_probe(app: &TestApp, token: &str, key: &str) -> (AgentCommand, Pro
                 samples: Vec::new(),
                 profile_id: None,
                 netconfig: None,
+                inventory: Vec::new(),
             };
             let (status, body) = as_agent(
                 app,
@@ -227,8 +228,14 @@ async fn an_http_probe_is_relayed_through_the_agent_and_recorded_on_the_target()
     assert!(samples.iter().any(|s| s.metric == "up"));
 
     // … et rend compte.
-    let outcome =
-        ProbeOutcome { duration_ms: 12, error: None, samples, profile_id: None, netconfig: None };
+    let outcome = ProbeOutcome {
+        duration_ms: 12,
+        error: None,
+        samples,
+        profile_id: None,
+        netconfig: None,
+        inventory: Vec::new(),
+    };
     let (status, body) = as_agent(
         &app,
         "POST",
@@ -295,6 +302,7 @@ async fn a_failed_relayed_probe_lands_in_last_error() {
         samples: Vec::new(),
         profile_id: None,
         netconfig: None,
+        inventory: Vec::new(),
     };
     let (status, _) = as_agent(
         &app,
@@ -347,6 +355,7 @@ async fn the_relay_channel_requires_the_token_and_a_known_machine() {
         samples: vec![],
         profile_id: None,
         netconfig: None,
+        inventory: Vec::new(),
     };
     let (status, _) = as_agent(
         &app,
@@ -524,8 +533,14 @@ async fn an_uptime_monitor_is_probed_from_several_locations() {
         .probe(&job.target, Duration::from_secs(job.timeout_secs))
         .await
         .expect("sonde http locale");
-    let outcome =
-        ProbeOutcome { duration_ms: 12, error: None, samples, profile_id: None, netconfig: None };
+    let outcome = ProbeOutcome {
+        duration_ms: 12,
+        error: None,
+        samples,
+        profile_id: None,
+        netconfig: None,
+        inventory: Vec::new(),
+    };
     let (status, body) = as_agent(
         &app,
         "POST",
@@ -651,4 +666,90 @@ async fn a_relay_gets_its_plan_and_its_offline_results_are_taken_once() {
     // Le verdict courant de l'équipement n'est pas réécrit par le passé.
     let view = app.get(&format!("/api/targets/{mine}"), Some(&admin)).await;
     assert!(view.body["last_error"].is_null(), "{}", view.body);
+}
+
+const SHELLY: &str = include_str!("../../../../packs/shelly-plug/pack.yaml");
+
+#[tokio::test]
+async fn an_integration_pack_and_a_config_backup_go_through_a_relay_or_a_relay_group() {
+    // Le registre du harnais, plus la sauvegarde de configuration réseau.
+    let dir = tempfile::tempdir().expect("répertoire temporaire");
+    let config = common::base_config(dir.path());
+    let pool = common::open_db(&config.database_path()).await;
+    let mut registry = dumbmonit_server::collectors::Registry::new();
+    registry.register(std::sync::Arc::new(dumbmonit_server::collectors::DummyCollector));
+    registry.register(std::sync::Arc::new(dumbmonit_server::collectors::HttpCollector::new()));
+    registry.register(std::sync::Arc::new(dumbmonit_server::collectors::AgentCollector::new(
+        pool.db(),
+    )));
+    registry.register(std::sync::Arc::new(
+        dumbmonit_server::collectors::AgentServiceCollector::new(pool.db()),
+    ));
+    registry.register(std::sync::Arc::new(dumbmonit_server::netconfig::NetconfigCollector::new(
+        pool.db(),
+    )));
+    let app = common::build_with_registry(dir, config, pool, registry).await;
+    app.create_admin().await;
+    let admin = app.admin_cookie().await;
+    let token = enrollment_token(&app, &admin).await;
+    let agent_id = register_relay(&app, &token, "machine-lyon", true).await;
+    let installed = app.post("/api/packs", json!({ "yaml": SHELLY }), Some(&admin)).await;
+    assert_eq!(installed.status, StatusCode::CREATED, "{}", installed.body);
+
+    // Un paquet par un relais choisi : accepté, et son YAML voyage avec le planning.
+    let relayed = app
+        .post(
+            "/api/targets",
+            json!({ "name": "Desk plug", "address": "192.168.1.50", "kind": "pack.shelly-plug",
+                    "via_agent": agent_id }),
+            Some(&admin),
+        )
+        .await;
+    assert_eq!(relayed.status, StatusCode::CREATED, "{}", relayed.body);
+    let pack_target = relayed.body["id"].as_i64().unwrap();
+    let web = create_http_target(&app, &admin, "http://10.0.0.5/", Some(agent_id)).await;
+    let (status, plan) =
+        as_agent(&app, "GET", "/api/agent/relay/plan?key=machine-lyon", &token, Value::Null).await;
+    assert_eq!(status, StatusCode::OK, "{plan}");
+    let probes = plan["probes"].as_array().expect("sondes");
+    let of = |id: i64| probes.iter().find(|p| p["target"]["id"] == json!(id)).cloned();
+    assert_eq!(of(pack_target).expect("paquet planifié")["pack"], json!(SHELLY));
+    assert!(of(web).expect("http planifié").get("pack").is_none(), "only packs carry one");
+
+    // Les mêmes types dans un groupe de relais.
+    let group = app
+        .post("/api/relay-groups", json!({ "name": "Lyon", "members": [agent_id] }), Some(&admin))
+        .await;
+    assert_eq!(group.status, StatusCode::CREATED, "{}", group.body);
+    let group = group.body["id"].as_i64().unwrap();
+    let grouped_pack = app
+        .post(
+            "/api/targets",
+            json!({ "name": "Shelf plug", "address": "192.168.1.51", "kind": "pack.shelly-plug",
+                    "relay_group_id": group }),
+            Some(&admin),
+        )
+        .await;
+    assert_eq!(grouped_pack.status, StatusCode::CREATED, "{}", grouped_pack.body);
+    assert_eq!(grouped_pack.body["relay_group_id"], json!(group));
+    let backup = app
+        .post(
+            "/api/targets",
+            json!({
+                "name": "sw1", "address": "192.0.2.10", "kind": "netconfig",
+                "tags": { "profile": "cisco_ios" }, "relay_group_id": group,
+                "credential": { "type": "ssh_login", "username": "backup",
+                                "password": "a-long-enough-password" }
+            }),
+            Some(&admin),
+        )
+        .await;
+    assert_eq!(backup.status, StatusCode::CREATED, "{}", backup.body);
+    assert_eq!(backup.body["relay_group_id"], json!(group));
+
+    // Le relais du groupe ne reçoit les moniteurs qu'une fois choisi par
+    // l'équilibreur ; d'ici là, personne ne les sonde, surtout pas le serveur.
+    let backup_id = backup.body["id"].as_i64().unwrap();
+    let route = dumbmonit_server::db::relay_groups::route(&app.db, backup_id).await.unwrap();
+    assert!(matches!(route, dumbmonit_server::db::relay_groups::Route::Unrouted(_)), "{route:?}");
 }

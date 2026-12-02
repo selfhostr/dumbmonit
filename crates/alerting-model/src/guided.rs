@@ -480,6 +480,33 @@ mod tests {
     }
 
     #[test]
+    fn un_groupe_dans_la_regle_garde_ses_parentheses() {
+        // « Disque plein ET (service arrêté OU muet) », tel que l'éditeur l'envoie.
+        let rule = Guided::All {
+            conditions: vec![
+                leaf("disk", 95.0),
+                Guided::Any {
+                    conditions: vec![
+                        leaf("down", 0.0),
+                        Guided::NoData { metric: "up".into(), window_secs: 600 },
+                    ],
+                },
+            ],
+        }
+        .compile()
+        .unwrap();
+        assert_eq!(
+            rule.query,
+            "clamp(((disk > 95) and on (target) ((down > 0) or \
+             (time() - tlast_over_time(up[7d]) > 600))), 1, 1)"
+        );
+        assert_eq!(
+            rule.summary,
+            "(disk is above 95) and ((down is above 0) or (no data from up for 10 minutes))"
+        );
+    }
+
+    #[test]
     fn une_combinaison_d_une_seule_condition_se_reduit_a_cette_condition() {
         let single = Guided::All { conditions: vec![leaf("a", 1.0)] }.compile().unwrap();
         assert_eq!(single.query, "a");

@@ -62,6 +62,8 @@ export interface MapEdge {
 	toPort?: string | null;
 	/** Weathermap: the port's traffic, when the server knows it. */
 	traffic?: TopologyEdgeTraffic | null;
+	/** Relay group of a `relay` link, when the monitor is given to a group. */
+	relayGroup?: string | null;
 }
 
 /** The key of a link, as the map and its panels name it. */
@@ -366,6 +368,8 @@ export interface PlacedEdge {
 	toPort?: string | null;
 	/** Weathermap: the port's traffic, when the server knows it. */
 	traffic?: TopologyEdgeTraffic | null;
+	/** Relay group of a `relay` link, shown on hover. */
+	relayGroup?: string | null;
 	/** An end of the link is down or behind an outage: its figures are stale, the link is drawn greyed out. */
 	stale?: boolean;
 }
@@ -992,6 +996,7 @@ export function layoutMap(graph: Graph, options: { byGroup?: boolean; bySubnet?:
 				fromPort: e.fromPort ?? null,
 				toPort: e.toPort ?? null,
 				traffic: e.traffic ?? null,
+				relayGroup: e.relayGroup ?? null,
 				// The outage cascade of the dependencies (down, then impacted) greys out the cabling behind it too.
 				stale: !!e.traffic && [e.from, e.to].some((id) => graph.down.has(id) || graph.impacted.has(id)),
 				style: dependency ? ('dependency' as const) : ('mesh' as const),

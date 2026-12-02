@@ -11,6 +11,7 @@ metrics:
   - { name: hyperv_host_uptime_seconds, label: "Host uptime", unit: "s" }
   - { name: hyperv_vm_state, label: "VM state" }
   - { name: hyperv_vm_running, label: "VM running", unit: "bool", better: "higher" }
+  - { name: hyperv_vm_ip_info, label: "VM IP", kind: info }
   - { name: hyperv_vm_health_ok, label: "VM health OK", unit: "bool", better: "higher" }
   - { name: hyperv_vm_uptime_seconds, label: "VM uptime", unit: "s" }
   - { name: hyperv_vm_cpu_percent, label: "VM CPU", unit: "%", better: "lower", min: 0, max: 100 }

@@ -13,7 +13,10 @@ publish = false
 dumbmonit-proto = { path = "../proto" }
 # Garde-fou d'adresses, racine d'URL d'une cible et catalogue SNMP : un paquet
 # réutilise ce que les collecteurs compilés font déjà, sans le recopier.
-dumbmonit-collectors = { path = "../collectors" }
+# Sans le catalogue des vues (fonctionnalité `catalog`), dont un paquet n'a pas
+# l'usage : l'agent relais, qui exécute les paquets des sondes relayées, en
+# dépend aussi et ce catalogue reste hors de son binaire.
+dumbmonit-collectors = { path = "../collectors", default-features = false }
 
 async-trait.workspace = true
 chrono.workspace = true

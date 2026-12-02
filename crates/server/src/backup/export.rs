@@ -141,6 +141,7 @@ pub async fn collect(pool: &Db, cipher: &Cipher, options: ExportOptions) -> Resu
         flows: crate::auth::settings::get::<Value>(pool, crate::flows::SETTINGS_KEY).await?,
         alert_correlations: crate::backup::correlations::collect(pool).await?,
         dashboards: crate::backup::dashboards::collect(pool).await?,
+        dashboard_homes: crate::backup::dashboards::collect_homes(pool).await?,
         relay_groups: crate::backup::relay_groups::collect(pool, &refs).await?,
         auto_children: crate::backup::auto_children::collect(pool, &refs).await?,
         variables: crate::backup::variables::collect(pool, cipher).await?,
@@ -590,6 +591,7 @@ async fn targets(
     .await
     .context("lecture des équipements")?;
     let mut multisite = crate::db::multisite::all(pool).await?;
+    let mut relay_groups = crate::db::relay_groups::group_names(pool).await?;
     let mut policies: HashMap<i64, Vec<BundleContainerPolicy>> = HashMap::new();
     for row in db::query(
         "SELECT target_id, container, auto_restart, auto_update, prune_old_image,
@@ -636,6 +638,7 @@ async fn targets(
             via_agent: row
                 .try_get::<Option<i64>, _>("via_agent")?
                 .and_then(|p| refs.get(&p).cloned()),
+            relay_group: relay_groups.remove(&id),
             interval_secs: row.try_get("interval_secs")?,
             enabled: row.try_get::<i64, _>("enabled")? != 0,
             cve_scan: row.try_get::<i64, _>("cve_scan")? != 0,
@@ -1210,7 +1213,11 @@ pub fn sections() -> BTreeMap<&'static str, &'static str> {
             "calculated_metrics",
             "Metrics you defined from other metrics (ratio, sum, change, average).",
         ),
-        ("dashboards", "Each account's dashboards: their widgets, time range and sharing."),
+        (
+            "dashboards",
+            "Each account's dashboards: their widgets, time range and sharing, and the home \
+             page of each account and of the instance.",
+        ),
         (
             "auto_children",
             "Automatic child monitors: each parent's settings, and the children it already \
@@ -1261,7 +1268,8 @@ pub fn sections() -> BTreeMap<&'static str, &'static str> {
             "netscan_schedules",
             "Scheduled network scans, with the devices you marked as known or ignored.",
         ),
-        ("variables", "Global variables (secret ones included, with their value) and value maps."),
+        ("variables", "Global variables, secret ones included, with their value."),
+        ("value_maps", "Value maps: the word and tone given to each code a metric reports."),
         ("snmp_trap_users", "SNMPv3 users of the trap receiver, with their passwords."),
     ])
 }
