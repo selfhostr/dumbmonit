@@ -36,6 +36,8 @@
 		INVALIDES,
 		INVALIDES_DETAIL,
 		ARC,
+		ARC_LIGHTS,
+		CROISSANT,
 		TOWER,
 		TOWER_LATTICE,
 		TOWER_SPARKS,
@@ -185,6 +187,7 @@
 	let crumbOn = $state(false);
 	let feathers = $state<{ id: number; x: number; drift: number; delay: number }[]>([]);
 	let flyerEl = $state<HTMLDivElement | null>(null);
+	let flyerBackEl = $state<HTMLDivElement | null>(null);
 	let balloonEl = $state<HTMLDivElement | null>(null);
 	let crumbEl = $state<HTMLDivElement | null>(null);
 
@@ -258,6 +261,30 @@
 		);
 	}
 
+	/**
+	 * The fly-by, one readable loop: down from the sky towards the problems, just
+	 * past the right edge of their panel, back over the city and behind the tower
+	 * (smaller: farther away), then down under the lamp's light and off the stage.
+	 * Translate is the 120 × 150 pigeon's top-left; scale is about its centre.
+	 */
+	const FLIGHT: Keyframe[] = [
+		{ transform: 'translate(840px, -260px) rotate(-10deg) scale(1)', offset: 0 },
+		{ transform: 'translate(700px, 200px) rotate(-6deg) scale(1.1)', offset: 0.12 },
+		{ transform: 'translate(640px, 380px) rotate(-2deg) scale(1.15)', offset: 0.2 },
+		{ transform: 'translate(760px, 470px) rotate(6deg) scale(1)', offset: 0.28 },
+		{ transform: 'translate(950px, 480px) rotate(4deg) scale(0.75)', offset: 0.35 },
+		{ transform: 'translate(1080px, 476px) rotate(2deg) scale(0.62)', offset: 0.42 },
+		{ transform: 'translate(1260px, 500px) rotate(4deg) scale(0.68)', offset: 0.49 },
+		{ transform: 'translate(1330px, 535px) rotate(8deg) scale(0.76)', offset: 0.53 },
+		{ transform: 'translate(1560px, 660px) rotate(8deg) scale(0.95)', offset: 0.66 },
+		{ transform: 'translate(1740px, 745px) rotate(2deg) scale(1.05)', offset: 0.78 },
+		{ transform: 'translate(2160px, 700px) rotate(-6deg) scale(1.1)', offset: 1 }
+	];
+	/** The stretch flown behind the tower (clear of it at both ends). */
+	const BEHIND: [number, number] = [0.35, 0.51];
+	/** When the baguette's crumb falls, as the pigeon passes over Mimi. */
+	const CRUMB_AT = 0.66;
+
 	type Moment = 'flyby' | 'baguette' | 'balloon' | 'beret' | 'wake' | 'sparkle';
 	let deck: Moment[] = [];
 	function nextMoment(): Moment | null {
@@ -274,38 +301,41 @@
 		if (moment === 'flyby' || moment === 'baguette') {
 			flyer = { baguette: moment === 'baguette' };
 			await tick();
-			// Low over the roofs: under the problems at the top of the left column, well
-			// below the clock and the widgets on the right, and over Jules's lamp.
-			const y = between(420, 480);
-			const duration = 19000;
+			const duration = 22000;
 			if (moment === 'baguette') {
 				// The crumb leaves the baguette right above Mimi, who looks up, then eats it.
+				const drop = duration * CRUMB_AT;
 				later(() => {
 					crumbOn = true;
 					mimiLookY = -1;
 					void tick().then(() =>
 						animate(crumbEl, [
-							{ transform: `translate(1600px, ${y + 75}px) rotate(0deg)` },
-							{ transform: `translate(1654px, ${LEDGE_Y - 14}px) rotate(220deg)` }
-						], { duration: 2600, easing: 'cubic-bezier(0.45, 0, 0.85, 0.6)', fill: 'forwards' })
+							{ transform: 'translate(1615px, 775px) rotate(0deg)' },
+							{ transform: `translate(1652px, ${LEDGE_Y - 41}px) rotate(220deg)` }
+						], { duration: 1800, easing: 'cubic-bezier(0.45, 0, 0.85, 0.6)', fill: 'forwards' })
 					);
-				}, duration * 0.78);
-				later(() => (mimiLookY = 0.7), duration * 0.78 + 2600);
+				}, drop);
+				later(() => (mimiLookY = 0.7), drop + 1800);
 				later(() => {
 					crumbOn = false;
 					mimiLookY = 0;
-				}, duration * 0.78 + 5200);
+				}, drop + 4400);
 			}
-			await animate(
-				flyerEl,
-				[
-					{ transform: `translate(-260px, ${y + 20}px) rotate(4deg)` },
-					{ transform: `translate(500px, ${y - 10}px) rotate(-2deg)`, offset: 0.3 },
-					{ transform: `translate(1200px, ${y + 10}px) rotate(3deg)`, offset: 0.62 },
-					{ transform: `translate(2160px, ${y - 140}px) rotate(-6deg)` }
-				],
-				{ duration, easing: 'linear', fill: 'forwards' }
-			);
+			// The same flight on two copies: the one behind the city is shown only
+			// while the pigeon passes behind the tower, the front one the rest of the way.
+			const shown = (behind: boolean): Keyframe[] => [
+				{ opacity: behind ? 0 : 1, offset: 0 },
+				{ opacity: behind ? 0 : 1, offset: BEHIND[0] - 0.0001 },
+				{ opacity: behind ? 1 : 0, offset: BEHIND[0] },
+				{ opacity: behind ? 1 : 0, offset: BEHIND[1] - 0.0001 },
+				{ opacity: behind ? 0 : 1, offset: BEHIND[1] },
+				{ opacity: behind ? 0 : 1, offset: 1 }
+			];
+			const options: KeyframeAnimationOptions = { duration, easing: 'linear', fill: 'forwards' };
+			void animate(flyerBackEl, shown(true), options);
+			void animate(flyerBackEl, FLIGHT, options);
+			void animate(flyerEl, shown(false), options);
+			await animate(flyerEl, FLIGHT, options);
 			if (mine === epoch) flyer = null;
 		} else if (moment === 'balloon') {
 			balloonOn = true;
@@ -475,10 +505,22 @@
 				<div class="glow beacon" style:left="{TOWER_TOP.x - 60}px" style:top="{TOWER_TOP.y - 60}px"></div>
 			{/if}
 
+			<!-- The fly-by's far copy, behind the city: seen only while it passes behind the tower. -->
+			{#if flyer}
+				<div class="mover" style:opacity="0" bind:this={flyerBackEl}>
+					<WallPigeon flap baguette={flyer.baguette} lookX={0.8} class="flyer" blinkOffset={2} />
+				</div>
+			{/if}
+
 			<!-- The city: far roofs, the Arc de Triomphe, the Invalides, the tower, the Haussmann row. -->
 			<svg class="layer" viewBox="0 0 {STAGE_W} {STAGE_H}">
 				<path d={FAR_BACK} fill="var(--far-2)" />
 				<path d={ARC} fill="var(--far)" fill-rule="evenodd" />
+				{#if lit}
+					{#each ARC_LIGHTS as light, i (i)}
+						<circle class="arc-light" cx={light.x} cy={light.y} r="1.8" fill="var(--window-lit)" style:animation-delay="-{light.delay}ms" />
+					{/each}
+				{/if}
 				<path d={INVALIDES} fill="var(--dome)" />
 				<path d={INVALIDES_DETAIL} fill="var(--far)" opacity="0.45" />
 				<path d={FAR_FRONT} fill="var(--far)" />
@@ -559,20 +601,6 @@
 				<rect x="0" y={LEDGE_Y + 6} width={STAGE_W} height={STAGE_H - LEDGE_Y} fill="var(--near)" />
 				<path d={ZINC_SEAMS} stroke="var(--seam)" stroke-width="3" />
 
-				<!-- Mimi's croissant -->
-				<path
-					d="M1662 960 C1660 936 1690 922 1712 930 C1734 922 1764 936 1762 960 C1748 950 1734 952 1724 958 C1716 950 1706 950 1700 958 C1690 952 1676 950 1662 960 Z"
-					fill="var(--pastry, #d9a35b)"
-					stroke="var(--pg-line, #1e2640)"
-					stroke-width="4"
-					stroke-linejoin="round"
-				/>
-				<path d="M1690 936 l6 18 M1712 930 l0 22 M1734 936 l-6 18" stroke="var(--pastry-crust, #b07a3a)" stroke-width="4" stroke-linecap="round" />
-				<g fill="var(--pastry, #d9a35b)">
-					<circle cx="1640" cy="958" r="3.5" />
-					<circle cx="1776" cy="957" r="3" />
-				</g>
-
 				<!-- lamp post standing on the parapet, lantern lit after dark -->
 				<g transform="translate(0 {LAMP_TOP - 744})">
 					<path d="M1794 {LEDGE_Y - 22 - LAMP_TOP + 744} L1796 800 L1804 800 L1806 {LEDGE_Y - 22 - LAMP_TOP + 744} Z" fill="var(--lamp)" />
@@ -589,7 +617,7 @@
 				</div>
 			{/if}
 
-			<!-- Mimi, by her croissant (an umbrella when it rains). -->
+			<!-- Mimi, pecking at her croissant (an umbrella when it rains). -->
 			<div class="cast" style:left="1540px" style:top="{LEDGE_Y + 6 - 175}px">
 				<div class="pecker" class:pecker--busy={!trouble && mimiLookY === 0}>
 					<WallPigeon
@@ -602,6 +630,22 @@
 					/>
 				</div>
 			</div>
+
+			<!-- Mimi's croissant, in front of her, and the crumbs her pecks send flying. -->
+			<svg class="layer" viewBox="0 0 {STAGE_W} {STAGE_H}">
+				<g transform="translate(1666 {LEDGE_Y - 14})">
+					<path d={CROISSANT.body} fill="var(--pastry, #e0a54f)" stroke="var(--pg-line, #1e2640)" stroke-width="2.5" stroke-linejoin="round" />
+					<path d={CROISSANT.seams} fill="none" stroke="var(--pastry-crust, #a8692c)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+					<path d={CROISSANT.shine} fill="none" stroke="#f4cf88" stroke-width="1.6" stroke-linecap="round" opacity="0.8" />
+					{#if !trouble && mimiLookY === 0}
+						<g fill="var(--pastry, #e0a54f)">
+							<circle class="bit" cx="-20" cy="-4" r="2.2" style:--bit-x="-14px" style:animation-delay="0s" />
+							<circle class="bit" cx="-16" cy="-7" r="1.8" style:--bit-x="9px" style:animation-delay="0.66s" />
+							<circle class="bit" cx="-18" cy="-5" r="2" style:--bit-x="-4px" style:animation-delay="1.32s" />
+						</g>
+					{/if}
+				</g>
+			</svg>
 
 			<!-- Jules, on the lamp: asleep, unless something is wrong. -->
 			<div class="cast" style:left="1745px" style:top="{LAMP_TOP + 4 - 137}px">
@@ -880,7 +924,7 @@
 		animation: peck 1.4s ease-in-out;
 	}
 	.pecker--busy {
-		animation: peck-loop 8s ease-in-out infinite;
+		animation: peck-loop 6s ease-in-out infinite;
 	}
 	@keyframes peck {
 		30%,
@@ -888,23 +932,59 @@
 			transform: rotate(16deg) translateY(10px);
 		}
 	}
+	/* Three quick pecks at the croissant, then a look around. */
 	@keyframes peck-loop {
 		0%,
-		62%,
+		40%,
 		100% {
 			transform: none;
 		}
+		46%,
+		57%,
 		68% {
-			transform: rotate(18deg) translate(8px, 12px);
+			transform: rotate(26deg) translate(12px, 12px);
 		}
-		73% {
+		51%,
+		62%,
+		74% {
 			transform: none;
 		}
-		79% {
-			transform: rotate(18deg) translate(8px, 12px);
-		}
-		84% {
+	}
+	/* A crumb hops off the croissant with each peck (the loop is 6 s, one crumb a peck). */
+	.bit {
+		opacity: 0;
+		animation: bit 6s ease-out infinite;
+	}
+	@keyframes bit {
+		0%,
+		45% {
+			opacity: 0;
 			transform: none;
+		}
+		47% {
+			opacity: 1;
+			transform: none;
+		}
+		56% {
+			opacity: 1;
+			transform: translate(var(--bit-x), 12px);
+		}
+		60%,
+		100% {
+			opacity: 0;
+			transform: translate(var(--bit-x), 12px);
+		}
+	}
+	.arc-light {
+		animation: arc-glint 5.1s ease-in-out infinite;
+	}
+	@keyframes arc-glint {
+		0%,
+		100% {
+			opacity: 0.15;
+		}
+		50% {
+			opacity: 0.85;
 		}
 	}
 	/* Asleep: a slow breath, the chest rising. */
