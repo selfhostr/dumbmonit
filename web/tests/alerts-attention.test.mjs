@@ -39,16 +39,18 @@ test('per-monitor counts split firing, acknowledged and masked alerts', () => {
 	assert.equal(map.size, 1);
 });
 
-test('the wall leaves out building-up, acknowledged and info alerts', () => {
+test('the wall leaves out building-up, acknowledged, snoozed, suppressed and info alerts', () => {
 	const kept = alert({ target_id: 1 });
 	const shown = visibleOnWall([
 		kept,
 		alert({ effective_phase: 'pending' }),
 		alert({ acked: true }),
 		alert({ severity: 'info' }),
-		alert({ effective_phase: 'suppressed' })
+		alert({ effective_phase: 'suppressed' }),
+		alert({ silenced: true }),
+		alert({ suppressed: true })
 	]);
-	assert.equal(shown.length, 2);
+	assert.equal(shown.length, 1);
 	assert.equal(shown[0], kept);
 });
 
