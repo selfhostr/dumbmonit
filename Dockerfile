@@ -234,9 +234,11 @@ RUN mkdir -p crates/proto/src crates/collectors/src crates/pack/src crates/serve
  && echo 'fn main() {}' > crates/cli/src/main.rs \
  && cargo zigbuild --release --locked -p dumbmonit-agent \
       $(for t in $AGENT_TARGETS; do echo "--target $t"; done) \
- && rm -rf crates/proto/src crates/collectors/src crates/agent/src
+ && rm -rf crates/proto/src crates/collectors/src crates/pack/src crates/agent/src
 
 COPY crates/proto crates/proto
+# Le moteur de paquets : un relais exécute les paquets d'intégration de son site.
+COPY crates/pack crates/pack
 # Les collecteurs (et les profils SNMP qu'ils incorporent) : c'est ce qui permet
 # à l'agent d'interroger, en mode relais, les équipements de son propre site.
 COPY crates/collectors crates/collectors
@@ -244,7 +246,7 @@ COPY profiles profiles
 COPY crates/agent crates/agent
 
 # Les binaires prennent les noms exacts que les scripts d'installation demandent.
-RUN touch crates/proto/src/lib.rs crates/collectors/src/lib.rs crates/agent/src/main.rs \
+RUN touch crates/proto/src/lib.rs crates/collectors/src/lib.rs crates/pack/src/lib.rs crates/agent/src/main.rs \
  && cargo zigbuild --release --locked -p dumbmonit-agent \
       $(for t in $AGENT_TARGETS; do echo "--target $t"; done) \
  && mkdir -p /agents \
