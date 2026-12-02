@@ -672,7 +672,24 @@ const SHELLY: &str = include_str!("../../../../packs/shelly-plug/pack.yaml");
 
 #[tokio::test]
 async fn an_integration_pack_and_a_config_backup_go_through_a_relay_or_a_relay_group() {
-    let app = setup().await;
+    // Le registre du harnais, plus la sauvegarde de configuration réseau.
+    let dir = tempfile::tempdir().expect("répertoire temporaire");
+    let config = common::base_config(dir.path());
+    let pool = common::open_db(&config.database_path()).await;
+    let mut registry = dumbmonit_server::collectors::Registry::new();
+    registry.register(std::sync::Arc::new(dumbmonit_server::collectors::DummyCollector));
+    registry.register(std::sync::Arc::new(dumbmonit_server::collectors::HttpCollector::new()));
+    registry.register(std::sync::Arc::new(dumbmonit_server::collectors::AgentCollector::new(
+        pool.db(),
+    )));
+    registry.register(std::sync::Arc::new(
+        dumbmonit_server::collectors::AgentServiceCollector::new(pool.db()),
+    ));
+    registry.register(std::sync::Arc::new(dumbmonit_server::netconfig::NetconfigCollector::new(
+        pool.db(),
+    )));
+    let app = common::build_with_registry(dir, config, pool, registry).await;
+    app.create_admin().await;
     let admin = app.admin_cookie().await;
     let token = enrollment_token(&app, &admin).await;
     let agent_id = register_relay(&app, &token, "machine-lyon", true).await;
