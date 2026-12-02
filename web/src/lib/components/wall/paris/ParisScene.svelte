@@ -14,12 +14,11 @@
 	 * The network's state is woven in: clouds gather with advisories, a storm
 	 * brings a soft drizzle and a slightly darker sky, the pigeon in the beret
 	 * stops strolling and holds up a sign with the number of problems while
-	 * looking at the list, the croissant pigeon opens an umbrella, the napper
-	 * wakes up. A new problem startles everyone once.
+	 * looking at the list, the napper wakes up. A new problem startles everyone once.
 	 *
 	 * Motion is constant and gentle: drifting clouds, a stroll,
 	 * pecks, blinks, a snore. Every 40–80 s one small moment plays (a fly-by,
-	 * a baguette delivery that drops a crumb, a red balloon, a hat tip, the
+	 * a baguette delivery, a red balloon, a hat tip, the
 	 * napper waking for a look around, the tower sparkling at night). All of
 	 * it is transform and opacity on small layers; nothing flashes. Hidden
 	 * tabs pause everything; reduced motion freezes the scene in a still pose.
@@ -31,13 +30,13 @@
 		STAGE_W,
 		STAGE_H,
 		LEDGE_Y,
+		QUAY_SHIFT,
 		FAR_BACK,
 		FAR_FRONT,
 		INVALIDES,
 		INVALIDES_DETAIL,
 		ARC,
 		ARC_LIGHTS,
-		CROISSANT,
 		TOWER,
 		TOWER_LATTICE,
 		TOWER_SPARKS,
@@ -168,12 +167,8 @@
 	let gastonPeck = $state(false);
 	let gastonTip = $state(false);
 
-	/** Mimi pecks at her croissant. */
-	let mimiLookY = $state(0);
-	let mimiLookX = $state(0.3);
-
 	/** Jules naps on the lamp post, which stands on the parapet; this is the top of its lantern. */
-	const LAMP_TOP = 664;
+	const LAMP_TOP = 664 + QUAY_SHIFT;
 	let julesAwake = $state(false);
 	let julesLook = $state(0);
 
@@ -184,12 +179,10 @@
 	/** One-off props for the moments. */
 	let flyer = $state<null | { baguette: boolean }>(null);
 	let balloonOn = $state(false);
-	let crumbOn = $state(false);
 	let feathers = $state<{ id: number; x: number; drift: number; delay: number }[]>([]);
 	let flyerEl = $state<HTMLDivElement | null>(null);
 	let flyerBackEl = $state<HTMLDivElement | null>(null);
 	let balloonEl = $state<HTMLDivElement | null>(null);
-	let crumbEl = $state<HTMLDivElement | null>(null);
 
 	// --- Scheduling ------------------------------------------------------------------
 
@@ -210,12 +203,10 @@
 		for (const animation of running.splice(0)) animation.cancel();
 		flyer = null;
 		balloonOn = false;
-		crumbOn = false;
 		gastonTip = false;
 		gastonPeck = false;
 		sparkleMoment = false;
 		julesAwake = trouble;
-		mimiLookY = 0;
 	}
 
 	function stroll() {
@@ -269,21 +260,19 @@
 	 */
 	const FLIGHT: Keyframe[] = [
 		{ transform: 'translate(840px, -260px) rotate(-10deg) scale(1)', offset: 0 },
-		{ transform: 'translate(700px, 200px) rotate(-6deg) scale(1.1)', offset: 0.12 },
-		{ transform: 'translate(640px, 380px) rotate(-2deg) scale(1.15)', offset: 0.2 },
-		{ transform: 'translate(760px, 470px) rotate(6deg) scale(1)', offset: 0.28 },
-		{ transform: 'translate(950px, 480px) rotate(4deg) scale(0.75)', offset: 0.35 },
-		{ transform: 'translate(1080px, 476px) rotate(2deg) scale(0.62)', offset: 0.42 },
-		{ transform: 'translate(1260px, 500px) rotate(4deg) scale(0.68)', offset: 0.49 },
-		{ transform: 'translate(1330px, 535px) rotate(8deg) scale(0.76)', offset: 0.53 },
-		{ transform: 'translate(1560px, 660px) rotate(8deg) scale(0.95)', offset: 0.66 },
-		{ transform: 'translate(1740px, 745px) rotate(2deg) scale(1.05)', offset: 0.78 },
-		{ transform: 'translate(2160px, 700px) rotate(-6deg) scale(1.1)', offset: 1 }
+		{ transform: 'translate(700px, 285px) rotate(-6deg) scale(1.1)', offset: 0.12 },
+		{ transform: 'translate(640px, 465px) rotate(-2deg) scale(1.15)', offset: 0.2 },
+		{ transform: 'translate(760px, 555px) rotate(6deg) scale(1)', offset: 0.28 },
+		{ transform: 'translate(950px, 565px) rotate(4deg) scale(0.75)', offset: 0.35 },
+		{ transform: 'translate(1080px, 561px) rotate(2deg) scale(0.62)', offset: 0.42 },
+		{ transform: 'translate(1260px, 585px) rotate(4deg) scale(0.68)', offset: 0.49 },
+		{ transform: 'translate(1330px, 620px) rotate(8deg) scale(0.76)', offset: 0.53 },
+		{ transform: 'translate(1560px, 745px) rotate(8deg) scale(0.95)', offset: 0.66 },
+		{ transform: 'translate(1740px, 830px) rotate(2deg) scale(1.05)', offset: 0.78 },
+		{ transform: 'translate(2160px, 785px) rotate(-6deg) scale(1.1)', offset: 1 }
 	];
 	/** The stretch flown behind the tower (clear of it at both ends). */
 	const BEHIND: [number, number] = [0.35, 0.51];
-	/** When the baguette's crumb falls, as the pigeon passes over Mimi. */
-	const CRUMB_AT = 0.66;
 
 	type Moment = 'flyby' | 'baguette' | 'balloon' | 'beret' | 'wake' | 'sparkle';
 	let deck: Moment[] = [];
@@ -302,25 +291,6 @@
 			flyer = { baguette: moment === 'baguette' };
 			await tick();
 			const duration = 22000;
-			if (moment === 'baguette') {
-				// The crumb leaves the baguette right above Mimi, who looks up, then eats it.
-				const drop = duration * CRUMB_AT;
-				later(() => {
-					crumbOn = true;
-					mimiLookY = -1;
-					void tick().then(() =>
-						animate(crumbEl, [
-							{ transform: 'translate(1615px, 775px) rotate(0deg)' },
-							{ transform: `translate(1652px, ${LEDGE_Y - 41}px) rotate(220deg)` }
-						], { duration: 1800, easing: 'cubic-bezier(0.45, 0, 0.85, 0.6)', fill: 'forwards' })
-					);
-				}, drop);
-				later(() => (mimiLookY = 0.7), drop + 1800);
-				later(() => {
-					crumbOn = false;
-					mimiLookY = 0;
-				}, drop + 4400);
-			}
 			// The same flight on two copies: the one behind the city is shown only
 			// while the pigeon passes behind the tower, the front one the rest of the way.
 			const shown = (behind: boolean): Keyframe[] => [
@@ -343,7 +313,7 @@
 			await animate(
 				balloonEl,
 				[
-					{ transform: 'translate(1560px, 980px)' },
+					{ transform: 'translate(1560px, 1065px)' },
 					{ transform: 'translate(1680px, 520px)', offset: 0.45 },
 					{ transform: 'translate(1880px, -260px)' }
 				],
@@ -385,7 +355,6 @@
 	function startAll() {
 		julesAwake = trouble;
 		julesLook = trouble ? -0.8 : 0;
-		mimiLookX = trouble ? -0.8 : 0.3;
 		if (!motion) {
 			gastonX = trouble ? SIGN_SPOT : 1040;
 			gastonLook = trouble ? -0.8 : 0;
@@ -515,14 +484,16 @@
 			<!-- The city: far roofs, the Arc de Triomphe, the Invalides, the tower, the Haussmann row. -->
 			<svg class="layer" viewBox="0 0 {STAGE_W} {STAGE_H}">
 				<path d={FAR_BACK} fill="var(--far-2)" />
-				<path d={ARC} fill="var(--far)" fill-rule="evenodd" />
-				{#if lit}
-					{#each ARC_LIGHTS as light, i (i)}
-						<circle class="arc-light" cx={light.x} cy={light.y} r="1.8" fill="var(--window-lit)" style:animation-delay="-{light.delay}ms" />
-					{/each}
-				{/if}
-				<path d={INVALIDES} fill="var(--dome)" />
-				<path d={INVALIDES_DETAIL} fill="var(--far)" opacity="0.45" />
+				<g transform="translate(0 {QUAY_SHIFT})">
+					<path d={ARC} fill="var(--far)" fill-rule="evenodd" />
+					{#if lit}
+						{#each ARC_LIGHTS as light, i (i)}
+							<circle class="arc-light" cx={light.x} cy={light.y} r="1.8" fill="var(--window-lit)" style:animation-delay="-{light.delay}ms" />
+						{/each}
+					{/if}
+					<path d={INVALIDES} fill="var(--dome)" />
+					<path d={INVALIDES_DETAIL} fill="var(--far)" opacity="0.45" />
+				</g>
 				<path d={FAR_FRONT} fill="var(--far)" />
 
 				<path d={TOWER} fill="var(--tower)" fill-rule="evenodd" />
@@ -609,42 +580,6 @@
 					<path d="M1770 760 L1830 760 L1800 744 Z" fill="var(--lamp)" />
 				</g>
 				<path d="M1788 {LEDGE_Y - 10} L1812 {LEDGE_Y - 10} L1809 {LEDGE_Y - 24} L1791 {LEDGE_Y - 24} Z" fill="var(--lamp)" />
-			</svg>
-
-			{#if crumbOn}
-				<div class="mover" bind:this={crumbEl}>
-					<svg viewBox="0 0 14 14" class="crumb"><circle cx="7" cy="7" r="6" fill="var(--pastry, #d9a35b)" /></svg>
-				</div>
-			{/if}
-
-			<!-- Mimi, pecking at her croissant (an umbrella when it rains). -->
-			<div class="cast" style:left="1540px" style:top="{LEDGE_Y + 6 - 175}px">
-				<div class="pecker" class:pecker--busy={!trouble && mimiLookY === 0}>
-					<WallPigeon
-						class="mimi"
-						lookX={mimiLookX}
-						lookY={mimiLookY}
-						eyes={startled ? 'startled' : 'open'}
-						umbrella={raining}
-						blinkOffset={3.1}
-					/>
-				</div>
-			</div>
-
-			<!-- Mimi's croissant, in front of her, and the crumbs her pecks send flying. -->
-			<svg class="layer" viewBox="0 0 {STAGE_W} {STAGE_H}">
-				<g transform="translate(1666 {LEDGE_Y - 14})">
-					<path d={CROISSANT.body} fill="var(--pastry, #e0a54f)" stroke="var(--pg-line, #1e2640)" stroke-width="2.5" stroke-linejoin="round" />
-					<path d={CROISSANT.seams} fill="none" stroke="var(--pastry-crust, #a8692c)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-					<path d={CROISSANT.shine} fill="none" stroke="#f4cf88" stroke-width="1.6" stroke-linecap="round" opacity="0.8" />
-					{#if !trouble && mimiLookY === 0}
-						<g fill="var(--pastry, #e0a54f)">
-							<circle class="bit" cx="-20" cy="-4" r="2.2" style:--bit-x="-14px" style:animation-delay="0s" />
-							<circle class="bit" cx="-16" cy="-7" r="1.8" style:--bit-x="9px" style:animation-delay="0.66s" />
-							<circle class="bit" cx="-18" cy="-5" r="2" style:--bit-x="-4px" style:animation-delay="1.32s" />
-						</g>
-					{/if}
-				</g>
 			</svg>
 
 			<!-- Jules, on the lamp: asleep, unless something is wrong. -->
@@ -872,11 +807,6 @@
 			transform: rotate(4deg);
 		}
 	}
-	.crumb {
-		display: block;
-		width: 12px;
-	}
-
 	.cast {
 		position: absolute;
 		left: 0;
@@ -884,10 +814,6 @@
 	.cast :global(.gaston) {
 		display: block;
 		width: 150px;
-	}
-	.cast :global(.mimi) {
-		display: block;
-		width: 140px;
 	}
 	.cast :global(.jules) {
 		display: block;
@@ -898,7 +824,6 @@
 		transition-timing-function: linear;
 	}
 	.waddle,
-	.pecker,
 	.napper {
 		transform-origin: 50% 100%;
 	}
@@ -923,56 +848,10 @@
 	.peck--on {
 		animation: peck 1.4s ease-in-out;
 	}
-	.pecker--busy {
-		animation: peck-loop 6s ease-in-out infinite;
-	}
 	@keyframes peck {
 		30%,
 		60% {
 			transform: rotate(16deg) translateY(10px);
-		}
-	}
-	/* Three quick pecks at the croissant, then a look around. */
-	@keyframes peck-loop {
-		0%,
-		40%,
-		100% {
-			transform: none;
-		}
-		46%,
-		57%,
-		68% {
-			transform: rotate(26deg) translate(12px, 12px);
-		}
-		51%,
-		62%,
-		74% {
-			transform: none;
-		}
-	}
-	/* A crumb hops off the croissant with each peck (the loop is 6 s, one crumb a peck). */
-	.bit {
-		opacity: 0;
-		animation: bit 6s ease-out infinite;
-	}
-	@keyframes bit {
-		0%,
-		45% {
-			opacity: 0;
-			transform: none;
-		}
-		47% {
-			opacity: 1;
-			transform: none;
-		}
-		56% {
-			opacity: 1;
-			transform: translate(var(--bit-x), 12px);
-		}
-		60%,
-		100% {
-			opacity: 0;
-			transform: translate(var(--bit-x), 12px);
 		}
 	}
 	.arc-light {

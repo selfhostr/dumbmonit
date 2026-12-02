@@ -18,30 +18,53 @@ export function countsAsProblem(alert: {
 	return alert.effective_phase === 'firing' && !alert.acked && isProblemSeverity(alert.severity);
 }
 
-/**
- * What the wall reads: a wall is read from across the room, so it leaves out
- * alerts still building up (not triggered yet), acknowledged ones (someone
- * already knows) and "info" ones (notices, not problems). None is listed, nor
- * counted in the verdict, the figures or the mood.
- */
-export function visibleOnWall<T extends { effective_phase: string; acked: boolean; severity?: string }>(
-	alerts: readonly T[]
-): T[] {
-	return alerts.filter(
-		(alert) => alert.effective_phase !== 'pending' && !alert.acked && alert.severity !== 'info'
+/** What the wall may show: firing, and not building up, acknowledged, snoozed, muted or suppressed. */
+function liveOnWall(alert: {
+	effective_phase: string;
+	acked: boolean;
+	silenced?: boolean;
+	suppressed?: boolean;
+	severity?: string;
+}): boolean {
+	return (
+		alert.effective_phase === 'firing' &&
+		!alert.acked &&
+		!alert.silenced &&
+		!alert.suppressed &&
+		alert.severity !== 'info'
 	);
 }
 
 /**
- * Monitors the wall must not call a problem: they have alerts that are building
- * up or acknowledged, and not one alert the wall shows as firing. A monitor
- * that is down on its own, with no alert at all, is still a problem.
+ * What the wall reads: a wall is read from across the room, so it leaves out
+ * alerts still building up, acknowledged, snoozed or muted, suppressed (by a
+ * parent or a maintenance) and "info" ones. None is listed, nor counted in the
+ * verdict, the figures or the mood.
+ */
+export function visibleOnWall<
+	T extends {
+		effective_phase: string;
+		acked: boolean;
+		silenced?: boolean;
+		suppressed?: boolean;
+		severity?: string;
+	}
+>(alerts: readonly T[]): T[] {
+	return alerts.filter(liveOnWall);
+}
+
+/**
+ * Monitors the wall must not call a problem: they have alerts the wall hides
+ * (building up, acknowledged, snoozed, suppressed) and not one it shows. A
+ * monitor that is down on its own, with no alert at all, is still a problem.
  */
 export function quietedOnWall(
 	alerts: readonly {
 		target_id: number | null;
 		effective_phase: string;
 		acked: boolean;
+		silenced?: boolean;
+		suppressed?: boolean;
 		severity?: string;
 	}[]
 ): Set<number> {
@@ -49,11 +72,8 @@ export function quietedOnWall(
 	const live = new Set<number>();
 	for (const alert of alerts) {
 		if (alert.target_id === null || alert.severity === 'info') continue;
-		if (alert.effective_phase === 'pending' || (alert.acked && alert.effective_phase === 'firing')) {
-			quieted.add(alert.target_id);
-		} else if (alert.effective_phase === 'firing') {
-			live.add(alert.target_id);
-		}
+		if (liveOnWall(alert)) live.add(alert.target_id);
+		else quieted.add(alert.target_id);
 	}
 	for (const id of live) quieted.delete(id);
 	return quieted;

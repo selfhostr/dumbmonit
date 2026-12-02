@@ -9,8 +9,13 @@
 
 export const STAGE_W = 1920;
 export const STAGE_H = 1080;
+/**
+ * How far the city sits lower than it once did: the quay at the foot is a
+ * third of its former thickness (128 → 43), the buildings rest on it.
+ */
+export const QUAY_SHIFT = 85;
 /** The top of the parapet the pigeons walk on. */
-export const LEDGE_Y = 962;
+export const LEDGE_Y = 962 + QUAY_SHIFT;
 
 /** mulberry32: a tiny deterministic generator. */
 function seeded(seed: number): () => number {
@@ -51,8 +56,8 @@ function roofline(seed: number, from: number, to: number, base: number, spread: 
 	return d;
 }
 
-export const FAR_BACK = roofline(7, -20, 1940, 818, 46);
-export const FAR_FRONT = roofline(23, -20, 1940, 850, 34);
+export const FAR_BACK = roofline(7, -20, 1940, 818 + QUAY_SHIFT, 46);
+export const FAR_FRONT = roofline(23, -20, 1940, 850 + QUAY_SHIFT, 34);
 
 /** Les Invalides: drum, golden dome, lantern, spire. */
 export const INVALIDES =
@@ -96,22 +101,11 @@ export const ARC_LIGHTS: { x: number; y: number; delay: number }[] = [
 	{ x: 719, y: 744, delay: 800 }
 ];
 
-/**
- * Mimi's croissant, drawn around its own centre (about 48 × 21, the size of a
- * pigeon's head): a golden crescent with pointed horns and chevron seams.
- */
-export const CROISSANT = {
-	body: 'M-24 6 C-23 -6 -14 -15 0 -15 C14 -15 23 -6 24 6 C18 1 12 -2 7 -1 C3 0 -3 0 -7 -1 C-12 -2 -18 1 -24 6 Z',
-	seams: 'M-17 -9 L-13 -6 L-15 -1 M-7 -13 L-3 -8 L-6 -2 M7 -13 L3 -8 L6 -2 M17 -9 L13 -6 L15 -1',
-	shine: 'M-10 -12 C-4 -14 4 -14 10 -12'
-};
-
-
 // --- The Eiffel Tower ---------------------------------------------------------
 
 /** Tower anchor: centre of the base, and its height, in stage units. */
 export const TOWER_X = 1130;
-export const TOWER_BASE = 900;
+export const TOWER_BASE = 900 + QUAY_SHIFT;
 const TOWER_H = 780;
 
 /** Half-width of the tower's silhouette at height `h` (0 at the base, up to 780). */
@@ -234,7 +228,7 @@ function haussmannRow(seed: number): Building {
 	let x = -30;
 	while (x < STAGE_W + 30) {
 		const w = 150 + Math.round(rand() * 90);
-		const top = 812 + Math.round(rand() * 46);
+		const top = 812 + QUAY_SHIFT + Math.round(rand() * 46);
 		const roofH = 34 + Math.round(rand() * 12);
 		facade += `M${x} ${top} L${x + w} ${top} L${x + w} ${STAGE_H} L${x} ${STAGE_H} Z `;
 		// a quiet party-wall shadow between neighbours

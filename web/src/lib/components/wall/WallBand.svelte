@@ -36,7 +36,7 @@
 			<li class="figure">
 				<span class="label">{figure.label}</span>
 				<span class="value tnum">{figure.value}{#if figure.unit}<span class="unit">{figure.unit}</span>{/if}</span>
-				{#if figure.series}
+				{#if figure.series && figure.series.length >= 2}
 					<span class="graph">
 						<Spark values={figure.series} height={24} min={figure.seriesMin} max={figure.seriesMax} color="var(--color-info)" />
 					</span>
@@ -72,6 +72,8 @@
 	.graph {
 		display: block;
 		min-width: 0;
+		width: 100%;
+		min-width: 4rem;
 		height: 1.5rem;
 		margin-top: 0.25rem;
 	}
