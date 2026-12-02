@@ -260,6 +260,113 @@ fn clean_note(note: Option<&String>) -> ApiResult<Option<String>> {
     Ok(Some(note.to_string()))
 }
 
+/// Forme des options du tunnel SSH, vérifiée à l'enregistrement plutôt qu'à la
+/// première sonde : `ssh_tunnel` = `utilisateur@bastion[:port]` (port 1-65535,
+/// nom d'hôte ou adresse IP), `ssh_tunnel_fingerprint` = `SHA256:` suivi des
+/// 43 caractères base64 qu'affiche `ssh-keygen -lf`.
+fn check_tunnel_format(tags: &BTreeMap<String, String>) -> ApiResult<()> {
+    let bad = |message: String| Err(ApiError::BadRequest(message));
+    if let Some(raw) = tags.get("ssh_tunnel").map(|v| v.trim()).filter(|v| !v.is_empty()) {
+        let Some((user, rest)) = raw.split_once('@') else {
+            return bad(format!(
+                "\"ssh_tunnel\" must read \"user@bastion[:port]\", got \"{raw}\"."
+            ));
+        };
+        if user.is_empty() || user.chars().any(|c| c.is_whitespace() || c.is_control()) {
+            return bad("\"ssh_tunnel\" needs a user name before the @.".into());
+        }
+        let (host, port) = match rest.strip_prefix('[') {
+            // IPv6 entre crochets : `[fd00::1]:2222`.
+            Some(inner) => match inner.split_once(']') {
+                Some((host, tail)) => (host, tail.strip_prefix(':')),
+                None => return bad(format!("\"ssh_tunnel\": unclosed bracket in \"{rest}\".")),
+            },
+            None => match rest.rsplit_once(':') {
+                Some((host, port)) if !host.contains(':') => (host, Some(port)),
+                _ => (rest, None),
+            },
+        };
+        let ip = host.parse::<std::net::IpAddr>().is_ok();
+        let name_ok = !host.is_empty()
+            && host.len() <= 253
+            && host.split('.').all(|label| {
+                !label.is_empty()
+                    && label.len() <= 63
+                    && !label.starts_with('-')
+                    && !label.ends_with('-')
+                    && label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+            });
+        if !ip && !name_ok {
+            return bad(format!(
+                "\"ssh_tunnel\": \"{host}\" is not a valid host name or IP address."
+            ));
+        }
+        if let Some(port) = port
+            && !port.parse::<u16>().is_ok_and(|port| port >= 1)
+        {
+            return bad(format!(
+                "\"ssh_tunnel\": the port must be between 1 and 65535, got \"{port}\"."
+            ));
+        }
+    }
+    if let Some(raw) =
+        tags.get("ssh_tunnel_fingerprint").map(|v| v.trim()).filter(|v| !v.is_empty())
+    {
+        let digest = raw.strip_prefix("SHA256:").map(|d| d.trim_end_matches('='));
+        let valid = digest.is_some_and(|d| {
+            d.len() == 43 && d.chars().all(|c| c.is_ascii_alphanumeric() || c == '+' || c == '/')
+        });
+        if !valid {
+            return bad(
+                "\"ssh_tunnel_fingerprint\" takes a SHA256 fingerprint as ssh-keygen -lf prints \
+                 it: SHA256: followed by 43 characters."
+                    .into(),
+            );
+        }
+    }
+    Ok(())
+}
+
+/// Les secrets du tunnel SSH citent une variable globale qui existe et qui est
+/// secrète : une variable ordinaire ne se développe pas dans une option secrète
+/// (le tunnel échouerait) et sa valeur, elle, est lisible par l'API.
+pub(super) async fn check_tunnel_secrets(
+    state: &AppState,
+    tags: &BTreeMap<String, String>,
+) -> ApiResult<()> {
+    let cited: Vec<(&str, String)> = ["ssh_tunnel_password", "ssh_tunnel_key"]
+        .into_iter()
+        .filter_map(|key| {
+            let value = tags.get(key)?;
+            let name = dumbmonit_server::variables::references(value).into_iter().next()?;
+            Some((key, name))
+        })
+        .collect();
+    if cited.is_empty() {
+        return Ok(());
+    }
+    let all = dumbmonit_server::variables::list(&state.pool, &state.cipher).await?;
+    for (key, name) in cited {
+        let reference = dumbmonit_server::variables::reference(&name);
+        match all.iter().find(|variable| variable.name == name) {
+            None => {
+                return Err(ApiError::BadRequest(format!(
+                    "\"{key}\" cites {reference}, which does not exist: create it in Settings, \
+                     Monitoring, Variables."
+                )));
+            }
+            Some(variable) if !variable.secret => {
+                return Err(ApiError::BadRequest(format!(
+                    "\"{key}\" cites {reference}, which is not a secret variable: mark it \
+                     secret first."
+                )));
+            }
+            Some(_) => {}
+        }
+    }
+    Ok(())
+}
+
 impl TargetPayload {
     /// Validation d'une cible neuve : aucun secret enregistré à reprendre.
     pub(super) fn validate(
@@ -334,6 +441,8 @@ impl TargetPayload {
                 )));
             }
         }
+
+        check_tunnel_format(&self.tags)?;
 
         let group_name = self.group_name.flatten().unwrap_or_default().trim().to_string();
         if group_name.chars().count() > MAX_GROUP_NAME_CHARS {
@@ -663,6 +772,7 @@ pub async fn create(
     let cve_scan = payload.cve_scan.unwrap_or(true);
     let note = clean_note(payload.note.as_ref())?;
     let input = payload.validate(&state, None)?;
+    check_tunnel_secrets(&state, &input.tags).await?;
     let client = clients::target_client_for(&state.pool, &access, wanted_client)
         .await
         .map_err(super::clients::api_error)?;
@@ -670,7 +780,6 @@ pub async fn create(
     super::locations::check_location(&state.pool, location).await?;
     check_parent(&state, input.parent_id).await?;
     check_relay(&state, input.via_agent).await?;
-    check_pack_relay(&input)?;
     let multisite = check_multisite(&state, None, &input, multisite).await?;
     check_client_links(&state, client, &input, multisite.as_ref()).await?;
     check_relay_group(&state, &input, relay_group, client, multisite.as_ref()).await?;
@@ -767,6 +876,7 @@ pub async fn update(
     }
     let (mut input, reused_secret) =
         payload.validate_with(&state, Some(id), Some(&before.credential))?;
+    check_tunnel_secrets(&state, &input.tags).await?;
     if let Some(location) = new_location {
         super::locations::check_location(&state.pool, location).await?;
     }
@@ -807,7 +917,6 @@ pub async fn update(
     if keep_profile {
         input.profile_id = before.profile_id;
     }
-    check_pack_relay(&input)?;
     // Le garde a vérifié la gestion du dossier d'origine ; un déplacement exige
     // aussi celle du dossier d'arrivée.
     check_team_placement(&state, &access, &input).await?;
@@ -884,8 +993,8 @@ const GROUP_AND_LOCATIONS: &str = "A monitor probed from several locations canno
 
 /// Un moniteur confié à un groupe de relais : le groupe existe, il est du
 /// même client que le moniteur (ses relais recevront ses identifiants), et le
-/// type passe par un relais. La sauvegarde de configuration et les paquets
-/// d'intégration restent à un relais choisi ou au serveur.
+/// type passe par un relais — sauvegarde de configuration et paquets
+/// d'intégration compris (le paquet voyage avec la sonde).
 async fn check_relay_group(
     state: &AppState,
     input: &db::targets::TargetInput,
@@ -900,10 +1009,7 @@ async fn check_relay_group(
     let group = db::relay_groups::get(&state.pool, group_id)
         .await?
         .ok_or_else(|| ApiError::BadRequest(format!("Relay group {group_id} not found.")))?;
-    if !super::relay::relayable(&input.kind)
-        || input.kind == crate::netconfig::KIND
-        || dumbmonit_pack::id_from_kind(&input.kind).is_some()
-    {
+    if !super::relay::relayable(&input.kind) {
         return Err(ApiError::BadRequest(format!(
             "Monitors of type \"{}\" cannot go through a relay group.",
             input.kind
@@ -1024,8 +1130,31 @@ pub struct TestReport {
     pub profile_id: Option<String>,
 }
 
+/// Types sans sonde active à essayer : données poussées (agent, heartbeat,
+/// OTLP, Telegraf, scripts), calculées (service métier) ou confiées à une tâche
+/// à part (sauvegarde de configuration, exploration de site).
+const UNTESTABLE_KINDS: &[&str] = &[
+    "agent",
+    crate::collectors::push::KIND,
+    crate::collectors::otlp::KIND,
+    crate::collectors::telegraf::KIND,
+    crate::collectors::agent::scripts::KIND,
+    crate::business::KIND,
+    crate::netconfig::KIND,
+    crate::website::KIND,
+];
+
+/// Identifiant jetable d'un essai depuis le formulaire : négatif et décroissant,
+/// il ne croise jamais un moniteur enregistré ni un autre essai.
+fn draft_target_id() -> TargetId {
+    use std::sync::atomic::{AtomicI64, Ordering};
+    static NEXT: AtomicI64 = AtomicI64::new(-1_000_000_000);
+    NEXT.fetch_sub(1, Ordering::Relaxed)
+}
+
 /// `POST /api/targets/test` — sonde une fois l'adresse et les identifiants saisis,
-/// sans rien enregistrer : lit l'identité d'un équipement SNMP.
+/// sans rien enregistrer : lit l'identité d'un équipement SNMP, ou passe une
+/// sonde ordinaire pour les autres types.
 pub async fn test_connection(
     State(state): State<AppState>,
     Json(payload): Json<TestPayload>,
@@ -1042,15 +1171,13 @@ pub async fn test_connection(
     };
     let (mut input, reused_secret) =
         payload.validate_with(&state, id, before.as_ref().map(|t| &t.credential))?;
-    // SNMP seulement : `identify` n'ouvre qu'une session jetable. D'autres collecteurs
-    // gardent une session en cache par identifiant de cible ; un essai avec des
-    // identifiants modifiés (ou l'identifiant 0 partagé par tous les brouillons)
-    // viendrait la remplacer pour l'équipement réel.
-    if input.kind != "snmp" {
-        return Err(ApiError::BadRequest(
-            "Only SNMP devices can be tested from the form: save the monitor, then use Probe now."
-                .into(),
-        ));
+    // Un type sans sonde active (données reçues, calculées ou confiées à une
+    // tâche à part) n'a rien à essayer depuis le formulaire.
+    if UNTESTABLE_KINDS.contains(&input.kind.as_str()) {
+        return Err(ApiError::BadRequest(format!(
+            "A \"{}\" monitor receives or computes its data: save it, then watch it report.",
+            input.kind
+        )));
     }
     if input.via_agent.is_some() || grouped {
         return Err(ApiError::BadRequest(
@@ -1071,8 +1198,14 @@ pub async fn test_connection(
     {
         credential = Some(before.credential);
     }
+    let snmp = input.kind == "snmp";
+    // Les autres collecteurs gardent une session en cache par identifiant de
+    // cible : l'essai porte un identifiant jetable, jamais celui d'un moniteur
+    // (ni l'identifiant 0 partagé), pour ne pas remplacer la session de
+    // l'équipement réel par des identifiants en cours de saisie.
+    let probe_id = if snmp { id.unwrap_or(0) } else { draft_target_id() };
     let target = Target {
-        id: id.unwrap_or(0),
+        id: probe_id,
         name: input.name,
         address: input.address,
         kind: input.kind,
@@ -1086,6 +1219,47 @@ pub async fn test_connection(
         position: 0,
     };
     let timeout = state.config.probe_timeout;
+    if !snmp {
+        // Une sonde ordinaire, sans rien envoyer à la base de séries ni rien
+        // enregistrer : seul le verdict revient au formulaire. Les variables
+        // globales citées sont développées, comme au planificateur.
+        let mut target = target;
+        dumbmonit_server::variables::apply_all(
+            &state.pool,
+            &state.cipher,
+            std::slice::from_mut(&mut target),
+        )
+        .await;
+        let outcome = match state.collectors.probe(&target, timeout).await {
+            Ok(samples) => match db::targets::service_failure(&samples) {
+                None => TestReport {
+                    ok: true,
+                    error: None,
+                    unreachable: false,
+                    sysname: None,
+                    sysdescr: None,
+                    profile_id: None,
+                },
+                Some(verdict) => TestReport {
+                    ok: false,
+                    error: Some(verdict),
+                    unreachable: true,
+                    sysname: None,
+                    sysdescr: None,
+                    profile_id: None,
+                },
+            },
+            Err(error) => TestReport {
+                ok: false,
+                unreachable: error.means_down(),
+                error: Some(error.to_string()),
+                sysname: None,
+                sysdescr: None,
+                profile_id: None,
+            },
+        };
+        return Ok(Json(outcome));
+    }
     // Une requête par tentative ne dispose que d'un tiers du budget : une v2c muette
     // laisse ainsi le temps au repli v1 (et la v3 a deux échanges, découverte puis GET).
     let outcome = match tokio::time::timeout(
@@ -1234,19 +1408,6 @@ pub(super) async fn check_relay(state: &AppState, via_agent: Option<TargetId>) -
         ))),
         Some(_) => Ok(()),
     }
-}
-
-/// Un paquet d'intégration tourne sur le serveur : les agents relais ne le
-/// connaissent pas, une sonde déléguée échouerait à chaque cycle.
-fn check_pack_relay(input: &db::targets::TargetInput) -> ApiResult<()> {
-    if input.via_agent.is_some() && dumbmonit_pack::id_from_kind(&input.kind).is_some() {
-        return Err(ApiError::BadRequest(
-            "Monitors of an integration pack are probed by the server itself: relay agents \
-             cannot probe them yet."
-                .into(),
-        ));
-    }
-    Ok(())
 }
 
 #[derive(Serialize)]

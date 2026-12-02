@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 
-const LOCALES = ['en', 'de', 'es', 'fr', 'it', 'pt', 'pt-BR', 'ru', 'zh-Hans', 'zh-Hant', 'ja', 'ko', 'nl', 'pl', 'tr', 'ar'];
+const LOCALES = ['en', 'de', 'es', 'fr', 'it', 'pt', 'pt-BR', 'ru', 'zh-Hans', 'zh-Hant', 'ja', 'ko', 'nl', 'pl', 'tr', 'ar', 'uk'];
 const source = readFileSync(new URL('../src/lib/components/settings/auditActions.ts', import.meta.url), 'utf8');
 
 /** `messages/en.json`, plus the fragments not merged yet. */
@@ -39,9 +39,11 @@ for (const locale of LOCALES) {
 }
 
 test('every action the server records has a label', () => {
-	// `audit::record(..., "action", ...)` and the literals returned for the dynamic ones.
-	const root = new URL('../../crates/server/src/', import.meta.url);
-	if (!existsSync(root)) return;
+	// `audit::record(..., "action", ...)` in the server and in the API (its own crate).
+	const roots = ['../../crates/server/src/', '../../crates/api/src/']
+		.map((path) => new URL(path, import.meta.url))
+		.filter((root) => existsSync(root));
+	if (roots.length === 0) return;
 	const found = new Set();
 	const walk = (dir) => {
 		for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -56,7 +58,7 @@ test('every action the server records has a label', () => {
 			}
 		}
 	};
-	walk(root);
+	for (const root of roots) walk(root);
 	const labelled = new Set([...source.matchAll(/^\t'([a-z_0-9.]+)':/gm)].map((match) => match[1]));
 	const missing = [...found].filter((action) => !labelled.has(action));
 	assert.deepEqual(missing, []);

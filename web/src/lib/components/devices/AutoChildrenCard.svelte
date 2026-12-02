@@ -1,6 +1,20 @@
 <script lang="ts" module>
 	/** Monitor types whose metrics describe nodes or guests. */
-	export const AUTO_CHILDREN_KINDS = ['proxmox', 'vsphere', 'xcpng', 'hyperv', 'nutanix', 'kubernetes', 'agent'];
+	export const AUTO_CHILDREN_KINDS = [
+		'proxmox',
+		'vsphere',
+		'xcpng',
+		'hyperv',
+		'nutanix',
+		'kubernetes',
+		'agent',
+		'synology',
+		'truenas',
+		'unraid'
+	];
+
+	/** Types that often have no guest: the card shows only when they have some. */
+	const QUIET_KINDS = ['agent', 'synology', 'truenas', 'unraid'];
 </script>
 
 <script lang="ts">
@@ -8,8 +22,8 @@
 	 * Automatic child monitors of a hypervisor or cluster: on/off, the rules,
 	 * and the plan of a sync (what is created, linked, updated or removed)
 	 * shown before anything is turned on. Each step says its action in words,
-	 * never by colour alone. An agent shows the card only when its machine
-	 * runs virtual machines (libvirt) or the sync is already on.
+	 * never by colour alone. An agent or a NAS shows the card only when it
+	 * runs virtual machines or containers, or the sync is already on.
 	 */
 	import { CircleCheck, CircleMinus } from 'lucide-svelte';
 	import { m } from '#lib/paraglide/messages.js';
@@ -90,9 +104,9 @@
 			.then((loaded) => {
 				settings = loaded;
 				fill(loaded.rules);
-				// An agent shows the card only when its machine has guests: one
+				// An agent or a NAS shows the card only when it has guests: one
 				// silent preview tells.
-				if (kind === 'agent' && !loaded.enabled && loaded.children === 0 && auth.can('monitors.manage')) {
+				if (QUIET_KINDS.includes(kind) && !loaded.enabled && loaded.children === 0 && auth.can('monitors.manage')) {
 					previewAutoChildren(id, undefined, controller.signal)
 						.then((plan) => (report = plan))
 						.catch(() => {});
@@ -107,7 +121,10 @@
 	const hidden = $derived(
 		settings === null ||
 			!settings.supported ||
-			(target.kind === 'agent' && !settings.enabled && settings.children === 0 && !(report?.steps.length ?? 0))
+			(QUIET_KINDS.includes(target.kind) &&
+				!settings.enabled &&
+				settings.children === 0 &&
+				!(report?.steps.length ?? 0))
 	);
 
 	async function preview() {

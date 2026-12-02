@@ -121,7 +121,10 @@ it, or a refused call, costs those metrics and nothing else.
 * **Apps and virtual machines.** `app_running`, `app_crashed` and
   `app_upgrade_available` per app, and `vm_running` for the virtual machines
   set to start with the NAS only (a machine you stopped on purpose has no
-  series). Governed by the `services` option.
+  series). Governed by the `services` option. The [topology map](../using/topology.md)
+  draws these apps and virtual machines under the NAS, and
+  [child monitors](../using/auto-children.md) can link each one to the monitor
+  that already watches it.
 
 Added built-in rules: NAS certificate expiring (14 days), NAS certificate
 expired (2 days), NAS boot pool degraded, NAS boot pool almost full (85%), NAS

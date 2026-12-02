@@ -119,6 +119,7 @@ fn outcome() -> ProbeOutcome {
         samples: Vec::new(),
         profile_id: None,
         netconfig: None,
+        inventory: Vec::new(),
     }
 }
 

@@ -121,6 +121,12 @@ impl ConfigDoc {
         for target in &self.targets {
             if target.kind.trim().is_empty() || target.address.trim().is_empty() {
                 problems.push(format!("targets: \"{}\" needs a kind and an address.", target.name));
+            } else if target.kind.trim() == crate::business::KIND {
+                problems.push(format!(
+                    "targets: \"{}\" is a business service; business services are set up in \
+                     the interface (Status, Services) and stay out of configuration files.",
+                    target.name
+                ));
             } else if !seen.insert(target_ref(&target.kind, &target.address)) {
                 problems.push(format!(
                     "targets: {}|{} is declared twice.",
@@ -215,6 +221,14 @@ mod tests {
         assert!(ConfigDoc::parse_yaml("version: 1\nusers: []\n").is_err());
         let doc = ConfigDoc::parse_yaml("version: 2\n").expect("parse");
         assert!(doc.validate().is_err());
+    }
+
+    #[test]
+    fn a_business_service_cannot_be_declared() {
+        let text = "version: 1\ntargets:\n  - kind: business\n    address: business:00ab\n    \
+                    name: Mail\n    interval_secs: 60\n    enabled: true\n";
+        let doc = ConfigDoc::parse_yaml(text).expect("readable");
+        assert!(doc.validate().unwrap_err().contains("business service"));
     }
 
     #[test]

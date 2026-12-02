@@ -1,16 +1,20 @@
 //! Utilisateurs SNMPv3 du récepteur de traps (migration 0384).
 //!
 //! Déclarés par un administrateur : un nom, un protocole d'authentification
-//! (SHA ou SHA-2) et son mot de passe, et facultativement un mot de passe de
-//! chiffrement (AES-128). Les mots de passe sont chiffrés par la clé
-//! d'instance, jamais renvoyés ; à chaque modification, l'ensemble est relu et
-//! remis à la boucle de réception sous forme de clés ([`super::usm::set_users`]).
+//! (SHA ou SHA-2) et son mot de passe, et facultativement un protocole de
+//! chiffrement (AES-128, AES-192, AES-256, DES ; migration 0560) et son mot de
+//! passe. Les mots de passe sont chiffrés par la clé d'instance, jamais
+//! renvoyés ; à chaque modification, l'ensemble est relu et remis à la boucle
+//! de réception sous forme de clés ([`super::usm::set_users`]).
+//!
+//! L'identifiant de moteur du récepteur, sur lequel les « inform » SNMPv3 se
+//! localisent, est tiré ici de la clé d'instance ([`engine_id`]).
 
 use anyhow::{Context, Result};
 use chrono::{SecondsFormat, Utc};
 use serde::Serialize;
 
-use super::usm::{self, AuthProtocol, MIN_PASSWORD_LEN, UsmUser};
+use super::usm::{self, AuthProtocol, MIN_PASSWORD_LEN, PrivProtocol, UsmUser};
 use crate::crypto::Cipher;
 use crate::db::{self, Db};
 
@@ -28,7 +32,9 @@ pub struct TrapUserView {
     pub name: String,
     /// `sha`, `sha224`, `sha256`, `sha384` ou `sha512`.
     pub auth_protocol: String,
-    /// `aes`, ou vide : authentification seule (authNoPriv).
+    /// `aes` (AES-128), `aes192`, `aes192c`, `aes256`, `aes256c` (`c` :
+    /// extension de clé de Reeder, celle de Cisco), `des`, ou vide :
+    /// authentification seule (authNoPriv).
     pub priv_protocol: String,
     pub created_at: String,
 }
@@ -41,6 +47,9 @@ pub struct TrapUserInput {
     pub auth_protocol: String,
     pub auth_password: Option<String>,
     pub privacy: bool,
+    /// Protocole de chiffrement ; absent : AES-128. Normalisé par
+    /// [`TrapUserInput::validated`] (`aes`, `aes256c`…), vidé sans chiffrement.
+    pub priv_protocol: Option<String>,
     pub priv_password: Option<String>,
 }
 
@@ -79,7 +88,20 @@ impl TrapUserInput {
         }
         if !self.privacy {
             self.priv_password = None;
+            self.priv_protocol = None;
+            return Ok(self);
         }
+        let raw = self.priv_protocol.as_deref().map(str::trim).filter(|raw| !raw.is_empty());
+        let privacy = match raw {
+            None => PrivProtocol::Aes128,
+            Some(raw) => PrivProtocol::parse(raw).ok_or_else(|| {
+                format!(
+                    "\"{raw}\" is not a privacy protocol: use aes, aes192, aes192c, aes256, \
+                     aes256c or des."
+                )
+            })?,
+        };
+        self.priv_protocol = Some(privacy.as_str().to_string());
         Ok(self)
     }
 }
@@ -115,6 +137,8 @@ pub struct TrapUserSecret {
     pub name: String,
     pub auth_protocol: String,
     pub auth_password: String,
+    /// Protocole de chiffrement (`aes`, `aes256c`…), vide sans chiffrement.
+    pub priv_protocol: String,
     pub priv_password: Option<String>,
 }
 
@@ -137,13 +161,14 @@ pub async fn secrets(pool: &Db, cipher: &Cipher) -> Result<Vec<TrapUserSecret>> 
             let privacy: String = row.try_get("priv_protocol")?;
             let priv_enc: Option<Vec<u8>> = row.try_get("priv_enc")?;
             let priv_password = match (privacy.as_str(), priv_enc) {
-                ("aes", Some(bytes)) => Some(open(&bytes)?),
-                _ => None,
+                ("", _) | (_, None) => None,
+                (_, Some(bytes)) => Some(open(&bytes)?),
             };
             Ok(TrapUserSecret {
                 name: row.try_get("name")?,
                 auth_protocol: row.try_get("auth_protocol")?,
                 auth_password: open(&auth)?,
+                priv_protocol: if priv_password.is_some() { privacy } else { String::new() },
                 priv_password,
             })
         })
@@ -179,7 +204,10 @@ pub async fn create(pool: &Db, cipher: &Cipher, input: &TrapUserInput) -> Result
     .bind(&input.name)
     .bind(&input.auth_protocol)
     .bind(cipher.encrypt(auth.as_bytes())?)
-    .bind(if privacy.is_some() { "aes" } else { "" })
+    .bind(match privacy {
+        Some(_) => input.priv_protocol.as_deref().unwrap_or(PrivProtocol::Aes128.as_str()),
+        None => "",
+    })
     .bind(privacy.map(|password| cipher.encrypt(password.as_bytes())).transpose()?)
     .bind(now_text())
     .fetch_one(pool)
@@ -189,8 +217,9 @@ pub async fn create(pool: &Db, cipher: &Cipher, input: &TrapUserInput) -> Result
 }
 
 /// Met à jour un utilisateur déjà validé ; `false` s'il n'existe pas. Un mot
-/// de passe absent garde celui enregistré. Demander le chiffrement sans
-/// mot de passe ni chiffrement déjà en place est refusé par l'appelant.
+/// de passe absent garde celui enregistré, même sous un autre protocole de
+/// chiffrement (la clé se tire du même mot de passe). Demander le chiffrement
+/// sans mot de passe ni chiffrement déjà en place est refusé par l'appelant.
 pub async fn update(pool: &Db, cipher: &Cipher, id: i64, input: &TrapUserInput) -> Result<bool> {
     let mut tx = pool.begin().await.context("ouverture de la transaction")?;
     let updated = db::query("UPDATE snmp_trap_users SET name = ?, auth_protocol = ? WHERE id = ?")
@@ -212,16 +241,16 @@ pub async fn update(pool: &Db, cipher: &Cipher, id: i64, input: &TrapUserInput) 
             .await
             .context("mot de passe d'authentification")?;
     }
+    let protocol = input.priv_protocol.as_deref().unwrap_or(PrivProtocol::Aes128.as_str());
     match (&input.priv_password, input.privacy) {
         (Some(password), _) => {
-            db::query(
-                "UPDATE snmp_trap_users SET priv_protocol = 'aes', priv_enc = ? WHERE id = ?",
-            )
-            .bind(cipher.encrypt(password.as_bytes())?)
-            .bind(id)
-            .execute(&mut *tx)
-            .await
-            .context("mot de passe de chiffrement")?;
+            db::query("UPDATE snmp_trap_users SET priv_protocol = ?, priv_enc = ? WHERE id = ?")
+                .bind(protocol)
+                .bind(cipher.encrypt(password.as_bytes())?)
+                .bind(id)
+                .execute(&mut *tx)
+                .await
+                .context("mot de passe de chiffrement")?;
         }
         (None, false) => {
             db::query(
@@ -232,7 +261,18 @@ pub async fn update(pool: &Db, cipher: &Cipher, id: i64, input: &TrapUserInput) 
             .await
             .context("retrait du chiffrement")?;
         }
-        (None, true) => {}
+        (None, true) => {
+            // Le mot de passe en place, sous le protocole choisi.
+            db::query(
+                "UPDATE snmp_trap_users SET priv_protocol = ?
+                 WHERE id = ? AND priv_protocol <> '' AND priv_enc IS NOT NULL",
+            )
+            .bind(protocol)
+            .bind(id)
+            .execute(&mut *tx)
+            .await
+            .context("protocole de chiffrement")?;
+        }
     }
     tx.commit().await.context("validation de l'utilisateur SNMPv3")?;
     Ok(true)
@@ -246,7 +286,7 @@ pub async fn has_privacy(pool: &Db, id: i64) -> Result<bool> {
             .fetch_optional(pool)
             .await
             .context("lecture d'un utilisateur SNMPv3")?;
-    Ok(privacy.as_deref() == Some("aes"))
+    Ok(privacy.is_some_and(|privacy| !privacy.is_empty()))
 }
 
 /// Efface un utilisateur ; renvoie son nom s'il existait.
@@ -276,12 +316,13 @@ pub async fn reload(pool: &Db, cipher: &Cipher) {
             .iter()
             .filter_map(|user| {
                 let protocol = AuthProtocol::parse(&user.auth_protocol)?;
-                Some(UsmUser::new(
-                    &user.name,
-                    protocol,
-                    &user.auth_password,
-                    user.priv_password.as_deref(),
-                ))
+                let privacy = match user.priv_password.as_deref() {
+                    None => None,
+                    // Un protocole illisible écarte l'utilisateur plutôt que
+                    // d'accepter ses traps sous un autre chiffrement.
+                    Some(password) => Some((PrivProtocol::parse(&user.priv_protocol)?, password)),
+                };
+                Some(UsmUser::new(&user.name, protocol, &user.auth_password, privacy))
             })
             .collect::<Vec<_>>()
     })
@@ -290,8 +331,31 @@ pub async fn reload(pool: &Db, cipher: &Cipher) {
     usm::set_users(users);
 }
 
-/// Charge les utilisateurs au démarrage, sans retenir le reste.
+/// Variable d'environnement qui impose l'identifiant de moteur du récepteur
+/// (hexadécimal, 5 à 32 octets).
+pub const ENGINE_ID_ENV: &str = "DUMBMONIT_TRAPS_ENGINE_ID";
+
+/// Identifiant de moteur SNMP du récepteur, sur lequel les « inform » v3 se
+/// localisent : celui de [`ENGINE_ID_ENV`] s'il est valable, sinon tiré de la
+/// clé d'instance — stable d'un démarrage à l'autre, propre à l'instance.
+pub fn engine_id(cipher: &Cipher) -> Vec<u8> {
+    if let Ok(raw) = std::env::var(ENGINE_ID_ENV)
+        && !raw.trim().is_empty()
+    {
+        match usm::parse_engine_id(&raw) {
+            Some(id) => return id,
+            None => tracing::warn!(
+                "{ENGINE_ID_ENV} is not a valid SNMP engine ID (5 to 32 bytes in hex): ignored"
+            ),
+        }
+    }
+    usm::engine_id_from_seed(&cipher.subkey(b"dumbmonit snmp engine id"))
+}
+
+/// Charge les utilisateurs au démarrage, et fixe l'identifiant de moteur du
+/// récepteur.
 pub fn spawn_load(state: crate::state::AppState) {
+    usm::set_local_engine_id(engine_id(&state.cipher));
     tokio::spawn(async move {
         reload(&state.pool, &state.cipher).await;
     });

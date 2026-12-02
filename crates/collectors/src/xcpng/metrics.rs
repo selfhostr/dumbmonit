@@ -127,6 +127,38 @@ pub fn vm_samples(vms: &Value, vm_metrics: &Value, ha_enabled: bool, ts_ms: i64)
     out
 }
 
+/// Adresses des VM en marche, lues dans `VM_guest_metrics.networks` (rempli
+/// par les outils invités : `0/ip`, `0/ipv4/0`, `0/ipv6/0`…) :
+/// `xcpng_vm_ip_info{vm, ip}`, au plus quatre par VM. Sans outils invités, la
+/// référence est nulle et rien n'est publié.
+pub fn vm_ip_samples(vms: &Value, guest_metrics: &Value, ts_ms: i64) -> Vec<Sample> {
+    let mut out = Vec::new();
+    let all = records(vms).into_iter().filter(|(_, vm)| is_real_vm(vm));
+    for (_, vm) in all.take(MAX_ITEMS) {
+        let Some(name) = text(vm, "name_label") else { continue };
+        if power_state_label(vm) != "Running" {
+            continue;
+        }
+        let reference = text(vm, "guest_metrics").filter(|r| *r != "OpaqueRef:NULL");
+        let Some(networks) = reference
+            .and_then(|r| guest_metrics.get(r))
+            .and_then(|m| m.get("networks"))
+            .and_then(Value::as_object)
+        else {
+            continue;
+        };
+        let texts = networks.values().filter_map(Value::as_str);
+        for ip in crate::ifaddr::guest_ips(texts) {
+            out.push(
+                gauge("xcpng_vm_ip_info", 1.0, ts_ms)
+                    .with_label("vm", name)
+                    .with_label("ip", ip.to_string()),
+            );
+        }
+    }
+    out
+}
+
 pub fn sr_samples(srs: &Value, ts_ms: i64) -> Vec<Sample> {
     let srs = records(srs);
     let mut out = Vec::with_capacity(srs.len() * 4);
@@ -197,6 +229,7 @@ mod tests {
     const HOST_METRICS: &str = include_str!("testdata/host_metrics.json");
     const VMS: &str = include_str!("testdata/vms.json");
     const VM_METRICS: &str = include_str!("testdata/vm_metrics.json");
+    const VM_GUEST_METRICS: &str = include_str!("testdata/vm_guest_metrics.json");
     const SRS: &str = include_str!("testdata/srs.json");
     const POOLS: &str = include_str!("testdata/pools.json");
 
@@ -221,6 +254,16 @@ mod tests {
             find(&samples, "xcpng_host_info", &[("host", "xcp01")]).unwrap().labels["version"],
             "8.2.1"
         );
+    }
+
+    #[test]
+    fn a_running_vm_with_guest_tools_reports_its_addresses() {
+        let samples = vm_ip_samples(&result(VMS), &result(VM_GUEST_METRICS), 0);
+        let ips: Vec<(&str, &str)> =
+            samples.iter().map(|s| (s.labels["vm"].as_str(), s.labels["ip"].as_str())).collect();
+        // Le lien local IPv6 n'identifie aucune machine ; l'adresse de `0/ip`
+        // et de `0/ipv4/0` n'est publiée qu'une fois.
+        assert_eq!(ips, [("web01", "192.168.10.21"), ("web01", "10.20.0.21")]);
     }
 
     #[test]

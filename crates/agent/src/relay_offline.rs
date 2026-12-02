@@ -509,7 +509,7 @@ mod tests {
         RelayPlan {
             probes: targets
                 .into_iter()
-                .map(|target| PlannedProbe { target, timeout_secs: 10 })
+                .map(|target| PlannedProbe { target, timeout_secs: 10, pack: None })
                 .collect(),
             issued_at_ms: 1_000,
         }
@@ -522,6 +522,7 @@ mod tests {
             samples: vec![Sample::new("up", 1.0, MetricKind::Gauge, ts_ms)],
             profile_id: None,
             netconfig: None,
+            inventory: Vec::new(),
         }
     }
 

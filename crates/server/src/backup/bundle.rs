@@ -300,6 +300,10 @@ pub struct Bundle {
     /// propriétaire et leur nom.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dashboards: Vec<crate::backup::dashboards::BundleDashboard>,
+    /// Pages d'accueil (migration 0620) : celle de l'instance et le choix des
+    /// comptes, leurs tableaux désignés par propriétaire et nom.
+    #[serde(default, skip_serializing_if = "crate::backup::dashboards::BundleHomes::is_empty")]
+    pub dashboard_homes: crate::backup::dashboards::BundleHomes,
     /// Groupes de relais, leurs relais et leurs moniteurs par référence
     /// (migration 0480).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -375,7 +379,8 @@ impl Bundle {
             ("dashboards".to_string(), self.dashboards.len()),
             ("relay_groups".to_string(), self.relay_groups.len()),
             ("auto_children".to_string(), self.auto_children.count()),
-            ("variables".to_string(), self.variables.count()),
+            ("variables".to_string(), self.variables.variables.len()),
+            ("value_maps".to_string(), self.variables.value_maps.len()),
             ("snmp_trap_users".to_string(), self.snmp_trap_users.len()),
         ])
     }
@@ -404,6 +409,12 @@ pub struct BundleTarget {
     /// Référence de l'agent relais qui interroge cet équipement.
     #[serde(default)]
     pub via_agent: Option<String>,
+    /// Nom du groupe de relais auquel l'équipement est confié (même client).
+    /// Informatif dans une sauvegarde, où la section `relay_groups` fait foi ;
+    /// appliqué par un fichier de configuration (GitOps), où il remplace
+    /// `via_agent`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relay_group: Option<String>,
     pub interval_secs: i64,
     pub enabled: bool,
     /// Contrôle des failles connues (CVE) de l'équipement (migration 0235).
@@ -1256,6 +1267,7 @@ mod tests {
                 profile_id: None,
                 parent: None,
                 via_agent: None,
+                relay_group: None,
                 interval_secs: 60,
                 enabled: true,
                 cve_scan: true,

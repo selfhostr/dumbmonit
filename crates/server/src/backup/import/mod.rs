@@ -176,6 +176,8 @@ pub async fn restore(
     report.push(crate::backup::business::restore(&mut tx, &bundle.business_services, &refs).await?);
     // Après les comptes, à qui les tableaux appartiennent.
     report.push(crate::backup::dashboards::restore(&mut tx, &bundle.dashboards).await?);
+    let homes = &bundle.dashboard_homes;
+    report.push(crate::backup::dashboards::restore_homes(&mut tx, homes).await?);
     report.push(crate::backup::relay_groups::restore(&mut tx, &bundle.relay_groups, &refs).await?);
     report.push(crate::backup::variables::restore(&mut tx, cipher, &bundle.variables).await?);
     let trap_users = &bundle.snmp_trap_users;
@@ -236,6 +238,7 @@ pub(crate) async fn restore_config(
     sections.push(restore_overrides(tx, bundle, &refs).await?);
     sections.push(restore_silences(tx, bundle, &refs).await?);
     sections.push(restore_status_pages(tx, bundle, &refs).await?);
+    sections.push(crate::backup::relay_groups::restore_target_groups(tx, &bundle.targets).await?);
     Ok(sections)
 }
 

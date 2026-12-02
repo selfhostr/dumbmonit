@@ -262,7 +262,8 @@ tags:
   - name: Dashboards
     description: >-
       Each account's dashboards: a small grid of widgets (chart, single value,
-      folder state, top N, map), private or shared with the other accounts. Session only.
+      folder state, top N, map, and the panels of the Overview), private or shared with
+      the other accounts, and the home page each account opens. Session only.
   - name: Variables
     description: >-
       Global variables (`{$NAME}`) cited in monitor and pack settings, and
@@ -3668,11 +3669,13 @@ paths:
       tags: [Devices]
       summary: Probe a device once without saving it
       description: >-
-        Reads the identity of an SNMP device once with the submitted address and
-        credentials and reports the result; nothing is stored. The device answers
-        with its `sysName` / `sysDescr`. A failed probe is a `200` with `ok: false`
-        and the probe's message. SNMP only (other kinds are a `400`), and not
-        available through a relay.
+        Probes once with the submitted address, options and credentials and
+        reports the result; nothing is stored. An SNMP device answers with its
+        `sysName` / `sysDescr`; any other kind runs its ordinary probe. A failed
+        probe is a `200` with `ok: false` and the probe's message. Kinds without
+        an active probe (agent, push, OTLP, Telegraf, script checks, business
+        services, configuration backups, website crawls) are a `400`, and the
+        test is not available through a relay.
       x-token-scope: write
       x-permissions: [monitors.manage]
       requestBody:
@@ -13652,7 +13655,9 @@ paths:
         their states into one, by an aggregation rule. Each service is also a
         monitor of type `business` (`target_id`): SLOs, SLA reports and status
         pages measure it like any availability check. The state is computed from
-        the database on every call.
+        the database on every call. Changes are recorded in the audit log
+        (`business_service.created`, `.updated`, `.deleted`); business services
+        go into backups but stay out of configuration files (`/api/config`).
       x-token-scope: read
       responses:
         "200":
@@ -13753,7 +13758,10 @@ paths:
         notifies and the symptoms are suppressed (`effective_phase:
         suppressed`, `suppressed_by` the device of the cause, `correlated_to`
         its fingerprint). Rules apply in increasing `id` order, at every
-        evaluation.
+        evaluation. With `hold_secs`, a symptom that fires before its cause
+        waits that long before notifying (`effective_phase: suppressed`,
+        `correlation_id` set, no `correlated_to`). Changes are recorded in the
+        audit log (`alert_correlation.created`, `.updated`, `.deleted`).
       x-token-scope: read
       responses:
         "200":
@@ -14194,7 +14202,8 @@ paths:
       summary: Set the background image of a network map
       description: |
         PNG, JPEG or WebP, recognised by its signature (never SVG), 2 MiB at most. `width` and
-        `height` are the image's pixel size (100 to 8192): they set the plan's aspect ratio.
+        `height` are required (a body without them is a 400): the image's pixel size (100 to
+        8192), which sets the plan's aspect ratio.
       x-token-scope: write
       requestBody:
         required: true
@@ -14330,6 +14339,88 @@ paths:
       x-token-scope: none
       responses:
         "204": { description: Dashboard deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/dashboards/home:
+    get:
+      operationId: getDashboardHome
+      tags: [Dashboards]
+      summary: What the home page of this account shows
+      description: >-
+        The dashboard shown at `/` instead of the Overview, or `null` for the Overview: the
+        account's own choice first, then the instance's home page, skipping a dashboard the
+        account can no longer see. Also the account's choice and the instance's home page.
+        Session only.
+      security: [{ cookieAuth: [] }]
+      x-token-scope: none
+      responses:
+        "200":
+          description: The home page.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DashboardHome" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      operationId: setDashboardHome
+      tags: [Dashboards]
+      summary: Choose the home page of this account
+      description: >-
+        `inherit` follows the instance's home page, `overview` keeps the Overview whatever the
+        instance's, `dashboard` opens `dashboard_id` (your own or a shared one you can see).
+        Every account may choose. Session only.
+      security: [{ cookieAuth: [] }]
+      x-token-scope: none
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [choice]
+              properties:
+                choice: { type: string, enum: [inherit, overview, dashboard] }
+                dashboard_id: { type: [integer, "null"], format: int64 }
+      responses:
+        "200":
+          description: The home page.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DashboardHome" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/dashboards/home/instance:
+    put:
+      operationId: setDashboardHomeInstance
+      tags: [Dashboards]
+      summary: Set the home page of every account
+      description: >-
+        A shared dashboard, shown at `/` to every account that has not chosen another home
+        page; `null` brings the Overview back. Stopping sharing it or deleting it brings the
+        Overview back too. Accounts limited by their teams or clients keep their own choice.
+        Administrator session only, recorded in the audit log (`dashboard.home_default`).
+      security: [{ cookieAuth: [] }]
+      x-token-scope: none
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                dashboard_id: { type: [integer, "null"], format: int64 }
+      responses:
+        "200":
+          description: The home page of the administrator making the change.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DashboardHome" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -14632,7 +14723,8 @@ paths:
       summary: Declare an SNMPv3 user of the trap receiver
       description: >-
         Authentication is required (`sha`, `sha224`, `sha256`, `sha384`,
-        `sha512`); `privacy: true` adds AES-128 encryption (authPriv) and needs
+        `sha512`); `privacy: true` adds encryption (authPriv, AES-128 unless
+        `priv_protocol` says AES-192, AES-256 or DES) and needs
         `priv_password`. Passwords are 8 to 256 characters, encrypted with the
         instance key; the receiver uses the new user at once. Returns every
         user. Audited (`trap_user.created`). Admin only.
@@ -14698,6 +14790,25 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/traps/engine:
+    get:
+      operationId: getTrapEngine
+      tags: [Logs]
+      summary: The SNMP engine of the trap receiver
+      description: >-
+        The engine ID SNMPv3 informs are keyed on, derived from the instance key
+        (or `DUMBMONIT_TRAPS_ENGINE_ID`), with the receiver's clock. Devices
+        discover it on their own; some (Cisco) need it typed in. Admin only.
+      x-token-scope: read
+      responses:
+        "200":
+          description: The engine.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TrapEngine" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
   /api/variables:
     get:
@@ -14768,7 +14879,10 @@ paths:
       summary: Update a global variable
       description: >-
         Omit `value` to keep the stored one (rename a secret without typing it
-        again). Monitors citing it use the new value from their next probe.
+        again) and omit `secret` to keep the stored flag. Turning a secret into
+        an ordinary variable needs a new `value` (400 otherwise): a stored
+        secret is never sent back. Monitors citing it use the new value from
+        their next probe.
         Audited (`variable.updated`). Admin only.
       x-token-scope: write
       requestBody:
@@ -19663,6 +19777,11 @@ components:
         rule_id: { type: [integer, "null"], format: int64, description: The learned rule that drew it. }
         from_port: { type: [string, "null"], description: "Switch port at the `from` end (`lldp` and `l2` links)." }
         to_port: { type: [string, "null"], description: "Switch port at the `to` end." }
+        relay_group:
+          type: string
+          description: >-
+            `relay` link of a monitor given to a relay group: the group's name. The link
+            starts at the relay the group chose for it now. Absent otherwise.
         traffic:
           oneOf:
             - $ref: "#/components/schemas/TopologyEdgeTraffic"
@@ -22067,9 +22186,15 @@ components:
           minimum: 60
           maximum: 86400
           description: Largest gap between the start of the cause and the start of a symptom, either way round.
+        hold_secs:
+          type: integer
+          minimum: 0
+          maximum: 600
+          default: 0
+          description: "How long a symptom that fires without its cause waits before notifying: it stays silent for good if the cause arrives meanwhile. 0: it notifies at once. Only alerts this rule names as symptoms are held, never one it could also name as the cause, nor one already announced."
     CorrelationRule:
       type: object
-      required: [id, name, enabled, cause, symptom, scope, window_secs]
+      required: [id, name, enabled, cause, symptom, scope, window_secs, hold_secs]
       properties:
         id: { type: integer, format: int64 }
         name: { type: string }
@@ -22078,6 +22203,7 @@ components:
         symptom: { $ref: "#/components/schemas/ChannelMatcher" }
         scope: { $ref: "#/components/schemas/CorrelationScope" }
         window_secs: { type: integer }
+        hold_secs: { type: integer, description: "Seconds a symptom without its cause waits before notifying (0: none)." }
     CalculatedMetricPayload:
       type: object
       required: [name, calculation]
@@ -22214,8 +22340,8 @@ components:
         node:
           type: string
           description: "A topology node id: `t<id>`, `g<host>:<name>` (guest) or `n<host>:<node>` (cluster node)."
-        x: { type: number, minimum: 0, maximum: 1, description: Fraction of the plan width. }
-        y: { type: number, minimum: 0, maximum: 1, description: Fraction of the plan height. }
+        x: { type: number, minimum: 0, maximum: 1, description: "Fraction of the plan width; outside 0 to 1 is a 400." }
+        y: { type: number, minimum: 0, maximum: 1, description: "Fraction of the plan height; outside 0 to 1 is a 400." }
     NetworkMapDetail:
       allOf:
         - $ref: "#/components/schemas/NetworkMap"
@@ -22300,10 +22426,14 @@ components:
         One widget on the 12-column grid. `config` by type: `chart` `{series: [{query, label}]
         (1 to 4), unit}`; `stat` `{query, unit, direction: above|below, warn?, crit?}`;
         `group` `{folder}` (empty: every monitor); `top` `{query, unit, limit (1 to 20),
-        order: desc|asc}`; `map` `{}`. Queries are MetricsQL.
+        order: desc|asc}`; `map` `{}`. The panels of the Overview take no setting (`{}`):
+        `status_line`, `figures`, `problems`, `upcoming`, `sites`, `services`, `events`.
+        Queries are MetricsQL.
       properties:
         id: { type: string, pattern: "^[A-Za-z0-9_-]{1,40}$" }
-        type: { type: string, enum: [chart, stat, group, top, map] }
+        type:
+          type: string
+          enum: [chart, stat, group, top, map, status_line, figures, problems, upcoming, sites, services, events]
         title: { type: string, maxLength: 80 }
         x: { type: integer, minimum: 0, maximum: 11 }
         y: { type: integer, minimum: 0 }
@@ -22335,6 +22465,20 @@ components:
         widgets: { type: array, items: { $ref: "#/components/schemas/DashboardWidget" } }
         created_at: { type: string, description: UTC without suffix. }
         updated_at: { type: string, description: UTC without suffix. }
+    DashboardHome:
+      type: object
+      required: [dashboard, source, choice, choice_dashboard_id, instance_dashboard_id, instance_dashboard_name]
+      properties:
+        dashboard:
+          description: What `/` shows; `null` is the Overview.
+          oneOf:
+            - { $ref: "#/components/schemas/Dashboard" }
+            - { type: "null" }
+        source: { type: string, enum: [account, instance, default], description: "Where it comes from: the account's choice, the instance's home page, or neither." }
+        choice: { type: string, enum: [inherit, overview, dashboard] }
+        choice_dashboard_id: { type: [integer, "null"], format: int64 }
+        instance_dashboard_id: { type: [integer, "null"], format: int64, description: The instance's home page, when this account can see it. }
+        instance_dashboard_name: { type: [string, "null"] }
     RelayGroup:
       type: object
       required: [id, name, client_id, failover_delay_secs, members, monitors, unassigned]
@@ -22436,7 +22580,13 @@ components:
         id: { type: integer, format: int64 }
         name: { type: string }
         auth_protocol: { type: string, enum: [sha, sha224, sha256, sha384, sha512] }
-        priv_protocol: { type: string, enum: [aes, ""], description: Empty for authNoPriv. }
+        priv_protocol:
+          type: string
+          enum: [aes, aes192, aes192c, aes256, aes256c, des, ""]
+          description: >-
+            `aes` is AES-128; `aes192`/`aes256` extend the key the Blumenthal way,
+            `aes192c`/`aes256c` the Reeder (Cisco) way; `des` is legacy DES-CBC.
+            Empty for authNoPriv.
         created_at: { type: string }
     TrapUserInput:
       type: object
@@ -22446,7 +22596,21 @@ components:
         auth_protocol: { type: string, description: "sha, sha224, sha256, sha384 or sha512 (SHA-256 is accepted too)." }
         auth_password: { type: string, minLength: 8, maxLength: 256, writeOnly: true }
         privacy: { type: boolean, default: false }
+        priv_protocol:
+          type: string
+          default: aes
+          description: >-
+            With `privacy: true`: aes, aes192, aes192c, aes256, aes256c or des
+            (AES-256, AES-256-C, DES-CBC… are accepted too). On update, changing
+            it alone keeps the stored privacy password.
         priv_password: { type: string, minLength: 8, maxLength: 256, writeOnly: true }
+    TrapEngine:
+      type: object
+      required: [engine_id, engine_boots, engine_time]
+      properties:
+        engine_id: { type: string, description: Hexadecimal, lower case. }
+        engine_boots: { type: integer, format: int32 }
+        engine_time: { type: integer, format: int32 }
     Variable:
       type: object
       required: [id, name, reference, description, secret, has_value, updated_at]

@@ -383,10 +383,29 @@ client) is ignored at once, before the next balancing pass.
 
 Results a relay kept during a WAN outage are written only for the monitors it
 still probes when it comes back: the monitors that failed over were probed by
-another relay of the group meanwhile, so their history has no gap. Monitors of
-an integration pack and configuration backups keep a single relay. A group
-with monitors cannot be deleted: move them to a relay or to another group
-first.
+another relay of the group meanwhile, so their history has no gap.
+Configuration backups and monitors of an integration pack go to a group like
+any other monitor (see [Integration packs through a relay](#integration-packs-through-a-relay)).
+A group with monitors cannot be deleted: move them to a relay or to another
+group first.
+
+The [topology map](../using/topology.md) draws a grouped monitor's *relay* link
+from the relay the group chose for it right now, and names the group when you
+hover the link. A [configuration file](../using/config-files.md) gives a monitor
+to a group by name (`relay_group: Lyon office`).
+
+## Integration packs through a relay
+
+A monitor of an [integration pack](../packs/index.md) can be reached through a
+relay or a relay group. The server sends the pack's YAML with each probe (and
+in the schedule the relay keeps for outages); the relay compiles it once per
+version and runs it with the same engine and the same rules as the server (own
+address only, size and request limits). The relay keeps no other copy, so a
+pack updated or removed on the server is updated or gone on the relays with
+the next probe. A relay agent older than this version answers that it does not
+know the type: update it. SNMP profiles brought by a pack only extend the
+server's catalogue; through a relay, such a device is read with the built-in
+profiles.
 
 ## Probing from the server and several relays
 

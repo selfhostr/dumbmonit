@@ -28,6 +28,7 @@ Team-restricted accounts do not see the panel.
 | Symptoms | The alerts they explain. |
 | On the same | **Device**, **Site** or **Tag value** (with the tag name, for example `rack`). |
 | Window | Largest gap, in minutes, between the start of the cause and the start of a symptom, either way round (1 minute to 24 hours). |
+| Hold symptoms | Seconds a symptom that fires before its cause waits before notifying (0 to 600, 0 by default). See [Holding a symptom](#holding-a-symptom). |
 | On | A rule that is off does nothing; it stays in the list. |
 
 The cause and the symptoms are written with the same conditions as the
@@ -98,6 +99,28 @@ not only a symptom.
 
 A symptom that was already announced before its cause appeared stays
 announced; correlation stops its reminders and escalations from then on.
+
+### Holding a symptom
+
+Without a hold, a symptom that fires before its cause is announced at once,
+then goes quiet when the cause appears: one message too many. Set **Hold
+symptoms** to make such a symptom wait: it fires without notifying
+(`effective_phase: suppressed`, `correlation_id` set, no `correlated_to`; the
+*Now* list says it is waiting for its cause, and the history records
+`correlated: held while waiting for its cause`).
+
+- If the cause arrives within the hold, the symptom joins its incident and
+  stays silent for as long as the cause lasts.
+- If it does not, the symptom is announced when the hold ends, as an ordinary
+  alert.
+
+The hold counts from the moment the symptom fires and never exceeds ten
+minutes. It never delays an alert no correlation rule names as a symptom, an
+alert the same rule could also name as the cause, an alert without a value
+for the rule's scope (no `site` or tag), or an alert already announced.
+
+Creating, editing and deleting a correlation rule is recorded in the audit
+log (`alert_correlation.created`, `.updated`, `.deleted`).
 
 [Testing a rule on history](rules.md) replays one rule on its own: it does not
 simulate dependencies, correlation or maintenance windows.

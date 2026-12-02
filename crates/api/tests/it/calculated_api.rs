@@ -191,6 +191,9 @@ async fn une_condition_guidee_produit_la_regle_et_se_rouvre_en_mode_guide() {
     assert_eq!(created.body["threshold"], 90000.0);
     assert_eq!(created.body["condition"]["type"], "no_data");
     let id = created.body["id"].as_i64().expect("id");
+    // Créer une règle d'alerte laisse une trace d'audit.
+    let audit = app.get("/api/auth/audit", Some(&admin)).await;
+    assert!(audit.body.to_string().contains("alert_rule.created"), "{}", audit.body);
 
     // La liste rend la condition avec la règle.
     let list = app.get("/api/alerts/rules", Some(&admin)).await;
@@ -277,6 +280,16 @@ async fn une_condition_invalide_ou_hors_seuil_est_refusee() {
     }))
     .await;
     assert_eq!(wrong_kind.status, StatusCode::BAD_REQUEST, "{}", wrong_kind.body);
+
+    // Une requête et une condition qui disent autre chose : refusé, explicitement.
+    let both = post(json!({
+        "name": "r5",
+        "query": "dumbmonit_up",
+        "condition": { "type": "no_data", "metric": "m", "window_secs": 600 }
+    }))
+    .await;
+    assert_eq!(both.status, StatusCode::BAD_REQUEST, "{}", both.body);
+    assert!(both.body.to_string().contains("not both"), "{}", both.body);
 
     // Ni requête ni condition : rien à surveiller.
     let nothing = post(json!({ "name": "r4" })).await;

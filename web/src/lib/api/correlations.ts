@@ -21,6 +21,11 @@ export interface CorrelationRule {
 	scope: CorrelationScope;
 	/** Largest gap between the start of the cause and of a symptom, either way round. */
 	window_secs: number;
+	/**
+	 * How long a symptom that fires before its cause waits before notifying; it stays
+	 * silent for good if the cause arrives meanwhile. 0: it notifies at once.
+	 */
+	hold_secs: number;
 }
 
 export type CorrelationPayload = Omit<CorrelationRule, 'id'>;
@@ -28,6 +33,8 @@ export type CorrelationPayload = Omit<CorrelationRule, 'id'>;
 /** Bounds the server accepts for `window_secs`. */
 export const CORRELATION_WINDOW_MIN_SECS = 60;
 export const CORRELATION_WINDOW_MAX_SECS = 86_400;
+/** Longest hold the server accepts for `hold_secs` (ten minutes). */
+export const CORRELATION_HOLD_MAX_SECS = 600;
 
 /** The correlation rules, oldest first (the order the engine applies them). */
 export async function listCorrelations(signal?: AbortSignal): Promise<CorrelationRule[]> {

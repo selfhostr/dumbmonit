@@ -247,7 +247,7 @@
 
 	const edges = $derived(
 		(topology?.edges ?? []).map(
-			(e): MapEdge => ({ from: e.from, to: e.to, source: e.source, origin: e.origin ?? 'deduced', correctionId: e.correction_id ?? null, ruleId: e.rule_id ?? null, fromPort: e.from_port ?? null, toPort: e.to_port ?? null, traffic: e.traffic ?? null })
+			(e): MapEdge => ({ from: e.from, to: e.to, source: e.source, origin: e.origin ?? 'deduced', correctionId: e.correction_id ?? null, ruleId: e.rule_id ?? null, fromPort: e.from_port ?? null, toPort: e.to_port ?? null, traffic: e.traffic ?? null, relayGroup: e.relay_group ?? null })
 		)
 	);
 	/** Some link carries port counters: the Traffic toggle and the load scale make sense. */

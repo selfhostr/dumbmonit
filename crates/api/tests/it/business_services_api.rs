@@ -129,6 +129,45 @@ async fn a_service_lives_from_creation_to_deletion() {
     // Les composants, eux, restent.
     let kept = app.get(&format!("/api/targets/{imap}"), Some(&admin)).await;
     assert_eq!(kept.status, StatusCode::OK);
+
+    // Création, modification et suppression passent au journal d'audit.
+    let audit = app.get("/api/auth/audit", Some(&admin)).await;
+    let actions: Vec<Value> =
+        audit.body.as_array().expect("audit").iter().map(|e| e["action"].clone()).collect();
+    for verb in ["created", "updated", "deleted"] {
+        let action = format!("business_service.{verb}");
+        assert!(actions.contains(&json!(action)), "{action}: {actions:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_service_stays_out_of_configuration_files() {
+    let app = TestApp::configured().await;
+    let admin = app.admin_cookie().await;
+    let smtp = create_target(&app, &admin, "SMTP", "10.0.0.1").await;
+    let created =
+        create_service(&app, &admin, json!({ "name": "Mail", "components": [smtp] })).await;
+    let monitor = app.get(&format!("/api/targets/{}", created["target_id"]), Some(&admin)).await;
+    let address = monitor.body["address"].as_str().expect("address").to_string();
+
+    // L'export ne la contient pas : sans ses composants, la cible ne dit rien.
+    let export = app.get("/api/config/export?format=json", Some(&admin)).await;
+    assert_eq!(export.status, StatusCode::OK, "{}", export.body);
+    let kinds: Vec<&str> = export.body["config"]["targets"]
+        .as_array()
+        .map(|targets| targets.iter().filter_map(|t| t["kind"].as_str()).collect())
+        .unwrap_or_default();
+    assert_eq!(kinds, vec!["dummy"], "{}", export.body);
+
+    // Et un fichier qui en déclare une est refusé, avec une explication.
+    let declared = format!(
+        "version: 1\ntargets:\n  - kind: business\n    address: '{address}'\n    name: Mail\n    \
+         interval_secs: 60\n    enabled: true\n"
+    );
+    let body = json!({ "yaml": declared, "prune": false });
+    let refused = app.post("/api/config/plan", body, Some(&admin)).await;
+    assert_eq!(refused.status, StatusCode::BAD_REQUEST, "{}", refused.body);
+    assert!(refused.body.to_string().contains("business service"), "{}", refused.body);
 }
 
 #[tokio::test]

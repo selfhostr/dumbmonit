@@ -1,7 +1,7 @@
 # Dashboards and metrics explorer
 
 A **dashboard** puts the charts and figures you check every day on one page. It
-is deliberately small: a 12-column grid and five kinds of widget, built from the
+is deliberately small: a 12-column grid and a few kinds of widget, built from the
 metrics DumbMonit already stores. There are no panel plugins, variables or
 transformations; if you need those, point Grafana at DumbMonit's
 VictoriaMetrics.
@@ -18,6 +18,13 @@ Open **Dashboards** from the foot of the side rail, or from the command palette
 | **Folder** | The monitors of one folder, subfolders included, worst first, with one line that sums them up. Each row opens the monitor. | The folder, or all monitors. |
 | **Top list** | The highest (or lowest) series of a query right now, as sorted bars. The server runs `topk` or `bottomk`, so only the rows shown are sent. | The query, the unit, the number of rows (1 to 20), the order. |
 | **Map** | The [locations](world-map.md) and the state of their monitors, one pin each. | None. |
+
+The **panels of the Overview** are widgets too, the same as on the Overview page and without
+settings besides their title: **Status line** (the pigeon and its sentence), **Key figures**
+(monitors up, availability, open problems), **Act now** (the problems in progress, with
+acknowledge, snooze and mute), **Coming up** (maintenance windows, expiries, late backups,
+disk forecasts), **Fleet by site**, **Services** and **Recent events**. They are filled with
+the viewer's own access: an account limited by teams or clients sees only its monitors in them.
 
 Queries are MetricsQL, with the same completion as the
 [metrics explorer](#metrics-explorer): `Ctrl+Space` lists metric names, label
@@ -39,6 +46,30 @@ legends and lists.
 In read mode, the time range in the header looks further back without changing
 the dashboard. Widgets refresh every minute while the tab is visible, and
 **Refresh now** does it at once.
+
+## Templates
+
+**New dashboard** offers a starting point: empty, or a template. **Start from the Overview**
+(also in the command palette) lays out the Overview's panels as on its page, ready to reshape.
+The **Homelab**, **Network** and **Servers** templates mix those panels with charts and top
+lists of CPU, memory, disks, interface traffic and errors, and response time. A template is
+only a start: the new dashboard is yours to edit.
+
+## Home page
+
+A dashboard can replace the Overview at `/`:
+
+- **Make it my home page** on a dashboard, or **Your home page** on the Dashboards page,
+  chooses one of your dashboards or a shared one. You can also keep the Overview, or follow
+  the instance's choice (the default).
+- An administrator sets **Home page of every account** on the Dashboards page. It must be a
+  shared dashboard; every account that has not chosen otherwise opens it.
+- The Overview stays at `/overview`, linked from the top of the home dashboard.
+- A dashboard that is deleted, or no longer shared, stops being the home page of the accounts
+  that cannot open it any more: they get the instance's home page, else the Overview.
+- An account limited by its teams or clients does not see shared dashboards: its home page is
+  one of its own dashboards, else its monitors as before.
+- The wall is not affected.
 
 ## Share
 
@@ -90,7 +121,8 @@ characters at most.
 ## Backups
 
 Dashboards are part of the [backup](../install/backup.md) (`dashboards`
-section), found again by their owner's username and their name. A dashboard
+section), found again by their owner's username and their name, with the home page of each
+account and of the instance. A dashboard
 whose account is not in the restored instance is skipped and listed in the
 report.
 
@@ -117,7 +149,8 @@ clients, the series are filtered to the monitors it can see.
 
 ## API
 
-`GET|POST /api/dashboards`, `GET|PUT|DELETE /api/dashboards/{id}` and
+`GET|POST /api/dashboards`, `GET|PUT|DELETE /api/dashboards/{id}`,
+`GET|PUT /api/dashboards/home`, `PUT /api/dashboards/home/instance` (administrators) and
 `GET /api/metrics/catalog` are described in the OpenAPI specification. The
 dashboard routes take a signed-in session only: an API token has no account to
 own a dashboard. An exported file can be sent as is to `POST /api/dashboards`.

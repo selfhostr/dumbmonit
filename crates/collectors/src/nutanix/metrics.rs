@@ -103,6 +103,33 @@ fn power_state(vm: &Value) -> &str {
     text(vm, "powerState").unwrap_or("UNDETERMINED")
 }
 
+/// Adresses d'une VM : celle que l'IPAM d'AHV lui attribue et les adresses
+/// secondaires (`ipv4Config`), puis celles apprises sur le réseau
+/// (`ipv4Info.learnedIpAddresses`). `networkInfo` en v4.0, `nicNetworkInfo`
+/// dans les versions suivantes de l'API.
+fn vm_ips(vm: &Value) -> Vec<&str> {
+    let mut out = Vec::new();
+    for nic in vm.get("nics").and_then(Value::as_array).into_iter().flatten() {
+        for info in ["networkInfo", "nicNetworkInfo"].iter().filter_map(|key| nic.get(*key)) {
+            let config = info.get("ipv4Config");
+            out.extend(config.and_then(|c| c.get("ipAddress")).and_then(ip_value));
+            let lists = [
+                config.and_then(|c| c.get("secondaryIpAddressList")),
+                info.pointer("/ipv4Info/learnedIpAddresses"),
+            ];
+            for list in lists.into_iter().flatten().filter_map(Value::as_array) {
+                out.extend(list.iter().filter_map(ip_value));
+            }
+        }
+    }
+    out
+}
+
+/// `{"value": "10.0.0.5", "prefixLength": 32}` (type `IPv4Address`).
+fn ip_value(address: &Value) -> Option<&str> {
+    address.get("value").and_then(Value::as_str)
+}
+
 pub fn vm_samples(vms: &Listing, clusters: &HashMap<String, String>, ts_ms: i64) -> Vec<Sample> {
     let mut out = Vec::with_capacity(vms.items.len() * 5 + 2);
     let running = vms.items.iter().filter(|vm| power_state(vm) == "ON").count();
@@ -122,6 +149,13 @@ pub fn vm_samples(vms: &Listing, clusters: &HashMap<String, String>, ts_ms: i64)
                 .with_label("state", state.to_ascii_lowercase()),
         ));
         out.push(labelled(flag("nutanix_vm_running", state == "ON", ts_ms)));
+        // Ses adresses, VM allumée seulement (au plus quatre).
+        if state == "ON" {
+            for ip in crate::ifaddr::guest_ips(vm_ips(vm)) {
+                let sample = gauge("nutanix_vm_ip_info", 1.0, ts_ms);
+                out.push(labelled(sample.with_label("ip", ip.to_string())));
+            }
+        }
         // vCPU = sockets × cœurs par socket × fils par cœur ; un champ absent
         // vaut 1, comme dans Prism.
         let factor = |key: &str| number(vm.get(key)).unwrap_or(1.0);
@@ -293,6 +327,18 @@ mod tests {
         );
         // 2 sockets × 2 cœurs, fils par cœur absent : 4 vCPU.
         assert_eq!(value(&samples, "nutanix_vm_vcpus", &[("vm", "db01")]), 4.0);
+    }
+
+    #[test]
+    fn a_running_vm_reports_its_assigned_and_learned_addresses() {
+        let names = cluster_names(&listing(CLUSTERS).items);
+        let samples = vm_samples(&listing(VMS), &names, 0);
+        let ips: Vec<(&str, &str)> = samples
+            .iter()
+            .filter(|s| s.metric == "nutanix_vm_ip_info")
+            .map(|s| (s.labels["vm"].as_str(), s.labels["ip"].as_str()))
+            .collect();
+        assert_eq!(ips, [("web01", "10.10.0.21"), ("web01", "172.17.0.1")]);
     }
 
     #[test]

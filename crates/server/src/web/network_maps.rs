@@ -127,7 +127,8 @@ pub fn validate_dimensions(width: i64, height: i64) -> Result<(), String> {
 }
 
 /// Nœuds d'une carte : identifiants connus de la topologie, sans doublon,
-/// positions finies ramenées dans la carte.
+/// positions finies et dans la carte (fractions de 0 à 1). Une position hors
+/// de la carte est refusée plutôt que ramenée en silence au bord.
 pub fn validate_nodes(nodes: &[Placed]) -> Result<Vec<Placed>, String> {
     if nodes.len() > MAX_NODES {
         return Err(format!("A map holds at most {MAX_NODES} devices."));
@@ -142,14 +143,16 @@ pub fn validate_nodes(nodes: &[Placed]) -> Result<Vec<Placed>, String> {
         if !placed.x.is_finite() || !placed.y.is_finite() {
             return Err(format!("The position of \"{}\" is not a number.", placed.node));
         }
+        if !(0.0..=1.0).contains(&placed.x) || !(0.0..=1.0).contains(&placed.y) {
+            return Err(format!(
+                "The position of \"{}\" is outside the map: x and y are fractions from 0 to 1.",
+                placed.node
+            ));
+        }
         if !seen.insert(placed.node.clone()) {
             return Err(format!("\"{}\" is on the map twice.", placed.node));
         }
-        out.push(Placed {
-            node: placed.node.clone(),
-            x: placed.x.clamp(0.0, 1.0),
-            y: placed.y.clamp(0.0, 1.0),
-        });
+        out.push(Placed { node: placed.node.clone(), x: placed.x, y: placed.y });
     }
     Ok(out)
 }
@@ -582,8 +585,10 @@ mod tests {
     }
 
     #[test]
-    fn positions_are_kept_inside_the_map() {
-        let kept = validate_nodes(&[placed("t1", -0.2, 1.4), placed("g2:web", 0.5, 0.25)]).unwrap();
+    fn a_position_outside_the_map_is_refused_not_clamped() {
+        assert!(validate_nodes(&[placed("t1", -0.2, 0.5)]).is_err());
+        assert!(validate_nodes(&[placed("t1", 0.5, 1.4)]).is_err());
+        let kept = validate_nodes(&[placed("t1", 0.0, 1.0), placed("g2:web", 0.5, 0.25)]).unwrap();
         assert_eq!((kept[0].x, kept[0].y), (0.0, 1.0));
         assert_eq!((kept[1].x, kept[1].y), (0.5, 0.25));
     }

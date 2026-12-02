@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 
 use dumbmonit_proto::{
-    AgentIdentity, ENROLMENT_PENDING, ENROLMENT_REJECTED, MAX_BATCH_SAMPLES,
+    AgentIdentity, ENROLMENT_PENDING, ENROLMENT_REJECTED, MAX_BATCH_SAMPLES, MAX_HARDWARE_DISKS,
     MAX_INVENTORY_PACKAGES, MetricKind, PUSH_PROTOCOL_VERSION, PushAck, PushBatch, Sample,
     SoftwareInventory, Target,
 };
@@ -340,6 +340,12 @@ fn sanitize_inventory(inventory: &SoftwareInventory) -> Option<SoftwareInventory
     clean.os_product = optional(&clean.os_product);
     clean.os_release = optional(&clean.os_release);
     clean.os_build = optional(&clean.os_build);
+    // Le matériel : un nombre de disques borné, sans disque anonyme. Les textes
+    // sont bornés plus loin, comme tout fait d'inventaire.
+    if let Some(hardware) = clean.hardware.as_mut() {
+        hardware.disks.retain(|disk| fits(&disk.name));
+        hardware.disks.truncate(MAX_HARDWARE_DISKS);
+    }
     Some(clean)
 }
 
@@ -594,6 +600,25 @@ mod tests {
         let clean = sanitize_inventory(&inventory).unwrap();
         assert_eq!(clean.packages.len(), 1);
         assert_eq!(clean.packages[0].source_name, None, "un nom source vide est ôté");
+
+        // Matériel : disques anonymes ôtés, nombre de disques borné.
+        let disk = |name: &str| dumbmonit_proto::HardwareDisk {
+            name: name.into(),
+            ..dumbmonit_proto::HardwareDisk::default()
+        };
+        let mut disks = vec![disk(" ")];
+        disks.extend((0..MAX_HARDWARE_DISKS + 5).map(|i| disk(&format!("sd{i}"))));
+        let with_disks = SoftwareInventory {
+            hardware: Some(dumbmonit_proto::HardwareInventory {
+                disks,
+                ..dumbmonit_proto::HardwareInventory::default()
+            }),
+            ..inventory.clone()
+        };
+        let clean = sanitize_inventory(&with_disks).unwrap();
+        let hardware = clean.hardware.expect("hardware kept");
+        assert_eq!(hardware.disks.len(), MAX_HARDWARE_DISKS);
+        assert_eq!(hardware.disks[0].name, "sd0");
         let huge = SoftwareInventory {
             packages: vec![package("a", "1"); MAX_INVENTORY_PACKAGES + 1],
             ..SoftwareInventory::default()

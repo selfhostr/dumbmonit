@@ -653,7 +653,7 @@ pub struct RangeSeries {
     pub values: Vec<(f64, String)>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct InstantSeries {
     #[serde(default)]
     pub metric: std::collections::BTreeMap<String, String>,

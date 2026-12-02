@@ -46,8 +46,10 @@ From the DumbMonit server (or its relay agent) to the device:
 | 443 | TCP | Only with an API profile (OPNsense API, PAN-OS) |
 
 A device that the server cannot reach can be backed up through a **relay
-agent** on its network, like any other device: the agent connects, sends the
-configuration back to the server and keeps nothing.
+agent** on its network, or a **relay group** (see
+[Remote sites](../install/remote-site.md#relay-groups)), like any other device:
+the agent connects, sends the configuration back to the server and keeps
+nothing. Only a relay of the device's own group receives its credentials.
 
 ## Back up a device configuration
 

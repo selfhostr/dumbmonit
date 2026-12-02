@@ -404,8 +404,8 @@
 	const canRelay = $derived(
 		relayable(collector.kind, relayKinds) || (target?.via_agent ?? null) !== null || (target?.relay_group_id ?? null) !== null
 	);
-	/** Configuration backups keep a single relay; integration packs run on the server. */
-	const canGroup = $derived(canRelay && collector.kind !== 'netconfig' && !collector.kind.startsWith('pack.'));
+	/** Every kind a relay can probe can also go to a relay group (configuration backups and packs included). */
+	const canGroup = $derived(canRelay);
 	let relayGroups = $state<RelayGroup[]>([]);
 	$effect(() => {
 		if (!canGroup) return;

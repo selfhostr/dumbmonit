@@ -189,6 +189,14 @@ async fn a_log_pattern_rule_keeps_its_window_and_refuses_pipes() {
     let refused = app.post("/api/alerts/rules", piped, Some(&admin)).await;
     assert_eq!(refused.status, StatusCode::BAD_REQUEST, "{}", refused.body);
 
+    // Une expression régulière invalide est refusée à l'enregistrement.
+    let mut broken = rule.clone();
+    broken["name"] = json!("Broken regex");
+    broken["query"] = json!("_msg:~\"fail(ed\"");
+    let refused = app.post("/api/alerts/rules", broken, Some(&admin)).await;
+    assert_eq!(refused.status, StatusCode::BAD_REQUEST, "{}", refused.body);
+    assert!(refused.body.to_string().contains("regular expression"), "{}", refused.body);
+
     let mut short = rule;
     short["name"] = json!("Too short");
     short["params"] = json!({ "window_secs": 10 });

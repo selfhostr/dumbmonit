@@ -256,6 +256,7 @@ pub fn apply(
             from_port: None,
             to_port: None,
             traffic: None,
+            relay_group: None,
         });
     }
 
@@ -292,6 +293,7 @@ pub fn apply(
             from_port: None,
             to_port: None,
             traffic: None,
+            relay_group: None,
         });
     }
 
@@ -321,6 +323,7 @@ pub fn apply(
                 from_port: None,
                 to_port: None,
                 traffic: None,
+                relay_group: None,
             });
             ruled.insert(id);
             *matches.entry(rule.id).or_default() += 1;
@@ -922,6 +925,7 @@ mod tests {
             kind: kind.into(),
             parent_id: None,
             via_agent: None,
+            relay_group: None,
             group_name: String::new(),
             site_tag: None,
             hostname: None,
