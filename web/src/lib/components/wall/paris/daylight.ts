@@ -158,7 +158,7 @@ export function sceneStyle(theme: SceneTheme, phase: ScenePhase, mood: SceneMood
 		'--sky-top': top,
 		'--sky-bottom': bottom,
 		...LAND[theme],
-		...(isLit(phase) ? TOWER_LIT[theme] : {}),
+		...(isLit(phase) || theme === 'dark' ? TOWER_LIT[theme] : {}),
 		...PIGEON[theme]
 	};
 	return Object.entries(vars)

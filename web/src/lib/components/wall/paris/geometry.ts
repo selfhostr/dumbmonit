@@ -9,8 +9,13 @@
 
 export const STAGE_W = 1920;
 export const STAGE_H = 1080;
+/**
+ * How far the city sits lower than it once did: the quay at the foot is a
+ * third of its former thickness (128 → 43), the buildings rest on it.
+ */
+export const QUAY_SHIFT = 85;
 /** The top of the parapet the pigeons walk on. */
-export const LEDGE_Y = 962;
+export const LEDGE_Y = 962 + QUAY_SHIFT;
 
 /** mulberry32: a tiny deterministic generator. */
 function seeded(seed: number): () => number {
@@ -51,8 +56,8 @@ function roofline(seed: number, from: number, to: number, base: number, spread: 
 	return d;
 }
 
-export const FAR_BACK = roofline(7, -20, 1940, 818, 46);
-export const FAR_FRONT = roofline(23, -20, 1940, 850, 34);
+export const FAR_BACK = roofline(7, -20, 1940, 818 + QUAY_SHIFT, 46);
+export const FAR_FRONT = roofline(23, -20, 1940, 850 + QUAY_SHIFT, 34);
 
 /** Les Invalides: drum, golden dome, lantern, spire. */
 export const INVALIDES =
@@ -96,22 +101,11 @@ export const ARC_LIGHTS: { x: number; y: number; delay: number }[] = [
 	{ x: 719, y: 744, delay: 800 }
 ];
 
-/**
- * Mimi's croissant, drawn around its own centre (about 48 × 21, the size of a
- * pigeon's head): a golden crescent with pointed horns and chevron seams.
- */
-export const CROISSANT = {
-	body: 'M-24 6 C-23 -6 -14 -15 0 -15 C14 -15 23 -6 24 6 C18 1 12 -2 7 -1 C3 0 -3 0 -7 -1 C-12 -2 -18 1 -24 6 Z',
-	seams: 'M-17 -9 L-13 -6 L-15 -1 M-7 -13 L-3 -8 L-6 -2 M7 -13 L3 -8 L6 -2 M17 -9 L13 -6 L15 -1',
-	shine: 'M-10 -12 C-4 -14 4 -14 10 -12'
-};
-
-
 // --- The Eiffel Tower ---------------------------------------------------------
 
 /** Tower anchor: centre of the base, and its height, in stage units. */
 export const TOWER_X = 1130;
-export const TOWER_BASE = 900;
+export const TOWER_BASE = 900 + QUAY_SHIFT;
 const TOWER_H = 780;
 
 /** Half-width of the tower's silhouette at height `h` (0 at the base, up to 780). */
@@ -221,6 +215,8 @@ export interface Building {
 	roof: string;
 	chimneys: string;
 	windows: { x: number; y: number; w: number; h: number }[];
+	/** Where a cat can walk on a roof and slip behind a chimney: `run` units of flat roof left of the stack at `x`. */
+	spots: { x: number; y: number; run: number }[];
 }
 
 /** One row of buildings: limestone front, balcony line, zinc mansard with dormers, chimney stacks. */
@@ -231,10 +227,11 @@ function haussmannRow(seed: number): Building {
 	let roof = '';
 	let chimneys = '';
 	const windows: Building['windows'] = [];
+	const spots: Building['spots'] = [];
 	let x = -30;
 	while (x < STAGE_W + 30) {
 		const w = 150 + Math.round(rand() * 90);
-		const top = 812 + Math.round(rand() * 46);
+		const top = 812 + QUAY_SHIFT + Math.round(rand() * 46);
 		const roofH = 34 + Math.round(rand() * 12);
 		facade += `M${x} ${top} L${x + w} ${top} L${x + w} ${STAGE_H} L${x} ${STAGE_H} Z `;
 		// a quiet party-wall shadow between neighbours
@@ -266,6 +263,8 @@ function haussmannRow(seed: number): Building {
 		for (let s = 0; s < stacks; s++) {
 			const sx = Math.round(x + inset + 10 + rand() * (w - 2 * inset - 40));
 			const sy = top - roofH;
+			const run = sx - (x + inset) - 4;
+			if (run >= 40) spots.push({ x: sx, y: sy, run: Math.min(90, run) });
 			chimneys += `M${sx} ${sy} L${sx} ${sy - 20} L${sx + 26} ${sy - 20} L${sx + 26} ${sy} Z `;
 			for (let p = 0; p < 3; p++) {
 				const px = sx + 3 + p * 8;
@@ -274,7 +273,7 @@ function haussmannRow(seed: number): Building {
 		}
 		x += w;
 	}
-	return { facade, shade, roof, chimneys, windows };
+	return { facade, shade, roof, chimneys, windows, spots };
 }
 
 export const HAUSSMANN = haussmannRow(4);
@@ -321,3 +320,41 @@ export const STARS: { x: number; y: number; r: number; twinkle: boolean; delay: 
 		delay: Math.round(rand() * 6000)
 	}));
 })();
+
+/** Light snow: one 540-unit tile of flakes, drawn three times and slid down like the rain. */
+export const SNOW = (() => {
+	const rand = seeded(1224);
+	let d = '';
+	const flakes = Array.from({ length: 46 }, () => ({
+		x: Math.round(rand() * STAGE_W),
+		y: Math.round(rand() * 540),
+		r: 1.6 + rand() * 1.8
+	}));
+	for (let tile = 0; tile < 3; tile++) {
+		for (const f of flakes) {
+			const y = f.y + tile * 540;
+			d += `M${f.x - f.r} ${y} a${f.r} ${f.r} 0 1 0 ${f.r * 2} 0 a${f.r} ${f.r} 0 1 0 ${-f.r * 2} 0 `;
+		}
+	}
+	return d;
+})();
+
+/** Fireworks over the tower: where each burst opens, when, and in which colour. */
+export const FIREWORKS: { x: number; y: number; delay: number; color: string; size: number }[] = [
+	{ x: 1130, y: 250, delay: 0, color: '#ffd36b', size: 150 },
+	{ x: 900, y: 330, delay: 2600, color: '#ff7a8a', size: 130 },
+	{ x: 1370, y: 300, delay: 4400, color: '#7ad7ff', size: 140 },
+	{ x: 1030, y: 170, delay: 7200, color: '#b49bff', size: 120 },
+	{ x: 1250, y: 210, delay: 9000, color: '#8affb0', size: 135 },
+	{ x: 780, y: 220, delay: 11800, color: '#ffb36b', size: 120 },
+	{ x: 1480, y: 190, delay: 13400, color: '#ff8ae0', size: 125 },
+	{ x: 1130, y: 330, delay: 16000, color: '#fff2c4', size: 170 },
+	{ x: 960, y: 200, delay: 17800, color: '#7ad7ff', size: 130 },
+	{ x: 1300, y: 260, delay: 18600, color: '#ffd36b', size: 150 }
+];
+
+/** One burst: 18 short rays leaving a point (drawn at the origin, placed by the scene). */
+export const BURST_RAYS = Array.from({ length: 18 }, (_, i) => {
+	const a = (i / 18) * Math.PI * 2;
+	return `M${r1(Math.cos(a) * 0.55)} ${r1(Math.sin(a) * 0.55)} L${r1(Math.cos(a))} ${r1(Math.sin(a))}`;
+}).join(' ');
