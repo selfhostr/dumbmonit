@@ -175,6 +175,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Calmer wall.** The wall never shows snoozed, muted, acknowledged or suppressed alerts, nor maintenance; the croissant pigeon is gone, the quay is a third as thick with the city resting on it, and the availability graph only draws when it has two days of data.
 - A business service monitor opens the business service form from its *Settings* menu, can no
   longer be duplicated as a generic monitor, and stays out of configuration file exports (a file
   declaring one is refused).
