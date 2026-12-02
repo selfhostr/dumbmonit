@@ -17,7 +17,7 @@
 	 * looking at the list, the croissant pigeon opens an umbrella, the napper
 	 * wakes up. A new problem startles everyone once.
 	 *
-	 * Motion is constant and gentle: drifting clouds, chimney smoke, a stroll,
+	 * Motion is constant and gentle: drifting clouds, a stroll,
 	 * pecks, blinks, a snore. Every 40–80 s one small moment plays (a fly-by,
 	 * a baguette delivery that drops a crumb, a red balloon, a hat tip, the
 	 * napper waking for a look around, the tower sparkling at night). All of
@@ -33,8 +33,11 @@
 		LEDGE_Y,
 		FAR_BACK,
 		FAR_FRONT,
-		MONTMARTRE,
 		INVALIDES,
+		INVALIDES_DETAIL,
+		ARC,
+		ARC_LIGHTS,
+		CROISSANT,
 		TOWER,
 		TOWER_LATTICE,
 		TOWER_SPARKS,
@@ -165,11 +168,12 @@
 	let gastonPeck = $state(false);
 	let gastonTip = $state(false);
 
-	/** Mimi pecks at her croissant by the chimney. */
+	/** Mimi pecks at her croissant. */
 	let mimiLookY = $state(0);
 	let mimiLookX = $state(0.3);
 
-	/** Jules naps on the lamp post. */
+	/** Jules naps on the lamp post, which stands on the parapet; this is the top of its lantern. */
+	const LAMP_TOP = 664;
 	let julesAwake = $state(false);
 	let julesLook = $state(0);
 
@@ -183,6 +187,7 @@
 	let crumbOn = $state(false);
 	let feathers = $state<{ id: number; x: number; drift: number; delay: number }[]>([]);
 	let flyerEl = $state<HTMLDivElement | null>(null);
+	let flyerBackEl = $state<HTMLDivElement | null>(null);
 	let balloonEl = $state<HTMLDivElement | null>(null);
 	let crumbEl = $state<HTMLDivElement | null>(null);
 
@@ -256,6 +261,30 @@
 		);
 	}
 
+	/**
+	 * The fly-by, one readable loop: down from the sky towards the problems, just
+	 * past the right edge of their panel, back over the city and behind the tower
+	 * (smaller: farther away), then down under the lamp's light and off the stage.
+	 * Translate is the 120 × 150 pigeon's top-left; scale is about its centre.
+	 */
+	const FLIGHT: Keyframe[] = [
+		{ transform: 'translate(840px, -260px) rotate(-10deg) scale(1)', offset: 0 },
+		{ transform: 'translate(700px, 200px) rotate(-6deg) scale(1.1)', offset: 0.12 },
+		{ transform: 'translate(640px, 380px) rotate(-2deg) scale(1.15)', offset: 0.2 },
+		{ transform: 'translate(760px, 470px) rotate(6deg) scale(1)', offset: 0.28 },
+		{ transform: 'translate(950px, 480px) rotate(4deg) scale(0.75)', offset: 0.35 },
+		{ transform: 'translate(1080px, 476px) rotate(2deg) scale(0.62)', offset: 0.42 },
+		{ transform: 'translate(1260px, 500px) rotate(4deg) scale(0.68)', offset: 0.49 },
+		{ transform: 'translate(1330px, 535px) rotate(8deg) scale(0.76)', offset: 0.53 },
+		{ transform: 'translate(1560px, 660px) rotate(8deg) scale(0.95)', offset: 0.66 },
+		{ transform: 'translate(1740px, 745px) rotate(2deg) scale(1.05)', offset: 0.78 },
+		{ transform: 'translate(2160px, 700px) rotate(-6deg) scale(1.1)', offset: 1 }
+	];
+	/** The stretch flown behind the tower (clear of it at both ends). */
+	const BEHIND: [number, number] = [0.35, 0.51];
+	/** When the baguette's crumb falls, as the pigeon passes over Mimi. */
+	const CRUMB_AT = 0.66;
+
 	type Moment = 'flyby' | 'baguette' | 'balloon' | 'beret' | 'wake' | 'sparkle';
 	let deck: Moment[] = [];
 	function nextMoment(): Moment | null {
@@ -272,36 +301,41 @@
 		if (moment === 'flyby' || moment === 'baguette') {
 			flyer = { baguette: moment === 'baguette' };
 			await tick();
-			const y = between(230, 380);
-			const duration = 19000;
+			const duration = 22000;
 			if (moment === 'baguette') {
 				// The crumb leaves the baguette right above Mimi, who looks up, then eats it.
+				const drop = duration * CRUMB_AT;
 				later(() => {
 					crumbOn = true;
 					mimiLookY = -1;
 					void tick().then(() =>
 						animate(crumbEl, [
-							{ transform: `translate(1600px, ${y + 120}px) rotate(0deg)` },
-							{ transform: `translate(1654px, ${LEDGE_Y - 14}px) rotate(220deg)` }
-						], { duration: 2600, easing: 'cubic-bezier(0.45, 0, 0.85, 0.6)', fill: 'forwards' })
+							{ transform: 'translate(1615px, 775px) rotate(0deg)' },
+							{ transform: `translate(1652px, ${LEDGE_Y - 41}px) rotate(220deg)` }
+						], { duration: 1800, easing: 'cubic-bezier(0.45, 0, 0.85, 0.6)', fill: 'forwards' })
 					);
-				}, duration * 0.78);
-				later(() => (mimiLookY = 0.7), duration * 0.78 + 2600);
+				}, drop);
+				later(() => (mimiLookY = 0.7), drop + 1800);
 				later(() => {
 					crumbOn = false;
 					mimiLookY = 0;
-				}, duration * 0.78 + 5200);
+				}, drop + 4400);
 			}
-			await animate(
-				flyerEl,
-				[
-					{ transform: `translate(-260px, ${y + 40}px) rotate(4deg)` },
-					{ transform: `translate(500px, ${y - 20}px) rotate(-2deg)`, offset: 0.3 },
-					{ transform: `translate(1200px, ${y + 30}px) rotate(3deg)`, offset: 0.62 },
-					{ transform: `translate(2160px, ${y - 60}px) rotate(-4deg)` }
-				],
-				{ duration, easing: 'linear', fill: 'forwards' }
-			);
+			// The same flight on two copies: the one behind the city is shown only
+			// while the pigeon passes behind the tower, the front one the rest of the way.
+			const shown = (behind: boolean): Keyframe[] => [
+				{ opacity: behind ? 0 : 1, offset: 0 },
+				{ opacity: behind ? 0 : 1, offset: BEHIND[0] - 0.0001 },
+				{ opacity: behind ? 1 : 0, offset: BEHIND[0] },
+				{ opacity: behind ? 1 : 0, offset: BEHIND[1] - 0.0001 },
+				{ opacity: behind ? 0 : 1, offset: BEHIND[1] },
+				{ opacity: behind ? 0 : 1, offset: 1 }
+			];
+			const options: KeyframeAnimationOptions = { duration, easing: 'linear', fill: 'forwards' };
+			void animate(flyerBackEl, shown(true), options);
+			void animate(flyerBackEl, FLIGHT, options);
+			void animate(flyerEl, shown(false), options);
+			await animate(flyerEl, FLIGHT, options);
 			if (mine === epoch) flyer = null;
 		} else if (moment === 'balloon') {
 			balloonOn = true;
@@ -471,11 +505,24 @@
 				<div class="glow beacon" style:left="{TOWER_TOP.x - 60}px" style:top="{TOWER_TOP.y - 60}px"></div>
 			{/if}
 
-			<!-- The city: far roofs, Montmartre, the Invalides, the tower, the Haussmann row. -->
+			<!-- The fly-by's far copy, behind the city: seen only while it passes behind the tower. -->
+			{#if flyer}
+				<div class="mover" style:opacity="0" bind:this={flyerBackEl}>
+					<WallPigeon flap baguette={flyer.baguette} lookX={0.8} class="flyer" blinkOffset={2} />
+				</div>
+			{/if}
+
+			<!-- The city: far roofs, the Arc de Triomphe, the Invalides, the tower, the Haussmann row. -->
 			<svg class="layer" viewBox="0 0 {STAGE_W} {STAGE_H}">
 				<path d={FAR_BACK} fill="var(--far-2)" />
-				<path d={MONTMARTRE} fill="var(--far-2)" />
+				<path d={ARC} fill="var(--far)" fill-rule="evenodd" />
+				{#if lit}
+					{#each ARC_LIGHTS as light, i (i)}
+						<circle class="arc-light" cx={light.x} cy={light.y} r="1.8" fill="var(--window-lit)" style:animation-delay="-{light.delay}ms" />
+					{/each}
+				{/if}
 				<path d={INVALIDES} fill="var(--dome)" />
+				<path d={INVALIDES_DETAIL} fill="var(--far)" opacity="0.45" />
 				<path d={FAR_FRONT} fill="var(--far)" />
 
 				<path d={TOWER} fill="var(--tower)" fill-rule="evenodd" />
@@ -544,63 +591,25 @@
 			{/if}
 
 			{#if lit}
-				<div class="glow lamp-glow" style:left="1690px" style:top="668px"></div>
+				<div class="glow lamp-glow" style:left="1690px" style:top="{LAMP_TOP - 76}px"></div>
 			{/if}
 
-			<!-- Our rooftop: chimney stack, flower box, the parapet, the lamp post. -->
+			<!-- Our rooftop: the parapet, the lamp post. -->
 			<svg class="layer" viewBox="0 0 {STAGE_W} {STAGE_H}">
-				<!-- chimney stack and its pots -->
-				<rect x="1440" y="872" width="84" height="84" fill="var(--brick)" />
-				<rect x="1434" y="866" width="96" height="10" fill="var(--near-top)" />
-				<rect x="1446" y="842" width="18" height="26" rx="3" fill="var(--pot)" />
-				<rect x="1472" y="836" width="20" height="32" rx="3" fill="var(--pot)" />
-				<rect x="1500" y="846" width="18" height="22" rx="3" fill="var(--pot)" />
-
-				<!-- flower box: geraniums -->
-				<rect x="1262" y="930" width="120" height="24" rx="4" fill="var(--pot)" />
-				<g fill="var(--pg-chest, #4c9d6f)">
-					<ellipse cx="1280" cy="924" rx="18" ry="11" />
-					<ellipse cx="1310" cy="918" rx="20" ry="13" />
-					<ellipse cx="1342" cy="921" rx="19" ry="12" />
-					<ellipse cx="1368" cy="925" rx="15" ry="10" />
-				</g>
-				<g fill="var(--balloon)">
-					<circle cx="1288" cy="908" r="7" />
-					<circle cx="1318" cy="902" r="8" />
-					<circle cx="1346" cy="907" r="7" />
-					<circle cx="1366" cy="913" r="6" />
-				</g>
-
 				<!-- the parapet and the zinc below it -->
 				<rect x="0" y={LEDGE_Y - 10} width={STAGE_W} height="16" fill="var(--near-top)" />
 				<rect x="0" y={LEDGE_Y + 6} width={STAGE_W} height={STAGE_H - LEDGE_Y} fill="var(--near)" />
 				<path d={ZINC_SEAMS} stroke="var(--seam)" stroke-width="3" />
 
-				<!-- Mimi's croissant -->
-				<path
-					d="M1662 960 C1660 936 1690 922 1712 930 C1734 922 1764 936 1762 960 C1748 950 1734 952 1724 958 C1716 950 1706 950 1700 958 C1690 952 1676 950 1662 960 Z"
-					fill="var(--pastry, #d9a35b)"
-					stroke="var(--pg-line, #1e2640)"
-					stroke-width="4"
-					stroke-linejoin="round"
-				/>
-				<path d="M1690 936 l6 18 M1712 930 l0 22 M1734 936 l-6 18" stroke="var(--pastry-crust, #b07a3a)" stroke-width="4" stroke-linecap="round" />
-				<g fill="var(--pastry, #d9a35b)">
-					<circle cx="1640" cy="958" r="3.5" />
-					<circle cx="1776" cy="957" r="3" />
+				<!-- lamp post standing on the parapet, lantern lit after dark -->
+				<g transform="translate(0 {LAMP_TOP - 744})">
+					<path d="M1794 {LEDGE_Y - 22 - LAMP_TOP + 744} L1796 800 L1804 800 L1806 {LEDGE_Y - 22 - LAMP_TOP + 744} Z" fill="var(--lamp)" />
+					<path d="M1786 806 L1814 806 L1810 796 L1790 796 Z" fill="var(--lamp)" />
+					<path d="M1782 796 L1818 796 L1824 758 L1776 758 Z" fill={lit ? 'var(--window-lit)' : 'var(--window)'} stroke="var(--lamp)" stroke-width="5" stroke-linejoin="round" />
+					<path d="M1770 760 L1830 760 L1800 744 Z" fill="var(--lamp)" />
 				</g>
-
-				<!-- lamp post, lantern lit after dark -->
-				<path d="M1794 1080 L1796 800 L1804 800 L1806 1080 Z" fill="var(--lamp)" />
-				<path d="M1786 806 L1814 806 L1810 796 L1790 796 Z" fill="var(--lamp)" />
-				<path d="M1782 796 L1818 796 L1824 758 L1776 758 Z" fill={lit ? 'var(--window-lit)' : 'var(--window)'} stroke="var(--lamp)" stroke-width="5" stroke-linejoin="round" />
-				<path d="M1770 760 L1830 760 L1800 744 Z" fill="var(--lamp)" />
+				<path d="M1788 {LEDGE_Y - 10} L1812 {LEDGE_Y - 10} L1809 {LEDGE_Y - 24} L1791 {LEDGE_Y - 24} Z" fill="var(--lamp)" />
 			</svg>
-
-			<!-- Chimney smoke, slow and pale. -->
-			<div class="smoke" style:left="1472px" style:top="790px">
-				<span></span><span></span><span></span>
-			</div>
 
 			{#if crumbOn}
 				<div class="mover" bind:this={crumbEl}>
@@ -608,7 +617,7 @@
 				</div>
 			{/if}
 
-			<!-- Mimi, by her croissant (an umbrella when it rains). -->
+			<!-- Mimi, pecking at her croissant (an umbrella when it rains). -->
 			<div class="cast" style:left="1540px" style:top="{LEDGE_Y + 6 - 175}px">
 				<div class="pecker" class:pecker--busy={!trouble && mimiLookY === 0}>
 					<WallPigeon
@@ -622,8 +631,24 @@
 				</div>
 			</div>
 
+			<!-- Mimi's croissant, in front of her, and the crumbs her pecks send flying. -->
+			<svg class="layer" viewBox="0 0 {STAGE_W} {STAGE_H}">
+				<g transform="translate(1666 {LEDGE_Y - 14})">
+					<path d={CROISSANT.body} fill="var(--pastry, #e0a54f)" stroke="var(--pg-line, #1e2640)" stroke-width="2.5" stroke-linejoin="round" />
+					<path d={CROISSANT.seams} fill="none" stroke="var(--pastry-crust, #a8692c)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+					<path d={CROISSANT.shine} fill="none" stroke="#f4cf88" stroke-width="1.6" stroke-linecap="round" opacity="0.8" />
+					{#if !trouble && mimiLookY === 0}
+						<g fill="var(--pastry, #e0a54f)">
+							<circle class="bit" cx="-20" cy="-4" r="2.2" style:--bit-x="-14px" style:animation-delay="0s" />
+							<circle class="bit" cx="-16" cy="-7" r="1.8" style:--bit-x="9px" style:animation-delay="0.66s" />
+							<circle class="bit" cx="-18" cy="-5" r="2" style:--bit-x="-4px" style:animation-delay="1.32s" />
+						</g>
+					{/if}
+				</g>
+			</svg>
+
 			<!-- Jules, on the lamp: asleep, unless something is wrong. -->
-			<div class="cast" style:left="1745px" style:top="{744 + 4 - 137}px">
+			<div class="cast" style:left="1745px" style:top="{LAMP_TOP + 4 - 137}px">
 				<div class="napper" class:napper--asleep={!julesAwake && !startled}>
 					<WallPigeon class="jules" eyes={julesAwake || startled ? (startled ? 'startled' : 'open') : 'closed'} lookX={julesLook} lookY={julesAwake ? 0.2 : 0} blinkOffset={5.4} />
 				</div>
@@ -852,42 +877,6 @@
 		width: 12px;
 	}
 
-	.smoke {
-		position: absolute;
-		width: 120px;
-		height: 60px;
-	}
-	.smoke span {
-		position: absolute;
-		left: 0;
-		bottom: 0;
-		width: 44px;
-		height: 44px;
-		border-radius: 50%;
-		background: radial-gradient(circle, var(--smoke), transparent 70%);
-		opacity: 0;
-		animation: puff 12s ease-out infinite;
-	}
-	.smoke span:nth-child(2) {
-		animation-delay: -4s;
-	}
-	.smoke span:nth-child(3) {
-		animation-delay: -8s;
-	}
-	@keyframes puff {
-		0% {
-			transform: translate(0, 0) scale(0.5);
-			opacity: 0;
-		}
-		20% {
-			opacity: 0.8;
-		}
-		100% {
-			transform: translate(46px, -170px) scale(2.2);
-			opacity: 0;
-		}
-	}
-
 	.cast {
 		position: absolute;
 		left: 0;
@@ -935,7 +924,7 @@
 		animation: peck 1.4s ease-in-out;
 	}
 	.pecker--busy {
-		animation: peck-loop 8s ease-in-out infinite;
+		animation: peck-loop 6s ease-in-out infinite;
 	}
 	@keyframes peck {
 		30%,
@@ -943,23 +932,59 @@
 			transform: rotate(16deg) translateY(10px);
 		}
 	}
+	/* Three quick pecks at the croissant, then a look around. */
 	@keyframes peck-loop {
 		0%,
-		62%,
+		40%,
 		100% {
 			transform: none;
 		}
+		46%,
+		57%,
 		68% {
-			transform: rotate(18deg) translate(8px, 12px);
+			transform: rotate(26deg) translate(12px, 12px);
 		}
-		73% {
+		51%,
+		62%,
+		74% {
 			transform: none;
 		}
-		79% {
-			transform: rotate(18deg) translate(8px, 12px);
-		}
-		84% {
+	}
+	/* A crumb hops off the croissant with each peck (the loop is 6 s, one crumb a peck). */
+	.bit {
+		opacity: 0;
+		animation: bit 6s ease-out infinite;
+	}
+	@keyframes bit {
+		0%,
+		45% {
+			opacity: 0;
 			transform: none;
+		}
+		47% {
+			opacity: 1;
+			transform: none;
+		}
+		56% {
+			opacity: 1;
+			transform: translate(var(--bit-x), 12px);
+		}
+		60%,
+		100% {
+			opacity: 0;
+			transform: translate(var(--bit-x), 12px);
+		}
+	}
+	.arc-light {
+		animation: arc-glint 5.1s ease-in-out infinite;
+	}
+	@keyframes arc-glint {
+		0%,
+		100% {
+			opacity: 0.15;
+		}
+		50% {
+			opacity: 0.85;
 		}
 	}
 	/* Asleep: a slow breath, the chest rising. */
