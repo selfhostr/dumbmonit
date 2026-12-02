@@ -130,8 +130,9 @@ All notable changes to this project are documented here. The format follows
 
 - **Wall: a tidier Paris rooftop.** The flower box, the chimney stack and the floating Montmartre
   hill are gone, the lamp post now stands on the parapet (its sleeping pigeon a little higher),
-  the fly-by passes lower, under the problems and away from the widgets, the Invalides dome gets
-  a few more lines, and a faint Arc de Triomphe sits far behind, by the edge of the problems panel.
+  the fly-by now loops past the edge of the problems panel, behind the Eiffel Tower (smaller, farther
+  away) and under the lamp's light, Mimi pecks at a real croissant sized to her head, the Invalides
+  dome gets a few more lines, and a small Arc de Triomphe glints faintly by the problems panel.
 
 ### Security
 

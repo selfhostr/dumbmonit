@@ -83,9 +83,29 @@ export const INVALIDES_DETAIL =
  * edge (x 664 on a 1920-wide wall), which hides a sliver of its left pier.
  */
 export const ARC =
-	'M650 850 L650 740 L648 740 L648 732 L652 732 L652 722 L722 722 L722 732 L726 732 L726 740 L724 740 L724 850 Z ' +
+	'M641 850 L641 726 L638 726 L638 716 L643 716 L643 704 L733 704 L733 716 L738 716 L738 726 L735 726 L735 850 Z ' +
 	// the great arch
-	'M675 850 L675 774 C675 760 699 760 699 774 L699 850 Z';
+	'M673 850 L673 768 C673 750 703 750 703 768 L703 850 Z';
+
+/** A few faint golden lights on the Arc, glinting in turn after dark. */
+export const ARC_LIGHTS: { x: number; y: number; delay: number }[] = [
+	{ x: 650, y: 712, delay: 0 },
+	{ x: 688, y: 709, delay: 1700 },
+	{ x: 726, y: 712, delay: 3400 },
+	{ x: 657, y: 744, delay: 2500 },
+	{ x: 719, y: 744, delay: 800 }
+];
+
+/**
+ * Mimi's croissant, drawn around its own centre (about 48 × 21, the size of a
+ * pigeon's head): a golden crescent with pointed horns and chevron seams.
+ */
+export const CROISSANT = {
+	body: 'M-24 6 C-23 -6 -14 -15 0 -15 C14 -15 23 -6 24 6 C18 1 12 -2 7 -1 C3 0 -3 0 -7 -1 C-12 -2 -18 1 -24 6 Z',
+	seams: 'M-17 -9 L-13 -6 L-15 -1 M-7 -13 L-3 -8 L-6 -2 M7 -13 L3 -8 L6 -2 M17 -9 L13 -6 L15 -1',
+	shine: 'M-10 -12 C-4 -14 4 -14 10 -12'
+};
+
 
 // --- The Eiffel Tower ---------------------------------------------------------
 
