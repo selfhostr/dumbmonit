@@ -330,8 +330,7 @@ pub fn parse_placed(
                         stamp: 0.0,
                     });
                 } else if let Some((_, name)) = GUEST_IPS.iter().find(|(m, _)| *m == metric) {
-                    let (Some(name), Some(ip)) =
-                        (label(name), label("ip").and_then(guest_address))
+                    let (Some(name), Some(ip)) = (label(name), label("ip").and_then(guest_address))
                     else {
                         continue;
                     };
