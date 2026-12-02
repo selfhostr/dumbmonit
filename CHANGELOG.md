@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **A livelier Paris wall.** The dark wall is a night scene at every hour, with the real moon phase, a tower that twinkles for five minutes every hour, windows that come and go (and mostly sleep from 01:00 to 06:00), a barge, a far plane, shooting stars, a cat on a roof, a flickering lamp, pigeons that fly off and back when the wall turns green, fireworks after 24 h without a problem, and Christmas and April Fool touches.
 - **Guided conditions with groups.** The guided rule editor adds groups of conditions with their
   own AND or OR, like parentheses ("disk full AND (service down OR no data)"); a rule written with
   a nested condition through the API now reopens in guided mode instead of expert mode.
