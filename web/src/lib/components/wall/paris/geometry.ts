@@ -215,6 +215,8 @@ export interface Building {
 	roof: string;
 	chimneys: string;
 	windows: { x: number; y: number; w: number; h: number }[];
+	/** Where a cat can walk on a roof and slip behind a chimney: `run` units of flat roof left of the stack at `x`. */
+	spots: { x: number; y: number; run: number }[];
 }
 
 /** One row of buildings: limestone front, balcony line, zinc mansard with dormers, chimney stacks. */
@@ -225,6 +227,7 @@ function haussmannRow(seed: number): Building {
 	let roof = '';
 	let chimneys = '';
 	const windows: Building['windows'] = [];
+	const spots: Building['spots'] = [];
 	let x = -30;
 	while (x < STAGE_W + 30) {
 		const w = 150 + Math.round(rand() * 90);
@@ -260,6 +263,8 @@ function haussmannRow(seed: number): Building {
 		for (let s = 0; s < stacks; s++) {
 			const sx = Math.round(x + inset + 10 + rand() * (w - 2 * inset - 40));
 			const sy = top - roofH;
+			const run = sx - (x + inset) - 4;
+			if (run >= 40) spots.push({ x: sx, y: sy, run: Math.min(90, run) });
 			chimneys += `M${sx} ${sy} L${sx} ${sy - 20} L${sx + 26} ${sy - 20} L${sx + 26} ${sy} Z `;
 			for (let p = 0; p < 3; p++) {
 				const px = sx + 3 + p * 8;
@@ -268,7 +273,7 @@ function haussmannRow(seed: number): Building {
 		}
 		x += w;
 	}
-	return { facade, shade, roof, chimneys, windows };
+	return { facade, shade, roof, chimneys, windows, spots };
 }
 
 export const HAUSSMANN = haussmannRow(4);
@@ -315,3 +320,41 @@ export const STARS: { x: number; y: number; r: number; twinkle: boolean; delay: 
 		delay: Math.round(rand() * 6000)
 	}));
 })();
+
+/** Light snow: one 540-unit tile of flakes, drawn three times and slid down like the rain. */
+export const SNOW = (() => {
+	const rand = seeded(1224);
+	let d = '';
+	const flakes = Array.from({ length: 46 }, () => ({
+		x: Math.round(rand() * STAGE_W),
+		y: Math.round(rand() * 540),
+		r: 1.6 + rand() * 1.8
+	}));
+	for (let tile = 0; tile < 3; tile++) {
+		for (const f of flakes) {
+			const y = f.y + tile * 540;
+			d += `M${f.x - f.r} ${y} a${f.r} ${f.r} 0 1 0 ${f.r * 2} 0 a${f.r} ${f.r} 0 1 0 ${-f.r * 2} 0 `;
+		}
+	}
+	return d;
+})();
+
+/** Fireworks over the tower: where each burst opens, when, and in which colour. */
+export const FIREWORKS: { x: number; y: number; delay: number; color: string; size: number }[] = [
+	{ x: 1130, y: 250, delay: 0, color: '#ffd36b', size: 150 },
+	{ x: 900, y: 330, delay: 2600, color: '#ff7a8a', size: 130 },
+	{ x: 1370, y: 300, delay: 4400, color: '#7ad7ff', size: 140 },
+	{ x: 1030, y: 170, delay: 7200, color: '#b49bff', size: 120 },
+	{ x: 1250, y: 210, delay: 9000, color: '#8affb0', size: 135 },
+	{ x: 780, y: 220, delay: 11800, color: '#ffb36b', size: 120 },
+	{ x: 1480, y: 190, delay: 13400, color: '#ff8ae0', size: 125 },
+	{ x: 1130, y: 330, delay: 16000, color: '#fff2c4', size: 170 },
+	{ x: 960, y: 200, delay: 17800, color: '#7ad7ff', size: 130 },
+	{ x: 1300, y: 260, delay: 18600, color: '#ffd36b', size: 150 }
+];
+
+/** One burst: 18 short rays leaving a point (drawn at the origin, placed by the scene). */
+export const BURST_RAYS = Array.from({ length: 18 }, (_, i) => {
+	const a = (i / 18) * Math.PI * 2;
+	return `M${r1(Math.cos(a) * 0.55)} ${r1(Math.sin(a) * 0.55)} L${r1(Math.cos(a))} ${r1(Math.sin(a))}`;
+}).join(' ');
