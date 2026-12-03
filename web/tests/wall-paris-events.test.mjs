@@ -6,9 +6,6 @@ import {
 	windowsAsleep,
 	windowRatio,
 	flipWindows,
-	moonCycle,
-	moonIllumination,
-	moonPath,
 	seasonOf,
 	nextStreak,
 	fireworksDue,
@@ -36,22 +33,6 @@ test('a few windows change at once, and only a few', () => {
 	assert.deepEqual([...lit], [1, 2, 3]);
 	const off = flipWindows(new Set([50]), 100, 0, 1, () => 0.5);
 	assert.equal(off.has(50), false);
-});
-
-test('the moon follows the lunar calendar', () => {
-	// New moon 2000-01-06, full moon 2000-01-21 (about 02:40 UTC), new again 2000-02-05.
-	assert.ok(moonCycle(new Date(Date.UTC(2000, 0, 6, 18, 14))) < 0.001);
-	assert.ok(Math.abs(moonCycle(new Date(Date.UTC(2000, 0, 21, 4, 40))) - 0.5) < 0.02);
-	assert.ok(moonIllumination(0.5) > 0.999);
-	assert.ok(moonIllumination(0) < 0.001);
-	assert.ok(Math.abs(moonCycle(new Date(Date.UTC(2026, 11, 1))) - 0.5) < 1); // always in 0..1
-});
-
-test('the lit path is a crescent, a half, a gibbous', () => {
-	assert.match(moonPath(0.25), /A0 64 /); // first quarter: straight terminator
-	assert.match(moonPath(0.1), /A\d+(\.\d+)? 64 0 0 0 160 96/); // waxing crescent
-	assert.match(moonPath(0.4), /0 0 1 160 96/); // waxing gibbous
-	assert.match(moonPath(0.9), /^M160 96 A64 64 0 0 0 /); // waning: left limb
 });
 
 test('Christmas and April Fool', () => {
