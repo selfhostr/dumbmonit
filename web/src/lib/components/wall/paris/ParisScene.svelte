@@ -65,6 +65,7 @@
 	} from './events';
 	import {
 		phaseAt,
+		cyclePhaseAt,
 		isLit,
 		celestialAt,
 		sceneStyle,
@@ -147,7 +148,9 @@
 	// Re-read once a minute: nothing in the sky moves faster than that.
 	const minuteKey = $derived(Math.floor(now.getTime() / 60_000));
 	const minute = $derived(new Date(minuteKey * 60_000));
-	const phase = $derived(phaseAt(minute));
+	// The dark wall's sky loops dusk, night, dawn, golden hour every 25 min (a fixed night when motion is reduced).
+	const cycle = $derived(cyclePhaseAt(minute));
+	const phase = $derived(theme === 'dark' ? (motion ? cycle.phase : 'night') : phaseAt(minute));
 	// The dark wall is a night picture at every hour: the real hour only tints the sky.
 	const lit = $derived(theme === 'dark' || isLit(phase));
 	const body = $derived(theme === 'dark' ? { ...moonAt(minute), body: 'moon' as const } : celestialAt(minute));
@@ -155,7 +158,7 @@
 	const moonShape = $derived(moonPath(moonCyc));
 	const moonLight = $derived(moonIllumination(moonCyc));
 	const season = $derived(seasonOf(minute));
-	const style = $derived(sceneStyle(theme, phase, mood));
+	const style = $derived(sceneStyle(theme, phase, mood, theme === 'dark' && motion ? { phase: cycle.next, t: cycle.t } : undefined));
 	const starsOn = $derived(theme === 'dark' || phase === 'night' || phase === 'dusk' || (theme !== 'light' && phase === 'dawn'));
 
 	// Windows come and go a few at a time; after 01:00 most of them go dark until 06:00.

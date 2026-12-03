@@ -53,6 +53,36 @@ export function isSparkleTime(date: Date): boolean {
 	return isLit(phaseAt(date)) && phaseAt(date) !== 'dawn' && date.getMinutes() < 5;
 }
 
+/** The dark wall's sky loop: dusk, night, dawn, golden hour, then dusk again; never full day. */
+export const SKY_CYCLE: readonly ScenePhase[] = ['dusk', 'night', 'dawn', 'golden'];
+
+/**
+ * Where the dark wall's sky is in its loop, a pure function of the clock so
+ * every wall shows the same sky: the phase it is leaving, the one it moves to
+ * and how far along (0 … 1) it is, one loop every `periodMin` minutes.
+ */
+export function cyclePhaseAt(
+	date: Date,
+	periodMin = 25
+): { phase: ScenePhase; next: ScenePhase; t: number } {
+	const period = periodMin * 60_000;
+	const position = ((((date.getTime() % period) + period) % period) / period) * SKY_CYCLE.length;
+	const index = Math.min(SKY_CYCLE.length - 1, Math.floor(position));
+	return {
+		phase: SKY_CYCLE[index],
+		next: SKY_CYCLE[(index + 1) % SKY_CYCLE.length],
+		t: position - index
+	};
+}
+
+/** A colour between two `#rrggbb` colours. */
+export function mixHex(a: string, b: string, t: number): string {
+	const channel = (hex: string, i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
+	const k = Math.min(1, Math.max(0, t));
+	const out = [0, 1, 2].map((i) => Math.round(channel(a, i) + (channel(b, i) - channel(a, i)) * k));
+	return `#${out.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
+
 type Sky = [top: string, bottom: string];
 
 const SKIES: Record<SceneTheme, Record<ScenePhase, Sky>> = {
@@ -147,8 +177,19 @@ const PIGEON: Record<SceneTheme, Record<string, string>> = {
 };
 
 /** The scene's custom properties for this theme, hour and mood, as an inline style string. */
-export function sceneStyle(theme: SceneTheme, phase: ScenePhase, mood: SceneMood): string {
+export function sceneStyle(
+	theme: SceneTheme,
+	phase: ScenePhase,
+	mood: SceneMood,
+	/** Sky halfway to another phase (the dark wall's loop). */
+	toward?: { phase: ScenePhase; t: number }
+): string {
 	let [top, bottom] = SKIES[theme][phase];
+	if (toward) {
+		const [nextTop, nextBottom] = SKIES[theme][toward.phase];
+		top = mixHex(top, nextTop, toward.t);
+		bottom = mixHex(bottom, nextBottom, toward.t);
+	}
 	// A storm takes the sky down a step: greyer, a little darker, never black.
 	if (mood === 'storm') {
 		top = theme === 'light' ? '#a9b2c4' : '#0a0f1c';
