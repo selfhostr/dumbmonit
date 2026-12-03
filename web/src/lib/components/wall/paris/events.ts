@@ -54,7 +54,8 @@ export function delayBetween(min: number, max: number, unit: number): number {
 /** Where the moon rides in the dark theme, all day long: the same low arc as the sun's. */
 export function moonAt(date: Date): { x: number; y: number } {
 	const t = (date.getHours() * 60 + date.getMinutes()) / 1440;
-	return { x: Math.round(820 + 540 * t), y: Math.round(470 - 330 * Math.sin(Math.PI * t)) };
+	// A slow drift in the sky right of the tower, clear of its top and of the clock.
+	return { x: Math.round(1290 + 180 * t), y: Math.round(330 - 90 * Math.sin(Math.PI * t)) };
 }
 
 // --- The calendar ---------------------------------------------------------------

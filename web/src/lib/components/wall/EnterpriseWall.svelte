@@ -140,8 +140,9 @@
 		}
 	}
 
-	// The cursor goes away after 3 s without a move, and comes back with the next one.
-	const CURSOR_HIDE_MS = 3000;
+	// The cursor and the Backdrop / Exit tools go away after 5 s without a move,
+	// and come back with the next one.
+	const CURSOR_HIDE_MS = 5000;
 	let cursorHidden = $state(false);
 	$effect(() => {
 		let timer: ReturnType<typeof setTimeout> | undefined;
@@ -743,16 +744,11 @@
 		opacity: 0;
 		transition: opacity 200ms ease;
 	}
-	.wall:hover .wall-tools,
+	.wall:not(.cursor-hidden) .wall-tools,
 	.wall-tools:focus-within,
 	.wall-tools:has([aria-expanded='true']),
 	.wall-tools.tools-hint {
 		opacity: 1;
-	}
-	@media (hover: none) {
-		.wall-tools {
-			opacity: 1;
-		}
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.wall-tools {
