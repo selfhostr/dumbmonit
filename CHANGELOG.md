@@ -176,6 +176,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tidier wall.** No instance label or "Updated" line, a wider left panel with taller monitor tiles (a green "…" tile for the rest), and advisories alone no longer turn the verdict or the weather: the wall reads "All good" while still listing them.
 - **Wall touch-ups.** The quay is thick enough for the bottom figures to sit on its stone, the barge sails along its foot with a compositor-only animation, the moon is a plain crescent again, the Arc de Triomphe no longer twinkles, and the grey haze on the edges of the scene is gone.
 - **The dark wall sky loops.** In the dark theme the sky no longer follows the real hour: it drifts dusk, night, dawn, golden hour every 25 minutes (the same on every screen, fixed night with reduced motion).
 
