@@ -98,6 +98,15 @@ export function attentionCount(parts: {
 	return parts.warnings + parts.advisories + parts.unreachable + parts.misconfigured;
 }
 
+/**
+ * What changes the wall's verdict and mood: the sky's attention without its
+ * advisory alerts (listed, but calm). Warnings, unreachable and misconfigured
+ * devices still count.
+ */
+export function wallAttention(counts: { advisories: number }, attention: number): number {
+	return Math.max(0, attention - counts.advisories);
+}
+
 /** Active alerts of one monitor, by how much they ask of the reader. */
 export interface TargetAlertCounts {
 	/** Firing and nobody has taken it on yet. */
