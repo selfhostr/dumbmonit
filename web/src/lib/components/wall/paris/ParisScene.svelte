@@ -36,7 +36,6 @@
 		INVALIDES,
 		INVALIDES_DETAIL,
 		ARC,
-		ARC_LIGHTS,
 		TOWER,
 		TOWER_LATTICE,
 		TOWER_SPARKS,
@@ -54,9 +53,6 @@
 		isSparkleMinute,
 		windowRatio,
 		flipWindows,
-		moonCycle,
-		moonIllumination,
-		moonPath,
 		moonAt,
 		seasonOf,
 		nextStreak,
@@ -154,9 +150,6 @@
 	// The dark wall is a night picture at every hour: the real hour only tints the sky.
 	const lit = $derived(theme === 'dark' || isLit(phase));
 	const body = $derived(theme === 'dark' ? { ...moonAt(minute), body: 'moon' as const } : celestialAt(minute));
-	const moonCyc = $derived(moonCycle(minute));
-	const moonShape = $derived(moonPath(moonCyc));
-	const moonLight = $derived(moonIllumination(moonCyc));
 	const season = $derived(seasonOf(minute));
 	const style = $derived(sceneStyle(theme, phase, mood, theme === 'dark' && motion ? { phase: cycle.next, t: cycle.t } : undefined));
 	const starsOn = $derived(theme === 'dark' || phase === 'night' || phase === 'dusk' || (theme !== 'light' && phase === 'dawn'));
@@ -229,7 +222,6 @@
 	let cat = $state<null | { x: number; y: number; run: number }>(null);
 	let lampFlicker = $state(false);
 	let planeEl = $state<HTMLDivElement | null>(null);
-	let bargeEl = $state<HTMLDivElement | null>(null);
 	/** String lights along the barge (Christmas): bulbs on a swag over the cabin. */
 	const BULB_COLORS = ['#ff5a5a', '#ffd36b', '#6bd0ff', '#7dff9b'];
 	const BULBS = Array.from({ length: 11 }, (_, i) => {
@@ -237,6 +229,9 @@
 		return { x: 24 + 292 * t, y: 60 - 30 * Math.sin(Math.PI * t), color: BULB_COLORS[i % 4], delay: (i % 4) * 0.35 };
 	});
 	const BARGE_H = 90;
+	/** The barge sails at the very foot of the quay, small, in front of the stone. */
+	const BARGE_W = 240;
+	const BARGE_TOP = STAGE_H - Math.round((BARGE_W * BARGE_H) / 340) - 8;
 
 	// --- Scheduling ------------------------------------------------------------------
 
@@ -319,16 +314,16 @@
 	 */
 	const FLIGHT: Keyframe[] = [
 		{ transform: 'translate(840px, -260px) rotate(-10deg) scale(1)', offset: 0 },
-		{ transform: 'translate(700px, 285px) rotate(-6deg) scale(1.1)', offset: 0.12 },
-		{ transform: 'translate(640px, 465px) rotate(-2deg) scale(1.15)', offset: 0.2 },
-		{ transform: 'translate(760px, 555px) rotate(6deg) scale(1)', offset: 0.28 },
-		{ transform: 'translate(950px, 565px) rotate(4deg) scale(0.75)', offset: 0.35 },
-		{ transform: 'translate(1080px, 561px) rotate(2deg) scale(0.62)', offset: 0.42 },
-		{ transform: 'translate(1260px, 585px) rotate(4deg) scale(0.68)', offset: 0.49 },
-		{ transform: 'translate(1330px, 620px) rotate(8deg) scale(0.76)', offset: 0.53 },
-		{ transform: 'translate(1560px, 745px) rotate(8deg) scale(0.95)', offset: 0.66 },
-		{ transform: 'translate(1740px, 830px) rotate(2deg) scale(1.05)', offset: 0.78 },
-		{ transform: 'translate(2160px, 785px) rotate(-6deg) scale(1.1)', offset: 1 }
+		{ transform: `translate(700px, ${200 + QUAY_SHIFT}px) rotate(-6deg) scale(1.1)`, offset: 0.12 },
+		{ transform: `translate(640px, ${380 + QUAY_SHIFT}px) rotate(-2deg) scale(1.15)`, offset: 0.2 },
+		{ transform: `translate(760px, ${470 + QUAY_SHIFT}px) rotate(6deg) scale(1)`, offset: 0.28 },
+		{ transform: `translate(950px, ${480 + QUAY_SHIFT}px) rotate(4deg) scale(0.75)`, offset: 0.35 },
+		{ transform: `translate(1080px, ${476 + QUAY_SHIFT}px) rotate(2deg) scale(0.62)`, offset: 0.42 },
+		{ transform: `translate(1260px, ${500 + QUAY_SHIFT}px) rotate(4deg) scale(0.68)`, offset: 0.49 },
+		{ transform: `translate(1330px, ${535 + QUAY_SHIFT}px) rotate(8deg) scale(0.76)`, offset: 0.53 },
+		{ transform: `translate(1560px, ${660 + QUAY_SHIFT}px) rotate(8deg) scale(0.95)`, offset: 0.66 },
+		{ transform: `translate(1740px, ${745 + QUAY_SHIFT}px) rotate(2deg) scale(1.05)`, offset: 0.78 },
+		{ transform: `translate(2160px, ${700 + QUAY_SHIFT}px) rotate(-6deg) scale(1.1)`, offset: 1 }
 	];
 	/** The stretch flown behind the tower (clear of it at both ends). */
 	const BEHIND: [number, number] = [0.35, 0.51];
@@ -372,7 +367,7 @@
 			await animate(
 				balloonEl,
 				[
-					{ transform: 'translate(1560px, 1065px)' },
+					{ transform: 'translate(1560px, ${980 + QUAY_SHIFT}px)' },
 					{ transform: 'translate(1680px, 520px)', offset: 0.45 },
 					{ transform: 'translate(1880px, -260px)' }
 				],
@@ -449,20 +444,9 @@
 		});
 		every([30_000, 80_000], 8 * MIN, 15 * MIN, () => {
 			if (barge) return;
-			const dir = Math.random() < 0.5 ? 1 : -1;
-			barge = { dir };
-			const mine = epoch;
-			void tick().then(async () => {
-				await animate(
-					bargeEl,
-					[
-						{ transform: `translateX(${dir > 0 ? -380 : 1960}px)` },
-						{ transform: `translateX(${dir > 0 ? 1960 : -380}px)` }
-					],
-					{ duration: 60_000, easing: 'linear', fill: 'forwards' }
-				);
-				if (mine === epoch) barge = null;
-			});
+			// One CSS animation on the compositor; a single timer takes the boat away.
+			barge = { dir: Math.random() < 0.5 ? 1 : -1 };
+			later(() => (barge = null), 61_000);
 		});
 		every([45_000, 100_000], 3 * MIN, 6 * MIN, () => {
 			if (cat) return;
@@ -627,9 +611,8 @@
 					<div class="sun"></div>
 				{:else}
 					<svg viewBox="0 0 320 320" class="moon">
-						<circle cx="160" cy="160" r="110" fill="var(--sun-halo)" opacity={0.12 + 0.38 * moonLight} />
-						<circle cx="160" cy="160" r="64" fill="var(--moon)" opacity="0.1" />
-						<path d={moonShape} fill="var(--moon)" />
+						<circle cx="160" cy="160" r="110" fill="var(--sun-halo)" opacity="0.5" />
+						<path d="M184 104 A64 64 0 1 0 214 206 A50 50 0 1 1 184 104 Z" fill="var(--moon)" />
 					</svg>
 				{/if}
 			</div>
@@ -696,11 +679,6 @@
 				<path d={FAR_BACK} fill="var(--far-2)" />
 				<g transform="translate(0 {QUAY_SHIFT})">
 					<path d={ARC} fill="var(--far)" fill-rule="evenodd" />
-					{#if lit}
-						{#each ARC_LIGHTS as light, i (i)}
-							<circle class="arc-light" cx={light.x} cy={light.y} r="1.8" fill="var(--window-lit)" style:animation-delay="-{light.delay}ms" />
-						{/each}
-					{/if}
 					<path d={INVALIDES} fill="var(--dome)" />
 					<path d={INVALIDES_DETAIL} fill="var(--far)" opacity="0.45" />
 				</g>
@@ -747,33 +725,6 @@
 					{/each}
 				</g>
 			</svg>
-			<!-- A barge on the river, behind the quay wall; string lights at Christmas. -->
-			{#if barge}
-				<div class="mover" style:top="{LEDGE_Y - 10 - BARGE_H + 6}px" bind:this={bargeEl}>
-					<svg viewBox="0 0 340 {BARGE_H}" class="barge" style:transform="scaleX({barge.dir})">
-						<ellipse cx="170" cy="86" rx="176" ry="5" fill="rgb(140 170 220 / 0.2)" />
-						<rect x="40" y="44" width="68" height="18" fill="#6a5a7a" stroke="var(--pg-line, #1e2640)" stroke-width="3" />
-						<rect x="256" y="44" width="62" height="18" fill="#4f7a6a" stroke="var(--pg-line, #1e2640)" stroke-width="3" />
-						<rect x="150" y="12" width="16" height="22" fill="#8a4a44" stroke="var(--pg-line, #1e2640)" stroke-width="3" />
-						<rect x="114" y="32" width="132" height="8" fill="#2a3858" stroke="var(--pg-line, #1e2640)" stroke-width="3" />
-						<rect x="120" y="38" width="120" height="24" fill="#56688f" stroke="var(--pg-line, #1e2640)" stroke-width="3" />
-						{#each [0, 1, 2, 3, 4] as w (w)}
-							<rect x={130 + w * 21} y="44" width="12" height="10" rx="2" fill="var(--window-lit)" />
-						{/each}
-						<path d="M10 62 L330 62 L312 84 L30 84 Z" fill="#34456b" stroke="var(--pg-line, #1e2640)" stroke-width="4" stroke-linejoin="round" />
-						{#each [0, 1, 2, 3, 4, 5, 6] as h (h)}
-							<circle cx={56 + h * 38} cy="73" r="4" fill="var(--window-lit)" />
-						{/each}
-						{#if season === 'christmas'}
-							<path d="M24 60 Q170 -4 316 60" fill="none" stroke="var(--pg-line, #1e2640)" stroke-width="1.5" />
-							{#each BULBS as bulb, i (i)}
-								<circle class="bulb" cx={bulb.x} cy={bulb.y} r="4" fill={bulb.color} style:animation-delay="{bulb.delay}s" />
-							{/each}
-						{/if}
-					</svg>
-				</div>
-			{/if}
-
 			<!-- Pulse gesture: replayed over the landmark whenever `pulse.at` changes. -->
 			{#if active}
 				{#key playKey}
@@ -832,6 +783,33 @@
 				</g>
 				<path d="M1788 {LEDGE_Y - 10} L1812 {LEDGE_Y - 10} L1809 {LEDGE_Y - 24} L1791 {LEDGE_Y - 24} Z" fill="var(--lamp)" />
 			</svg>
+
+			<!-- A barge at the foot of the quay (the river is far below); string lights at Christmas. -->
+			{#if barge}
+				<div class="mover barge-run" style:top="{BARGE_TOP}px" style:--from="{barge.dir > 0 ? -380 : 1960}px" style:--to="{barge.dir > 0 ? 1960 : -380}px">
+					<svg viewBox="0 0 340 {BARGE_H}" class="barge" style:transform="scaleX({barge.dir})">
+						<ellipse cx="170" cy="86" rx="176" ry="5" fill="rgb(140 170 220 / 0.2)" />
+						<rect x="40" y="44" width="68" height="18" fill="#6a5a7a" stroke="var(--pg-line, #1e2640)" stroke-width="3" />
+						<rect x="256" y="44" width="62" height="18" fill="#4f7a6a" stroke="var(--pg-line, #1e2640)" stroke-width="3" />
+						<rect x="150" y="12" width="16" height="22" fill="#8a4a44" stroke="var(--pg-line, #1e2640)" stroke-width="3" />
+						<rect x="114" y="32" width="132" height="8" fill="#2a3858" stroke="var(--pg-line, #1e2640)" stroke-width="3" />
+						<rect x="120" y="38" width="120" height="24" fill="#56688f" stroke="var(--pg-line, #1e2640)" stroke-width="3" />
+						{#each [0, 1, 2, 3, 4] as w (w)}
+							<rect x={130 + w * 21} y="44" width="12" height="10" rx="2" fill="var(--window-lit)" />
+						{/each}
+						<path d="M10 62 L330 62 L312 84 L30 84 Z" fill="#34456b" stroke="var(--pg-line, #1e2640)" stroke-width="4" stroke-linejoin="round" />
+						{#each [0, 1, 2, 3, 4, 5, 6] as h (h)}
+							<circle cx={56 + h * 38} cy="73" r="4" fill="var(--window-lit)" />
+						{/each}
+						{#if season === 'christmas'}
+							<path d="M24 60 Q170 -4 316 60" fill="none" stroke="var(--pg-line, #1e2640)" stroke-width="1.5" />
+							{#each BULBS as bulb, i (i)}
+								<circle class="bulb" cx={bulb.x} cy={bulb.y} r="4" fill={bulb.color} style:animation-delay="{bulb.delay}s" />
+							{/each}
+						{/if}
+					</svg>
+				</div>
+			{/if}
 
 			<!-- Jules, on the lamp: asleep, unless something is wrong. -->
 			<div class="cast" style:left="1745px" style:top="{LAMP_TOP + 4 - 137}px">
@@ -1118,18 +1096,6 @@
 			transform: rotate(16deg) translateY(10px);
 		}
 	}
-	.arc-light {
-		animation: arc-glint 5.1s ease-in-out infinite;
-	}
-	@keyframes arc-glint {
-		0%,
-		100% {
-			opacity: 0.15;
-		}
-		50% {
-			opacity: 0.85;
-		}
-	}
 	/* Asleep: a slow breath, the chest rising. */
 	.napper--asleep {
 		animation: snore 4.5s ease-in-out infinite;
@@ -1254,7 +1220,19 @@
 	}
 	.barge {
 		display: block;
-		width: 340px;
+		width: 240px;
+	}
+	.barge-run {
+		will-change: transform;
+		animation: sail 60s linear forwards;
+	}
+	@keyframes sail {
+		from {
+			transform: translate3d(var(--from), 0, 0);
+		}
+		to {
+			transform: translate3d(var(--to), 0, 0);
+		}
 	}
 	.bulb {
 		animation: bulb 1.4s ease-in-out infinite;

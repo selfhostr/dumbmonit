@@ -51,41 +51,11 @@ export function delayBetween(min: number, max: number, unit: number): number {
 
 // --- The moon -------------------------------------------------------------------
 
-/** A known new moon: 6 January 2000, 18:14 UTC. */
-const NEW_MOON = Date.UTC(2000, 0, 6, 18, 14);
-export const SYNODIC_MONTH = 29.530588;
-
-/** Where the moon is in its cycle: 0 new, 0.25 first quarter, 0.5 full, 0.75 last quarter. */
-export function moonCycle(date: Date): number {
-	const days = (date.getTime() - NEW_MOON) / DAY;
-	const cycle = (days / SYNODIC_MONTH) % 1;
-	return cycle < 0 ? cycle + 1 : cycle;
-}
-
-/** The lit fraction of the disc, 0 … 1. */
-export function moonIllumination(cycle: number): number {
-	return (1 - Math.cos(2 * Math.PI * cycle)) / 2;
-}
-
-/**
- * The lit part of a moon disc of radius 64 centred on (160, 160), as an SVG
- * path: right side lit while it waxes, left side while it wanes.
- */
-export function moonPath(cycle: number): string {
-	const k = Math.cos(2 * Math.PI * cycle);
-	const rx = Math.round(64 * Math.abs(k) * 100) / 100;
-	const waxing = cycle < 0.5;
-	const limb = waxing ? 1 : 0;
-	const crescent = k > 0;
-	// Terminator, bottom to top: it bulges toward the lit side for a crescent, away for a gibbous.
-	const terminator = waxing ? (crescent ? 0 : 1) : crescent ? 1 : 0;
-	return `M160 96 A64 64 0 0 ${limb} 160 224 A${rx} 64 0 0 ${terminator} 160 96 Z`;
-}
-
 /** Where the moon rides in the dark theme, all day long: the same low arc as the sun's. */
 export function moonAt(date: Date): { x: number; y: number } {
 	const t = (date.getHours() * 60 + date.getMinutes()) / 1440;
-	return { x: Math.round(820 + 540 * t), y: Math.round(470 - 330 * Math.sin(Math.PI * t)) };
+	// A slow drift in the sky right of the tower, clear of its top and of the clock.
+	return { x: Math.round(1290 + 180 * t), y: Math.round(330 - 90 * Math.sin(Math.PI * t)) };
 }
 
 // --- The calendar ---------------------------------------------------------------

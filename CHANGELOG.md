@@ -176,6 +176,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Wall touch-ups.** The quay is thick enough for the bottom figures to sit on its stone, the barge sails along its foot with a compositor-only animation, the moon is a plain crescent again, the Arc de Triomphe no longer twinkles, and the grey haze on the edges of the scene is gone.
 - **The dark wall sky loops.** In the dark theme the sky no longer follows the real hour: it drifts dusk, night, dawn, golden hour every 25 minutes (the same on every screen, fixed night with reduced motion).
 
 - **Calmer wall.** The wall never shows snoozed, muted, acknowledged or suppressed alerts, nor maintenance; the croissant pigeon is gone, the quay is a third as thick with the city resting on it, and the availability graph only draws when it has two days of data.
