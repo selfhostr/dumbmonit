@@ -140,8 +140,9 @@
 		}
 	}
 
-	// The cursor goes away after 3 s without a move, and comes back with the next one.
-	const CURSOR_HIDE_MS = 3000;
+	// The cursor and the Backdrop / Exit tools go away after 5 s without a move,
+	// and come back with the next one.
+	const CURSOR_HIDE_MS = 5000;
 	let cursorHidden = $state(false);
 	$effect(() => {
 		let timer: ReturnType<typeof setTimeout> | undefined;
@@ -376,8 +377,6 @@
 				{/if}
 				<div class="scene-fade"></div>
 			</div>
-			<div class="veil veil-left" aria-hidden="true"></div>
-			<div class="veil veil-right" aria-hidden="true"></div>
 		{/if}
 
 		<div class="board">
@@ -513,9 +512,6 @@
 		height: 45%;
 		background: linear-gradient(180deg, transparent, var(--c-canvas));
 	}
-	.veil {
-		display: none;
-	}
 	.board {
 		display: flex;
 		flex-direction: column;
@@ -637,37 +633,6 @@
 		.scene-fade {
 			display: none;
 		}
-		/* A veil behind each column's words: legible over any hour, any cloud. */
-		.veil {
-			display: block;
-			position: absolute;
-			inset-block: 0;
-			pointer-events: none;
-		}
-		/* Right-to-left: the columns swap sides, each veil's fade follows. */
-		:global([dir='rtl']) .veil {
-			transform: scaleX(-1);
-		}
-		.veil-left {
-			inset-inline-start: 0;
-			width: min(54rem, 52vw);
-			background: linear-gradient(
-				90deg,
-				color-mix(in srgb, var(--c-canvas) 64%, transparent),
-				color-mix(in srgb, var(--c-canvas) 44%, transparent) 62%,
-				transparent
-			);
-		}
-		.veil-right {
-			inset-inline-end: 0;
-			width: min(34rem, 32vw);
-			background: linear-gradient(
-				270deg,
-				color-mix(in srgb, var(--c-canvas) 60%, transparent),
-				color-mix(in srgb, var(--c-canvas) 38%, transparent) 62%,
-				transparent
-			);
-		}
 		.board {
 			position: absolute;
 			inset: 0;
@@ -779,16 +744,11 @@
 		opacity: 0;
 		transition: opacity 200ms ease;
 	}
-	.wall:hover .wall-tools,
+	.wall:not(.cursor-hidden) .wall-tools,
 	.wall-tools:focus-within,
 	.wall-tools:has([aria-expanded='true']),
 	.wall-tools.tools-hint {
 		opacity: 1;
-	}
-	@media (hover: none) {
-		.wall-tools {
-			opacity: 1;
-		}
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.wall-tools {

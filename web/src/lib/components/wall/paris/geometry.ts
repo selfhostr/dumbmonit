@@ -10,10 +10,11 @@
 export const STAGE_W = 1920;
 export const STAGE_H = 1080;
 /**
- * How far the city sits lower than it once did: the quay at the foot is a
- * third of its former thickness (128 → 43), the buildings rest on it.
+ * How far the city sits from its original place: the quay at the foot is 150
+ * units thick (the wall's bottom band, about 115, sits on its stone), the
+ * buildings rest right on top of it.
  */
-export const QUAY_SHIFT = 85;
+export const QUAY_SHIFT = -22;
 /** The top of the parapet the pigeons walk on. */
 export const LEDGE_Y = 962 + QUAY_SHIFT;
 
@@ -91,15 +92,6 @@ export const ARC =
 	'M641 850 L641 726 L638 726 L638 716 L643 716 L643 704 L733 704 L733 716 L738 716 L738 726 L735 726 L735 850 Z ' +
 	// the great arch
 	'M673 850 L673 768 C673 750 703 750 703 768 L703 850 Z';
-
-/** A few faint golden lights on the Arc, glinting in turn after dark. */
-export const ARC_LIGHTS: { x: number; y: number; delay: number }[] = [
-	{ x: 650, y: 712, delay: 0 },
-	{ x: 688, y: 709, delay: 1700 },
-	{ x: 726, y: 712, delay: 3400 },
-	{ x: 657, y: 744, delay: 2500 },
-	{ x: 719, y: 744, delay: 800 }
-];
 
 // --- The Eiffel Tower ---------------------------------------------------------
 
