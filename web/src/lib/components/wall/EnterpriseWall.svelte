@@ -26,17 +26,15 @@
 	import { page } from '$app/state';
 	import { AlertTriangle, CircleAlert, CircleCheck, CircleDashed, Maximize, Minimize, Volume2, VolumeX, X } from 'lucide-svelte';
 	import { listAlertRules, type AlertRule } from '#lib/api/index.js';
-	import { countAlertsByTarget, criticalCount, quietedOnWall, visibleOnWall } from '#lib/alerts-attention.js';
+	import { countAlertsByTarget, criticalCount, wallAttention, quietedOnWall, visibleOnWall } from '#lib/alerts-attention.js';
 	import { readSky } from '#lib/components/overview/sky.js';
 	import { fleetStore } from '#lib/components/enterprise/fleet.svelte.js';
 	import { mean } from '#lib/components/enterprise/fleet.js';
 	import { consoleStatus } from '#lib/components/enterprise/status.js';
-	import { formatRelative } from '#lib/format.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { alertsStore } from '#lib/stores/alerts.svelte.js';
 	import { auth } from '#lib/stores/auth.svelte.js';
-	import { instanceStore } from '#lib/stores/instance.svelte.js';
 	import { viewport } from '#lib/stores/viewport.svelte.js';
 	import { useSceneLive } from '#lib/scene/live.svelte.js';
 	import { Button, Skeleton, calmMotion } from '#lib/ui/index.js';
@@ -79,7 +77,7 @@
 
 	const outdoorRead = useOutdoorWeather();
 
-	// One tick per second drives the clock and "updated … ago".
+	// One tick per second drives the clock.
 	$effect(() => {
 		const timer = setInterval(() => (now = new Date()), 1000);
 		return () => clearInterval(timer);
@@ -193,7 +191,8 @@
 				text: critical === 1 ? m.wall_status_problem_one() : m.wall_status_problems({ count: critical })
 			};
 		}
-		if (sky.attention > 0) return { tone: 'advisory' as const, text: m.wall_status_no_critical() };
+		// Advisories alone are listed below but do not change the verdict: all good.
+		if (wallAttention(sky.counts, sky.attention) > 0) return { tone: 'advisory' as const, text: m.wall_status_no_critical() };
 		if (sky.counts.reporting === 0) return { tone: 'ghost' as const, text: m.wall_status_waiting() };
 		return { tone: 'signal' as const, text: m.wall_status_ok() };
 	});
@@ -202,21 +201,6 @@
 
 	const clock = $derived(clockText(now, getLocale(), prefs));
 	const dateLabel = $derived(now.toLocaleDateString(getLocale(), { weekday: 'long', day: 'numeric', month: 'long' }));
-	// The shared store does not stamp its reads: each refresh replaces its lists, so a change of any is "now".
-	let checked = $state<Date | null>(null);
-	$effect(() => {
-		if (alertsStore.loading) return;
-		void alertsStore.alerts;
-		void alertsStore.targets;
-		void alertsStore.probes;
-		checked = new Date();
-	});
-	const updated = $derived.by(() => {
-		if (!checked) return m.wall_updated_waiting();
-		const seconds = Math.max(0, Math.round((now.getTime() - checked.getTime()) / 1000));
-		return seconds < 90 ? m.wall_updated_seconds({ seconds }) : m.wall_updated_relative({ when: formatRelative(checked) });
-	});
-
 	// --- The figures ------------------------------------------------------
 	const alertCounts = $derived(countAlertsByTarget(wallAlerts));
 	const statuses = $derived(
@@ -277,7 +261,7 @@
 				? weatherForTone(live.tone)
 				: firstLoad
 					? 'clear'
-					: weatherFor({ attention: sky.attention, warnings: sky.counts.warnings, unreachable: sky.counts.unreachable }))
+					: weatherFor({ attention: wallAttention(sky.counts, sky.attention), warnings: sky.counts.warnings, unreachable: sky.counts.unreachable }))
 	);
 
 	// The landmark's gestures (the tower goes dark, comes back, sparkles) follow changes.
@@ -388,7 +372,6 @@
 						<Skeleton class="h-40 w-full" />
 					</div>
 				{:else}
-					<p class="instance" data-wall-info>{instanceStore.displayName}</p>
 					{#key verdict.text}
 						<header class="verdict flex items-center gap-4 lg:gap-6" class:verdict-in={animate} data-wall-info>
 							<span class="status-mark status-mark--{verdict.tone}" aria-hidden="true">
@@ -413,10 +396,6 @@
 						<WallOutdoor current={outdoorRead.value.current} unit={outdoorRead.value.unit} />
 					{/if}
 				</div>
-				<p class="updated tnum" aria-live="off" data-wall-info>
-					<span aria-hidden="true" class="size-1.5 rounded-full bg-signal {animate ? 'ob-live' : ''}"></span>
-					{updated}
-				</p>
 			</div>
 
 			<div class="board-band" class:rise-in={animate} style="--rise-delay: 220ms">
@@ -539,14 +518,6 @@
 		--band-pad: 1rem;
 		margin-inline: calc(-1 * var(--band-pad));
 	}
-	.instance {
-		margin: 0 0 0.5rem;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		font-size: 0.9375rem;
-		color: var(--c-ink-2);
-	}
 	.headline {
 		margin: 0;
 		white-space: nowrap;
@@ -601,15 +572,6 @@
 		color: var(--c-ink-2);
 		text-transform: capitalize;
 	}
-	.updated {
-		margin: 0.5rem 0 0;
-		display: flex;
-		align-items: center;
-		gap: 0.625rem;
-		font-family: var(--font-code, ui-monospace, monospace);
-		font-size: 0.8125rem;
-		color: var(--c-ink-2);
-	}
 	/* The verdict changes in a short, soft arrival, never a flash. */
 	.verdict-in {
 		animation: verdict-in 240ms cubic-bezier(0.2, 0, 0, 1) both;
@@ -638,7 +600,7 @@
 			inset: 0;
 			margin-top: 0;
 			display: grid;
-			grid-template-columns: minmax(0, 38rem) minmax(0, 1fr) minmax(0, 24rem);
+			grid-template-columns: minmax(0, 45rem) minmax(0, 1fr) minmax(0, 24rem);
 			grid-template-rows: minmax(0, 1fr) auto;
 			gap: 0 2rem;
 			/* The words come first: the world's props give way to them, never the reverse. */
@@ -679,22 +641,17 @@
 			justify-content: flex-end;
 			font-size: 1.75rem;
 		}
-		.updated {
-			font-size: 0.9375rem;
-		}
 	}
 	/* The words sit on a scene: a soft halo keeps them readable over its details. */
 	.has-world .headline,
 	.has-world .clock,
-	.has-world .dateline,
-	.has-world .updated,
-	.has-world .instance {
+	.has-world .dateline {
 		text-shadow: 0 0 14px color-mix(in srgb, var(--c-canvas) 85%, transparent);
 	}
 	/* 720p to 900p: a narrower board leaves the middle of the scene to its monument. */
 	@media (min-width: 1024px) and (max-width: 1599px) {
 		.board {
-			grid-template-columns: minmax(0, 27rem) minmax(0, 1fr) minmax(0, 20rem);
+			grid-template-columns: minmax(0, 32rem) minmax(0, 1fr) minmax(0, 20rem);
 			gap: 0 1.5rem;
 			padding-inline: 2.5rem;
 		}
@@ -712,10 +669,6 @@
 	@media (min-width: 1024px) and (max-height: 940px) {
 		.board {
 			padding-top: 2.25rem;
-		}
-		.instance,
-		.updated {
-			display: none;
 		}
 		.dateline {
 			font-size: 1.25rem;

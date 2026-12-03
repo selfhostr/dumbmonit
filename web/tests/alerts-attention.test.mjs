@@ -1,7 +1,7 @@
 // Info alerts are not problems: nav badge and wall count only warnings and criticals. Run: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { attentionCount, countAlertsByTarget, countsAsProblem, criticalCount, quietedOnWall, visibleOnWall } from '../src/lib/alerts-attention.ts';
+import { attentionCount, wallAttention, countAlertsByTarget, countsAsProblem, criticalCount, quietedOnWall, visibleOnWall } from '../src/lib/alerts-attention.ts';
 
 const alert = (over) => ({ effective_phase: 'firing', acked: false, severity: 'warning', ...over });
 
@@ -69,4 +69,12 @@ test('a monitor whose only alerts are building up or acknowledged is quieted on 
 test('the top number counts the red problems only', () => {
 	assert.equal(criticalCount([{ rank: 0 }, { rank: 0 }, { rank: 1 }, { rank: 2 }, { rank: 4 }, { rank: 6 }]), 2);
 	assert.equal(criticalCount([{ rank: 1 }, { rank: 1 }]), 0);
+});
+
+test('advisories alone leave the wall calm: they are listed but change neither verdict nor mood', () => {
+	// attention = warnings + advisories + unreachable + misconfigured (see `attentionCount`).
+	assert.equal(wallAttention({ advisories: 3 }, 3), 0);
+	assert.equal(wallAttention({ advisories: 2 }, 3), 1);
+	assert.equal(wallAttention({ advisories: 0 }, 0), 0);
+	assert.equal(wallAttention({ advisories: 5 }, 4), 0);
 });
