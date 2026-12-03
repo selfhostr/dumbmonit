@@ -147,7 +147,13 @@
 			</li>
 		{/each}
 		{#if more > 0}
-			<li class="more min-w-0"><span class="chip chip--more" title={moreText}><span class="min-w-0 truncate">{moreText}</span></span></li>
+			{@const MoreIcon = moreTrouble > 0 ? ICON.advisory : ICON.signal}
+			<li class="more min-w-0">
+				<span class="chip chip--more" class:chip--signal={moreTrouble === 0} title={moreText} role="img" aria-label={moreText}>
+					<MoreIcon class="icon shrink-0" aria-hidden="true" />
+					<span aria-hidden="true">…</span>
+				</span>
+			</li>
 		{/if}
 	</ul>
 </div>
@@ -155,7 +161,7 @@
 <style>
 	.devices {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 		grid-auto-rows: min-content;
 		align-content: start;
 		gap: 0.5rem;
@@ -167,7 +173,6 @@
 		}
 	}
 	.devices--dense {
-		grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
 		gap: 0.375rem;
 	}
 	.chip {
@@ -175,25 +180,25 @@
 		align-items: center;
 		gap: 0.625rem;
 		min-width: 0;
-		height: 2.875rem;
+		height: 4rem;
 		padding: 0 0.875rem;
 		border-radius: 10px;
 		border: 1px solid var(--c-line);
 		background: color-mix(in srgb, var(--c-surface) 92%, transparent);
 		box-shadow: var(--shadow-lift);
 		color: var(--c-ink);
-		font-size: 1.1875rem;
+		font-size: 1.3125rem;
 		font-weight: 600;
 		line-height: 1;
 	}
 	.devices--dense .chip {
-		height: 2.375rem;
-		font-size: 1rem;
+		height: 3.25rem;
+		font-size: 1.125rem;
 		padding: 0 0.625rem;
 	}
 	.chip :global(.icon) {
-		width: 1.25rem;
-		height: 1.25rem;
+		width: 1.5rem;
+		height: 1.5rem;
 	}
 	.word {
 		font-size: 0.8125em;
@@ -225,6 +230,8 @@
 		color: var(--c-ink-2);
 		font-weight: 500;
 		box-shadow: none;
+		font-size: 1.5rem;
+		gap: 0.375rem;
 	}
 	a.chip:hover {
 		border-color: var(--c-line-strong);
