@@ -56,7 +56,8 @@ All metrics are prefixed `dumbmonit_vsphere_`. Health values follow vSphere's
 | `vm_snapshots` | number of snapshots of the VM; only for a VM that has at least one | `vm` |
 | `vm_snapshot_oldest_age_seconds` | age of the VM's oldest snapshot; only for a VM that has at least one | `vm` |
 | `vm_consolidation_needed` | 1 when vSphere reports that the VM's disks need consolidation | `vm` |
-| `vm_ip_info` | powered-on VMs only, always 1: the primary address VMware Tools reports (`guest.ipAddress`, read-only role is enough; none without Tools, loopback and link-local skipped). The map draws the monitors at that address under the VM | `vm`, `ip` |
+| `vm_ip_info` | powered-on VMs only, always 1: the addresses VMware Tools reports (`guest.ipAddress`, then those of every card in `guest.net`, at most four; read-only role is enough; none without Tools, loopback and link-local skipped). The map draws the monitors at that address under the VM | `vm`, `ip` |
+| `vm_host_info` | always 1: the ESXi host that runs the VM (`runtime.host`), powered on or not. A vMotion changes its `esxi` label; [child monitors](../using/auto-children.md) move the VM's monitor under its new host | `vm`, `esxi` |
 | `datastores` | datastores | |
 | `datastore_capacity_bytes`, `datastore_free_bytes`, `datastore_used_percent` | | `datastore` |
 | `datastore_accessible` | 1 accessible, 0 inaccessible | `datastore` |

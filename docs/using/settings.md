@@ -64,12 +64,30 @@ password (at least 12 characters; a whole phrase is safer than a complicated
 word) and its confirmation. You should see *Password changed*, and every other session is signed out. Accounts that sign in through the identity provider have
 no password here. **Sign out** ends this session.
 
-Login is rate-limited per client address and per account: after five failed
-attempts, each further attempt waits longer (30 s, doubling, up to 5 minutes).
+Login is rate-limited per client address (an IPv6 /64 counts as one address)
+and per account from that address: after five failed attempts, each further
+attempt waits longer (30 s, doubling, up to 5 minutes). Two-factor codes count
+too. A third counter follows the account across all addresses, against an
+attack spread over many of them: after ten failures, attempts on the account
+wait 1 minute, doubling, up to 15 minutes — except from an address where the
+account signed in successfully in the last 30 days, so a stranger cannot keep
+its owner out. The slowdown is recorded in the audit log, shows as
+*Sign-in slowed* in **Users**, and ends by itself, at the next successful
+sign-in, or with **Clear slowdown** there.
 Behind a reverse proxy, set `DUMBMONIT_TRUSTED_PROXIES` so the limiter sees
 the real client address rather than the proxy's (see
 [Configuration](../reference/configuration.md)). Sessions last 30 days
-(`DUMBMONIT_SESSION_DAYS` changes it, from 1 to 365). A
+(`DUMBMONIT_SESSION_DAYS` changes it, from 1 to 365) and close after 12 hours
+without any activity (`DUMBMONIT_SESSION_IDLE_HOURS`, `0` turns it off); a tab
+left open on a dashboard keeps its session active.
+
+Some actions ask for your password again when your last sign-in in this
+browser is more than 10 minutes old: exporting or restoring a backup, creating
+a `write` API token, creating or promoting an admin (or resetting another
+admin's password), changing OIDC, SAML or LDAP settings, and accepting
+unsigned agent builds. A confirmation counts for the next 10 minutes. Accounts
+without a local password confirm with a code from their authenticator app, or
+sign in again. A
 forgotten password is reset with `DUMBMONIT_RESET_PASSWORD=1`: see the
 [FAQ](../faq.md#i-lost-the-password).
 

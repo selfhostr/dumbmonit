@@ -214,7 +214,7 @@ async fn page_logo(
     page: Option<&db::status_pages::StatusPage>,
 ) -> Option<(pdf::Image, String)> {
     let page = page.filter(|page| page.logo_type.is_some())?;
-    let path = crate::api::status_pages::branding::logo_path(state, page.id);
+    let path = crate::web::status_pages::logo_path(state, page.id);
     let bytes = tokio::fs::read(&path).await.ok()?;
     Some((logo::for_pdf(&bytes)?, format!("/status-pages/{}/logo", page.id)))
 }

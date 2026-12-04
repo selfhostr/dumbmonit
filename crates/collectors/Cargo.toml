@@ -42,6 +42,10 @@ reqwest = { version = "0.13", default-features = false, features = [
 # sonde HTTP (`connector_layer` de reqwest). Déjà dans l'arbre via reqwest.
 tower-layer = "0.3"
 tower-service = "0.3"
+# Adresse distante d'une connexion établie (`Connection`, `HttpInfo`), que la garde
+# des connexions sortantes juge avant l'envoi (`outbound.rs`). Déjà dans l'arbre
+# via reqwest, même version.
+hyper-util = { version = "0.1.21", default-features = false, features = ["client-legacy", "tokio"] }
 
 # SNMP v1/v2c/v3 en asynchrone. Les fonctionnalités par défaut (`tokio` +
 # `crypto-rust`) couvrent v3 sans dépendance C ; `mibs` est volontairement écarté,
@@ -168,3 +172,6 @@ russh = { version = "0.65.1", default-features = false, features = ["flate2", "r
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "test-util"] }
 # Faux services HTTP (DSM, PVE) montés dans les tests unitaires.
 axum = { version = "0.8", features = ["ws"] }
+# Certificat d'un faux service TLS (relevé à travers le mandataire d'un tunnel
+# SSH). Même version et mêmes options que le serveur, déjà dans le verrou.
+rcgen.workspace = true

@@ -43,6 +43,8 @@ export interface AnomalyParams {
 	log_window_secs: number;
 	/** `log_pattern`: one alert per device (true) or a single one. */
 	log_per_target: boolean;
+	/** `log_pattern`: dedup key — one alert per distinct value within the window. */
+	log_group_by?: 'none' | 'host' | 'origin' | 'trap_oid' | 'message';
 	/** `forecast`: days of history fitted (2…90, default 7). */
 	forecast_window_days?: number;
 	/** `forecast`: at least warning below this many days (default 14). */
@@ -99,8 +101,15 @@ export interface Alert {
 	phase: AlertPhase;
 	effective_phase: AlertEffectivePhase;
 	suppressed: boolean;
-	/** Id of the unreachable parent device that masks this alert. */
+	/**
+	 * Id of the unreachable parent device that masks this alert, or of the
+	 * device of the cause when this alert is a symptom of a correlated incident.
+	 */
 	suppressed_by: TargetId | null;
+	/** Symptom of a correlated incident: the fingerprint of its cause. */
+	correlated_to: string | null;
+	/** The correlation rule that linked it to its cause. */
+	correlation_id: number | null;
 	silenced: boolean;
 	/** True while a baseline rule is still learning (silent for its first days). */
 	learning: boolean;
@@ -124,6 +133,10 @@ export interface Alert {
 	dismissed_at: string | null;
 	/** Account that dismissed, or `token:name` for an API token. */
 	dismissed_by: string | null;
+	/** Severity set by hand for this occurrence (then also in `severity`); null: the rule's. */
+	severity_override?: AlertSeverity | null;
+	/** Account that set it, or `token:name` for an API token. */
+	severity_set_by?: string | null;
 	value: number | null;
 	score: number | null;
 	condition_since: string | null;
@@ -194,6 +207,8 @@ export interface AlertRule {
 	overrides: RuleOverride[];
 	/** Last time the rule went to firing, from the alert history (UTC); `null` = never in the retained history. */
 	last_fired_at: string | null;
+	/** The guided condition the rule was built from; absent for a rule written in expert mode. */
+	condition?: import('./calculated.js').GuidedCondition | null;
 }
 
 /**
@@ -220,6 +235,12 @@ export interface AlertRulePayload {
 	repeat_secs?: number | null;
 	escalate_after_secs?: number | null;
 	enabled?: boolean | null;
+	/**
+	 * A guided condition: the server derives `query`, `operator`, `threshold` and the hold
+	 * duration from it (what is sent next to it is ignored) and keeps it with the rule.
+	 * `null` or absent: expert mode.
+	 */
+	condition?: import('./calculated.js').GuidedCondition | null;
 }
 
 /** Where a capacity forecast stands. */
@@ -228,7 +249,7 @@ export type ForecastStatus = 'growing' | 'stable' | 'full' | 'insufficient_data'
 /**
  * Fill-up forecast of one capacity entity of a device (mountpoint, datastore,
  * pool, volume, licence…), from `GET /api/targets/{id}/forecasts`. Mirrors
- * `ForecastView` in `crates/server/src/api/forecasts.rs`.
+ * `ForecastView` in `crates/api/src/api/forecasts.rs`.
  */
 export interface CapacityForecast {
 	/** Capacity family: `filesystem`, `pbs_datastore`, `truenas_pool`… */

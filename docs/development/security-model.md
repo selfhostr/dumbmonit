@@ -67,7 +67,7 @@ foothold on the monitored network.
 | Identification and authentication failures | Login rate limit per client address and per account (`auth/rate_limit.rs`), optional two-factor authentication, OpenID Connect and SAML 2.0 (signed assertions only), an admin can reset a user's second factor and sign them out. |
 | Software and data integrity | Agent installers verify the SHA-256 of the downloaded binary; release images are built by CI. |
 | Logging and monitoring | A security log of sign-ins and sensitive changes (`auth/audit.rs`). |
-| Server-side request forgery | Integrations and notification channels follow redirects to the same host only, so a monitor cannot bounce a request and its API key elsewhere. |
+| Server-side request forgery | Integrations and notification channels follow redirects to the same host only, so a monitor cannot bounce a request and its API key elsewhere. Integrations never connect to a cloud metadata service or to DumbMonit's own services (web and agent ports, VictoriaMetrics, VictoriaLogs, browser container), checked on the address actually reached before the request is sent (`collectors/src/outbound.rs`); the rest of the LAN stays reachable. Notification channels also refuse link-local addresses. |
 | Cross-site request forgery | State-changing requests that rely on the cookie must carry `X-Requested-With: DumbMonit` or same-origin fetch metadata, otherwise `403`; token-authenticated requests carry no cookie. |
 
 ## SAML 2.0 sign-in
@@ -109,7 +109,7 @@ SHA-1), signed offline by
 ## Verification
 
 Every push and pull request runs `clippy -D warnings`, the Rust test suite
-(including API, authentication and role tests under `crates/server/tests/`),
+(including API, authentication and role tests under `crates/api/tests/`),
 the web tests under `web/tests/`, dependency checks and CodeQL analysis. The
 OpenSSF Scorecard runs on a schedule. Security fixes come with a regression
 test and are listed, with their CVE or GHSA identifier, in the release notes.

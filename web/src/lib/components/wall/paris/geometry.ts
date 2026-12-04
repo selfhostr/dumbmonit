@@ -2,15 +2,21 @@
  * The Paris scene's architecture, as geometry on a 1920 × 1080 stage.
  *
  * Built once, deterministically (a seeded generator, so every wall draws the
- * same city): a far roofline with Montmartre and the Invalides dome, the
- * Eiffel Tower with its lattice, and a row of Haussmann buildings — limestone
+ * same city): a far roofline with the Arc de Triomphe and the Invalides dome,
+ * the Eiffel Tower with its lattice, and a row of Haussmann buildings — limestone
  * fronts, zinc mansards, dormers, chimney stacks and window grids.
  */
 
 export const STAGE_W = 1920;
 export const STAGE_H = 1080;
+/**
+ * How far the city sits from its original place: the quay at the foot is 150
+ * units thick (the wall's bottom band, about 115, sits on its stone), the
+ * buildings rest right on top of it.
+ */
+export const QUAY_SHIFT = -22;
 /** The top of the parapet the pigeons walk on. */
-export const LEDGE_Y = 962;
+export const LEDGE_Y = 962 + QUAY_SHIFT;
 
 /** mulberry32: a tiny deterministic generator. */
 function seeded(seed: number): () => number {
@@ -51,31 +57,47 @@ function roofline(seed: number, from: number, to: number, base: number, spread: 
 	return d;
 }
 
-export const FAR_BACK = roofline(7, -20, 1940, 818, 46);
-export const FAR_FRONT = roofline(23, -20, 1940, 850, 34);
-
-/** Montmartre: the hill, and the Sacré-Cœur's white domes on top. */
-export const MONTMARTRE =
-	'M60 860 C150 800 250 742 380 726 C500 742 600 800 700 860 Z ' +
-	// main dome on its drum
-	'M344 726 L344 690 C344 650 360 628 380 622 C400 628 416 650 416 690 L416 726 Z ' +
-	'M376 622 L378 600 L382 600 L384 622 Z ' +
-	// side domes
-	'M318 726 L318 706 C318 694 324 686 332 684 C340 686 346 694 346 706 L346 726 Z ' +
-	'M414 726 L414 706 C414 694 420 686 428 684 C436 686 442 694 442 706 L442 726 Z ' +
-	// campanile
-	'M452 726 L452 650 L460 640 L468 650 L468 726 Z';
+export const FAR_BACK = roofline(7, -20, 1940, 818 + QUAY_SHIFT, 46);
+export const FAR_FRONT = roofline(23, -20, 1940, 850 + QUAY_SHIFT, 34);
 
 /** Les Invalides: drum, golden dome, lantern, spire. */
 export const INVALIDES =
 	'M1580 840 L1580 770 L1600 770 L1600 752 C1600 712 1620 690 1650 684 C1680 690 1700 712 1700 752 L1700 770 L1720 770 L1720 840 Z ' +
 	'M1642 684 L1642 664 L1658 664 L1658 684 Z M1648 664 L1650 636 L1652 664 Z';
 
+/** The Invalides' finer lines: cornice, drum and front windows, dome ribs, lantern openings. */
+export const INVALIDES_DETAIL =
+	// cornice on the front, and the drum's ledge
+	'M1580 770 L1720 770 L1720 774 L1580 774 Z M1600 752 L1700 752 L1700 755 L1600 755 Z ' +
+	// drum windows
+	[1610, 1624, 1638, 1658, 1672, 1686].map((x) => `M${x} 758 L${x + 5} 758 L${x + 5} 767 L${x} 767 Z`).join(' ') +
+	' ' +
+	// arched windows along the front
+	[1592, 1610, 1628, 1646, 1664, 1682, 1700]
+		.map((x) => `M${x} 798 L${x} 788 C${x} 784 ${x + 8} 784 ${x + 8} 788 L${x + 8} 798 Z`)
+		.join(' ') +
+	' ' +
+	// ribs converging on the lantern
+	[-34, -17, 0, 17, 34]
+		.map((dx) => `M${1650 + dx - 1.2} 752 Q${1650 + dx * 0.85} 712 ${1650 + dx * 0.25 - 0.8} 688 L${1650 + dx * 0.25 + 0.8} 688 Q${1650 + dx * 0.85 + 2} 712 ${1650 + dx + 1.2} 752 Z`)
+		.join(' ') +
+	// lantern openings
+	' M1645 668 L1648 668 L1648 680 L1645 680 Z M1652 668 L1655 668 L1655 680 L1652 680 Z';
+
+/**
+ * The Arc de Triomphe, far off and faint: on the axis of the problems panel's right
+ * edge (x 664 on a 1920-wide wall), which hides a sliver of its left pier.
+ */
+export const ARC =
+	'M641 850 L641 726 L638 726 L638 716 L643 716 L643 704 L733 704 L733 716 L738 716 L738 726 L735 726 L735 850 Z ' +
+	// the great arch
+	'M673 850 L673 768 C673 750 703 750 703 768 L703 850 Z';
+
 // --- The Eiffel Tower ---------------------------------------------------------
 
 /** Tower anchor: centre of the base, and its height, in stage units. */
 export const TOWER_X = 1130;
-export const TOWER_BASE = 900;
+export const TOWER_BASE = 900 + QUAY_SHIFT;
 const TOWER_H = 780;
 
 /** Half-width of the tower's silhouette at height `h` (0 at the base, up to 780). */
@@ -185,6 +207,8 @@ export interface Building {
 	roof: string;
 	chimneys: string;
 	windows: { x: number; y: number; w: number; h: number }[];
+	/** Where a cat can walk on a roof and slip behind a chimney: `run` units of flat roof left of the stack at `x`. */
+	spots: { x: number; y: number; run: number }[];
 }
 
 /** One row of buildings: limestone front, balcony line, zinc mansard with dormers, chimney stacks. */
@@ -195,10 +219,11 @@ function haussmannRow(seed: number): Building {
 	let roof = '';
 	let chimneys = '';
 	const windows: Building['windows'] = [];
+	const spots: Building['spots'] = [];
 	let x = -30;
 	while (x < STAGE_W + 30) {
 		const w = 150 + Math.round(rand() * 90);
-		const top = 812 + Math.round(rand() * 46);
+		const top = 812 + QUAY_SHIFT + Math.round(rand() * 46);
 		const roofH = 34 + Math.round(rand() * 12);
 		facade += `M${x} ${top} L${x + w} ${top} L${x + w} ${STAGE_H} L${x} ${STAGE_H} Z `;
 		// a quiet party-wall shadow between neighbours
@@ -230,6 +255,8 @@ function haussmannRow(seed: number): Building {
 		for (let s = 0; s < stacks; s++) {
 			const sx = Math.round(x + inset + 10 + rand() * (w - 2 * inset - 40));
 			const sy = top - roofH;
+			const run = sx - (x + inset) - 4;
+			if (run >= 40) spots.push({ x: sx, y: sy, run: Math.min(90, run) });
 			chimneys += `M${sx} ${sy} L${sx} ${sy - 20} L${sx + 26} ${sy - 20} L${sx + 26} ${sy} Z `;
 			for (let p = 0; p < 3; p++) {
 				const px = sx + 3 + p * 8;
@@ -238,7 +265,7 @@ function haussmannRow(seed: number): Building {
 		}
 		x += w;
 	}
-	return { facade, shade, roof, chimneys, windows };
+	return { facade, shade, roof, chimneys, windows, spots };
 }
 
 export const HAUSSMANN = haussmannRow(4);
@@ -285,3 +312,41 @@ export const STARS: { x: number; y: number; r: number; twinkle: boolean; delay: 
 		delay: Math.round(rand() * 6000)
 	}));
 })();
+
+/** Light snow: one 540-unit tile of flakes, drawn three times and slid down like the rain. */
+export const SNOW = (() => {
+	const rand = seeded(1224);
+	let d = '';
+	const flakes = Array.from({ length: 46 }, () => ({
+		x: Math.round(rand() * STAGE_W),
+		y: Math.round(rand() * 540),
+		r: 1.6 + rand() * 1.8
+	}));
+	for (let tile = 0; tile < 3; tile++) {
+		for (const f of flakes) {
+			const y = f.y + tile * 540;
+			d += `M${f.x - f.r} ${y} a${f.r} ${f.r} 0 1 0 ${f.r * 2} 0 a${f.r} ${f.r} 0 1 0 ${-f.r * 2} 0 `;
+		}
+	}
+	return d;
+})();
+
+/** Fireworks over the tower: where each burst opens, when, and in which colour. */
+export const FIREWORKS: { x: number; y: number; delay: number; color: string; size: number }[] = [
+	{ x: 1130, y: 250, delay: 0, color: '#ffd36b', size: 150 },
+	{ x: 900, y: 330, delay: 2600, color: '#ff7a8a', size: 130 },
+	{ x: 1370, y: 300, delay: 4400, color: '#7ad7ff', size: 140 },
+	{ x: 1030, y: 170, delay: 7200, color: '#b49bff', size: 120 },
+	{ x: 1250, y: 210, delay: 9000, color: '#8affb0', size: 135 },
+	{ x: 780, y: 220, delay: 11800, color: '#ffb36b', size: 120 },
+	{ x: 1480, y: 190, delay: 13400, color: '#ff8ae0', size: 125 },
+	{ x: 1130, y: 330, delay: 16000, color: '#fff2c4', size: 170 },
+	{ x: 960, y: 200, delay: 17800, color: '#7ad7ff', size: 130 },
+	{ x: 1300, y: 260, delay: 18600, color: '#ffd36b', size: 150 }
+];
+
+/** One burst: 18 short rays leaving a point (drawn at the origin, placed by the scene). */
+export const BURST_RAYS = Array.from({ length: 18 }, (_, i) => {
+	const a = (i / 18) * Math.PI * 2;
+	return `M${r1(Math.cos(a) * 0.55)} ${r1(Math.sin(a) * 0.55)} L${r1(Math.cos(a))} ${r1(Math.sin(a))}`;
+}).join(' ');

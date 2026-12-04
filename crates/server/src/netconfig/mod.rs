@@ -284,9 +284,17 @@ async fn run_fetch(state: &AppState, target: &Target) -> anyhow::Result<bool> {
     let pool = &state.pool;
     let id = target.id;
     let pinned = store::state(pool, id).await?.and_then(|s| s.host_key);
-    let outcome = match db::targets::relay_of(pool, id).await? {
-        None => fetcher::fetch(target, pinned.as_deref()).await,
-        Some(agent) => via_relay(state, target, agent, pinned.as_deref()).await,
+    // Relais choisi, ou relais que son groupe lui a attribué (seulement un
+    // membre valable du groupe : `db::relay_groups::route`). Un groupe sans
+    // relais disponible n'est jamais remplacé par le serveur.
+    let outcome = match db::relay_groups::route(pool, id).await? {
+        db::relay_groups::Route::Direct => fetcher::fetch(target, pinned.as_deref()).await,
+        db::relay_groups::Route::Relay(agent) => {
+            via_relay(state, target, agent, pinned.as_deref()).await
+        }
+        db::relay_groups::Route::Unrouted(group) => {
+            Err(ProbeError::Config(db::relay_groups::unrouted_message(&group)).into())
+        }
     };
     let capture = match outcome {
         Ok(capture) => capture,

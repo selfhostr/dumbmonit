@@ -161,7 +161,7 @@ pub async fn set_nvd_key(pool: &Db, cipher: &Cipher, key: &str) -> anyhow::Resul
 
 // ------------------------------------------------------------- inventaire
 
-fn inventory_query(names: &[&str]) -> String {
+pub(crate) fn inventory_query(names: &[&str]) -> String {
     format!(
         r#"last_over_time({{__name__=~"dumbmonit_({})"}}[{LOOKBACK}]) keep_metric_names"#,
         names.join("|")
@@ -169,7 +169,7 @@ fn inventory_query(names: &[&str]) -> String {
 }
 
 /// Range les séries par cible (étiquette `target`), sans préfixe ni nom.
-fn group_series(series: Vec<InstantSeries>) -> BTreeMap<TargetId, Vec<Series>> {
+pub(crate) fn group_series(series: Vec<InstantSeries>) -> BTreeMap<TargetId, Vec<Series>> {
     let mut grouped: BTreeMap<TargetId, Vec<Series>> = BTreeMap::new();
     for one in series {
         let Some(id) = one.metric.get("target").and_then(|raw| raw.parse().ok()) else {

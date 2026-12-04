@@ -1,6 +1,6 @@
 /**
  * Website health & SEO device: last reading and confirmed changes. Mirrors
- * `crates/server/src/api/website.rs`.
+ * `crates/api/src/api/website.rs`.
  */
 import { request } from './client';
 import type { TargetId, WebsiteChange, WebsiteOverview } from './types';

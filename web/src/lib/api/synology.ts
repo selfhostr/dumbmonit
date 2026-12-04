@@ -1,7 +1,7 @@
 /**
  * Synology DSM: the device panel's overview (system, volumes, storage pools,
  * SSD caches, disks) and the Active Backup for Business devices with their
- * rhythm. Mirrors `crates/server/src/api/synology.rs`; nothing here asks the
+ * rhythm. Mirrors `crates/api/src/api/synology.rs`; nothing here asks the
  * NAS itself.
  */
 import { request } from './client';

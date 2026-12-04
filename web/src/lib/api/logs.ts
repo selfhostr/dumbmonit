@@ -1,6 +1,6 @@
 /**
  * Server logs: local files, export and forwarding destinations (administrators).
- * Mirrors `crates/server/src/api/logs.rs`. Secrets are sent, never read back.
+ * Mirrors `crates/api/src/api/logs.rs`. Secrets are sent, never read back.
  */
 import { request } from './client';
 import type {

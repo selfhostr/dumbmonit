@@ -7,6 +7,7 @@ metrics:
   - { name: nutanix_vms_running, label: "VMs running" }
   - { name: nutanix_vm_power_state_info, label: "VM power state", kind: info }
   - { name: nutanix_vm_running, label: "VM running", unit: "bool" }
+  - { name: nutanix_vm_ip_info, label: "VM IP", kind: info }
   - { name: nutanix_vm_memory_bytes, label: "VM memory", unit: "B" }
   - { name: nutanix_storage_container_used_bytes, label: "Storage container used", unit: "B" }
   - { name: nutanix_storage_container_capacity_bytes, label: "Storage container capacity", unit: "B" }

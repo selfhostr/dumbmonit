@@ -41,7 +41,7 @@ and **Done**. Escape leaves the mode.
 ## Getting rid of an alert
 
 A firing alert is not binary — "fix it" or "live with the noise forever".
-Five actions, for five different situations, open to admins and operators
+Seven actions, for seven different situations, open to admins and operators
 (a viewer sees the state but cannot change it):
 
 - **Dismiss** ("got it") is the one-click gesture, first on every alert — in
@@ -78,6 +78,22 @@ Five actions, for five different situations, open to admins and operators
   alert disappears for good, immediately, not just quietened. It is
   reversible: **Stop ignoring** on the monitor page, or from the rule itself in
   Alerts → Rules, where it reads *Ignored on N monitors*.
+- **Close problem** (in an alert's unfolded details, with a confirmation
+  click) is for "this is over for me, even if the condition still says
+  otherwise": a check that will stay red until someone edits a file, a value
+  that will not go back under the threshold before the next reboot. The alert
+  is resolved at once, without a resolution message, and leaves every list.
+  The engine keeps it closed for as long as its condition holds — it does not
+  fire again at the next evaluation — and once the condition clears the
+  closing ends with it: a later return is a new alert, notified as usual.
+  **History** records the transition as *closed by* whoever clicked, and the
+  audit log keeps the gesture (`alert.closed`).
+- **Severity of this problem** (same place) changes how serious this
+  occurrence is — Info, Advisory or Warning — without touching the rule: the
+  alert moves to the matching group and the next reminders and escalations
+  carry the new severity. It belongs to the occurrence: once the condition
+  clears, the next alert takes the rule's severity again. *The rule's* puts
+  it back at once. Recorded in the audit log (`alert.severity_changed`).
 - **Clear** is for history, not for a live alert: once a transition has
   resolved, *Clear* (or *Clear all resolved*) drops it from the default
   History view. The row stays in the database — nothing is deleted — and
@@ -162,7 +178,8 @@ lines of its own teams only. Through the API: `GET /api/alerts/noise?days=30`.
 ## Operators and viewers
 
 An **operator** handles alerts without touching the configuration: they
-acknowledge, snooze, ignore a rule for one monitor, schedule or delete
+acknowledge, snooze, close a problem or change its severity, ignore a rule
+for one monitor, schedule or delete
 maintenance windows and clear resolved history. Rules, channels and the
 notification policy stay read-only for them, marked *Operator — config is
 admin only*. Ignoring is the only per-monitor override an operator can make;

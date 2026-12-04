@@ -1,6 +1,6 @@
 /**
  * Bulk import of websites from a CSV. Mirrors
- * `crates/server/src/api/targets_import.rs`. Administrators only.
+ * `crates/api/src/api/targets_import.rs`. Administrators only.
  *
  * The CSV travels in a `{"csv": "…"}` envelope so the request helper keeps its
  * single JSON path (and its anti-CSRF header).

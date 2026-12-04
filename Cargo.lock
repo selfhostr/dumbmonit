@@ -1310,8 +1310,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1aaf95b3e5c8f23aa320147307562d361db0ae0d51242340f558153b4eb2439b"
 
 [[package]]
+name = "dumbmonit"
+version = "0.24.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "dumbmonit-api",
+ "dumbmonit-collectors",
+ "dumbmonit-pack",
+ "dumbmonit-server",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "dumbmonit-agent"
-version = "0.23.0"
+version = "0.24.0"
 dependencies = [
  "anyhow",
  "aws-lc-rs",
@@ -1319,6 +1334,7 @@ dependencies = [
  "chrono",
  "crc32fast",
  "dumbmonit-collectors",
+ "dumbmonit-pack",
  "dumbmonit-proto",
  "flate2",
  "futures-util",
@@ -1345,8 +1361,72 @@ dependencies = [
 ]
 
 [[package]]
+name = "dumbmonit-alert-rules"
+version = "0.24.0"
+dependencies = [
+ "dumbmonit-alerting-model",
+]
+
+[[package]]
+name = "dumbmonit-alerting-model"
+version = "0.24.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "dumbmonit-api"
+version = "0.24.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "axum",
+ "base64 0.23.1",
+ "chrono",
+ "chrono-tz",
+ "dumbmonit-collectors",
+ "dumbmonit-pack",
+ "dumbmonit-proto",
+ "dumbmonit-server",
+ "dumbmonit-web-assets",
+ "flate2",
+ "futures",
+ "hex",
+ "hmac 0.13.0",
+ "http-body-util",
+ "ipnet",
+ "jsonwebtoken",
+ "ldap3",
+ "lettre",
+ "mime_guess",
+ "p256 0.13.2",
+ "rand 0.10.3",
+ "rcgen",
+ "regex",
+ "reqwest",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "sqlx",
+ "subtle",
+ "tempfile",
+ "tokio",
+ "tokio-rustls",
+ "tokio-tungstenite 0.30.0",
+ "tokio-util",
+ "tower",
+ "tower-http 0.7.1",
+ "tracing",
+ "tracing-subscriber",
+ "web-push-native",
+ "yamux",
+]
+
+[[package]]
 name = "dumbmonit-cli"
-version = "0.23.0"
+version = "0.24.0"
 dependencies = [
  "serde",
  "serde-saphyr",
@@ -1356,7 +1436,7 @@ dependencies = [
 
 [[package]]
 name = "dumbmonit-collectors"
-version = "0.23.0"
+version = "0.24.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1369,11 +1449,13 @@ dependencies = [
  "h2",
  "hickory-resolver",
  "http",
+ "hyper-util",
  "ipmi-rs",
  "ipnet",
  "ldap3",
  "md-5 0.10.6",
  "md4",
+ "rcgen",
  "regex",
  "reqwest",
  "ring",
@@ -1402,8 +1484,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "dumbmonit-core"
+version = "0.24.0"
+dependencies = [
+ "aes-gcm 0.11.1",
+ "anyhow",
+ "argon2",
+ "chrono",
+ "hex",
+ "hmac 0.13.0",
+ "rand 0.10.3",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+]
+
+[[package]]
+name = "dumbmonit-migrations"
+version = "0.24.0"
+dependencies = [
+ "sqlx",
+]
+
+[[package]]
 name = "dumbmonit-pack"
-version = "0.23.0"
+version = "0.24.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -1425,7 +1530,7 @@ dependencies = [
 
 [[package]]
 name = "dumbmonit-proto"
-version = "0.23.0"
+version = "0.24.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1438,8 +1543,9 @@ dependencies = [
 
 [[package]]
 name = "dumbmonit-server"
-version = "0.23.0"
+version = "0.24.0"
 dependencies = [
+ "aes 0.9.3",
  "aes-gcm 0.11.1",
  "anyhow",
  "argon2",
@@ -1448,9 +1554,15 @@ dependencies = [
  "base64 0.23.1",
  "chrono",
  "chrono-tz",
+ "des 0.9.0",
+ "dumbmonit-alert-rules",
+ "dumbmonit-alerting-model",
  "dumbmonit-collectors",
+ "dumbmonit-core",
+ "dumbmonit-migrations",
  "dumbmonit-pack",
  "dumbmonit-proto",
+ "dumbmonit-web-assets",
  "flate2",
  "futures",
  "hex",
@@ -1464,7 +1576,6 @@ dependencies = [
  "ldap3",
  "lettre",
  "libc",
- "mime_guess",
  "p256 0.13.2",
  "prost",
  "rand 0.10.3",
@@ -1473,7 +1584,6 @@ dependencies = [
  "reqwest",
  "roxmltree",
  "russh",
- "rust-embed",
  "rustix",
  "rustls",
  "saml-rs",
@@ -1490,12 +1600,17 @@ dependencies = [
  "tokio-rustls",
  "tokio-tungstenite 0.30.0",
  "tokio-util",
- "tower",
- "tower-http 0.7.1",
  "tracing",
  "tracing-subscriber",
  "web-push-native",
  "yamux",
+]
+
+[[package]]
+name = "dumbmonit-web-assets"
+version = "0.24.0"
+dependencies = [
+ "rust-embed",
 ]
 
 [[package]]

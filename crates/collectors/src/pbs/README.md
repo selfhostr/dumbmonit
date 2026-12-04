@@ -12,8 +12,8 @@ partagé `collectors::http`), `serde`, `chrono`, `tokio` et `futures`.
 Déjà fait, mais pour mémoire :
 
 * `crates/server/src/collectors/mod.rs` : `mod pbs;` et `pub use pbs::PbsCollector;` ;
-* `crates/server/src/main.rs` : `registry.register(Arc::new(collectors::PbsCollector::new()));` ;
-* `crates/server/src/api/collectors/` : la notice de mise en route et `PBS_OPTIONS` ;
+* `crates/server/src/collectors/mod.rs` (`collectors::builtin`) : `registry.register(Arc::new(collectors::PbsCollector::new()));` ;
+* `crates/api/src/api/collectors/` : la notice de mise en route et `PBS_OPTIONS` ;
 * `crates/server/src/alerting/rules/` : les règles `pbs_*`.
 
 Les cibles de type `pbs` sont alors interrogées par le planificateur.

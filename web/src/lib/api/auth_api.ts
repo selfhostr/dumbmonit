@@ -125,6 +125,11 @@ export function updateUser(id: number, payload: UpdateUserPayload): Promise<User
 	return request<User>(`/users/${id}`, { method: 'PUT', body: payload });
 }
 
+/** Admin: clears the sign-in slowdown of an account (failures from many addresses). */
+export function unlockUser(id: number): Promise<void> {
+	return request<void>(`/users/${id}/unlock`, { method: 'POST' });
+}
+
 export function deleteUser(id: number): Promise<void> {
 	return request<void>(`/users/${id}`, { method: 'DELETE' });
 }

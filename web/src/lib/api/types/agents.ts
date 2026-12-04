@@ -137,7 +137,7 @@ export interface CreatedAgentToken extends AgentToken {
 	transport?: 'websocket' | null;
 }
 
-/** Channel an agent last reported through. Mirrors `AgentChannel` in `crates/server/src/api/agent_tls.rs`. */
+/** Channel an agent last reported through. Mirrors `AgentChannel` in `crates/api/src/api/agent_tls.rs`. */
 export interface AgentChannelEntry {
 	/** Id of the agent's target. */
 	id: TargetId;
@@ -149,7 +149,7 @@ export interface AgentChannelEntry {
 	legacy_seen_at: string | null;
 }
 
-/** `GET /api/agent/tls`. Mirrors `Overview` in `crates/server/src/api/agent_tls.rs`. */
+/** `GET /api/agent/tls`. Mirrors `Overview` in `crates/api/src/api/agent_tls.rs`. */
 export interface AgentChannelOverview {
 	/** The agent port is open (`DUMBMONIT_AGENT_LISTEN`). */
 	enabled: boolean;
@@ -172,9 +172,9 @@ export interface AgentChannelOverview {
 export interface AdKitPayload {
 	domain: string;
 	base_url?: string;
-	/** Servers allowed to enrol. `null` or left out: no limit. */
+	/** Servers allowed to enrol. `null` or left out: 100. */
 	max_uses?: number | null;
-	/** Days the token may enrol servers. `null`, `0` or left out: never expires. */
+	/** Days the token may enrol servers. `null` or left out: 14; `0`: never expires. */
 	expires_in_days?: number | null;
 	/** Cover every Windows Server of the domain, future ones included (script default `-AllServers`). Not with `security_group`. */
 	all_servers?: boolean;
@@ -214,7 +214,7 @@ export interface CreatedAdKit {
 
 /**
  * `GET /api/targets/{id}/agent`: the machine as its agent last described it.
- * Mirrors `AgentHostView` in `crates/server/src/api/agent_commands.rs`.
+ * Mirrors `AgentHostView` in `crates/api/src/api/agent_commands.rs`.
  */
 export interface AgentHost {
 	hostname: string;

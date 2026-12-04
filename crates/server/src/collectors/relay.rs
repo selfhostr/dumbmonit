@@ -51,6 +51,8 @@ pub struct Job {
     pub target: Target,
     pub timeout: Duration,
     pub discover: bool,
+    /// Relevé de la fiche d'inventaire ([`dumbmonit_proto::CMD_PROBE_INVENTORY`]).
+    pub inventory: bool,
     pub deadline: Instant,
     /// Renseigné une fois l'agent venu la chercher.
     pub taken_at: Option<Instant>,
@@ -62,12 +64,19 @@ pub struct Job {
 
 impl Job {
     fn command(&self, now_ms: i64) -> AgentCommand {
-        ProbeJob {
+        let job = ProbeJob {
             target: self.target.clone(),
             timeout_secs: self.timeout.as_secs().max(1),
             discover: self.discover,
+            // Un paquet d'intégration voyage avec sa sonde : le relais n'en a
+            // pas d'autre copie.
+            pack: crate::packs::relay_source(&self.target.kind).map(|yaml| yaml.to_string()),
+        };
+        if self.inventory {
+            job.into_inventory_command(self.id, now_ms)
+        } else {
+            job.into_command(self.id, now_ms)
         }
-        .into_command(self.id, now_ms)
     }
 
     /// Prévient l'éventuel appelant qui attendait cette sonde.
@@ -108,6 +117,10 @@ struct Inner {
     /// Relais dont le réglage vient de changer : leur attente longue est
     /// rendue aussitôt, avec l'en-tête qui leur fait envoyer un lot.
     resync: HashSet<TargetId>,
+    /// Dernière demande de sondes de chaque agent, quel que soit le chemin
+    /// (route HTTP, démonstration) : ce que les groupes de relais lisent pour
+    /// savoir qui est vivant (voir [`crate::collectors::relay_groups`]).
+    contacts: HashMap<TargetId, Instant>,
 }
 
 /// Absence au-delà de laquelle un relais qui revient demander ses sondes est
@@ -147,7 +160,19 @@ impl RelayHub {
         discover: bool,
         deadline: Instant,
     ) -> Result<oneshot::Receiver<JobResult>, EnqueueError> {
-        self.push(agent_id, target, timeout, discover, deadline, None)
+        self.push(agent_id, target, timeout, (discover, false), deadline, None)
+    }
+
+    /// Dépose le relevé de la fiche d'inventaire d'un équipement relayé : la
+    /// réponse porte la fiche ([`ProbeOutcome::inventory`]), rien n'est mesuré.
+    pub fn enqueue_inventory(
+        &self,
+        agent_id: TargetId,
+        target: Target,
+        timeout: Duration,
+        deadline: Instant,
+    ) -> Result<oneshot::Receiver<JobResult>, EnqueueError> {
+        self.push(agent_id, target, timeout, (false, true), deadline, None)
     }
 
     /// Dépose la sonde d'une ronde multi-emplacements : même file, mais le
@@ -160,7 +185,7 @@ impl RelayHub {
         deadline: Instant,
         round: u64,
     ) -> Result<oneshot::Receiver<JobResult>, EnqueueError> {
-        self.push(agent_id, target, timeout, false, deadline, Some(round))
+        self.push(agent_id, target, timeout, (false, false), deadline, Some(round))
     }
 
     fn push(
@@ -168,7 +193,7 @@ impl RelayHub {
         agent_id: TargetId,
         target: Target,
         timeout: Duration,
-        discover: bool,
+        (discover, inventory): (bool, bool),
         deadline: Instant,
         round: Option<u64>,
     ) -> Result<oneshot::Receiver<JobResult>, EnqueueError> {
@@ -176,7 +201,10 @@ impl RelayHub {
         // Une même cible peut être sondée par plusieurs agents à la fois (sonde
         // multi-emplacements) : le doublon s'apprécie par agent.
         let same = |job: &Job| {
-            job.agent_id == agent_id && job.target.id == target.id && job.discover == discover
+            job.agent_id == agent_id
+                && job.target.id == target.id
+                && job.discover == discover
+                && job.inventory == inventory
         };
         let queued_already = inner.queued.get(&agent_id).is_some_and(|q| q.iter().any(same));
         if queued_already || inner.in_flight.values().any(same) {
@@ -191,6 +219,7 @@ impl RelayHub {
             target,
             timeout,
             discover,
+            inventory,
             deadline,
             taken_at: None,
             round,
@@ -204,6 +233,7 @@ impl RelayHub {
     /// file est vide. Les sondes remises passent « en vol » jusqu'au compte rendu.
     pub async fn take(&self, agent_id: TargetId, hold: Duration) -> Vec<AgentCommand> {
         let until = Instant::now() + hold;
+        self.lock().contacts.insert(agent_id, Instant::now());
         loop {
             let waker = {
                 let mut inner = self.lock();
@@ -294,6 +324,11 @@ impl RelayHub {
         expired
     }
 
+    /// Dernière demande de sondes de chaque agent relais.
+    pub fn contacts(&self) -> HashMap<TargetId, Instant> {
+        self.lock().contacts.clone()
+    }
+
     /// Nombre de sondes en attente ou en vol pour un agent.
     pub fn pending(&self, agent_id: TargetId) -> usize {
         let inner = self.lock();
@@ -336,6 +371,11 @@ pub fn expired_message(job: &Job) -> String {
 /// exécutée : mesures vers la base de séries, verdict sur la cible, profil s'il
 /// a été reconnu. Puis répond à qui attendait.
 pub async fn settle(state: &AppState, mut job: Job, result: JobResult) {
+    // Relevé d'inventaire : son demandeur range la fiche ; ni mesure ni verdict.
+    if job.inventory {
+        job.reply(result);
+        return;
+    }
     let target = job.target.clone();
     if let Some(round) = job.round {
         let outcome = crate::multisite::from_relay(state, &job, &result);
@@ -354,6 +394,14 @@ pub async fn settle(state: &AppState, mut job: Job, result: JobResult) {
     // Relevé de configuration (`netconfig`) : son demandeur range le texte et
     // le verdict lui-même ; rien ne part vers la base de séries.
     if target.kind == crate::netconfig::KIND && !job.discover {
+        job.reply(result);
+        return;
+    }
+    // Le moniteur a changé de relais entre-temps (bascule d'un groupe de
+    // relais, relais changé à la main) : le compte rendu — ou l'échéance —
+    // de l'ancien n'écrase pas le verdict que le nouveau va rendre.
+    if !job.discover && !still_relayed_by(state, target.id, job.agent_id).await {
+        debug!(target = target.id, agent = job.agent_id, "result of a former relay ignored");
         job.reply(result);
         return;
     }
@@ -420,6 +468,18 @@ pub async fn settle(state: &AppState, mut job: Job, result: JobResult) {
     job.reply(result);
 }
 
+/// Vrai si `agent_id` est toujours le relais qui sonde ce moniteur. Une base
+/// illisible ne fait rien perdre : le résultat est rangé comme avant.
+async fn still_relayed_by(state: &AppState, target_id: TargetId, agent_id: TargetId) -> bool {
+    match db::relay_groups::route(&state.pool, target_id).await {
+        Ok(route) => route == db::relay_groups::Route::Relay(agent_id),
+        Err(error) => {
+            warn!(target = target_id, ?error, "cannot read the relay of the monitor");
+            true
+        }
+    }
+}
+
 /// Planning des sondes de ce relais, remis pour qu'il le garde (chiffré) et
 /// continue de sonder pendant une coupure du lien.
 ///
@@ -440,7 +500,8 @@ pub async fn plan_for(state: &AppState, agent_id: TargetId) -> anyhow::Result<Re
         .map(|target| {
             let timeout =
                 dumbmonit_collectors::Registry::deadline_for(&target, state.config.probe_timeout);
-            PlannedProbe { target, timeout_secs: timeout.as_secs().max(1) }
+            let pack = crate::packs::relay_source(&target.kind).map(|yaml| yaml.to_string());
+            PlannedProbe { target, timeout_secs: timeout.as_secs().max(1), pack }
         })
         .collect();
     Ok(RelayPlan { probes, issued_at_ms: chrono::Utc::now().timestamp_millis() })
@@ -626,6 +687,7 @@ mod tests {
             samples: Vec::new(),
             profile_id: None,
             netconfig: None,
+            inventory: Vec::new(),
         }));
         assert!(matches!(rx.await, Ok(JobResult::Done(_))));
         assert_eq!(hub.pending(9), 0);

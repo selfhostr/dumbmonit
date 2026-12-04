@@ -288,6 +288,114 @@ pub fn config_address_samples(
     address_samples(node, guest, kind, addresses, ts_ms)
 }
 
+/// `GET /nodes/{node}/qemu/{vmid}/agent/network-get-interfaces` : l'adresse
+/// matérielle de chaque carte, vue de l'intérieur. Sert à reconnaître la
+/// machine ailleurs (inventaire du réseau, moniteur existant) sans nom commun.
+pub fn agent_mac_samples(
+    node: &str,
+    guest: &GuestEntry,
+    interfaces: &AgentInterfaces,
+    ts_ms: i64,
+) -> Vec<Sample> {
+    let macs = interfaces.result.iter().filter_map(|iface| {
+        Some((iface.name.clone().unwrap_or_default(), iface.hardware_address.clone()?))
+    });
+    mac_samples(node, guest, GuestKind::Qemu, macs, ts_ms)
+}
+
+/// `GET /nodes/{node}/lxc/{vmid}/interfaces` : l'adresse matérielle de chaque
+/// carte d'un conteneur.
+pub fn lxc_mac_samples(
+    node: &str,
+    guest: &GuestEntry,
+    interfaces: &[LxcInterface],
+    ts_ms: i64,
+) -> Vec<Sample> {
+    let macs = interfaces
+        .iter()
+        .filter_map(|iface| Some((iface.name.clone().unwrap_or_default(), iface.hwaddr.clone()?)));
+    mac_samples(node, guest, GuestKind::Lxc, macs, ts_ms)
+}
+
+/// `GET /nodes/{node}/{qemu|lxc}/{vmid}/config` : l'adresse matérielle des
+/// cartes déclarées (`net0: virtio=BC:24:11:…,bridge=vmbr0` pour une VM,
+/// `net0: name=eth0,hwaddr=BC:24:11:…` pour un conteneur). Une VM sans agent
+/// n'a que celle-là.
+pub fn config_mac_samples(
+    node: &str,
+    guest: &GuestEntry,
+    kind: GuestKind,
+    config: &serde_json::Map<String, serde_json::Value>,
+    ts_ms: i64,
+) -> Vec<Sample> {
+    let mut keys: Vec<(u32, &String, &str)> = config
+        .iter()
+        .filter_map(|(key, value)| {
+            let index = key.strip_prefix("net")?.parse().ok()?;
+            Some((index, key, value.as_str()?))
+        })
+        .collect();
+    keys.sort();
+    let macs = keys.into_iter().filter_map(|(_, key, value)| {
+        let fields: Vec<(&str, &str)> =
+            value.split(',').filter_map(|field| field.trim().split_once('=')).collect();
+        let iface = fields
+            .iter()
+            .find(|(k, _)| *k == "name")
+            .map(|(_, v)| v.to_string())
+            .unwrap_or_else(|| key.clone());
+        // Conteneur : `hwaddr=` ; VM : le modèle de carte porte l'adresse
+        // (`virtio=`, `e1000=`, `rtl8139=`, `vmxnet3=`…).
+        let mac = fields
+            .iter()
+            .find_map(|(k, v)| (*k != "bridge" && normalize_mac(v).is_some()).then_some(*v))?;
+        Some((iface, mac.to_string()))
+    });
+    mac_samples(node, guest, kind, macs, ts_ms)
+}
+
+/// Adresse matérielle en minuscules, octets séparés par `:` ; `None` pour une
+/// valeur qui n'en est pas une, ou l'adresse nulle d'une boucle locale.
+pub fn normalize_mac(text: &str) -> Option<String> {
+    let parts: Vec<&str> = text.trim().split([':', '-']).collect();
+    let hex = |part: &&str| part.len() == 2 && part.chars().all(|c| c.is_ascii_hexdigit());
+    if parts.len() != 6 || !parts.iter().all(hex) {
+        return None;
+    }
+    let mac = parts.join(":").to_ascii_lowercase();
+    (mac != "00:00:00:00:00:00").then_some(mac)
+}
+
+/// Une série de présence par adresse matérielle distincte, bornée comme les
+/// adresses IP.
+fn mac_samples(
+    node: &str,
+    guest: &GuestEntry,
+    kind: GuestKind,
+    macs: impl Iterator<Item = (String, String)>,
+    ts_ms: i64,
+) -> Vec<Sample> {
+    let mut samples = Vec::new();
+    let mut seen = Vec::new();
+    for (iface, mac) in macs {
+        let Some(mac) = normalize_mac(&mac) else { continue };
+        if is_virtual_interface(&iface) || seen.contains(&mac) {
+            continue;
+        }
+        if seen.len() >= MAX_ADDRESSES {
+            break;
+        }
+        seen.push(mac.clone());
+        samples.push(guest_labels(
+            gauge("guest_mac_info", 1.0, ts_ms).with_label("iface", iface).with_label("mac", mac),
+            node,
+            guest,
+            kind,
+        ));
+    }
+    samples
+}
+
 /// Vrai si l'adresse sert à joindre la machine depuis ailleurs.
 ///
 /// La boucle locale et le lien-local IPv6 sont présents sur toute machine et
@@ -577,6 +685,47 @@ mod tests {
             samples[0].series_key(),
             r#"proxmox_guest_ip_info{iface="eth0",ip="192.168.10.60",name="pihole",node="pve1",type="lxc",vmid="200"}"#
         );
+    }
+
+    #[test]
+    fn les_adresses_materielles_des_cartes_sont_publiees() {
+        let interfaces =
+            serde_json::from_str::<Envelope<AgentInterfaces>>(AGENT_INTERFACES).unwrap().data;
+        let samples = agent_mac_samples("pve1", &machine(), &interfaces, 1000);
+        let macs: Vec<&str> = samples.iter().map(|s| s.labels["mac"].as_str()).collect();
+        assert_eq!(macs, ["bc:24:11:2a:3b:4c"], "l'adresse nulle de la boucle locale est écartée");
+        assert_eq!(samples[0].metric, "proxmox_guest_mac_info");
+        assert_eq!(samples[0].labels["vmid"], "100");
+    }
+
+    #[test]
+    fn la_configuration_donne_ladresse_materielle_dune_vm_sans_agent() {
+        let config: serde_json::Map<String, serde_json::Value> = serde_json::from_str(
+            r#"{"net0":"virtio=BC:24:11:2A:3B:4C,bridge=vmbr0,firewall=1","net1":"e1000=bc-24-11-00-00-09,bridge=vmbr1"}"#,
+        )
+        .unwrap();
+        let samples = config_mac_samples("pve1", &machine(), GuestKind::Qemu, &config, 1000);
+        let macs: Vec<(&str, &str)> = samples
+            .iter()
+            .map(|s| (s.labels["iface"].as_str(), s.labels["mac"].as_str()))
+            .collect();
+        assert_eq!(macs, [("net0", "bc:24:11:2a:3b:4c"), ("net1", "bc:24:11:00:00:09")]);
+
+        let conteneur: serde_json::Map<String, serde_json::Value> = serde_json::from_str(
+            r#"{"net0":"name=eth0,bridge=vmbr0,hwaddr=BC:24:11:00:00:01,ip=dhcp"}"#,
+        )
+        .unwrap();
+        let samples = config_mac_samples("pve1", &machine(), GuestKind::Lxc, &conteneur, 1000);
+        assert_eq!(samples[0].labels["iface"], "eth0");
+        assert_eq!(samples[0].labels["mac"], "bc:24:11:00:00:01");
+    }
+
+    #[test]
+    fn une_adresse_materielle_invalide_est_ignoree() {
+        assert_eq!(normalize_mac("BC-24-11-2A-3B-4C").as_deref(), Some("bc:24:11:2a:3b:4c"));
+        assert_eq!(normalize_mac("00:00:00:00:00:00"), None);
+        assert_eq!(normalize_mac("HARDWARE-ADD-1"), None);
+        assert_eq!(normalize_mac("vmbr0"), None);
     }
 
     #[test]

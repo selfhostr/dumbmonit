@@ -8,9 +8,11 @@
 //! Rien n'est réécrit ici : chaque pas passe par [`evaluation::threshold_step`]
 //! — la même fonction que le moteur — et chaque notification par
 //! [`group::decide`]. Les surcouches qui n'existent pas dans le passé rejoué
-//! (suppression par dépendance, maintenance, acquittement, politique de
-//! notification des canaux) ne sont pas simulées : le décompte est celui de la
-//! règle seule, avant ces filtres.
+//! (suppression par dépendance, corrélation d'événements, maintenance,
+//! acquittement, politique de notification des canaux) ne sont pas simulées :
+//! le décompte est celui de la règle seule, avant ces filtres. Une règle de
+//! corrélation, elle, se vérifie en enchaînant des cycles du moteur sur un jeu
+//! d'alertes écrit à la main (voir les tests de `cycle`).
 //!
 //! Seules les règles dont la condition est un seuil sur une requête MetricsQL
 //! se rejouent ([`not_replayable`]) : les autres dépendent d'un état que le
@@ -322,6 +324,7 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
+    use crate::alerting::correlate::Correlations;
     use crate::alerting::cycle::{
         BaselineStore, CycleInput, CycleOutcome, RuleObservations, StoredAlert, plan_cycle,
     };
@@ -380,6 +383,7 @@ mod tests {
             enabled: true,
             unreachable: false,
             service_down: false,
+            misconfigured: false,
         }
     }
 
@@ -449,6 +453,7 @@ mod tests {
                 resolutions_during_silence: ResolutionsDuringSilence::default(),
                 occurrences: HashMap::new(),
                 annotations: HashMap::new(),
+                correlations: Correlations::default(),
             };
             let outcome = plan_cycle(input, &mut baselines);
             let live_phase = outcome.alerts.first().map_or(Phase::Ok, |alert| alert.state.phase);

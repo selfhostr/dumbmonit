@@ -31,6 +31,8 @@ read the server's clock without a session.
 | An MQTT broker or a WebSocket endpoint works | MQTT, WebSocket | [MQTT](#mqtt), [WebSocket](#websocket) |
 | A RADIUS server replies | RADIUS | [RADIUS](#radius) |
 | A gRPC service reports itself healthy | gRPC | [gRPC](#grpc) |
+| A game server answers, and how many play | Game server | [Game servers](#game-servers) |
+| Any of the above, reachable only from a bastion | (option) | [Through an SSH tunnel](#through-an-ssh-tunnel) |
 
 Each section below says what you type and what is watched.
 
@@ -1356,6 +1358,94 @@ Credentials: none.
 | `protocol` | Not HTTP/2, not gRPC, or a `grpc-status` other than the ones below. `UNIMPLEMENTED` means the server does not expose the standard health service; `NOT_FOUND`, that it does not know the name given in `service`. |
 | `status` | The endpoint answered an HTTP status other than 200 (a proxy, another service); `probe_http_status_code` carries it. |
 | `auth` | `UNAUTHENTICATED` or `PERMISSION_DENIED`: the server, or a proxy in front of it, wants credentials the health protocol does not send. |
+
+## Game servers
+
+**Game server** — a game server answers its status query: players online, slots
+and latency, for Steam (Source) games and Minecraft. Examples: a Minecraft Java
+server, a Counter-Strike, Team Fortress 2 or Garry's Mod server, a Valheim,
+Rust, ARK or Palworld dedicated server, any game answering the Steam server
+query.
+
+### Network ports to open
+
+From the DumbMonit server (or its relay agent) to the device:
+
+| Port | Protocol | Purpose |
+|---|---|---|
+| 27015 | UDP | Source query, A2S_INFO (default port) |
+| 25565 | TCP | Minecraft Server List Ping (default port) |
+
+### Setup
+
+1. In the address, write the server's name or IP address, with the query port if it is not the default: "games.home.lan:27016".
+
+2. Choose the query protocol in the options: Source for Steam games (the default), Minecraft for a Java edition server.
+
+3. For a Source game, use the query port the server announces (often the game port, sometimes the one after it).
+
+!!! warning
+    Bedrock edition and games with their own query protocol are not covered; a TCP check of their port still tells whether they run.
+
+Both queries are written in DumbMonit itself, nothing to install:
+
+- **Source** sends `A2S_INFO` over UDP. Since 2020 most servers first answer
+  with a challenge, which the check sends back as asked; the old GoldSource
+  answer is read too. Split answers (very rare for this query) are not.
+- **Minecraft** opens a TCP connection, performs the handshake of the
+  multiplayer screen's Server List Ping (Java edition 1.7 and later), reads the
+  JSON status, then times a `ping`: that is the latency the client shows.
+
+A server that does not answer in time, refuses or answers something else is
+down (`reason` `timeout`, `connect` or `protocol`); its players are not
+reported. Metrics: `probe_gameserver_players`, `probe_gameserver_max_players`,
+`probe_gameserver_bots` (Source), `probe_gameserver_latency_seconds` and
+`probe_gameserver_info` (labels `name`, `game`, `version`). Labels `protocol`
+and `port` tell which query was made.
+
+Credentials: none.
+
+### Options
+
+| Key | Label | Default | Help |
+|---|---|---|---|
+| `protocol` | Query protocol | `source` | `source` (Steam A2S over UDP) or `minecraft` (Server List Ping over TCP). |
+| `port` | Query port | 27015 / 25565 | Used if the address does not give one. |
+| `allow_private_targets` | Allow loopback and link-local targets | `false` | See [Addresses the checks refuse](#addresses-the-checks-refuse). |
+| `timeout_seconds` | Timeout (seconds) | `5` | Between 1 and 60. |
+
+## Through an SSH tunnel
+
+TCP, TLS, SSH, HTTP and game server (Minecraft) checks can reach their service
+through an SSH bastion, for a service that only the bastion can reach. The
+**SSH tunnel** options of the check:
+
+| Key | Label | Help |
+|---|---|---|
+| `ssh_tunnel` | SSH tunnel (bastion) | `user@bastion` or `user@bastion:port`. Empty: direct connection. |
+| `ssh_tunnel_password` | Bastion password | The reference of a secret global variable, such as `{$BASTION_PASSWORD}`. |
+| `ssh_tunnel_key` | Bastion private key | The reference of a secret global variable holding an OpenSSH Ed25519 or ECDSA private key, such as `{$BASTION_KEY}`; tried before the password. |
+| `ssh_tunnel_fingerprint` | Bastion host key | The SHA256 fingerprint of the bastion's host key (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`). |
+
+The password and the key are never typed into the check: options are not
+encrypted. Create a **secret** variable in Settings → Monitoring → Variables
+(see [Variables and value maps](../using/variables.md)) and write its
+reference; the monitor is refused otherwise. The host key is never trusted on
+first use: without a fingerprint, or with another one, the check stops before
+sending any credential and shows the fingerprint it saw, for you to compare
+with the bastion's and paste.
+
+At each check, DumbMonit opens an SSH session to the bastion, a local listener
+on `127.0.0.1`, and relays the check's connection through a `direct-tcpip`
+channel to the service — the bastion's `AllowTcpForwarding` must allow it. TCP,
+TLS, SSH and Minecraft checks connect to that listener (a TLS check keeps the
+service's name for SNI); an HTTP check keeps its URL, host name and certificate,
+and uses the listener as its proxy, which forwards to the URL's host only. The
+certificate of an HTTPS check is read through the same proxy, end to end inside
+the bastion's channel: expiry, issuer, validity and TLS version are reported as
+without a tunnel. UDP checks
+(Source game servers, DNS, NTP, UDP) cannot go through SSH and are refused.
+The session is closed after each check.
 
 ## Addresses the checks refuse
 

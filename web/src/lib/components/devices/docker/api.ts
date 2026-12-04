@@ -2,7 +2,7 @@
  * Docker actions and Plakar backups for an agent device.
  *
  * Kept next to the panels that use them: the endpoints are specific to the
- * device page and mirror `crates/server/src/api/agent_commands.rs` exactly.
+ * device page and mirror `crates/api/src/api/agent_commands.rs` exactly.
  * Every call goes through the shared `request` helper — no `fetch` here.
  */
 import { ApiError, request } from '#lib/api/client.js';

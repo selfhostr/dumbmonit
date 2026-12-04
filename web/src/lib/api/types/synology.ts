@@ -1,7 +1,7 @@
 import type { TargetId } from './targets.js';
 
 // --- Synology DSM -------------------------------------------------------------
-// Mirrors `crates/server/src/api/synology.rs`: the device panel reads the last
+// Mirrors `crates/api/src/api/synology.rs`: the device panel reads the last
 // `dumbmonit_synology_*` series and the Active Backup history the probe stored.
 
 export interface SynologySystem {
@@ -90,7 +90,7 @@ export interface SynologyOverview {
 }
 
 // --- iSCSI LUNs and zvols -------------------------------------------------------
-// Mirrors `crates/server/src/api/luns.rs`: `GET /targets/{id}/luns`.
+// Mirrors `crates/api/src/api/luns.rs`: `GET /targets/{id}/luns`.
 
 export type LunProvisioning = 'thick' | 'thin' | 'unknown';
 

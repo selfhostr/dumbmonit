@@ -17,6 +17,7 @@
 	import Logo from '#lib/components/Logo.svelte';
 	import DemoBanner from '#lib/components/demo/DemoBanner.svelte';
 	import CleartextBanner from '#lib/components/security/CleartextBanner.svelte';
+	import DatabaseBanner from '#lib/components/settings/DatabaseBanner.svelte';
 	import DemoNotice from '#lib/components/demo/DemoNotice.svelte';
 	import Tour from '#lib/components/demo/Tour.svelte';
 	import WhatsNew from '#lib/components/WhatsNew.svelte';
@@ -36,6 +37,7 @@
 	import { hostedStatusSlug } from '#lib/status-host.js';
 	import PublicStatusPage from '#lib/components/status/PublicStatusPage.svelte';
 	import TotpSetupGate from '#lib/components/security/TotpSetupGate.svelte';
+	import ReauthDialog from '#lib/components/security/ReauthDialog.svelte';
 	import { wallDestination } from '#lib/wall/route.js';
 
 	let { children } = $props();
@@ -206,7 +208,9 @@
 			return;
 		}
 		// An account limited by its teams has no overview or wall: devices first.
-		if (auth.scoped && (path === '/' || path.startsWith('/wall'))) {
+		// Its home (`/`) goes there too, unless it chose one of its dashboards
+		// (the home page reads that choice and sends it on).
+		if (auth.scoped && (path === '/overview' || path.startsWith('/wall'))) {
 			void goto('/targets', { replace: true });
 			return;
 		}
@@ -325,6 +329,7 @@
 			{/if}
 			{#if !onWall}
 				<CleartextBanner />
+				<DatabaseBanner />
 			{/if}
 		{/snippet}
 		{#if onWelcome}
@@ -343,6 +348,8 @@
 		{#if !onWall}
 			<DismissToast />
 		{/if}
+		<!-- Password asked again before a sensitive action (403 `reauth_required`). -->
+		<ReauthDialog />
 		{#if !onWall}
 			{#if !auth.demo}
 				<WhatsNew />

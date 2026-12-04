@@ -28,7 +28,8 @@ Each line is one JSON object (JSON lines):
 | `fields` | structured values attached to the message |
 | `kind` | `app` for the application, `audit` for audit-log entries (sign-ins, tokens, users…) |
 
-The global filter `DUMBMONIT_LOG` (for example `info` or `dumbmonit_server=debug`)
+The global filter `DUMBMONIT_LOG` (for example `info`, or
+`dumbmonit_server=debug,dumbmonit_api=debug` for the server and its HTTP API)
 decides what is logged at all. Everything below only sees what passes it.
 
 No secret is written to the logs: passwords, tokens, API keys and similar values

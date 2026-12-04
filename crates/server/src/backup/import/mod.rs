@@ -27,12 +27,12 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::api::topology_edits::{self, CorrectionKind, RuleKind, RuleSpec, RuleStatus};
 use crate::backup::bundle::*;
 use crate::backup::monitor_templates as templates;
 use crate::collectors::agent;
 use crate::crypto::Cipher;
 use crate::db::{self, Db};
+use crate::web::topology_edits::{self, CorrectionKind, RuleKind, RuleSpec, RuleStatus};
 
 /// Sort d'une ligne du lot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -135,6 +135,7 @@ pub async fn restore(
     }
     report.push(restore_topology_corrections(&mut tx, bundle, &refs).await?);
     report.push(restore_topology_rules(&mut tx, bundle, &refs).await?);
+    report.push(crate::backup::network_maps::restore(&mut tx, &bundle.network_maps, &refs).await?);
     report.push(restore_lun_links(&mut tx, bundle, &refs).await?);
     report.push(restore_upgrade_notes(&mut tx, bundle).await?);
 
@@ -143,6 +144,8 @@ pub async fn restore(
 
     report.push(restore_rules(&mut tx, bundle, &refs, &channels).await?);
     report.push(restore_overrides(&mut tx, bundle, &refs).await?);
+    let correlations = &bundle.alert_correlations;
+    report.push(crate::backup::correlations::restore(&mut tx, correlations).await?);
     report.push(restore_notify_policy(&mut tx, bundle).await?);
     report.push(restore_agent_enrolment(&mut tx, bundle).await?);
     report.push(restore_backup_schedule(&mut tx, bundle).await?);
@@ -166,7 +169,19 @@ pub async fn restore(
             .await?,
     );
     report.push(crate::backup::annotations::restore(&mut tx, &bundle.annotations, &refs).await?);
+    report.push(crate::backup::calculated::restore(&mut tx, &bundle.calculated_metrics).await?);
+    let auto_children = &bundle.auto_children;
+    report.push(crate::backup::auto_children::restore(&mut tx, auto_children, &refs).await?);
     report.push(crate::backup::telegraf::restore(&mut tx, &bundle.telegraf, &refs).await?);
+    report.push(crate::backup::business::restore(&mut tx, &bundle.business_services, &refs).await?);
+    // Après les comptes, à qui les tableaux appartiennent.
+    report.push(crate::backup::dashboards::restore(&mut tx, &bundle.dashboards).await?);
+    let homes = &bundle.dashboard_homes;
+    report.push(crate::backup::dashboards::restore_homes(&mut tx, homes).await?);
+    report.push(crate::backup::relay_groups::restore(&mut tx, &bundle.relay_groups, &refs).await?);
+    report.push(crate::backup::variables::restore(&mut tx, cipher, &bundle.variables).await?);
+    let trap_users = &bundle.snmp_trap_users;
+    report.push(crate::backup::trap_users::restore(&mut tx, cipher, trap_users).await?);
     report.push(restore_incidents(&mut tx, bundle).await?);
     report.push(restore_agent_tokens(&mut tx, bundle).await?);
     report.push(restore_api_tokens(&mut tx, bundle).await?);
@@ -193,6 +208,8 @@ pub async fn restore(
         crate::status_host::invalidate();
         // Les équipements restaurés peuvent changer le rattachement Telegraf.
         crate::telegraf::directory::invalidate();
+        // Les utilisateurs SNMPv3 restaurés reçoivent les traps tout de suite.
+        crate::logs::trap_users::reload(pool, cipher).await;
         // Une sauvegarde ancienne peut ramener des en-têtes de webhook en clair.
         if let Err(error) = crate::db::alerts::lift_legacy_webhook_headers(pool, cipher).await {
             tracing::warn!(?error, "webhook headers of the backup left in settings");
@@ -221,6 +238,7 @@ pub(crate) async fn restore_config(
     sections.push(restore_overrides(tx, bundle, &refs).await?);
     sections.push(restore_silences(tx, bundle, &refs).await?);
     sections.push(restore_status_pages(tx, bundle, &refs).await?);
+    sections.push(crate::backup::relay_groups::restore_target_groups(tx, &bundle.targets).await?);
     Ok(sections)
 }
 

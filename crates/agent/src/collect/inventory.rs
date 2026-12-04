@@ -4,7 +4,9 @@
 //! Une fois par jour, une tâche de fond relève ce qui est installé : la liste du
 //! gestionnaire de paquets (`dpkg-query`, `rpm -qa`, `apk list -I`) sous Linux, la
 //! liste des programmes installés et le numéro de build du système dans le
-//! registre sous Windows. Le résultat est déposé dans un emplacement partagé
+//! registre sous Windows. Sous Linux s'y ajoute le matériel lu dans `/sys`
+//! (carte mère, BIOS, disques : [`crate::collect::hardware`]), pour la fiche
+//! d'inventaire du serveur. Le résultat est déposé dans un emplacement partagé
 //! ([`PendingInventory`]) d'où la boucle d'envoi le joint au prochain lot.
 //!
 //! Comme pour la santé du système, la lecture (commandes, registre) et l'analyse
@@ -27,6 +29,8 @@ use tracing::{debug, warn};
 #[cfg(any(windows, test))]
 use crate::collect::system_health::parse_reg_dword;
 
+#[cfg(target_os = "linux")]
+use crate::collect::hardware;
 #[cfg(any(target_os = "linux", test))]
 use crate::collect::system_health::{OsInfo, parse_os_release};
 
@@ -496,6 +500,8 @@ pub async fn collect_now() -> Option<SoftwareInventory> {
                     return None;
                 }
                 let (distro_id, distro_version, distro_codename) = distro_fields(&os);
+                // Le matériel part avec les paquets : une lecture de `/sys`, sans commande.
+                let hardware = hardware::read(&hardware::Root::system());
                 return Some(SoftwareInventory {
                     collected_at_ms: chrono::Utc::now().timestamp_millis(),
                     source: source.label().to_string(),
@@ -503,6 +509,7 @@ pub async fn collect_now() -> Option<SoftwareInventory> {
                     distro_version,
                     distro_codename,
                     packages,
+                    hardware,
                     ..SoftwareInventory::default()
                 });
             }

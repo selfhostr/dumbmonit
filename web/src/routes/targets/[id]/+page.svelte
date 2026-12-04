@@ -63,7 +63,9 @@
 	import DeviceTimeline from '#lib/components/devices/DeviceTimeline.svelte';
 	import { countAlertsByTarget } from '#lib/alerts-attention.js';
 	import CveDeviceCard from '#lib/components/cves/CveDeviceCard.svelte';
+	import InventoryCard from '#lib/components/inventory/InventoryCard.svelte';
 	import MachineHealthCard from '#lib/components/devices/agent/MachineHealthCard.svelte';
+	import GpuPanel from '#lib/components/devices/agent/GpuPanel.svelte';
 	import TargetRemediation from '#lib/components/remediation/TargetRemediation.svelte';
 	import SecurityReport from '#lib/components/devices/SecurityReport.svelte';
 	import { getTargetSecurity } from '#lib/api/security.js';
@@ -104,6 +106,7 @@
 	import HeaderIdentity from '#lib/components/devices/detail/HeaderIdentity.svelte';
 	import HeaderNotices from '#lib/components/devices/detail/HeaderNotices.svelte';
 	import KindPanelSection from '#lib/components/devices/detail/KindPanelSection.svelte';
+	import AutoChildrenCard, { AUTO_CHILDREN_KINDS } from '#lib/components/devices/AutoChildrenCard.svelte';
 	import ServiceInstruments from '#lib/components/devices/detail/ServiceInstruments.svelte';
 
 	const id = $derived(Number(page.params.id));
@@ -477,9 +480,11 @@
 			} else if (next.parent_id === null) {
 				parent = null;
 			}
-			if (next.via_agent !== null && relay?.id !== next.via_agent) {
-				relay = await getTarget(next.via_agent, signal).catch(() => null);
-			} else if (next.via_agent === null) {
+			// A monitor of a relay group shows the relay of the group probing it right now.
+			const relayId = next.via_agent ?? next.relay_group_agent ?? null;
+			if (relayId !== null && relay?.id !== relayId) {
+				relay = await getTarget(relayId, signal).catch(() => null);
+			} else if (relayId === null) {
 				relay = null;
 			}
 		} catch (cause) {
@@ -687,10 +692,16 @@
 	{#if target.kind === 'agent' && !idle}
 		{#key target.id}
 			<MachineHealthCard {target} {refreshKey} />
+			<GpuPanel {target} />
 		{/key}
 	{/if}
 
 	<CveDeviceCard targetId={target.id} />
+
+	<!-- Hardware and software sheet: model, serial number, firmware, packages and what changed. -->
+	{#key target.id}
+		<InventoryCard targetId={target.id} />
+	{/key}
 
 	<!-- Expiry dates this monitor reports (certificates, domain, licences…); absent when it has none. -->
 	<TargetDeadlines target={target.id} class="mt-6" />
@@ -728,6 +739,13 @@
 	<!-- What this kind of device has to show beyond charts (guests, backup calendar, disks…) -->
 	{#if hasKindPanel(target.kind) && !idle}
 		<KindPanelSection {target} />
+	{/if}
+
+	<!-- Monitors this hypervisor or cluster creates for its nodes and guests (Zabbix-like prototypes) -->
+	{#if AUTO_CHILDREN_KINDS.includes(target.kind)}
+		{#key target.id}
+			<AutoChildrenCard {target} />
+		{/key}
 	{/if}
 
 	<!-- A browser scenario: the steps of its latest run and the screenshot of its last failure -->

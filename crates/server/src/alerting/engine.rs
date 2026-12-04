@@ -14,6 +14,7 @@ use tokio::time::{MissedTickBehavior, interval};
 use tracing::{debug, info, warn};
 
 use crate::alerting::baseline;
+use crate::alerting::correlate::Correlations;
 use crate::alerting::cycle::{self, CycleInput, RuleObservations};
 use crate::alerting::derived;
 use crate::alerting::log_source;
@@ -275,6 +276,21 @@ async fn occurrences(pool: &Db) -> HashMap<(String, i64), cycle::Occurrence> {
     found
 }
 
+/// Règles de corrélation d'événements ([`crate::alerting::correlate`]), avec
+/// le client de chaque équipement (mode MSP). Une lecture qui échoue
+/// n'empêche pas le cycle : sans règle, aucun symptôme n'est rattaché et tout
+/// notifie comme avant.
+async fn correlations(pool: &Db, target_clients: &HashMap<i64, i64>) -> Correlations {
+    let rules = match db::correlations::list(pool).await {
+        Ok(rules) => rules,
+        Err(error) => {
+            warn!(?error, "correlation rules not read for alerting");
+            Vec::new()
+        }
+    };
+    Correlations { rules, clients: target_clients.clone() }
+}
+
 /// Exécute un cycle complet et renvoie son bilan.
 ///
 /// Testable indépendamment de la boucle : `now` et la source de métriques sont des
@@ -292,12 +308,26 @@ pub async fn evaluate_once(
     if let Err(error) = db::alerts::lift_recovered_silences(pool).await {
         warn!(?error, "silences until recovery not lifted");
     }
-    let rules = db::alerts::list_enabled_rules(pool).await?;
+    let mut rules = db::alerts::list_enabled_rules(pool).await?;
     if rules.is_empty() {
         // Plus aucune règle : ce qui reste dans la table ne sera plus jamais
         // évalué, la purge doit passer quand même.
         db::alerts::purge_states(pool, now).await?;
         return Ok(EvalReport::default());
+    }
+    // Les références aux métriques calculées (`dumbmonit_calc_<nom>`) deviennent
+    // leur expression MetricsQL ; une définition illisible laisse les requêtes telles quelles.
+    match crate::alerting::calc_store::list(pool).await {
+        Ok(definitions) if !definitions.is_empty() => {
+            for rule in &mut rules {
+                if !matches!(rule.kind, RuleKind::LogPattern | RuleKind::SloBurn) {
+                    rule.query =
+                        crate::alerting::calc_store::expand_with(&rule.query, &definitions);
+                }
+            }
+        }
+        Ok(_) => {}
+        Err(error) => warn!(?error, "calculated metrics not read for alerting"),
     }
 
     let targets = db::alerts::list_target_nodes(pool).await?;
@@ -324,7 +354,8 @@ pub async fn evaluate_once(
         let fetched = match rule.kind {
             RuleKind::LogPattern => {
                 let params = &rule.params;
-                source.log_matches(&rule.query, params.log_window_secs, params.log_per_target).await
+                let (window, per_target) = (params.log_window_secs, params.log_per_target);
+                source.log_matches(&rule.query, window, per_target, params.log_group_by).await
             }
             // Règles dérivées : l'historique est lu et calculé à part, la
             // machine à états ne voit que des séries ordinaires.
@@ -373,6 +404,7 @@ pub async fn evaluate_once(
     // règle.
     let global = policy_store::load_global(pool).await?;
     let occurrences = occurrences(pool).await;
+    let correlations = correlations(pool, &target_clients).await;
     let mut outcome = cycle::plan_cycle(
         CycleInput {
             now,
@@ -385,6 +417,7 @@ pub async fn evaluate_once(
             resolutions_during_silence: global.resolutions_during_silence,
             occurrences,
             annotations,
+            correlations,
         },
         &mut baselines,
     );

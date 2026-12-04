@@ -137,6 +137,10 @@ pub const OPERATOR_ROUTES: &[(&str, &str)] = &[
     ("DELETE", "/alerts/*/ack"),
     ("POST", "/alerts/*/dismiss"),
     ("DELETE", "/alerts/*/dismiss"),
+    // Sévérité choisie à la main et fermeture forcée d'un problème en cours
+    // (`api::alerts::set_alert_severity`, `api::alerts::close_alert`).
+    ("PUT", "/alerts/*/severity"),
+    ("POST", "/alerts/*/close"),
     ("POST", "/alerts/silences"),
     ("PUT", "/alerts/silences/*"),
     ("DELETE", "/alerts/silences/*"),
@@ -181,6 +185,8 @@ pub const TOKEN_DENIED: &[&str] = &[
     "/security/https",
     // Agir sur une machine (remédiation) reste un geste fait dans l'interface.
     "/remediation",
+    // Moteur de la base, bascule et redémarrage : mot de passe redemandé en session.
+    "/settings/database",
 ];
 
 const TOKEN_DENIED_MESSAGE: &str = "API tokens cannot manage accounts, sessions, two-factor \
@@ -476,6 +482,21 @@ fn is_self_service(path: &str) -> bool {
         || is_own_oncall_profile(path)
         || is_own_passkey(path)
         || is_own_session(path)
+        || is_own_dashboard(path)
+}
+
+/// Tableaux de bord : chacun crée, modifie et supprime *les siens*, et choisit
+/// sa page d'accueil (`/dashboards/home`). Le gestionnaire (`api::dashboards`)
+/// cache les tableaux privés d'autrui, réserve aux administrateurs la
+/// modification d'un tableau partagé qui n'est pas le leur et l'accueil de
+/// l'instance (`/dashboards/home/instance`, hors de cette liste), et refuse les
+/// jetons.
+fn is_own_dashboard(path: &str) -> bool {
+    path == "/dashboards"
+        || path == "/dashboards/home"
+        || path
+            .strip_prefix("/dashboards/")
+            .is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// Sessions : chacun ferme *les siennes* (`api::sessions` filtre par compte).
@@ -558,7 +579,11 @@ pub async fn current_session_details(
     let Some(token) = cookie::extract(headers) else { return Ok(None) };
     let Some(verified) = session::authenticate(pool, &token).await? else { return Ok(None) };
     match users::get(pool, verified.user_id).await? {
-        Some(user) if !user.disabled => Ok(Some((token, user, verified))),
+        // Inactive trop longtemps (`DUMBMONIT_SESSION_IDLE_HOURS`) : fermée.
+        Some(user) if !user.disabled => {
+            let idle = session::close_if_idle(pool, token.id(), &verified, user.role.is_wall());
+            Ok((!idle.await?).then_some((token, user, verified)))
+        }
         _ => {
             session::delete(pool, token.id()).await?;
             Ok(None)
@@ -684,6 +709,12 @@ mod tests {
         assert!(!is_self_service("/auth/recovery"));
         assert!(!is_self_service("/auth/policy"));
         assert!(!is_self_service("/users/3/sessions"));
+        assert!(is_self_service("/api/dashboards"));
+        assert!(is_self_service("/dashboards/12"));
+        assert!(!is_self_service("/dashboards/"));
+        assert!(!is_self_service("/dashboards/12/../../users"));
+        assert!(is_self_service("/api/dashboards/home"));
+        assert!(!is_self_service("/dashboards/home/instance"));
     }
 
     #[test]

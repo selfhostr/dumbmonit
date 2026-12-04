@@ -12,7 +12,9 @@
 	 * count) are in their tooltips and accessible names.
 	 *
 	 * Monitors and alerts come from the app-wide store; availability and the
-	 * days from the widgets store.
+	 * days from the widgets store. On a custom dashboard (`parts/bare.ts`) the
+	 * tiles lose their own frame and sit side by side, ruled apart, once the
+	 * widget is wide enough for three.
 	 */
 	import { countAlertsByTarget } from '#lib/alerts-attention.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -27,6 +29,7 @@
 	import { problemRows } from '../parts/problems.js';
 	import { groupBySite } from '../parts/site-index.js';
 	import { dayText, statusWord } from '../parts/words.js';
+	import { isBare } from '../parts/bare.js';
 
 	let { class: className = '' }: { class?: string } = $props();
 
@@ -70,7 +73,13 @@
 	const opened = $derived(data?.alerts_opened ?? null);
 	const openedPeak = $derived(Math.max(4, ...(opened?.days.map((d) => d.count) ?? [0])));
 
-	const tile = 'flex h-[4.25rem] min-w-0 items-center gap-4 rounded-[var(--radius-card)] border border-line bg-surface px-4';
+	const bare = isBare();
+	const tile = bare
+		? 'flex h-[4.25rem] min-w-0 items-center gap-4 px-4'
+		: 'flex h-[4.25rem] min-w-0 items-center gap-4 rounded-[var(--radius-card)] border border-line bg-surface px-4';
+	const rows = bare
+		? 'grid grid-cols-1 divide-y divide-line @xl:grid-cols-3 @xl:divide-x @xl:divide-y-0'
+		: 'grid grid-cols-1 gap-3 md:grid-cols-3';
 	const left = 'min-w-0 shrink-0 max-w-[55%]';
 	const label = 'm-0 truncate text-sm font-medium text-ink-2';
 	const figure = 'font-mono text-2xl leading-none font-medium tracking-[-0.03em] text-ink tabular-nums';
@@ -78,7 +87,8 @@
 	const chart = 'h-9 min-w-0 flex-1';
 </script>
 
-<div class={`grid grid-cols-1 gap-3 md:grid-cols-3 ${className}`}>
+<div class={bare ? `@container ${className}` : className}>
+<div class={rows}>
 	{#if reading}
 		{#each [0, 1, 2] as i (i)}
 			<div class={tile} aria-hidden="true">
@@ -170,4 +180,5 @@
 			{/if}
 		</section>
 	{/if}
+</div>
 </div>

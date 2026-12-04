@@ -1,6 +1,6 @@
 /**
  * Testing a rule on history and the alert noise report. Mirrors
- * `crates/server/src/api/alert_backtest.rs` and `alert_noise.rs`.
+ * `crates/api/src/api/alert_backtest.rs` and `alert_noise.rs`.
  * The backtest is an admin route (it takes the rule being edited); the noise
  * report is for admins and operators.
  */

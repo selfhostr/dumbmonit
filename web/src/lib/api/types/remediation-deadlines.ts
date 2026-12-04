@@ -1,6 +1,6 @@
 import type { TargetId } from './targets.js';
 
-// --- Runbooks and remediation (`crates/server/src/api/remediation.rs`) -------
+// --- Runbooks and remediation (`crates/api/src/api/remediation.rs`) -------
 
 export type RunbookScope = 'rule' | 'group' | 'kind';
 
@@ -151,7 +151,7 @@ export interface TargetRemediation {
 	runs: RemediationRun[];
 }
 
-// --- Deadlines (crates/server/src/api/deadlines.rs) ----------------------------
+// --- Deadlines (crates/api/src/api/deadlines.rs) ----------------------------
 // Expiry dates collected across the instance: domains, certificates,
 // application secrets, products, device keys, licences.
 

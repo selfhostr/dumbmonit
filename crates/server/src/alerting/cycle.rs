@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use chrono::{DateTime, Utc};
 
 use crate::alerting::baseline::{self, Bucket, SeriesBaseline};
+use crate::alerting::correlate::{self, Correlations};
 use crate::alerting::evaluation;
 use crate::alerting::group::{self, AlertGroup, AlertOutcome};
 use crate::alerting::machine::{AlertState, Phase, Transition};
@@ -133,6 +134,8 @@ pub struct CycleInput {
     pub occurrences: HashMap<(String, TargetId), Occurrence>,
     /// Compléments des séries des règles dérivées, par empreinte.
     pub annotations: HashMap<String, Annotation>,
+    /// Règles de corrélation d'événements ([`correlate`]).
+    pub correlations: Correlations,
 }
 
 /// Le dernier fait qu'une alerte « événement » a constaté.
@@ -186,14 +189,14 @@ pub struct CycleOutcome {
 
 /// Index de résolution série → cible. Partagé avec le rejeu sur l'historique
 /// ([`crate::alerting::replay`]), qui rattache ses séries de la même façon.
-pub(crate) struct TargetIndex {
+pub struct TargetIndex {
     by_id: HashMap<TargetId, TargetNode>,
     by_name: HashMap<String, TargetId>,
     by_address: HashMap<String, TargetId>,
 }
 
 impl TargetIndex {
-    pub(crate) fn new(targets: &[TargetNode]) -> Self {
+    pub fn new(targets: &[TargetNode]) -> Self {
         Self {
             by_id: targets.iter().map(|t| (t.id, t.clone())).collect(),
             by_name: targets.iter().map(|t| (t.name.clone(), t.id)).collect(),
@@ -209,7 +212,7 @@ impl TargetIndex {
     /// autres conventions d'étiquettes : l'identité posée sur les échantillons
     /// relève des collecteurs, et une règle écrite à la main par l'utilisateur
     /// peut parfaitement agréger en ne gardant que `host`.
-    pub(crate) fn resolve(&self, labels: &BTreeMap<String, String>) -> Option<&TargetNode> {
+    pub fn resolve(&self, labels: &BTreeMap<String, String>) -> Option<&TargetNode> {
         if model::carries_target_id(labels) {
             return TARGET_ID_LABELS.iter().find_map(|label| {
                 labels.get(*label)?.parse::<TargetId>().ok().and_then(|id| self.by_id.get(&id))
@@ -421,6 +424,13 @@ pub fn plan_cycle(input: CycleInput, baselines: &mut BaselineStore) -> CycleOutc
             if !rule.selector.matches(target) {
                 continue;
             }
+            // Erreur de configuration (identifiants, option, aucun relais) :
+            // l'absence de mesure est de notre fait, pas une panne. Affichée sur
+            // le moniteur, elle ne fait pas sonner « Monitor unreachable » ; une
+            // alerte en cours se résout par le passage « séries disparues ».
+            if rule.is_host_down() && target.is_some_and(|t| t.misconfigured) {
+                continue;
+            }
             let fingerprint = model::fingerprint(&rule.uid, &model::identity_key(&point.labels));
             let candidate = Candidate { fingerprint: fingerprint.clone(), target, point };
             match position.get(&fingerprint) {
@@ -461,6 +471,8 @@ pub fn plan_cycle(input: CycleInput, baselines: &mut BaselineStore) -> CycleOutc
             // sont recalculées intégralement plus bas.
             before.suppressed = false;
             before.suppressed_by = None;
+            before.correlated_to = None;
+            before.correlation_id = None;
             before.silenced = false;
 
             // Hystérésis : la condition était vraie au cycle précédent si elle est
@@ -544,6 +556,8 @@ pub fn plan_cycle(input: CycleInput, baselines: &mut BaselineStore) -> CycleOutc
             let mut before = stored.state.clone();
             before.suppressed = false;
             before.suppressed_by = None;
+            before.correlated_to = None;
+            before.correlation_id = None;
             before.silenced = false;
             let dismissed_by = dismissal_author(&before);
             let (state, transition) = evaluation::step(&before, false, now, rule);
@@ -608,17 +622,24 @@ pub fn plan_cycle(input: CycleInput, baselines: &mut BaselineStore) -> CycleOutc
     down.extend(input.targets.iter().filter(|t| t.service_down).map(|t| t.id));
     let outages = suppress::Outages { unreachable, down };
 
-    let mut alerts = Vec::with_capacity(evaluated.len());
-
-    for mut entry in evaluated {
+    for entry in &mut evaluated {
         let rule = &input.observations[entry.rule_index].rule;
-
         if let Some(suppression) =
             suppress::suppression_for(&topology, entry.target_id, rule.is_host_down(), &outages)
         {
             entry.state.suppressed = true;
             entry.state.suppressed_by = entry.target_id.map(|target| suppression.culprit(target));
         }
+    }
+
+    // Corrélation d'événements, après la topologie : une alerte qu'un parent
+    // en panne explique déjà garde cette explication-là.
+    correlate_symptoms(&input, &index, &mut evaluated);
+
+    let mut alerts = Vec::with_capacity(evaluated.len());
+
+    for mut entry in evaluated {
+        let rule = &input.observations[entry.rule_index].rule;
 
         if crate::alerting::silence::first_match(
             &input.silences,
@@ -643,7 +664,12 @@ pub fn plan_cycle(input: CycleInput, baselines: &mut BaselineStore) -> CycleOutc
             }
         }
 
-        let severity = alert_severity(rule, entry.value.or(entry.state.value));
+        // Sévérité choisie à la main pour cette occurrence : elle prime sur celle
+        // de la règle, paliers de prévision compris.
+        let severity = entry
+            .state
+            .severity_override
+            .unwrap_or_else(|| alert_severity(rule, entry.value.or(entry.state.value)));
         if let Some(transition) = &entry.transition {
             history.push(HistoryEntry {
                 fingerprint: entry.fingerprint.clone(),
@@ -696,6 +722,68 @@ pub fn plan_cycle(input: CycleInput, baselines: &mut BaselineStore) -> CycleOutc
     CycleOutcome { alerts, groups, history, carried_over }
 }
 
+/// Rattache les symptômes d'un incident corrélé à leur cause : ils passent en
+/// `suppressed`, `suppressed_by` désignant l'équipement de la cause et
+/// `correlated_to` son empreinte (voir [`correlate`]). Un symptôme encore
+/// sans cause que sa règle demande de retenir ([`correlate::holds`]) passe en
+/// `suppressed` lui aussi, sans `suppressed_by` ni `correlated_to`, la règle
+/// dans `correlation_id` : il attend sa cause avant de notifier.
+fn correlate_symptoms(input: &CycleInput, index: &TargetIndex, evaluated: &mut [Evaluated]) {
+    if input.correlations.rules.iter().all(|rule| !rule.enabled) {
+        return;
+    }
+    let (links, holds) = {
+        let candidates: Vec<correlate::Candidate<'_>> = evaluated
+            .iter()
+            .map(|entry| correlate::Candidate {
+                fingerprint: &entry.fingerprint,
+                rule_uid: &input.observations[entry.rule_index].rule.uid,
+                target: entry.target_id.and_then(|id| index.by_id.get(&id)),
+                onset: matches!(entry.state.phase, Phase::Pending | Phase::Firing)
+                    .then(|| entry.state.condition_since.or(entry.state.firing_since))
+                    .flatten(),
+                unannounced_since: unannounced_since(&entry.state),
+                suppressed: entry.state.suppressed,
+                learning: entry.state.learning,
+            })
+            .collect();
+        let links = correlate::correlate(&input.correlations, &candidates);
+        let holds = correlate::holds(&input.correlations, &candidates, &links, input.now);
+        (links, holds)
+    };
+    for (entry, hold) in evaluated.iter_mut().zip(&holds) {
+        let Some(hold) = hold else { continue };
+        entry.state.suppressed = true;
+        entry.state.suppressed_by = None;
+        entry.state.correlated_to = None;
+        entry.state.correlation_id = Some(hold.rule_id);
+    }
+    // Ce que chaque symptôme retient de sa cause, lu avant toute écriture.
+    let causes: Vec<Option<(String, Option<TargetId>, i64)>> = links
+        .iter()
+        .map(|link| {
+            link.map(|link| {
+                let cause = &evaluated[link.cause];
+                (cause.fingerprint.clone(), cause.target_id, link.rule_id)
+            })
+        })
+        .collect();
+    for (entry, cause) in evaluated.iter_mut().zip(causes) {
+        let Some((fingerprint, target, rule_id)) = cause else { continue };
+        entry.state.suppressed = true;
+        entry.state.suppressed_by = target.or(entry.target_id);
+        entry.state.correlated_to = Some(fingerprint);
+        entry.state.correlation_id = Some(rule_id);
+    }
+}
+
+/// Début du déclenchement d'une alerte déclenchée qui n'a encore rien annoncé :
+/// seule celle-là peut être retenue en attendant sa cause.
+fn unannounced_since(state: &AlertState) -> Option<DateTime<Utc>> {
+    let fresh = state.phase == Phase::Firing && state.notify_count == 0;
+    if fresh { state.firing_since } else { None }
+}
+
 /// Seuils effectifs d'une règle pour une série : surcharge par équipement,
 /// puis, pour « Monitor unreachable », le plancher qui suit la période
 /// d'interrogation de la cible ([`model::host_down_threshold`]). Sans lui, une
@@ -721,6 +809,9 @@ fn dismissal_author(state: &AlertState) -> Option<String> {
 /// `dismissed_by` vient de l'état d'avant le cycle : c'est lui qui dit qu'une
 /// résolution s'est faite en silence parce que l'occurrence avait été écartée.
 fn history_reason(state: &AlertState, dismissed_by: Option<&str>, now: DateTime<Utc>) -> String {
+    if state.phase == Phase::Resolved && state.is_closed() {
+        return crate::alerting::machine::closed_reason(state.closed_by.as_deref().unwrap_or(""));
+    }
     if let Some(who) = dismissed_by {
         return match who {
             "" => "dismissed".to_string(),
@@ -729,6 +820,10 @@ fn history_reason(state: &AlertState, dismissed_by: Option<&str>, now: DateTime<
     }
     if state.learning {
         "learning: would have fired".to_string()
+    } else if let Some(cause) = state.correlated_to.as_deref().filter(|_| state.suppressed) {
+        format!("correlated: symptom of {cause}")
+    } else if state.suppressed && state.correlation_id.is_some() {
+        "correlated: held while waiting for its cause".to_string()
     } else if state.suppressed {
         match state.suppressed_by {
             Some(culprit) => format!("suppressed: device {culprit} down"),
@@ -894,6 +989,7 @@ mod tests {
             enabled: true,
             unreachable: false,
             service_down: false,
+            misconfigured: false,
         }
     }
 
@@ -946,6 +1042,7 @@ mod tests {
             overrides: Vec::new(),
             occurrences: HashMap::new(),
             annotations: HashMap::new(),
+            correlations: Correlations::default(),
         }
     }
 
@@ -1279,6 +1376,72 @@ mod tests {
     }
 
     #[test]
+    fn une_alerte_fermee_a_la_main_ne_revient_qu_apres_le_retour_au_calme() {
+        let mut cpu = rule("cpu_high", RuleKind::Threshold, 90.0, 0);
+        cpu.repeat_interval = Some(Duration::from_secs(600));
+        let mut baselines = BaselineStore::default();
+        let cycle = |now: i64, value: f64, stored: Vec<StoredAlert>, b: &mut BaselineStore| {
+            plan_cycle(
+                input(
+                    at(now),
+                    vec![RuleObservations {
+                        rule: cpu.clone(),
+                        series: Some(vec![point(1, value)]),
+                    }],
+                    vec![node(1, None)],
+                    stored,
+                ),
+                b,
+            )
+        };
+        let cycle1 = cycle(0, 95.0, Vec::new(), &mut baselines);
+        let mut stored = to_stored(&cycle1);
+        mark_notified(&mut stored, &cycle1, at(0));
+
+        // Fermée à la main, comme le ferait l'API.
+        stored[0].state.resolve_closed(at(30));
+        stored[0].state.closed_at = Some(at(30));
+        stored[0].state.closed_by = Some("admin".to_string());
+
+        // La condition tient : ni rappel, ni résolution, ni redéclenchement.
+        for now in [600, 7200, 86_400] {
+            let outcome = cycle(now, 95.0, stored.clone(), &mut baselines);
+            assert!(outcome.groups.is_empty(), "closed: nothing at {now}");
+            assert!(outcome.history.is_empty());
+            assert_eq!(outcome.alerts[0].state.phase, Phase::Resolved);
+            stored = to_stored(&outcome);
+        }
+
+        // Retour au calme, puis la condition revient : une alerte neuve.
+        let calm = cycle(86_460, 50.0, stored, &mut baselines);
+        assert!(calm.groups.is_empty());
+        assert!(!calm.alerts[0].state.is_closed());
+        let back = cycle(86_520, 95.0, to_stored(&calm), &mut baselines);
+        assert_eq!(back.groups.len(), 1);
+        assert_eq!(back.groups[0].items[0].reason, NotifyReason::Firing);
+    }
+
+    #[test]
+    fn une_severite_choisie_a_la_main_prime_sur_celle_de_la_regle() {
+        let cpu = rule("cpu_high", RuleKind::Threshold, 90.0, 0);
+        let mut baselines = BaselineStore::default();
+        let observe = |now: i64, stored: Vec<StoredAlert>| {
+            input(
+                at(now),
+                vec![RuleObservations { rule: cpu.clone(), series: Some(vec![point(1, 95.0)]) }],
+                vec![node(1, None)],
+                stored,
+            )
+        };
+        let cycle1 = plan_cycle(observe(0, Vec::new()), &mut baselines);
+        assert_eq!(cycle1.alerts[0].severity, cpu.severity);
+        let mut stored = to_stored(&cycle1);
+        stored[0].state.severity_override = Some(Severity::Critical);
+        let cycle2 = plan_cycle(observe(60, stored), &mut baselines);
+        assert_eq!(cycle2.alerts[0].severity, Severity::Critical);
+    }
+
+    #[test]
     fn une_alerte_ecartee_puis_retablie_reparle() {
         let mut cpu = rule("cpu_high", RuleKind::Threshold, 90.0, 0);
         cpu.repeat_interval = Some(Duration::from_secs(600));
@@ -1370,6 +1533,38 @@ mod tests {
         assert!(cycle2.alerts.is_empty(), "no evaluation");
         assert!(cycle2.groups.is_empty(), "no misleading \"all clear\"");
         assert_eq!(cycle2.carried_over, vec![stored[0].fingerprint.clone()]);
+    }
+
+    #[test]
+    fn une_erreur_de_configuration_ne_fait_pas_sonner_monitor_unreachable() {
+        // relais-groupe sans relais disponible(1) : erreur de configuration,
+        // plus aucune mesure. nas(2) : vraiment muet. Seul le second sonne.
+        let mut misconfigured = node(1, None);
+        misconfigured.misconfigured = true;
+        let host_down = rule(model::RULE_HOST_DOWN, RuleKind::Threshold, 180.0, 0);
+        let mut baselines = BaselineStore::default();
+
+        let outcome = plan_cycle(
+            input(
+                at(0),
+                vec![RuleObservations {
+                    rule: host_down,
+                    series: Some(vec![point(1, 600.0), point(2, 600.0)]),
+                }],
+                vec![misconfigured, node(2, None)],
+                Vec::new(),
+            ),
+            &mut baselines,
+        );
+
+        assert!(
+            outcome.alerts.iter().all(|a| a.target_id != Some(1)),
+            "a configuration error is shown, never notified"
+        );
+        let nas = outcome.alerts.iter().find(|a| a.target_id == Some(2)).expect("nas");
+        assert_eq!(nas.state.phase, Phase::Firing, "a real outage still fires");
+        assert_eq!(outcome.groups.len(), 1);
+        assert_eq!(outcome.groups[0].target_name, "device-2");
     }
 
     #[test]
@@ -2403,5 +2598,280 @@ mod tests {
         }];
         let cycle2 = plan_cycle(cycle_input, &mut baselines);
         assert_eq!(cycle2.alerts[0].state.phase, Phase::Resolved, "the series is ignored");
+    }
+
+    /// Onduleur sur batterie (cause) et sonde HTTP en échec (symptôme) sur le
+    /// même équipement, à cinq minutes près.
+    fn ups_and_http() -> (Rule, Rule, Correlations) {
+        let ups = rule("ups_on_battery", RuleKind::Threshold, 0.5, 0);
+        let http = rule("http_down", RuleKind::Threshold, 0.5, 0);
+        let by_rule = |uid: &str| crate::alerting::matcher::ChannelMatcher {
+            include: vec![crate::alerting::matcher::Condition::Rule { value: uid.to_string() }],
+            exclude: Vec::new(),
+        };
+        let correlations = Correlations {
+            rules: vec![correlate::CorrelationRule {
+                id: 4,
+                name: "Power cut".to_string(),
+                enabled: true,
+                cause: by_rule("ups_on_battery"),
+                symptom: by_rule("http_down"),
+                scope: correlate::CorrelationScope::Device,
+                window_secs: 300,
+                hold_secs: 0,
+            }],
+            clients: HashMap::new(),
+        };
+        (ups, http, correlations)
+    }
+
+    #[test]
+    fn un_symptome_correle_se_tait_derriere_sa_cause_puis_parle_quand_elle_se_resout() {
+        let (ups, http, correlations) = ups_and_http();
+        let mut baselines = BaselineStore::default();
+        let mut stored: Vec<StoredAlert> = Vec::new();
+        let mut run = |now: i64, ups_on: bool, http_on: bool, stored: &mut Vec<StoredAlert>| {
+            let series = |on: bool| Some(if on { vec![point(1, 1.0)] } else { Vec::new() });
+            let mut cycle = input(
+                at(now),
+                vec![
+                    RuleObservations { rule: ups.clone(), series: series(ups_on) },
+                    RuleObservations { rule: http.clone(), series: series(http_on) },
+                ],
+                vec![node(1, None)],
+                stored.clone(),
+            );
+            cycle.correlations = correlations.clone();
+            let outcome = plan_cycle(cycle, &mut baselines);
+            *stored = to_stored(&outcome);
+            mark_notified(stored, &outcome, at(now));
+            outcome
+        };
+        let alert = |outcome: &CycleOutcome, uid: &str| {
+            outcome.alerts.iter().find(|a| a.rule_uid == uid).cloned().expect("alert")
+        };
+
+        // L'onduleur bascule : il parle.
+        let first = run(0, true, false, &mut stored);
+        assert_eq!(first.groups.len(), 1);
+        let cause = alert(&first, "ups_on_battery").fingerprint;
+
+        // La sonde HTTP tombe deux minutes après : un seul incident.
+        let second = run(120, true, true, &mut stored);
+        let symptom = alert(&second, "http_down");
+        assert_eq!(symptom.state.phase, Phase::Firing, "the engine still tracks it");
+        assert_eq!(symptom.effective_phase(), EffectivePhase::Suppressed);
+        assert_eq!(symptom.state.suppressed_by, Some(1));
+        assert_eq!(symptom.state.correlated_to.as_deref(), Some(cause.as_str()));
+        assert_eq!(symptom.state.correlation_id, Some(4));
+        assert!(second.groups.is_empty(), "the symptom is not announced");
+        let entry = second.history.iter().find(|h| h.rule_uid == "http_down").expect("entry");
+        assert!(entry.reason.starts_with("correlated: symptom of"), "{}", entry.reason);
+        // La cause, elle, n'est le symptôme de personne.
+        let root = alert(&second, "ups_on_battery");
+        assert!(!root.state.suppressed && root.state.correlated_to.is_none());
+
+        // Même jeu d'alertes, même incident : rien ne bouge au cycle suivant.
+        let third = run(180, true, true, &mut stored);
+        assert_eq!(alert(&third, "http_down").state.correlated_to.as_deref(), Some(cause.as_str()));
+        assert!(third.groups.is_empty());
+
+        // Le courant revient mais le site reste muet : ce n'était pas qu'un
+        // symptôme, il est annoncé comme une alerte neuve.
+        let fourth = run(240, false, true, &mut stored);
+        let released = alert(&fourth, "http_down");
+        assert!(!released.state.suppressed && released.state.correlated_to.is_none());
+        let reasons: Vec<(String, NotifyReason)> = fourth
+            .groups
+            .iter()
+            .flat_map(|g| g.items.iter().map(|i| (i.rule_uid.clone(), i.reason)))
+            .collect();
+        assert!(reasons.contains(&("http_down".to_string(), NotifyReason::Firing)), "{reasons:?}");
+        assert!(reasons.contains(&("ups_on_battery".to_string(), NotifyReason::Resolved)));
+    }
+
+    #[test]
+    fn un_symptome_hors_fenetre_ou_sans_regle_notifie_normalement() {
+        let (ups, http, correlations) = ups_and_http();
+        let observe = |rule: &Rule| RuleObservations {
+            rule: rule.clone(),
+            series: Some(vec![point(1, 1.0)]),
+        };
+        let started = |uid: &str, since: i64| StoredAlert {
+            fingerprint: format!("{uid}@1"),
+            rule_uid: uid.to_string(),
+            target_id: Some(1),
+            series_key: model::series_key(&point(1, 1.0).labels),
+            labels: point(1, 1.0).labels,
+            state: AlertState {
+                phase: Phase::Firing,
+                condition_since: Some(at(since)),
+                firing_since: Some(at(since)),
+                last_notified_at: Some(at(since)),
+                notify_count: 1,
+                ..AlertState::default()
+            },
+        };
+
+        // L'onduleur est sur batterie depuis une heure : la panne HTTP qui
+        // arrive maintenant n'a rien à voir.
+        let mut late = input(
+            at(3_600),
+            vec![observe(&ups), observe(&http)],
+            vec![node(1, None)],
+            vec![started("ups_on_battery", 0)],
+        );
+        late.correlations = correlations;
+        let outcome = plan_cycle(late, &mut BaselineStore::default());
+        let symptom = outcome.alerts.iter().find(|a| a.rule_uid == "http_down").expect("alert");
+        assert!(!symptom.state.suppressed);
+        assert_eq!(outcome.groups.len(), 1);
+
+        // Sans règle de corrélation, rien ne change par rapport à avant.
+        let plain =
+            input(at(60), vec![observe(&ups), observe(&http)], vec![node(1, None)], Vec::new());
+        let outcome = plan_cycle(plain, &mut BaselineStore::default());
+        assert!(outcome.alerts.iter().all(|a| !a.state.suppressed));
+        assert_eq!(outcome.groups[0].items.len(), 2);
+    }
+
+    /// Les deux alertes de [`ups_and_http`] sur `targets` au fil des cycles,
+    /// avec une retenue de `hold_secs` sur les symptômes.
+    struct HeldRun {
+        ups: Rule,
+        http: Rule,
+        correlations: Correlations,
+        baselines: BaselineStore,
+        stored: Vec<StoredAlert>,
+    }
+
+    impl HeldRun {
+        fn new(hold_secs: u32) -> Self {
+            let (ups, http, mut correlations) = ups_and_http();
+            correlations.rules[0].hold_secs = hold_secs;
+            Self {
+                ups,
+                http,
+                correlations,
+                baselines: BaselineStore::default(),
+                stored: Vec::new(),
+            }
+        }
+
+        fn run(&mut self, now: i64, ups_on: bool, http_on: bool) -> CycleOutcome {
+            let series = |on: bool| Some(if on { vec![point(1, 1.0)] } else { Vec::new() });
+            let mut cycle = input(
+                at(now),
+                vec![
+                    RuleObservations { rule: self.ups.clone(), series: series(ups_on) },
+                    RuleObservations { rule: self.http.clone(), series: series(http_on) },
+                ],
+                vec![node(1, None)],
+                self.stored.clone(),
+            );
+            cycle.correlations = self.correlations.clone();
+            let outcome = plan_cycle(cycle, &mut self.baselines);
+            self.stored = to_stored(&outcome);
+            mark_notified(&mut self.stored, &outcome, at(now));
+            outcome
+        }
+    }
+
+    fn announced(outcome: &CycleOutcome) -> Vec<(String, NotifyReason)> {
+        outcome
+            .groups
+            .iter()
+            .flat_map(|g| g.items.iter().map(|i| (i.rule_uid.clone(), i.reason)))
+            .collect()
+    }
+
+    fn alert_of(outcome: &CycleOutcome, uid: &str) -> AlertOutcome {
+        outcome.alerts.iter().find(|a| a.rule_uid == uid).cloned().expect("alert")
+    }
+
+    #[test]
+    fn un_symptome_retenu_se_tait_si_sa_cause_arrive_pendant_la_retenue() {
+        let mut run = HeldRun::new(180);
+
+        // La sonde HTTP tombe la première : retenue, rien n'est annoncé.
+        let first = run.run(0, false, true);
+        let held = alert_of(&first, "http_down");
+        assert_eq!(held.state.phase, Phase::Firing, "the engine still tracks it");
+        assert_eq!(held.effective_phase(), EffectivePhase::Suppressed);
+        assert_eq!(held.state.correlation_id, Some(4));
+        assert_eq!((held.state.correlated_to.as_deref(), held.state.suppressed_by), (None, None));
+        assert!(first.groups.is_empty(), "held: not announced yet");
+        let entry = first.history.iter().find(|h| h.rule_uid == "http_down").expect("entry");
+        assert!(entry.reason.contains("waiting for its cause"), "{}", entry.reason);
+
+        // L'onduleur bascule une minute plus tard : il parle seul, et la
+        // sonde devient son symptôme.
+        let second = run.run(60, true, true);
+        assert_eq!(announced(&second), vec![("ups_on_battery".to_string(), NotifyReason::Firing)]);
+        let cause = alert_of(&second, "ups_on_battery").fingerprint;
+        let symptom = alert_of(&second, "http_down");
+        assert_eq!(symptom.state.correlated_to.as_deref(), Some(cause.as_str()));
+
+        // La retenue est écoulée depuis longtemps : le symptôme reste muet tant
+        // que sa cause dure.
+        for now in [240, 600, 900] {
+            let later = run.run(now, true, true);
+            assert!(later.groups.is_empty(), "t={now}: {:?}", announced(&later));
+            assert!(alert_of(&later, "http_down").state.correlated_to.is_some());
+        }
+    }
+
+    #[test]
+    fn un_symptome_retenu_sans_cause_notifie_a_la_fin_de_la_retenue() {
+        let mut run = HeldRun::new(180);
+        assert!(run.run(0, false, true).groups.is_empty());
+        let waiting = run.run(120, false, true);
+        assert!(waiting.groups.is_empty());
+        assert!(alert_of(&waiting, "http_down").state.suppressed);
+
+        // Trois minutes sans cause : c'est une panne à part entière.
+        let late = run.run(180, false, true);
+        let symptom = alert_of(&late, "http_down");
+        assert!(!symptom.state.suppressed && symptom.state.correlation_id.is_none());
+        assert_eq!(announced(&late), vec![("http_down".to_string(), NotifyReason::Firing)]);
+        assert!(late.history.is_empty(), "no transition, just the late announcement");
+
+        // Annoncée, elle n'est plus jamais retenue : une cause tardive la
+        // rattache comme avant, sans la faire annoncer deux fois.
+        let after = run.run(240, true, true);
+        assert_eq!(announced(&after), vec![("ups_on_battery".to_string(), NotifyReason::Firing)]);
+        assert!(run.run(300, true, true).groups.is_empty());
+    }
+
+    #[test]
+    fn la_retenue_ne_retarde_jamais_une_alerte_hors_de_la_regle() {
+        // Sans retenue (0, par défaut) : le symptôme parle aussitôt.
+        let mut plain = HeldRun::new(0);
+        let first = plain.run(0, false, true);
+        assert_eq!(announced(&first), vec![("http_down".to_string(), NotifyReason::Firing)]);
+
+        // Avec retenue, la cause n'est jamais retenue, et une alerte qu'aucune
+        // règle ne désigne comme symptôme non plus.
+        let mut held = HeldRun::new(300);
+        let first = held.run(0, true, false);
+        assert_eq!(announced(&first), vec![("ups_on_battery".to_string(), NotifyReason::Firing)]);
+
+        let disk = rule("disk_full", RuleKind::Threshold, 0.5, 0);
+        let mut cycle = input(
+            at(0),
+            vec![RuleObservations { rule: disk, series: Some(vec![point(1, 1.0)]) }],
+            vec![node(1, None)],
+            Vec::new(),
+        );
+        cycle.correlations = held.correlations.clone();
+        let outcome = plan_cycle(cycle, &mut BaselineStore::default());
+        assert!(outcome.alerts.iter().all(|a| !a.state.suppressed));
+        assert_eq!(announced(&outcome), vec![("disk_full".to_string(), NotifyReason::Firing)]);
+
+        // Une règle désactivée ne retient rien.
+        let mut off = HeldRun::new(300);
+        off.correlations.rules[0].enabled = false;
+        let first = off.run(0, false, true);
+        assert_eq!(announced(&first), vec![("http_down".to_string(), NotifyReason::Firing)]);
     }
 }

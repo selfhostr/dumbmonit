@@ -41,7 +41,7 @@ async fn a_slow_relayed_probe_never_delays_the_reports_of_the_relay_itself() {
         group_name: String::new(),
         position: 0,
     };
-    let job = dumbmonit_proto::ProbeJob { target, timeout_secs: 60, discover: false };
+    let job = dumbmonit_proto::ProbeJob { target, timeout_secs: 60, discover: false, pack: None };
     let jobs = serde_json::to_string(&[job.into_command(1, 0)]).unwrap();
     let polls = std::sync::Arc::new(AtomicUsize::new(0));
     let seen = polls.clone();

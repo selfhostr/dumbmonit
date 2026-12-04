@@ -90,6 +90,47 @@ settings.
     }
     ```
 
+=== "Caddy (compose)"
+
+    ```yaml
+    services:
+      caddy:
+        image: caddy:2
+        ports: ["80:80", "443:443"]
+        volumes:
+          - ./Caddyfile:/etc/caddy/Caddyfile:ro
+          - caddy-data:/data
+      dumbmonit:
+        image: ghcr.io/selfhostr/dumbmonit:latest
+        environment:
+          DUMBMONIT_PUBLIC_URL: https://monit.example.com
+          DUMBMONIT_TRUSTED_PROXIES: 172.16.0.0/12   # the Docker network of caddy
+    volumes:
+      caddy-data:
+    ```
+
+    With the Caddyfile above (upstream `https://dumbmonit:8080`). Caddy obtains
+    and renews the Let's Encrypt certificate by itself.
+
+=== "Cloudflare Tunnel"
+
+    Create a public hostname pointing to service type **HTTPS**, URL
+    `dumbmonit:8080`, and under *Additional application settings › TLS* turn
+    **No TLS Verify** on. Add the `cloudflared` address or network to
+    `DUMBMONIT_TRUSTED_PROXIES`. Agents cannot use port 8443 through a tunnel:
+    see [Agents behind a proxy](agents-behind-proxy.md).
+
+Set `DUMBMONIT_PUBLIC_URL` (`https://monit.example.com`) to the address
+browsers use: it is used for links in notifications and the single sign-on
+redirect URI. The interface polls the API, so no WebSocket needs forwarding.
+
+!!! warning "Agents must not go through a TLS-terminating proxy"
+    The agent channel (port `8443`, or `DUMBMONIT_SINGLE_PORT`) uses mutual TLS
+    with client certificates and a pinned authority: a proxy that terminates TLS
+    breaks it. Publish it as plain TCP (or SNI passthrough, with
+    `DUMBMONIT_AGENT_PUBLIC_URL`), or let agents use the web address through
+    the WebSocket transport ([Agents behind a proxy](agents-behind-proxy.md)).
+
 Two more things make it right:
 
 1. **Forward the scheme and the client.** A request carrying `X-Forwarded-Proto`,

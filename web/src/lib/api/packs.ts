@@ -1,6 +1,6 @@
 /**
  * Integration packs: device types declared in YAML. Mirrors
- * `crates/server/src/api/packs.rs`. Administrators only.
+ * `crates/api/src/api/packs.rs`. Administrators only.
  *
  * The YAML travels in a `{"yaml": "…"}` envelope so the request helper keeps
  * its single JSON path (and its anti-CSRF header).
@@ -55,7 +55,7 @@ export function isPackKind(kind: string): boolean {
 	return kind.startsWith('pack.');
 }
 
-// --- Community registry (`crates/server/src/api/packs_registry.rs`) ---------
+// --- Community registry (`crates/api/src/api/packs_registry.rs`) ---------
 
 export type RegistryPackStatus = 'available' | 'installed' | 'update' | 'incompatible';
 

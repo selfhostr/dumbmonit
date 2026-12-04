@@ -6,6 +6,7 @@ import type {
 	AlertHistoryEntry,
 	AlertRule,
 	AlertRulePayload,
+	AlertSeverity,
 	Silence,
 	SilenceOccurrence,
 	SilencePayload
@@ -145,6 +146,29 @@ export function dismissAlert(fingerprint: string): Promise<Alert> {
 /** Undoes a dismissal; returns the alert, back in the active list. */
 export function undismissAlert(fingerprint: string): Promise<Alert> {
 	return request<Alert>(`/alerts/${encodeURIComponent(fingerprint)}/dismiss`, { method: 'DELETE' });
+}
+
+/** Sets the severity of this occurrence by hand (`null`: back to the rule's); returns the alert. */
+export function setAlertSeverity(fingerprint: string, severity: AlertSeverity | null): Promise<Alert> {
+	return request<Alert>(`/alerts/${encodeURIComponent(fingerprint)}/severity`, {
+		method: 'PUT',
+		body: { severity }
+	});
+}
+
+/** What a forced close answers: the alert is no longer active. */
+export interface ClosedAlert {
+	fingerprint: string;
+	rule_uid: string;
+	target_id: number | null;
+	closed_by: string;
+	/** UTC, RFC 3339. */
+	closed_at: string;
+}
+
+/** Closes a problem by hand: resolved at once, silently; it only comes back after the condition clears. */
+export function closeAlert(fingerprint: string): Promise<ClosedAlert> {
+	return request<ClosedAlert>(`/alerts/${encodeURIComponent(fingerprint)}/close`, { method: 'POST' });
 }
 
 /** The dismissed alerts that are still active (`GET /alerts?dismissed=true`), newest first. */

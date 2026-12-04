@@ -14,12 +14,11 @@
 	 * The network's state is woven in: clouds gather with advisories, a storm
 	 * brings a soft drizzle and a slightly darker sky, the pigeon in the beret
 	 * stops strolling and holds up a sign with the number of problems while
-	 * looking at the list, the croissant pigeon opens an umbrella, the napper
-	 * wakes up. A new problem startles everyone once.
+	 * looking at the list, the napper wakes up. A new problem startles everyone once.
 	 *
-	 * Motion is constant and gentle: drifting clouds, chimney smoke, a stroll,
+	 * Motion is constant and gentle: drifting clouds, a stroll,
 	 * pecks, blinks, a snore. Every 40–80 s one small moment plays (a fly-by,
-	 * a baguette delivery that drops a crumb, a red balloon, a hat tip, the
+	 * a baguette delivery, a red balloon, a hat tip, the
 	 * napper waking for a look around, the tower sparkling at night). All of
 	 * it is transform and opacity on small layers; nothing flashes. Hidden
 	 * tabs pause everything; reduced motion freezes the scene in a still pose.
@@ -31,10 +30,12 @@
 		STAGE_W,
 		STAGE_H,
 		LEDGE_Y,
+		QUAY_SHIFT,
 		FAR_BACK,
 		FAR_FRONT,
-		MONTMARTRE,
 		INVALIDES,
+		INVALIDES_DETAIL,
+		ARC,
 		TOWER,
 		TOWER_LATTICE,
 		TOWER_SPARKS,
@@ -43,13 +44,26 @@
 		ZINC_SEAMS,
 		STARS,
 		RAIN,
+		SNOW,
+		FIREWORKS,
+		BURST_RAYS,
 		litWindows
 	} from './geometry';
 	import {
+		isSparkleMinute,
+		windowRatio,
+		flipWindows,
+		moonAt,
+		seasonOf,
+		nextStreak,
+		fireworksDue,
+		parseStored
+	} from './events';
+	import {
 		phaseAt,
+		cyclePhaseAt,
 		isLit,
 		celestialAt,
-		isSparkleTime,
 		sceneStyle,
 		type SceneMood,
 		type SceneTheme
@@ -130,15 +144,34 @@
 	// Re-read once a minute: nothing in the sky moves faster than that.
 	const minuteKey = $derived(Math.floor(now.getTime() / 60_000));
 	const minute = $derived(new Date(minuteKey * 60_000));
-	const phase = $derived(phaseAt(minute));
-	const lit = $derived(isLit(phase));
-	const body = $derived(celestialAt(minute));
-	const style = $derived(sceneStyle(theme, phase, mood));
-	const starsOn = $derived(phase === 'night' || phase === 'dusk' || (theme !== 'light' && phase === 'dawn'));
+	// The dark wall's sky loops dusk, night, dawn, golden hour every 25 min (a fixed night when motion is reduced).
+	const cycle = $derived(cyclePhaseAt(minute));
+	const phase = $derived(theme === 'dark' ? (motion ? cycle.phase : 'night') : phaseAt(minute));
+	// The dark wall is a night picture at every hour: the real hour only tints the sky.
+	const lit = $derived(theme === 'dark' || isLit(phase));
+	const body = $derived(theme === 'dark' ? { ...moonAt(minute), body: 'moon' as const } : celestialAt(minute));
+	const season = $derived(seasonOf(minute));
+	const style = $derived(sceneStyle(theme, phase, mood, theme === 'dark' && motion ? { phase: cycle.next, t: cycle.t } : undefined));
+	const starsOn = $derived(theme === 'dark' || phase === 'night' || phase === 'dusk' || (theme !== 'light' && phase === 'dawn'));
 
-	// Windows light up in a different pattern every couple of minutes.
-	let windowSeed = $state(1);
-	const litSet = $derived(lit ? litWindows(windowSeed, HAUSSMANN.windows.length, phase === 'night' ? 0.18 : 0.3) : new Set<number>());
+	// Windows come and go a few at a time; after 01:00 most of them go dark until 06:00.
+	const WINDOWS = HAUSSMANN.windows.length;
+	const windowBase = $derived(theme === 'dark' ? 0.2 : phase === 'night' ? 0.18 : 0.3);
+	const ratio = $derived(windowRatio(minute, windowBase));
+	let windowSet = $state.raw<Set<number>>(new Set());
+	const litSet = $derived(windowSet);
+	$effect(() => {
+		const r = ratio;
+		windowSet = lit ? litWindows(1 + Math.floor(Math.random() * 1000), WINDOWS, r) : new Set();
+	});
+	$effect(() => {
+		if (!lit || paused || !motion) return;
+		const r = ratio;
+		const timer = setInterval(() => {
+			windowSet = flipWindows(windowSet, WINDOWS, r, 1 + Math.floor(Math.random() * 3));
+		}, 3500);
+		return () => clearInterval(timer);
+	});
 
 	const trouble = $derived(problems > 0);
 	const raining = $derived(mood === 'storm');
@@ -165,26 +198,40 @@
 	let gastonPeck = $state(false);
 	let gastonTip = $state(false);
 
-	/** Mimi pecks at her croissant by the chimney. */
-	let mimiLookY = $state(0);
-	let mimiLookX = $state(0.3);
-
-	/** Jules naps on the lamp post. */
+	/** Jules naps on the lamp post, which stands on the parapet; this is the top of its lantern. */
+	const LAMP_TOP = 664 + QUAY_SHIFT;
 	let julesAwake = $state(false);
 	let julesLook = $state(0);
 
 	let startled = $state(false);
 	let sparkleMoment = $state(false);
-	const sparkling = $derived(lit && (sparkleMoment || isSparkleTime(minute)));
+	const sparkling = $derived(lit && (sparkleMoment || isSparkleMinute(minute)));
 
 	/** One-off props for the moments. */
 	let flyer = $state<null | { baguette: boolean }>(null);
 	let balloonOn = $state(false);
-	let crumbOn = $state(false);
 	let feathers = $state<{ id: number; x: number; drift: number; delay: number }[]>([]);
 	let flyerEl = $state<HTMLDivElement | null>(null);
+	let flyerBackEl = $state<HTMLDivElement | null>(null);
 	let balloonEl = $state<HTMLDivElement | null>(null);
-	let crumbEl = $state<HTMLDivElement | null>(null);
+
+	/** Ambient moments: a shooting star, a plane, a barge, a cat on a roof, a flickering lamp. */
+	let star = $state<null | { x: number; y: number }>(null);
+	let plane = $state<null | { dir: 1 | -1; y: number }>(null);
+	let barge = $state<null | { dir: 1 | -1 }>(null);
+	let cat = $state<null | { x: number; y: number; run: number }>(null);
+	let lampFlicker = $state(false);
+	let planeEl = $state<HTMLDivElement | null>(null);
+	/** String lights along the barge (Christmas): bulbs on a swag over the cabin. */
+	const BULB_COLORS = ['#ff5a5a', '#ffd36b', '#6bd0ff', '#7dff9b'];
+	const BULBS = Array.from({ length: 11 }, (_, i) => {
+		const t = i / 10;
+		return { x: 24 + 292 * t, y: 60 - 30 * Math.sin(Math.PI * t), color: BULB_COLORS[i % 4], delay: (i % 4) * 0.35 };
+	});
+	const BARGE_H = 90;
+	/** The barge sails at the very foot of the quay, small, in front of the stone. */
+	const BARGE_W = 240;
+	const BARGE_TOP = STAGE_H - Math.round((BARGE_W * BARGE_H) / 340) - 8;
 
 	// --- Scheduling ------------------------------------------------------------------
 
@@ -205,12 +252,15 @@
 		for (const animation of running.splice(0)) animation.cancel();
 		flyer = null;
 		balloonOn = false;
-		crumbOn = false;
 		gastonTip = false;
 		gastonPeck = false;
 		sparkleMoment = false;
 		julesAwake = trouble;
-		mimiLookY = 0;
+		star = null;
+		plane = null;
+		barge = null;
+		cat = null;
+		lampFlicker = false;
 	}
 
 	function stroll() {
@@ -256,6 +306,28 @@
 		);
 	}
 
+	/**
+	 * The fly-by, one readable loop: down from the sky towards the problems, just
+	 * past the right edge of their panel, back over the city and behind the tower
+	 * (smaller: farther away), then down under the lamp's light and off the stage.
+	 * Translate is the 120 × 150 pigeon's top-left; scale is about its centre.
+	 */
+	const FLIGHT: Keyframe[] = [
+		{ transform: 'translate(840px, -260px) rotate(-10deg) scale(1)', offset: 0 },
+		{ transform: `translate(700px, ${200 + QUAY_SHIFT}px) rotate(-6deg) scale(1.1)`, offset: 0.12 },
+		{ transform: `translate(640px, ${380 + QUAY_SHIFT}px) rotate(-2deg) scale(1.15)`, offset: 0.2 },
+		{ transform: `translate(760px, ${470 + QUAY_SHIFT}px) rotate(6deg) scale(1)`, offset: 0.28 },
+		{ transform: `translate(950px, ${480 + QUAY_SHIFT}px) rotate(4deg) scale(0.75)`, offset: 0.35 },
+		{ transform: `translate(1080px, ${476 + QUAY_SHIFT}px) rotate(2deg) scale(0.62)`, offset: 0.42 },
+		{ transform: `translate(1260px, ${500 + QUAY_SHIFT}px) rotate(4deg) scale(0.68)`, offset: 0.49 },
+		{ transform: `translate(1330px, ${535 + QUAY_SHIFT}px) rotate(8deg) scale(0.76)`, offset: 0.53 },
+		{ transform: `translate(1560px, ${660 + QUAY_SHIFT}px) rotate(8deg) scale(0.95)`, offset: 0.66 },
+		{ transform: `translate(1740px, ${745 + QUAY_SHIFT}px) rotate(2deg) scale(1.05)`, offset: 0.78 },
+		{ transform: `translate(2160px, ${700 + QUAY_SHIFT}px) rotate(-6deg) scale(1.1)`, offset: 1 }
+	];
+	/** The stretch flown behind the tower (clear of it at both ends). */
+	const BEHIND: [number, number] = [0.35, 0.51];
+
 	type Moment = 'flyby' | 'baguette' | 'balloon' | 'beret' | 'wake' | 'sparkle';
 	let deck: Moment[] = [];
 	function nextMoment(): Moment | null {
@@ -272,36 +344,22 @@
 		if (moment === 'flyby' || moment === 'baguette') {
 			flyer = { baguette: moment === 'baguette' };
 			await tick();
-			const y = between(230, 380);
-			const duration = 19000;
-			if (moment === 'baguette') {
-				// The crumb leaves the baguette right above Mimi, who looks up, then eats it.
-				later(() => {
-					crumbOn = true;
-					mimiLookY = -1;
-					void tick().then(() =>
-						animate(crumbEl, [
-							{ transform: `translate(1600px, ${y + 120}px) rotate(0deg)` },
-							{ transform: `translate(1654px, ${LEDGE_Y - 14}px) rotate(220deg)` }
-						], { duration: 2600, easing: 'cubic-bezier(0.45, 0, 0.85, 0.6)', fill: 'forwards' })
-					);
-				}, duration * 0.78);
-				later(() => (mimiLookY = 0.7), duration * 0.78 + 2600);
-				later(() => {
-					crumbOn = false;
-					mimiLookY = 0;
-				}, duration * 0.78 + 5200);
-			}
-			await animate(
-				flyerEl,
-				[
-					{ transform: `translate(-260px, ${y + 40}px) rotate(4deg)` },
-					{ transform: `translate(500px, ${y - 20}px) rotate(-2deg)`, offset: 0.3 },
-					{ transform: `translate(1200px, ${y + 30}px) rotate(3deg)`, offset: 0.62 },
-					{ transform: `translate(2160px, ${y - 60}px) rotate(-4deg)` }
-				],
-				{ duration, easing: 'linear', fill: 'forwards' }
-			);
+			const duration = 22000;
+			// The same flight on two copies: the one behind the city is shown only
+			// while the pigeon passes behind the tower, the front one the rest of the way.
+			const shown = (behind: boolean): Keyframe[] => [
+				{ opacity: behind ? 0 : 1, offset: 0 },
+				{ opacity: behind ? 0 : 1, offset: BEHIND[0] - 0.0001 },
+				{ opacity: behind ? 1 : 0, offset: BEHIND[0] },
+				{ opacity: behind ? 1 : 0, offset: BEHIND[1] - 0.0001 },
+				{ opacity: behind ? 0 : 1, offset: BEHIND[1] },
+				{ opacity: behind ? 0 : 1, offset: 1 }
+			];
+			const options: KeyframeAnimationOptions = { duration, easing: 'linear', fill: 'forwards' };
+			void animate(flyerBackEl, shown(true), options);
+			void animate(flyerBackEl, FLIGHT, options);
+			void animate(flyerEl, shown(false), options);
+			await animate(flyerEl, FLIGHT, options);
 			if (mine === epoch) flyer = null;
 		} else if (moment === 'balloon') {
 			balloonOn = true;
@@ -309,7 +367,7 @@
 			await animate(
 				balloonEl,
 				[
-					{ transform: 'translate(1560px, 980px)' },
+					{ transform: 'translate(1560px, ${980 + QUAY_SHIFT}px)' },
 					{ transform: 'translate(1680px, 520px)', offset: 0.45 },
 					{ transform: 'translate(1880px, -260px)' }
 				],
@@ -348,10 +406,65 @@
 		);
 	}
 
+	/** Runs `fn` every `min`–`max` ms, the first time after `first` ms. */
+	function every(first: [number, number], min: number, max: number, fn: () => void) {
+		const again = () => later(() => {
+			fn();
+			again();
+		}, between(min, max));
+		later(() => {
+			fn();
+			again();
+		}, between(first[0], first[1]));
+	}
+
+	function ambient() {
+		const MIN = 60_000;
+		every([40_000, 120_000], 5 * MIN, 10 * MIN, () => {
+			if (!starsOn) return;
+			star = { x: Math.round(between(300, 1500)), y: Math.round(between(40, 260)) };
+			later(() => (star = null), 1500);
+		});
+		every([60_000, 150_000], 4 * MIN, 8 * MIN, () => {
+			if (plane) return;
+			const dir = Math.random() < 0.5 ? 1 : -1;
+			plane = { dir, y: Math.round(between(80, 200)) };
+			const mine = epoch;
+			void tick().then(async () => {
+				await animate(
+					planeEl,
+					[
+						{ transform: `translate(${dir > 0 ? -140 : 2060}px, 0px)` },
+						{ transform: `translate(${dir > 0 ? 2060 : -140}px, -36px)` }
+					],
+					{ duration: 90_000, easing: 'linear', fill: 'forwards' }
+				);
+				if (mine === epoch) plane = null;
+			});
+		});
+		every([30_000, 80_000], 8 * MIN, 15 * MIN, () => {
+			if (barge) return;
+			// One CSS animation on the compositor; a single timer takes the boat away.
+			barge = { dir: Math.random() < 0.5 ? 1 : -1 };
+			later(() => (barge = null), 61_000);
+		});
+		every([45_000, 100_000], 3 * MIN, 6 * MIN, () => {
+			if (cat) return;
+			const spots = HAUSSMANN.spots.filter((spot) => spot.x > 760);
+			if (spots.length === 0) return;
+			const spot = spots[Math.floor(Math.random() * spots.length)];
+			cat = { x: spot.x, y: spot.y, run: spot.run };
+			later(() => (cat = null), 17_000);
+		});
+		every([50_000, 120_000], 60_000, 150_000, () => {
+			lampFlicker = true;
+			later(() => (lampFlicker = false), 1100);
+		});
+	}
+
 	function startAll() {
 		julesAwake = trouble;
 		julesLook = trouble ? -0.8 : 0;
-		mimiLookX = trouble ? -0.8 : 0.3;
 		if (!motion) {
 			gastonX = trouble ? SIGN_SPOT : 1040;
 			gastonLook = trouble ? -0.8 : 0;
@@ -360,6 +473,7 @@
 		if (trouble) toSignSpot();
 		else later(stroll, 2000);
 		scheduleMoments(true);
+		ambient();
 	}
 
 	// (Re)start the cast whenever the trouble flag or the pause changes.
@@ -371,13 +485,6 @@
 			if (!hidden) startAll();
 		});
 		return () => untrack(stopAll);
-	});
-
-	// Lit windows change now and then while the city is lit.
-	$effect(() => {
-		if (!lit || paused || !motion) return;
-		const timer = setInterval(() => (windowSeed += 1), 120_000);
-		return () => clearInterval(timer);
 	});
 
 	// A new problem: everyone startles, and a few feathers drift down.
@@ -399,6 +506,66 @@
 			}));
 			setTimeout(() => (feathers = []), 7000);
 		});
+	});
+
+	// All green again: the perched pigeons fly off together and come back a few seconds later.
+	let departed = $state(false);
+	let prevProblems = untrack(() => problems);
+	let returnTimer: ReturnType<typeof setTimeout> | undefined;
+	$effect(() => {
+		const count = problems;
+		untrack(() => {
+			if (prevProblems > 0 && count === 0 && motion && !paused) {
+				departed = true;
+				clearTimeout(returnTimer);
+				returnTimer = setTimeout(() => (departed = false), 6500);
+			}
+			prevProblems = count;
+		});
+	});
+
+	// A whole day without a problem earns one fireworks show per streak (remembered per browser).
+	const CALM_KEY = 'dumbmonit.wall.calmSince';
+	const SHOW_KEY = 'dumbmonit.wall.fireworksFor';
+	function readStored(key: string): number | null {
+		try {
+			return parseStored(localStorage.getItem(key));
+		} catch {
+			return null;
+		}
+	}
+	function writeStored(key: string, value: number | null) {
+		try {
+			if (value === null) localStorage.removeItem(key);
+			else localStorage.setItem(key, String(value));
+		} catch {
+			// Storage can be blocked: the streak then lives only until the page closes.
+		}
+	}
+	let calmSince = readStored(CALM_KEY);
+	let fireworksOn = $state(false);
+	let fireworksTimer: ReturnType<typeof setTimeout> | undefined;
+	$effect(() => {
+		const count = problems;
+		void minuteKey;
+		const hidden = paused;
+		untrack(() => {
+			const at = Date.now();
+			const next = nextStreak(calmSince, count, at);
+			if (next !== calmSince) {
+				calmSince = next;
+				writeStored(CALM_KEY, next);
+			}
+			if (!hidden && motion && !fireworksOn && fireworksDue(calmSince, at, readStored(SHOW_KEY))) {
+				writeStored(SHOW_KEY, calmSince);
+				fireworksOn = true;
+				fireworksTimer = setTimeout(() => (fireworksOn = false), 24_000);
+			}
+		});
+	});
+	$effect(() => () => {
+		clearTimeout(returnTimer);
+		clearTimeout(fireworksTimer);
 	});
 
 	const gastonEyes = $derived(startled ? 'startled' : 'open');
@@ -471,11 +638,50 @@
 				<div class="glow beacon" style:left="{TOWER_TOP.x - 60}px" style:top="{TOWER_TOP.y - 60}px"></div>
 			{/if}
 
-			<!-- The city: far roofs, Montmartre, the Invalides, the tower, the Haussmann row. -->
+			<!-- The fly-by's far copy, behind the city: seen only while it passes behind the tower. -->
+			{#if flyer}
+				<div class="mover" style:opacity="0" bind:this={flyerBackEl}>
+					<WallPigeon flap baguette={flyer.baguette} lookX={0.8} class="flyer" blinkOffset={2} />
+				</div>
+			{/if}
+
+			<!-- A far plane with its red light, and a shooting star in the upper sky. -->
+			{#if plane}
+				<div class="mover" style:top="{plane.y}px" bind:this={planeEl}>
+					<svg viewBox="0 0 60 20" class="plane" style:transform="scaleX({plane.dir})">
+						<path d="M6 11 L46 11 L54 8 L46 8 L40 3 L34 3 L38 8 L10 8 L5 4 L2 4 L5 9 Z" fill="var(--far)" />
+						<circle class="plane-light" cx="4" cy="11" r="2.2" fill="#ff4d4d" />
+					</svg>
+				</div>
+			{/if}
+			{#if star}
+				<div class="shoot" style:left="{star.x}px" style:top="{star.y}px"></div>
+			{/if}
+
+			<!-- Fireworks, behind the tower. -->
+			{#if fireworksOn}
+				<svg class="layer" viewBox="0 0 {STAGE_W} {STAGE_H}">
+					{#each FIREWORKS as fw, i (i)}
+						<g transform="translate({fw.x} {fw.y})">
+							<g class="burst" style:--s={fw.size} style:animation-delay="{fw.delay}ms">
+								<path d={BURST_RAYS} stroke={fw.color} stroke-width="3.2" stroke-linecap="round" fill="none" vector-effect="non-scaling-stroke" />
+							</g>
+							<g class="burst" style:--s={fw.size * 0.6} style:animation-delay="{fw.delay + 180}ms">
+								<path d={BURST_RAYS} stroke="#fff6dc" stroke-width="2.2" stroke-linecap="round" fill="none" vector-effect="non-scaling-stroke" transform="rotate(10)" />
+							</g>
+						</g>
+					{/each}
+				</svg>
+			{/if}
+
+			<!-- The city: far roofs, the Arc de Triomphe, the Invalides, the tower, the Haussmann row. -->
 			<svg class="layer" viewBox="0 0 {STAGE_W} {STAGE_H}">
 				<path d={FAR_BACK} fill="var(--far-2)" />
-				<path d={MONTMARTRE} fill="var(--far-2)" />
-				<path d={INVALIDES} fill="var(--dome)" />
+				<g transform="translate(0 {QUAY_SHIFT})">
+					<path d={ARC} fill="var(--far)" fill-rule="evenodd" />
+					<path d={INVALIDES} fill="var(--dome)" />
+					<path d={INVALIDES_DETAIL} fill="var(--far)" opacity="0.45" />
+				</g>
 				<path d={FAR_FRONT} fill="var(--far)" />
 
 				<path d={TOWER} fill="var(--tower)" fill-rule="evenodd" />
@@ -489,6 +695,20 @@
 				{/if}
 
 				<path d={HAUSSMANN.roof} fill="var(--roof)" />
+				{#if cat}
+					<!-- A cat on the roof: stretches, then slips behind the chimney. -->
+					<g transform="translate({cat.x - cat.run} {cat.y})">
+						<g class="cat" style:--run="{cat.run + 2}px">
+							<path d="M0 -8 C-6 -10 -5 -19 -1 -18" fill="none" stroke="var(--roof)" stroke-width="2.4" stroke-linecap="round" />
+							<ellipse cx="9" cy="-7" rx="9" ry="5.5" fill="var(--roof)" />
+							<rect x="3" y="-4" width="2.6" height="4" fill="var(--roof)" />
+							<rect x="13" y="-4" width="2.6" height="4" fill="var(--roof)" />
+							<circle cx="20" cy="-12" r="5" fill="var(--roof)" />
+							<path d="M16.5 -15.5 L17 -21 L20.5 -16.5 Z M20 -16.5 L23.5 -21 L24.5 -15 Z" fill="var(--roof)" />
+							<circle cx="21.6" cy="-12.6" r="0.9" fill="var(--window-lit)" />
+						</g>
+					</g>
+				{/if}
 				<path d={HAUSSMANN.chimneys} fill="var(--roof)" />
 				<path d={HAUSSMANN.facade} fill="var(--facade)" />
 				<path d={HAUSSMANN.shade} fill="var(--facade-shade)" />
@@ -544,90 +764,61 @@
 			{/if}
 
 			{#if lit}
-				<div class="glow lamp-glow" style:left="1690px" style:top="668px"></div>
+				<div class="glow lamp-glow" class:flicker={lampFlicker} style:left="1690px" style:top="{LAMP_TOP - 76}px"></div>
 			{/if}
 
-			<!-- Our rooftop: chimney stack, flower box, the parapet, the lamp post. -->
+			<!-- Our rooftop: the parapet, the lamp post. -->
 			<svg class="layer" viewBox="0 0 {STAGE_W} {STAGE_H}">
-				<!-- chimney stack and its pots -->
-				<rect x="1440" y="872" width="84" height="84" fill="var(--brick)" />
-				<rect x="1434" y="866" width="96" height="10" fill="var(--near-top)" />
-				<rect x="1446" y="842" width="18" height="26" rx="3" fill="var(--pot)" />
-				<rect x="1472" y="836" width="20" height="32" rx="3" fill="var(--pot)" />
-				<rect x="1500" y="846" width="18" height="22" rx="3" fill="var(--pot)" />
-
-				<!-- flower box: geraniums -->
-				<rect x="1262" y="930" width="120" height="24" rx="4" fill="var(--pot)" />
-				<g fill="var(--pg-chest, #4c9d6f)">
-					<ellipse cx="1280" cy="924" rx="18" ry="11" />
-					<ellipse cx="1310" cy="918" rx="20" ry="13" />
-					<ellipse cx="1342" cy="921" rx="19" ry="12" />
-					<ellipse cx="1368" cy="925" rx="15" ry="10" />
-				</g>
-				<g fill="var(--balloon)">
-					<circle cx="1288" cy="908" r="7" />
-					<circle cx="1318" cy="902" r="8" />
-					<circle cx="1346" cy="907" r="7" />
-					<circle cx="1366" cy="913" r="6" />
-				</g>
-
 				<!-- the parapet and the zinc below it -->
 				<rect x="0" y={LEDGE_Y - 10} width={STAGE_W} height="16" fill="var(--near-top)" />
 				<rect x="0" y={LEDGE_Y + 6} width={STAGE_W} height={STAGE_H - LEDGE_Y} fill="var(--near)" />
 				<path d={ZINC_SEAMS} stroke="var(--seam)" stroke-width="3" />
 
-				<!-- Mimi's croissant -->
-				<path
-					d="M1662 960 C1660 936 1690 922 1712 930 C1734 922 1764 936 1762 960 C1748 950 1734 952 1724 958 C1716 950 1706 950 1700 958 C1690 952 1676 950 1662 960 Z"
-					fill="var(--pastry, #d9a35b)"
-					stroke="var(--pg-line, #1e2640)"
-					stroke-width="4"
-					stroke-linejoin="round"
-				/>
-				<path d="M1690 936 l6 18 M1712 930 l0 22 M1734 936 l-6 18" stroke="var(--pastry-crust, #b07a3a)" stroke-width="4" stroke-linecap="round" />
-				<g fill="var(--pastry, #d9a35b)">
-					<circle cx="1640" cy="958" r="3.5" />
-					<circle cx="1776" cy="957" r="3" />
+				<!-- lamp post standing on the parapet, lantern lit after dark -->
+				<g transform="translate(0 {LAMP_TOP - 744})">
+					<path d="M1794 {LEDGE_Y - 22 - LAMP_TOP + 744} L1796 800 L1804 800 L1806 {LEDGE_Y - 22 - LAMP_TOP + 744} Z" fill="var(--lamp)" />
+					<path d="M1786 806 L1814 806 L1810 796 L1790 796 Z" fill="var(--lamp)" />
+					<path class:flicker={lampFlicker} d="M1782 796 L1818 796 L1824 758 L1776 758 Z" fill={lit ? 'var(--window-lit)' : 'var(--window)'} stroke="var(--lamp)" stroke-width="5" stroke-linejoin="round" />
+					<path d="M1770 760 L1830 760 L1800 744 Z" fill="var(--lamp)" />
 				</g>
-
-				<!-- lamp post, lantern lit after dark -->
-				<path d="M1794 1080 L1796 800 L1804 800 L1806 1080 Z" fill="var(--lamp)" />
-				<path d="M1786 806 L1814 806 L1810 796 L1790 796 Z" fill="var(--lamp)" />
-				<path d="M1782 796 L1818 796 L1824 758 L1776 758 Z" fill={lit ? 'var(--window-lit)' : 'var(--window)'} stroke="var(--lamp)" stroke-width="5" stroke-linejoin="round" />
-				<path d="M1770 760 L1830 760 L1800 744 Z" fill="var(--lamp)" />
+				<path d="M1788 {LEDGE_Y - 10} L1812 {LEDGE_Y - 10} L1809 {LEDGE_Y - 24} L1791 {LEDGE_Y - 24} Z" fill="var(--lamp)" />
 			</svg>
 
-			<!-- Chimney smoke, slow and pale. -->
-			<div class="smoke" style:left="1472px" style:top="790px">
-				<span></span><span></span><span></span>
-			</div>
-
-			{#if crumbOn}
-				<div class="mover" bind:this={crumbEl}>
-					<svg viewBox="0 0 14 14" class="crumb"><circle cx="7" cy="7" r="6" fill="var(--pastry, #d9a35b)" /></svg>
+			<!-- A barge at the foot of the quay (the river is far below); string lights at Christmas. -->
+			{#if barge}
+				<div class="mover barge-run" style:top="{BARGE_TOP}px" style:--from="{barge.dir > 0 ? -380 : 1960}px" style:--to="{barge.dir > 0 ? 1960 : -380}px">
+					<svg viewBox="0 0 340 {BARGE_H}" class="barge" style:transform="scaleX({barge.dir})">
+						<ellipse cx="170" cy="86" rx="176" ry="5" fill="rgb(140 170 220 / 0.2)" />
+						<rect x="40" y="44" width="68" height="18" fill="#6a5a7a" stroke="var(--pg-line, #1e2640)" stroke-width="3" />
+						<rect x="256" y="44" width="62" height="18" fill="#4f7a6a" stroke="var(--pg-line, #1e2640)" stroke-width="3" />
+						<rect x="150" y="12" width="16" height="22" fill="#8a4a44" stroke="var(--pg-line, #1e2640)" stroke-width="3" />
+						<rect x="114" y="32" width="132" height="8" fill="#2a3858" stroke="var(--pg-line, #1e2640)" stroke-width="3" />
+						<rect x="120" y="38" width="120" height="24" fill="#56688f" stroke="var(--pg-line, #1e2640)" stroke-width="3" />
+						{#each [0, 1, 2, 3, 4] as w (w)}
+							<rect x={130 + w * 21} y="44" width="12" height="10" rx="2" fill="var(--window-lit)" />
+						{/each}
+						<path d="M10 62 L330 62 L312 84 L30 84 Z" fill="#34456b" stroke="var(--pg-line, #1e2640)" stroke-width="4" stroke-linejoin="round" />
+						{#each [0, 1, 2, 3, 4, 5, 6] as h (h)}
+							<circle cx={56 + h * 38} cy="73" r="4" fill="var(--window-lit)" />
+						{/each}
+						{#if season === 'christmas'}
+							<path d="M24 60 Q170 -4 316 60" fill="none" stroke="var(--pg-line, #1e2640)" stroke-width="1.5" />
+							{#each BULBS as bulb, i (i)}
+								<circle class="bulb" cx={bulb.x} cy={bulb.y} r="4" fill={bulb.color} style:animation-delay="{bulb.delay}s" />
+							{/each}
+						{/if}
+					</svg>
 				</div>
 			{/if}
 
-			<!-- Mimi, by her croissant (an umbrella when it rains). -->
-			<div class="cast" style:left="1540px" style:top="{LEDGE_Y + 6 - 175}px">
-				<div class="pecker" class:pecker--busy={!trouble && mimiLookY === 0}>
-					<WallPigeon
-						class="mimi"
-						lookX={mimiLookX}
-						lookY={mimiLookY}
-						eyes={startled ? 'startled' : 'open'}
-						umbrella={raining}
-						blinkOffset={3.1}
-					/>
-				</div>
-			</div>
-
 			<!-- Jules, on the lamp: asleep, unless something is wrong. -->
-			<div class="cast" style:left="1745px" style:top="{744 + 4 - 137}px">
-				<div class="napper" class:napper--asleep={!julesAwake && !startled}>
-					<WallPigeon class="jules" eyes={julesAwake || startled ? (startled ? 'startled' : 'open') : 'closed'} lookX={julesLook} lookY={julesAwake ? 0.2 : 0} blinkOffset={5.4} />
+			<div class="cast" style:left="1745px" style:top="{LAMP_TOP + 4 - 137}px">
+				<div class="shoo shoo--r" class:shoo--off={departed}>
+					<div class="napper" class:napper--asleep={!julesAwake && !startled}>
+						<WallPigeon class="jules" eyes={julesAwake || startled ? (startled ? 'startled' : 'open') : 'closed'} lookX={julesLook} lookY={julesAwake ? 0.2 : 0} blinkOffset={5.4} />
+					</div>
 				</div>
-				{#if !julesAwake && !startled}
+				{#if !julesAwake && !startled && !departed}
 					<svg class="zzz" viewBox="0 0 80 120">
 						<text x="20" y="100">z</text>
 						<text x="20" y="100">z</text>
@@ -643,9 +834,11 @@
 				style:transition-duration="{gastonWalkMs}ms"
 				style:top="{LEDGE_Y + 6 - 187}px"
 			>
+				<div class="shoo shoo--l" class:shoo--off={departed}>
 				<div class="waddle" class:waddle--on={gastonWalking} class:peck--on={gastonPeck}>
 					<WallPigeon
 						class="gaston"
+						fish={season === 'aprilfool'}
 						hat
 						tip={gastonTip}
 						lookX={gastonLook}
@@ -654,6 +847,7 @@
 						blinkOffset={0.7}
 					/>
 				</div>
+				</div>
 			</div>
 
 			{#each feathers as feather (feather.id)}
@@ -661,6 +855,14 @@
 					<svg viewBox="0 0 20 40"><path d="M10 2 C18 12 18 28 10 38 C2 28 2 12 10 2 Z" fill="var(--pg-body, #6f83a3)" /></svg>
 				</div>
 			{/each}
+
+			{#if season === 'christmas' && !raining}
+				<div class="snow">
+					<svg viewBox="0 0 1920 1620">
+						<path d={SNOW} fill="#fff" opacity="0.8" />
+					</svg>
+				</div>
+			{/if}
 
 			{#if raining}
 				<div class="rain">
@@ -847,47 +1049,6 @@
 			transform: rotate(4deg);
 		}
 	}
-	.crumb {
-		display: block;
-		width: 12px;
-	}
-
-	.smoke {
-		position: absolute;
-		width: 120px;
-		height: 60px;
-	}
-	.smoke span {
-		position: absolute;
-		left: 0;
-		bottom: 0;
-		width: 44px;
-		height: 44px;
-		border-radius: 50%;
-		background: radial-gradient(circle, var(--smoke), transparent 70%);
-		opacity: 0;
-		animation: puff 12s ease-out infinite;
-	}
-	.smoke span:nth-child(2) {
-		animation-delay: -4s;
-	}
-	.smoke span:nth-child(3) {
-		animation-delay: -8s;
-	}
-	@keyframes puff {
-		0% {
-			transform: translate(0, 0) scale(0.5);
-			opacity: 0;
-		}
-		20% {
-			opacity: 0.8;
-		}
-		100% {
-			transform: translate(46px, -170px) scale(2.2);
-			opacity: 0;
-		}
-	}
-
 	.cast {
 		position: absolute;
 		left: 0;
@@ -895,10 +1056,6 @@
 	.cast :global(.gaston) {
 		display: block;
 		width: 150px;
-	}
-	.cast :global(.mimi) {
-		display: block;
-		width: 140px;
 	}
 	.cast :global(.jules) {
 		display: block;
@@ -909,7 +1066,6 @@
 		transition-timing-function: linear;
 	}
 	.waddle,
-	.pecker,
 	.napper {
 		transform-origin: 50% 100%;
 	}
@@ -934,32 +1090,10 @@
 	.peck--on {
 		animation: peck 1.4s ease-in-out;
 	}
-	.pecker--busy {
-		animation: peck-loop 8s ease-in-out infinite;
-	}
 	@keyframes peck {
 		30%,
 		60% {
 			transform: rotate(16deg) translateY(10px);
-		}
-	}
-	@keyframes peck-loop {
-		0%,
-		62%,
-		100% {
-			transform: none;
-		}
-		68% {
-			transform: rotate(18deg) translate(8px, 12px);
-		}
-		73% {
-			transform: none;
-		}
-		79% {
-			transform: rotate(18deg) translate(8px, 12px);
-		}
-		84% {
-			transform: none;
 		}
 	}
 	/* Asleep: a slow breath, the chest rising. */
@@ -1025,6 +1159,192 @@
 		}
 	}
 
+	.snow {
+		position: absolute;
+		left: 0;
+		top: -540px;
+		width: 1920px;
+		height: 1620px;
+		animation: snow 18s linear infinite;
+	}
+	.snow svg {
+		width: 100%;
+		height: 100%;
+		display: block;
+	}
+	@keyframes snow {
+		from {
+			transform: translate(0, 0);
+		}
+		to {
+			transform: translate(-40px, 540px);
+		}
+	}
+	.plane {
+		display: block;
+		width: 54px;
+	}
+	.plane-light {
+		animation: plane-blink 1.6s steps(1) infinite;
+	}
+	@keyframes plane-blink {
+		0% {
+			opacity: 1;
+		}
+		20% {
+			opacity: 0;
+		}
+	}
+	.shoot {
+		position: absolute;
+		width: 150px;
+		height: 2.5px;
+		border-radius: 2px;
+		background: linear-gradient(to right, transparent, #fff);
+		transform-origin: 0 50%;
+		opacity: 0;
+		animation: shoot 1.1s ease-out forwards;
+	}
+	@keyframes shoot {
+		0% {
+			opacity: 0;
+			transform: rotate(24deg) translateX(0);
+		}
+		15% {
+			opacity: 1;
+		}
+		100% {
+			opacity: 0;
+			transform: rotate(24deg) translateX(380px);
+		}
+	}
+	.barge {
+		display: block;
+		width: 240px;
+	}
+	.barge-run {
+		will-change: transform;
+		animation: sail 60s linear forwards;
+	}
+	@keyframes sail {
+		from {
+			transform: translate3d(var(--from), 0, 0);
+		}
+		to {
+			transform: translate3d(var(--to), 0, 0);
+		}
+	}
+	.bulb {
+		animation: bulb 1.4s ease-in-out infinite;
+	}
+	@keyframes bulb {
+		50% {
+			opacity: 0.25;
+		}
+	}
+	.cat {
+		opacity: 0;
+		animation: cat 16s ease-in-out forwards;
+	}
+	@keyframes cat {
+		0% {
+			opacity: 0;
+			transform: translateX(0) scale(1, 1);
+		}
+		5%,
+		28% {
+			opacity: 1;
+			transform: translateX(0) scale(1, 1);
+		}
+		38%,
+		48% {
+			opacity: 1;
+			transform: translateX(0) scale(1.3, 0.8);
+		}
+		56% {
+			opacity: 1;
+			transform: translateX(0) scale(1, 1);
+		}
+		90% {
+			opacity: 1;
+			transform: translateX(var(--run)) scale(1, 1);
+		}
+		93%,
+		100% {
+			opacity: 0;
+			transform: translateX(var(--run)) scale(1, 1);
+		}
+	}
+	.cat {
+		transform-box: fill-box;
+		transform-origin: 0 100%;
+	}
+	.flicker {
+		animation: flicker 1.1s linear 1;
+	}
+	@keyframes flicker {
+		0%,
+		100% {
+			opacity: 1;
+		}
+		10% {
+			opacity: 0.25;
+		}
+		20% {
+			opacity: 1;
+		}
+		35% {
+			opacity: 0.1;
+		}
+		45% {
+			opacity: 0.9;
+		}
+		60% {
+			opacity: 0.2;
+		}
+		72% {
+			opacity: 1;
+		}
+		85% {
+			opacity: 0.4;
+		}
+	}
+	.burst {
+		opacity: 0;
+		transform-origin: 0 0;
+		animation: burst 2.8s cubic-bezier(0.1, 0.7, 0.3, 1) both;
+	}
+	@keyframes burst {
+		0% {
+			opacity: 1;
+			transform: scale(0.04);
+		}
+		55% {
+			opacity: 1;
+			transform: scale(calc(var(--s) * 0.92));
+		}
+		100% {
+			opacity: 0;
+			transform: scale(var(--s)) translateY(14px);
+		}
+	}
+	.shoo {
+		transition:
+			transform 2.6s cubic-bezier(0.2, 0.7, 0.3, 1),
+			opacity 1.4s ease-out;
+	}
+	.shoo--off {
+		opacity: 0;
+		transition:
+			transform 1.9s cubic-bezier(0.5, 0, 0.9, 0.6),
+			opacity 1.9s ease-in;
+	}
+	.shoo--l.shoo--off {
+		transform: translate(-760px, -640px) rotate(-14deg) scale(0.5);
+	}
+	.shoo--r.shoo--off {
+		transform: translate(680px, -700px) rotate(12deg) scale(0.5);
+	}
 	.rain {
 		position: absolute;
 		left: 0;

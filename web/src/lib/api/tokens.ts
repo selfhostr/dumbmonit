@@ -1,6 +1,6 @@
 /**
  * API tokens: what scripts, dashboards and MCP assistants present instead of a
- * session cookie. Mirrors `crates/server/src/api/tokens.rs`.
+ * session cookie. Mirrors `crates/api/src/api/tokens.rs`.
  *
  * Managing tokens is a session-only gesture: a token can never list, create or
  * revoke another token, so it can never mint one more powerful than itself.

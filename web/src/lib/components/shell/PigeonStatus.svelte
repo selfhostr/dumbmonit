@@ -6,14 +6,19 @@
 	 * ("pve-02 is down.", "All 146 monitors up."), worst news first. The state
 	 * is in text and in a shape, never in colour alone. It hops once when its state changes; under reduced motion
 	 * it only changes face.
+	 *
+	 * `panel`: the same bulletin as a widget of a custom dashboard, larger,
+	 * with its second line written out; the header keeps the live region.
 	 */
 	import { countAlertsByTarget } from '#lib/alerts-attention.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { alertsStore } from '#lib/stores/alerts.svelte.js';
-	import { reducedMotion } from '#lib/ui/index.js';
+	import { reducedMotion, Skeleton } from '#lib/ui/index.js';
 	import Mascot from '#lib/components/Mascot.svelte';
 	import { bannerLine, type BannerLine } from '#lib/components/enterprise/banner.js';
 	import { consoleStatus } from '#lib/components/enterprise/status.js';
+
+	let { panel = false }: { panel?: boolean } = $props();
 
 	type Mood = 'sleep' | 'watch' | 'alert';
 
@@ -82,6 +87,28 @@
 	});
 </script>
 
+{#if panel}
+	<div class="flex h-full min-w-0 items-center gap-3">
+		<span bind:this={host} class="relative inline-flex size-12 shrink-0 items-center justify-center" title={label}>
+			<Mascot mood={mood} {label} blink={false} class="size-11" />
+			{#if mood === 'alert'}
+				<span
+					aria-hidden="true"
+					class="state-in absolute -top-0.5 -inset-e-0.5 grid size-4 place-items-center rounded-full bg-warning font-mono text-[0.625rem] leading-none font-bold text-canvas"
+					>!</span
+				>
+			{/if}
+		</span>
+		<div class="min-w-0">
+			{#if reading}
+				<Skeleton class="h-5 w-40" />
+			{:else}
+				<p class="m-0 text-base leading-snug font-semibold text-ink [overflow-wrap:anywhere]">{text.headline}</p>
+				{#if text.sub}<p class="m-0 mt-0.5 text-sm text-ink-2">{text.sub}</p>{/if}
+			{/if}
+		</div>
+	</div>
+{:else}
 <div role="status" data-tour="weather" class="flex min-w-0 shrink items-center gap-2">
 	<span bind:this={host} class="relative inline-flex size-8 shrink-0 items-center justify-center" title={label}>
 		<Mascot mood={mood} {label} blink={false} class="size-7" />
@@ -100,3 +127,4 @@
 		>{text.headline}{#if text.sub}<span class="sr-only"> {text.sub}</span>{/if}</span
 	>
 </div>
+{/if}

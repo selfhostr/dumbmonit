@@ -31,6 +31,11 @@ export interface User {
 	custom_role?: CustomRoleRef | null;
 	/** What the account may do, in the terms of the permission catalog. */
 	permissions?: Permission[];
+	/**
+	 * Only in `/api/users`: sign-in to this account is slowed down after failures
+	 * from many addresses, for this many more seconds.
+	 */
+	sign_in_wait_secs?: number;
 }
 
 /**

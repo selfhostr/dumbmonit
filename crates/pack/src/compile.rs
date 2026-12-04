@@ -13,8 +13,8 @@ use serde_json_path::JsonPath;
 use sha2::{Digest, Sha256};
 
 use crate::manifest::{
-    Auth, Format, Kind, Manifest, Method, MetricSpec, RuleSpec, SCHEMA, Scalar, SessionRequest,
-    SourceSpec, SourceType,
+    Auth, DeriveSpec, Format, Kind, Manifest, Method, MetricSpec, NodataSpec, RuleSpec, SCHEMA,
+    Scalar, SessionRequest, SourceSpec, SourceType,
 };
 use crate::template::{CredentialField, Template};
 use crate::{
@@ -41,6 +41,13 @@ const FORBIDDEN_HEADERS: &[&str] =
     &["host", "content-length", "transfer-encoding", "connection", "upgrade", "te"];
 
 const CREDENTIAL_KINDS: &[&str] = &["none", "api_token", "username_password"];
+
+/// Étapes `derive` au plus, et entrées d'une somme.
+const MAX_DERIVE: usize = 32;
+const MAX_DERIVE_INPUTS: usize = 8;
+/// Bornes du silence d'une règle `nodata`, en secondes.
+const MIN_NODATA_SECS: u64 = 60;
+const MAX_NODATA_SECS: u64 = 3 * 86_400;
 
 static ID: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$").expect("expression valide"));
@@ -149,6 +156,45 @@ pub(crate) struct RowMetric {
     pub date: Option<DateFormat>,
 }
 
+/// Une métrique calculée à chaque interrogation, à partir de celles déjà lues.
+#[derive(Debug)]
+pub(crate) struct Derive {
+    /// Nom d'échantillon complet, préfixe du paquet compris.
+    pub name: String,
+    pub op: DeriveOp,
+}
+
+/// Les entrées sont des noms d'échantillon complets.
+#[derive(Debug)]
+pub(crate) enum DeriveOp {
+    Ratio { of: String, over: String, percent: bool },
+    Sum(Vec<String>),
+    Difference { of: String, minus: String },
+}
+
+impl DeriveOp {
+    /// Les entrées, dans l'ordre où [`Self::compute`] les attend.
+    pub(crate) fn inputs(&self) -> Vec<&str> {
+        match self {
+            Self::Ratio { of, over, .. } => vec![of.as_str(), over.as_str()],
+            Self::Sum(names) => names.iter().map(String::as_str).collect(),
+            Self::Difference { of, minus } => vec![of.as_str(), minus.as_str()],
+        }
+    }
+
+    /// Valeur calculée ; `None` quand elle n'a pas de sens (division par zéro).
+    pub(crate) fn compute(&self, values: &[f64]) -> Option<f64> {
+        match self {
+            Self::Ratio { percent, .. } => {
+                let (of, over) = (*values.first()?, *values.get(1)?);
+                (over != 0.0).then(|| of / over * if *percent { 100.0 } else { 1.0 })
+            }
+            Self::Sum(_) => Some(values.iter().sum()),
+            Self::Difference { .. } => Some(*values.first()? - *values.get(1)?),
+        }
+    }
+}
+
 /// Une règle d'alerte du paquet, prête à être installée.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PackRule {
@@ -215,6 +261,7 @@ pub(crate) fn compile(yaml: &str) -> Result<Pack, PackError> {
         session(&manifest, &prefix, &option_defaults, &mut problems);
     metrics(&manifest, &prefix, &mut sources, &mut produced, &mut variants, &mut problems);
     let snmp_profiles = snmp_profiles(&manifest, &prefix, &mut produced, &mut problems);
+    let derived = derive(&manifest, &prefix, &mut produced, &mut problems);
 
     if sources.is_empty() && snmp_profiles.is_empty() {
         problems.error("pack", "declares neither sources nor snmp_profiles: it collects nothing");
@@ -240,6 +287,7 @@ pub(crate) fn compile(yaml: &str) -> Result<Pack, PackError> {
         sources,
         session_login,
         session_logout,
+        derive: derived,
         rules,
         snmp_profiles,
         produced,
@@ -799,6 +847,112 @@ fn metrics(
     }
 }
 
+/// Entrée d'une métrique calculée : une métrique du paquet, lue ou calculée plus haut.
+fn derive_input(
+    at: &str,
+    prefix: &str,
+    short: &str,
+    produced: &BTreeSet<String>,
+    problems: &mut Problems,
+) -> String {
+    let full = format!("{prefix}{short}");
+    if !produced.contains(&format!("{METRIC_PREFIX}{full}")) {
+        problems
+            .error(at, format!("\"{short}\" is not a metric of this pack, read or derived above"));
+    }
+    full
+}
+
+fn derive(
+    manifest: &Manifest,
+    prefix: &str,
+    produced: &mut BTreeSet<String>,
+    problems: &mut Problems,
+) -> Vec<Derive> {
+    if manifest.derive.len() > MAX_DERIVE {
+        problems.error("derive", format!("{} steps, at most {MAX_DERIVE}", manifest.derive.len()));
+    }
+    let mut steps = Vec::new();
+    for spec in &manifest.derive {
+        let at = format!("derive[{}]", spec.name);
+        let Some(op) = derive_op(spec, prefix, produced, &at, problems) else { continue };
+        let mut inputs = op.inputs();
+        inputs.sort_unstable();
+        if inputs.windows(2).any(|pair| pair[0] == pair[1]) {
+            problems.error(&at, "reads the same metric twice");
+        }
+        let name = claim(&at, &spec.name, prefix, produced, problems);
+        steps.push(Derive { name, op });
+    }
+    steps
+}
+
+fn derive_op(
+    spec: &DeriveSpec,
+    prefix: &str,
+    produced: &BTreeSet<String>,
+    at: &str,
+    problems: &mut Problems,
+) -> Option<DeriveOp> {
+    let chosen = [spec.ratio.is_some(), spec.sum.is_some(), spec.difference.is_some()];
+    if chosen.iter().filter(|set| **set).count() != 1 {
+        problems.error(at, "declares exactly one of ratio, sum and difference");
+        return None;
+    }
+    if let Some(ratio) = &spec.ratio {
+        return Some(DeriveOp::Ratio {
+            of: derive_input(at, prefix, &ratio.of, produced, problems),
+            over: derive_input(at, prefix, &ratio.over, produced, problems),
+            percent: ratio.percent,
+        });
+    }
+    if let Some(sum) = &spec.sum {
+        if !(2..=MAX_DERIVE_INPUTS).contains(&sum.len()) {
+            problems.error(at, format!("a sum adds 2 to {MAX_DERIVE_INPUTS} metrics"));
+            return None;
+        }
+        return Some(DeriveOp::Sum(
+            sum.iter().map(|short| derive_input(at, prefix, short, produced, problems)).collect(),
+        ));
+    }
+    let difference = spec.difference.as_ref()?;
+    Some(DeriveOp::Difference {
+        of: derive_input(at, prefix, &difference.of, produced, problems),
+        minus: derive_input(at, prefix, &difference.minus, produced, problems),
+    })
+}
+
+/// Expression et seuil (en secondes) d'une règle « plus de données ».
+fn nodata_condition(
+    spec: &RuleSpec,
+    nodata: &NodataSpec,
+    prefix: &str,
+    produced: &BTreeSet<String>,
+    at: &str,
+    problems: &mut Problems,
+) -> Option<(String, f64)> {
+    if !spec.expr.trim().is_empty() || !spec.threshold.0.trim().is_empty() {
+        problems.error(at, "nodata replaces expr and threshold: remove them");
+    }
+    if spec.op != ">" {
+        problems.error(at, "nodata fires when the silence is longer than \"after\": leave op out");
+    }
+    let name = format!("{METRIC_PREFIX}{prefix}{}", nodata.metric);
+    if !produced.contains(&name) {
+        problems.error(at, format!("nodata: \"{}\" is not a metric of this pack", nodata.metric));
+    }
+    let after = match parse_duration(&nodata.after) {
+        Some(secs) if (MIN_NODATA_SECS..=MAX_NODATA_SECS).contains(&secs) => secs,
+        _ => {
+            problems
+                .error(at, "nodata: \"after\" is a duration of 1 minute to 3 days, like 15m or 1h");
+            return None;
+        }
+    };
+    // Sept jours de mémoire : de quoi voir passer une série qui se tait.
+    Some((format!("time() - tlast_over_time({name}[7d])"), after as f64))
+}
+
 fn check_label(at: &str, label: &str, problems: &mut Problems) {
     if !LABEL.is_match(label) || label.starts_with("__") {
         problems.error(at, "a label name is lowercase letters, digits and underscores");
@@ -1029,6 +1183,28 @@ fn rule(
             }
         },
     };
+
+    if let Some(nodata) = &spec.nodata {
+        let prefix = prefix_for(&manifest.id);
+        let (expr, threshold) = nodata_condition(spec, nodata, &prefix, produced, at, problems)?;
+        return Some(PackRule {
+            uid: format!("pack:{}:{}", manifest.id, spec.name),
+            name: spec.name.clone(),
+            title: if spec.title.trim().is_empty() {
+                spec.name.clone()
+            } else {
+                spec.title.clone()
+            },
+            description: spec.description.clone(),
+            expr,
+            op: ">".into(),
+            threshold,
+            threshold_option: None,
+            for_secs,
+            severity: spec.severity.clone(),
+            unit: spec.unit.clone(),
+        });
+    }
 
     let mut own = 0;
     for found in REFERENCE.find_iter(&spec.expr) {

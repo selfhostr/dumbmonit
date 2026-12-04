@@ -15,7 +15,7 @@ Every minute DumbMonit posts JSON-RPC calls to
 `https://<coordinator>/jsonrpc`: one `session.login_with_password` (the
 session is then kept from one poll to the next, and reopened once if the pool
 invalidates it), and one `get_all_records` per class: `host`, `host_metrics`,
-`VM`, `VM_metrics`, `SR` and `pool`. Nothing is ever changed: the account has
+`VM`, `VM_metrics`, `VM_guest_metrics`, `SR` and `pool`. Nothing is ever changed: the account has
 the built-in `read-only` role, which XAPI enforces on every call.
 
 Add the pool once, by the address of its coordinator: it reports every host,
@@ -44,6 +44,7 @@ All metrics are prefixed `dumbmonit_xcpng_`.
 | `vms`, `vms_running` | | VMs, without templates, snapshots and control domains. |
 | `vm_power_state_info` | `vm`, `state` | Value 1: `running`, `halted`, `paused` or `suspended`. |
 | `vm_running` | `vm` | 1 when the VM runs. |
+| `vm_ip_info` | `vm`, `ip` | Addresses of a running VM, as its guest tools report them (`VM_guest_metrics.networks`, at most four; none without the tools). Used by the [topology map](../using/topology.md) and [child monitors](../using/auto-children.md). |
 | `vm_vcpus`, `vm_memory_bytes` | `vm` | vCPUs at start; memory in use for a running VM, its configured maximum otherwise. |
 | `vm_ha_protected_down` | `vm` | Only for VMs with a restart priority, in a pool with high availability on: 1 when the VM is halted. |
 | `srs` | | Storage repositories. |

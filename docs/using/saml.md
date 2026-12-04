@@ -58,8 +58,15 @@ You can change each attribute name in the form.
 ## Which account a sign-in lands on
 
 - The account is linked by the **NameID** after the first sign-in.
-- On the first sign-in, an existing **non-admin** account with the same e-mail
-  is linked. An admin account is never linked automatically.
+- On the first sign-in, an existing account whose username is the same e-mail
+  is linked only if it was created **without a password**, waiting for its
+  first single sign-on. SAML has no "verified e-mail" flag, and many identity
+  providers let people edit their own address, so an account that already
+  signs in with a password or the directory is not taken over by an e-mail:
+  the sign-in is refused, or creates a distinct account when **Create accounts
+  on first sign-in** is on. Turn on **Trust the email attribute** (off by
+  default) only if users cannot change their e-mail at the provider; an admin
+  account with a password is never linked automatically, even then.
 - **Create accounts on first sign-in** is optional. Otherwise only existing
   accounts can sign in.
 

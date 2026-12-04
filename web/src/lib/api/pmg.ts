@@ -1,6 +1,6 @@
 /**
  * Proxmox Mail Gateway: the device page's queues, traffic and health. Mirrors
- * `crates/server/src/api/pmg.rs`. Everything is read from what the probe
+ * `crates/api/src/api/pmg.rs`. Everything is read from what the probe
  * stored — opening the page never queries the gateway itself.
  */
 import { request } from './client';

@@ -318,6 +318,7 @@ mod tests {
             profile_id: None,
             parent: None,
             via_agent: None,
+            relay_group: None,
             interval_secs: 60,
             enabled: true,
             cve_scan: true,

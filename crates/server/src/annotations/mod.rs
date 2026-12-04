@@ -5,7 +5,7 @@
 //! Un repère est un instant, ou une fenêtre (`until`), avec un titre, un texte
 //! et un lien facultatifs, et un périmètre : toute l'instance, une liste de
 //! moniteurs, un dossier (sous-dossiers compris) ou des étiquettes de moniteurs.
-//! L'API est dans [`crate::api`] (`annotations.rs`), le stockage dans [`store`].
+//! L'API est dans `dumbmonit-api` (`api/annotations.rs`), le stockage dans [`store`].
 //! Les graphiques les dessinent ; une alerte déclenchée peu après un repère du
 //! même moniteur le cite (voir [`after_change`]).
 

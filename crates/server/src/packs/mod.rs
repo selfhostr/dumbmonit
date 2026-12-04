@@ -5,8 +5,8 @@
 //! collecteurs dans le registre (sans redémarrage), les règles d'alerte livrées
 //! par un paquet et les seuils réglés par équipement.
 
-use std::collections::HashSet;
-use std::sync::Arc;
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, LazyLock, RwLock};
 use std::time::Duration;
 
 use anyhow::{Context, Result};
@@ -213,16 +213,42 @@ pub async fn load_enabled(pool: &Db) -> Result<Vec<Arc<Pack>>> {
     Ok(packs)
 }
 
+/// YAML des paquets actifs, par type de cible : ce qu'une sonde relayée
+/// emporte pour que l'agent relais exécute le paquet (il n'en a pas d'autre
+/// copie). Tenu par [`activate`] et [`deactivate`], comme le registre.
+static RELAYED: LazyLock<RwLock<HashMap<String, Arc<str>>>> = LazyLock::new(Default::default);
+
+/// Le YAML du paquet actif de ce type, pour une sonde relayée ; `None` pour
+/// tout autre type.
+pub fn relay_source(kind: &str) -> Option<Arc<str>> {
+    if !kind.starts_with(KIND_PREFIX) {
+        return None;
+    }
+    RELAYED.read().ok()?.get(kind).cloned()
+}
+
+fn forget_relayed(kind: &str) {
+    if let Ok(mut held) = RELAYED.write() {
+        held.remove(kind);
+    }
+}
+
 /// Enregistre le collecteur d'un paquet ; sans effet pour un paquet SNMP seul.
 pub fn activate(registry: &Registry, pack: &Arc<Pack>) -> Result<(), String> {
     if !pack.has_collector() {
         return Ok(());
     }
-    registry.register_runtime(Arc::new(PackCollector::new(pack.clone())))
+    registry.register_runtime(Arc::new(PackCollector::new(pack.clone())))?;
+    if let Ok(mut held) = RELAYED.write() {
+        held.insert(pack.kind().to_string(), Arc::from(pack.yaml()));
+    }
+    Ok(())
 }
 
 pub fn deactivate(registry: &Registry, id: &str) {
-    registry.unregister_runtime(&format!("{KIND_PREFIX}{id}"));
+    let kind = format!("{KIND_PREFIX}{id}");
+    registry.unregister_runtime(&kind);
+    forget_relayed(&kind);
 }
 
 /// Aligne le registre sur la table : chaque paquet activé est enregistré, tout
@@ -234,6 +260,7 @@ pub async fn sync_registry(pool: &Db, registry: &Registry) -> Result<()> {
     for kind in registry.runtime_kinds() {
         if kind.starts_with(KIND_PREFIX) && !wanted.contains(&*kind) {
             registry.unregister_runtime(&kind);
+            forget_relayed(&kind);
         }
     }
     for pack in &packs {
