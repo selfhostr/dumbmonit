@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+## 0.24.0 — 2026-12-03
+
 ### Added
 
 - **A livelier Paris wall.** The dark wall is a night scene at every hour, with the real moon phase, a tower that twinkles for five minutes every hour, windows that come and go (and mostly sleep from 01:00 to 06:00), a barge, a far plane, shooting stars, a cat on a roof, a flickering lamp, pigeons that fly off and back when the wall turns green, fireworks after 24 h without a problem, and Christmas and April Fool touches.
