@@ -1342,6 +1342,62 @@
         "entity": "sensor"
       },
       {
+        "name": "gpu_utilization_percent",
+        "label": "GPU usage",
+        "unit": "%",
+        "kind": "gauge",
+        "better": "lower",
+        "min": 0.0,
+        "max": 100.0,
+        "entity": "gpu"
+      },
+      {
+        "name": "gpu_memory_used_percent",
+        "label": "GPU memory used",
+        "unit": "%",
+        "kind": "gauge",
+        "better": "lower",
+        "min": 0.0,
+        "max": 100.0,
+        "entity": "gpu"
+      },
+      {
+        "name": "gpu_memory_used_bytes",
+        "label": "GPU memory used",
+        "unit": "B",
+        "kind": "gauge",
+        "entity": "gpu"
+      },
+      {
+        "name": "gpu_memory_total_bytes",
+        "label": "GPU memory size",
+        "unit": "B",
+        "kind": "gauge",
+        "entity": "gpu"
+      },
+      {
+        "name": "gpu_temperature_celsius",
+        "label": "GPU temperature",
+        "unit": "°C",
+        "kind": "gauge",
+        "better": "lower",
+        "entity": "gpu"
+      },
+      {
+        "name": "gpu_power_watts",
+        "label": "GPU power",
+        "unit": "W",
+        "kind": "gauge",
+        "entity": "gpu"
+      },
+      {
+        "name": "gpu_frequency_mhz",
+        "label": "GPU frequency",
+        "unit": "MHz",
+        "kind": "gauge",
+        "entity": "gpu"
+      },
+      {
         "name": "agent_libvirt_domains",
         "label": "Virtual machines",
         "kind": "gauge"
@@ -6396,6 +6452,222 @@
     "beta": true
   },
   {
+    "kind": "gameserver",
+    "label": "Game server",
+    "summary": "A game server answers its status query: players online, slots and latency, for Steam (Source) games and Minecraft.",
+    "examples": [
+      "A Minecraft Java server",
+      "A Counter-Strike, Team Fortress 2 or Garry's Mod server",
+      "A Valheim, Rust, ARK or Palworld dedicated server",
+      "Any game answering the Steam server query"
+    ],
+    "credential_types": [
+      "none"
+    ],
+    "credentials": [
+      {
+        "kind": "none",
+        "label": "No authentication",
+        "help": "Nothing is sent: the monitor answers without credentials.",
+        "fields": []
+      }
+    ],
+    "address_hint": "mc.home.lan:25565",
+    "default_port": 27015,
+    "setup": {
+      "title": "Monitor a game server",
+      "steps": [
+        "In the address, write the server's name or IP address, with the query port if it is not the default: \"games.home.lan:27016\".",
+        "Choose the query protocol in the options: Source for Steam games (the default), Minecraft for a Java edition server.",
+        "For a Source game, use the query port the server announces (often the game port, sometimes the one after it)."
+      ],
+      "ports": [
+        {
+          "port": 27015,
+          "protocol": "udp",
+          "direction": "to_device",
+          "purpose": "Source query, A2S_INFO (default port)",
+          "optional": false
+        },
+        {
+          "port": 25565,
+          "protocol": "tcp",
+          "direction": "to_device",
+          "purpose": "Minecraft Server List Ping (default port)",
+          "optional": false
+        }
+      ],
+      "warning": "Bedrock edition and games with their own query protocol are not covered; a TCP check of their port still tells whether they run.",
+      "doc_url": "https://dumbmonit.selfhostr.io/docs/devices/services/#game-servers"
+    },
+    "options": [
+      {
+        "key": "protocol",
+        "label": "Query protocol",
+        "help": "Source: the Steam query (A2S_INFO over UDP) of Valve games and of most dedicated servers (Rust, ARK, Valheim, Palworld, 7 Days to Die…). Minecraft: the Java edition Server List Ping, over TCP.",
+        "placeholder": "",
+        "default": "source",
+        "required": false,
+        "input": "select",
+        "choices": [
+          "source",
+          "minecraft"
+        ],
+        "group": ""
+      },
+      {
+        "key": "port",
+        "label": "Query port",
+        "help": "Used if the address does not give one. Empty: 27015 for Source, 25565 for Minecraft. Some games answer the query on another port than the game itself.",
+        "placeholder": "27015",
+        "default": "",
+        "required": false,
+        "input": "number",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "allow_private_targets",
+        "label": "Allow loopback and link-local targets",
+        "help": "By default the check refuses addresses only the DumbMonit host itself can reach (127.0.0.1, ::1, 169.254.x.x). Enable this to monitor a service running on the DumbMonit host. Private LAN addresses (10.x, 192.168.x) are always allowed.",
+        "placeholder": "",
+        "default": "false",
+        "required": false,
+        "input": "boolean",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "timeout_seconds",
+        "label": "Timeout (seconds)",
+        "help": "Time after which the service is reported down if it has not answered. Between 1 and 60.",
+        "placeholder": "5",
+        "default": "5",
+        "required": false,
+        "input": "number",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "ssh_tunnel",
+        "label": "SSH tunnel (bastion)",
+        "help": "Reach the service through this SSH server: \"user@bastion\" or \"user@bastion:port\". The check then connects from the bastion. Empty: direct connection.",
+        "placeholder": "monitor@bastion.example.com",
+        "default": "",
+        "required": false,
+        "input": "text",
+        "choices": [],
+        "group": "SSH tunnel"
+      },
+      {
+        "key": "ssh_tunnel_password",
+        "label": "Bastion password",
+        "help": "A secret global variable holding the bastion password, written as its reference (Settings, Monitoring, Variables). A password typed here is refused.",
+        "placeholder": "{$BASTION_PASSWORD}",
+        "default": "",
+        "required": false,
+        "input": "text",
+        "choices": [],
+        "group": "SSH tunnel"
+      },
+      {
+        "key": "ssh_tunnel_key",
+        "label": "Bastion private key",
+        "help": "A secret global variable holding an OpenSSH Ed25519 or ECDSA private key, written as its reference. Tried before the password.",
+        "placeholder": "{$BASTION_KEY}",
+        "default": "",
+        "required": false,
+        "input": "text",
+        "choices": [],
+        "group": "SSH tunnel"
+      },
+      {
+        "key": "ssh_tunnel_fingerprint",
+        "label": "Bastion host key",
+        "help": "SHA256 fingerprint of the bastion's host key (ssh-keygen -lf). Required: the first check fails and quotes the key it saw, for you to compare and paste here.",
+        "placeholder": "SHA256:nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8",
+        "default": "",
+        "required": false,
+        "input": "text",
+        "choices": [],
+        "group": "SSH tunnel"
+      }
+    ],
+    "metrics": [
+      {
+        "name": "probe_success",
+        "label": "Up",
+        "unit": "bool",
+        "kind": "gauge"
+      },
+      {
+        "name": "probe_duration_seconds",
+        "label": "Probe duration",
+        "unit": "s",
+        "kind": "gauge",
+        "better": "lower"
+      },
+      {
+        "name": "probe_failure_info",
+        "label": "Failure reason",
+        "kind": "info"
+      },
+      {
+        "name": "probe_gameserver_players",
+        "label": "Players online",
+        "kind": "gauge"
+      },
+      {
+        "name": "probe_gameserver_max_players",
+        "label": "Player slots",
+        "kind": "gauge"
+      },
+      {
+        "name": "probe_gameserver_bots",
+        "label": "Bots",
+        "kind": "gauge"
+      },
+      {
+        "name": "probe_gameserver_latency_seconds",
+        "label": "Query latency",
+        "unit": "s",
+        "kind": "gauge",
+        "better": "lower"
+      },
+      {
+        "name": "probe_gameserver_info",
+        "label": "Server",
+        "kind": "info"
+      }
+    ],
+    "views": [
+      {
+        "view": "stat",
+        "title": "Current values",
+        "metrics": [
+          "probe_gameserver_players",
+          "probe_gameserver_max_players",
+          "probe_gameserver_bots",
+          "probe_gameserver_info"
+        ]
+      },
+      {
+        "view": "timeseries",
+        "title": "Players",
+        "metrics": [
+          "probe_gameserver_players"
+        ]
+      },
+      {
+        "view": "timeseries",
+        "title": "Latency",
+        "metrics": [
+          "probe_gameserver_latency_seconds"
+        ]
+      }
+    ]
+  },
+  {
     "kind": "gcp",
     "label": "Google Cloud",
     "summary": "Compute Engine and Cloud SQL instance states and Cloud Monitoring metrics of a Google Cloud project, read through a read-only service account.",
@@ -8212,6 +8484,50 @@
         "input": "number",
         "choices": [],
         "group": ""
+      },
+      {
+        "key": "ssh_tunnel",
+        "label": "SSH tunnel (bastion)",
+        "help": "Reach the service through this SSH server: \"user@bastion\" or \"user@bastion:port\". The check then connects from the bastion. Empty: direct connection.",
+        "placeholder": "monitor@bastion.example.com",
+        "default": "",
+        "required": false,
+        "input": "text",
+        "choices": [],
+        "group": "SSH tunnel"
+      },
+      {
+        "key": "ssh_tunnel_password",
+        "label": "Bastion password",
+        "help": "A secret global variable holding the bastion password, written as its reference (Settings, Monitoring, Variables). A password typed here is refused.",
+        "placeholder": "{$BASTION_PASSWORD}",
+        "default": "",
+        "required": false,
+        "input": "text",
+        "choices": [],
+        "group": "SSH tunnel"
+      },
+      {
+        "key": "ssh_tunnel_key",
+        "label": "Bastion private key",
+        "help": "A secret global variable holding an OpenSSH Ed25519 or ECDSA private key, written as its reference. Tried before the password.",
+        "placeholder": "{$BASTION_KEY}",
+        "default": "",
+        "required": false,
+        "input": "text",
+        "choices": [],
+        "group": "SSH tunnel"
+      },
+      {
+        "key": "ssh_tunnel_fingerprint",
+        "label": "Bastion host key",
+        "help": "SHA256 fingerprint of the bastion's host key (ssh-keygen -lf). Required: the first check fails and quotes the key it saw, for you to compare and paste here.",
+        "placeholder": "SHA256:nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8",
+        "default": "",
+        "required": false,
+        "input": "text",
+        "choices": [],
+        "group": "SSH tunnel"
       }
     ],
     "metrics": [
@@ -8822,6 +9138,11 @@
         "unit": "bool",
         "kind": "gauge",
         "better": "higher"
+      },
+      {
+        "name": "hyperv_vm_ip_info",
+        "label": "VM IP",
+        "kind": "info"
       },
       {
         "name": "hyperv_vm_health_ok",
@@ -17173,6 +17494,11 @@
         "label": "VM running",
         "unit": "bool",
         "kind": "gauge"
+      },
+      {
+        "name": "nutanix_vm_ip_info",
+        "label": "VM IP",
+        "kind": "info"
       },
       {
         "name": "nutanix_vm_memory_bytes",
@@ -29756,6 +30082,50 @@
         "input": "number",
         "choices": [],
         "group": ""
+      },
+      {
+        "key": "ssh_tunnel",
+        "label": "SSH tunnel (bastion)",
+        "help": "Reach the service through this SSH server: \"user@bastion\" or \"user@bastion:port\". The check then connects from the bastion. Empty: direct connection.",
+        "placeholder": "monitor@bastion.example.com",
+        "default": "",
+        "required": false,
+        "input": "text",
+        "choices": [],
+        "group": "SSH tunnel"
+      },
+      {
+        "key": "ssh_tunnel_password",
+        "label": "Bastion password",
+        "help": "A secret global variable holding the bastion password, written as its reference (Settings, Monitoring, Variables). A password typed here is refused.",
+        "placeholder": "{$BASTION_PASSWORD}",
+        "default": "",
+        "required": false,
+        "input": "text",
+        "choices": [],
+        "group": "SSH tunnel"
+      },
+      {
+        "key": "ssh_tunnel_key",
+        "label": "Bastion private key",
+        "help": "A secret global variable holding an OpenSSH Ed25519 or ECDSA private key, written as its reference. Tried before the password.",
+        "placeholder": "{$BASTION_KEY}",
+        "default": "",
+        "required": false,
+        "input": "text",
+        "choices": [],
+        "group": "SSH tunnel"
+      },
+      {
+        "key": "ssh_tunnel_fingerprint",
+        "label": "Bastion host key",
+        "help": "SHA256 fingerprint of the bastion's host key (ssh-keygen -lf). Required: the first check fails and quotes the key it saw, for you to compare and paste here.",
+        "placeholder": "SHA256:nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8",
+        "default": "",
+        "required": false,
+        "input": "text",
+        "choices": [],
+        "group": "SSH tunnel"
       }
     ],
     "metrics": [
@@ -30321,6 +30691,23 @@
       {
         "name": "synology_photos_installed",
         "label": "Photos installed",
+        "unit": "bool",
+        "kind": "gauge"
+      },
+      {
+        "name": "synology_vm_running",
+        "label": "VM running",
+        "unit": "bool",
+        "kind": "gauge"
+      },
+      {
+        "name": "synology_vm_mac_info",
+        "label": "VM MAC",
+        "kind": "info"
+      },
+      {
+        "name": "synology_container_running",
+        "label": "Container running",
         "unit": "bool",
         "kind": "gauge"
       },
@@ -30911,6 +31298,50 @@
         "input": "number",
         "choices": [],
         "group": ""
+      },
+      {
+        "key": "ssh_tunnel",
+        "label": "SSH tunnel (bastion)",
+        "help": "Reach the service through this SSH server: \"user@bastion\" or \"user@bastion:port\". The check then connects from the bastion. Empty: direct connection.",
+        "placeholder": "monitor@bastion.example.com",
+        "default": "",
+        "required": false,
+        "input": "text",
+        "choices": [],
+        "group": "SSH tunnel"
+      },
+      {
+        "key": "ssh_tunnel_password",
+        "label": "Bastion password",
+        "help": "A secret global variable holding the bastion password, written as its reference (Settings, Monitoring, Variables). A password typed here is refused.",
+        "placeholder": "{$BASTION_PASSWORD}",
+        "default": "",
+        "required": false,
+        "input": "text",
+        "choices": [],
+        "group": "SSH tunnel"
+      },
+      {
+        "key": "ssh_tunnel_key",
+        "label": "Bastion private key",
+        "help": "A secret global variable holding an OpenSSH Ed25519 or ECDSA private key, written as its reference. Tried before the password.",
+        "placeholder": "{$BASTION_KEY}",
+        "default": "",
+        "required": false,
+        "input": "text",
+        "choices": [],
+        "group": "SSH tunnel"
+      },
+      {
+        "key": "ssh_tunnel_fingerprint",
+        "label": "Bastion host key",
+        "help": "SHA256 fingerprint of the bastion's host key (ssh-keygen -lf). Required: the first check fails and quotes the key it saw, for you to compare and paste here.",
+        "placeholder": "SHA256:nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8",
+        "default": "",
+        "required": false,
+        "input": "text",
+        "choices": [],
+        "group": "SSH tunnel"
       }
     ],
     "metrics": [
@@ -31082,6 +31513,50 @@
         "input": "number",
         "choices": [],
         "group": ""
+      },
+      {
+        "key": "ssh_tunnel",
+        "label": "SSH tunnel (bastion)",
+        "help": "Reach the service through this SSH server: \"user@bastion\" or \"user@bastion:port\". The check then connects from the bastion. Empty: direct connection.",
+        "placeholder": "monitor@bastion.example.com",
+        "default": "",
+        "required": false,
+        "input": "text",
+        "choices": [],
+        "group": "SSH tunnel"
+      },
+      {
+        "key": "ssh_tunnel_password",
+        "label": "Bastion password",
+        "help": "A secret global variable holding the bastion password, written as its reference (Settings, Monitoring, Variables). A password typed here is refused.",
+        "placeholder": "{$BASTION_PASSWORD}",
+        "default": "",
+        "required": false,
+        "input": "text",
+        "choices": [],
+        "group": "SSH tunnel"
+      },
+      {
+        "key": "ssh_tunnel_key",
+        "label": "Bastion private key",
+        "help": "A secret global variable holding an OpenSSH Ed25519 or ECDSA private key, written as its reference. Tried before the password.",
+        "placeholder": "{$BASTION_KEY}",
+        "default": "",
+        "required": false,
+        "input": "text",
+        "choices": [],
+        "group": "SSH tunnel"
+      },
+      {
+        "key": "ssh_tunnel_fingerprint",
+        "label": "Bastion host key",
+        "help": "SHA256 fingerprint of the bastion's host key (ssh-keygen -lf). Required: the first check fails and quotes the key it saw, for you to compare and paste here.",
+        "placeholder": "SHA256:nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8",
+        "default": "",
+        "required": false,
+        "input": "text",
+        "choices": [],
+        "group": "SSH tunnel"
       }
     ],
     "metrics": [
@@ -32693,6 +33168,12 @@
         "kind": "gauge"
       },
       {
+        "name": "unraid_vm_running",
+        "label": "VM running",
+        "unit": "bool",
+        "kind": "gauge"
+      },
+      {
         "name": "unraid_containers",
         "label": "Containers",
         "kind": "gauge"
@@ -34041,6 +34522,11 @@
       {
         "name": "vsphere_vm_ip_info",
         "label": "VM IP",
+        "kind": "info"
+      },
+      {
+        "name": "vsphere_vm_host_info",
+        "label": "VM host",
         "kind": "info"
       },
       {
@@ -35466,6 +35952,11 @@
         "label": "VM running",
         "unit": "bool",
         "kind": "gauge"
+      },
+      {
+        "name": "xcpng_vm_ip_info",
+        "label": "VM IP",
+        "kind": "info"
       },
       {
         "name": "xcpng_vms",
