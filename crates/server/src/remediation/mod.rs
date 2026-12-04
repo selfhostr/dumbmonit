@@ -181,7 +181,7 @@ impl ActionSpec {
             CMD_CONTAINER_RESTART => {
                 only(&["container"])?;
                 let container = text("container")?;
-                crate::api::agent_commands::validate_name(&container)?;
+                crate::web::containers::validate_name(&container)?;
                 Ok(Self::Container { container })
             }
             CMD_SCRIPT_RUN => {

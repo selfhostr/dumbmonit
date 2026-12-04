@@ -19,6 +19,9 @@ dumbmonit-proto = { path = "../proto" }
 # réseau interroge les équipements de son site à la place du serveur. Sans le
 # catalogue des vues (fonctionnalité `catalog`), qui ne sert qu'à l'interface.
 dumbmonit-collectors = { path = "../collectors", default-features = false }
+# Paquets d'intégration des sondes relayées : le serveur envoie le YAML avec la
+# sonde, le relais le compile et l'exécute avec le même moteur que lui.
+dumbmonit-pack = { path = "../pack" }
 
 anyhow.workspace = true
 chrono.workspace = true

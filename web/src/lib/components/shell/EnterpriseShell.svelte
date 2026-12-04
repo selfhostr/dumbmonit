@@ -23,7 +23,7 @@
 	import { tick, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { scale } from 'svelte/transition';
-	import { BookOpen, PanelLeftClose, PanelLeftOpen, Search, Tv } from 'lucide-svelte';
+	import { BookOpen, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Search, Tv } from 'lucide-svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { auth } from '#lib/stores/auth.svelte.js';
 	import { alertsStore } from '#lib/stores/alerts.svelte.js';
@@ -40,6 +40,7 @@
 	import VersionTag from '#lib/components/VersionTag.svelte';
 	import { isTypingTarget } from '#lib/palette/logic.js';
 	import PigeonStatus from './PigeonStatus.svelte';
+	import { homeStore } from '#lib/stores/home.svelte.js';
 	import { NAV, homeHref, isActive, visible, type NavEntry } from './nav.js';
 
 	/** `banner`: notices drawn above the top bar, in the page column (demo, cleartext session). */
@@ -106,7 +107,9 @@
 	const badge = $derived(alertsStore.available && !alertsStore.loading ? alertsStore.activeCount : 0);
 	const path = $derived(routePath(page.url));
 	const current = $derived(entries.find((entry) => isActive(entry, path)) ?? null);
-	const onOverview = $derived(path === '/');
+	// The Overview's range picker: on `/overview`, and on `/` unless a dashboard took its place.
+	const onOverview = $derived(path === '/overview' || (path === '/' && homeStore.ready && !homeStore.dashboard));
+	const onDashboards = $derived(path === '/dashboards' || path.startsWith('/dashboards/'));
 	const home = $derived(homeHref());
 	// Accounts limited by their teams have no wall (the layout sends them back).
 	const showWall = $derived(!auth.scoped && featuresStore.on('wall'));
@@ -115,7 +118,13 @@
 
 	/** Pages off the rail still get a crumb. */
 	const offRail = $derived(
-		path === '/explore' || path.startsWith('/explore/') ? m.explore_title() : path === '/clients' ? m.msp_nav_clients() : null
+		path === '/explore' || path.startsWith('/explore/')
+			? m.explore_title()
+			: path === '/dashboards' || path.startsWith('/dashboards/')
+				? m.dashboards_title()
+				: path === '/clients'
+					? m.msp_nav_clients()
+					: null
 	);
 
 	/** The third crumb: the monitor's name on its own page. */
@@ -239,6 +248,13 @@
 			{#each footEntries as entry (entry.href)}
 				<li>{@render railLink(entry)}</li>
 			{/each}
+			<!-- Dashboards: a quiet entry at the foot, not a destination of the tab bar (phones open them from the palette). -->
+			<li>
+				<a href={withBase('/dashboards')} class={itemClass(onDashboards)} aria-current={onDashboards ? 'page' : undefined}>
+					<LayoutDashboard class="size-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+					<span class={labelClass}>{m.dashboards_title()}</span>
+				</a>
+			</li>
 			{#if showWall}
 				<li>
 					<a href={withBase('/wall')} class={itemClass(false)} data-tour="nav-wall" title={expanded ? m.misc_nav_wall_title() : undefined}>

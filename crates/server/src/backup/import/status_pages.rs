@@ -64,7 +64,7 @@ pub(super) async fn restore_status_pages(
         // identifiants) : un lot fabriqué ne pose pas un `javascript:` sur une
         // page publique.
         let homepage_url =
-            match crate::api::status_pages::validate_homepage(page.homepage_url.trim()) {
+            match crate::web::status_pages::validate_homepage(page.homepage_url.trim()) {
                 Ok(url) => url,
                 Err(_) => {
                     report.notes.push(format!(
@@ -216,7 +216,7 @@ pub(super) async fn restore_status_pages(
         // Accès : revalidé contre le jeu fermé. Absent (page publique, ou ancienne
         // sauvegarde), la page garde son accès.
         if let Some(mode) = page.access_mode.as_deref()
-            && crate::api::status_pages::access::MODES.contains(&mode)
+            && crate::web::status_pages::MODES.contains(&mode)
         {
             // Sans empreinte, un mode « mot de passe » refuserait tout le monde.
             let mode = if mode == "password" && page.access_password_hash.is_none() {

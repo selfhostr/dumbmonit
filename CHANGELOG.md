@@ -3,6 +3,267 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+## 0.24.0 — 2026-12-03
+
+### Added
+
+- **A livelier Paris wall.** The dark wall is a night scene at every hour, with the real moon phase, a tower that twinkles for five minutes every hour, windows that come and go (and mostly sleep from 01:00 to 06:00), a barge, a far plane, shooting stars, a cat on a roof, a flickering lamp, pigeons that fly off and back when the wall turns green, fireworks after 24 h without a problem, and Christmas and April Fool touches.
+- **Guided conditions with groups.** The guided rule editor adds groups of conditions with their
+  own AND or OR, like parentheses ("disk full AND (service down OR no data)"); a rule written with
+  a nested condition through the API now reopens in guided mode instead of expert mode.
+- **Hold correlated symptoms.** A correlation rule can make a symptom that fires before its cause
+  wait up to ten minutes (`hold_secs`, 0 by default) before notifying: it stays silent for good if
+  the cause arrives meanwhile, and is announced normally otherwise. Alerts no correlation rule
+  names as symptoms are never delayed. Part of backups.
+- **Linux hardware in the inventory sheet.** The Linux agent adds the manufacturer, model,
+  motherboard, BIOS and disks (model, size, SSD or HDD, serial number and firmware when readable
+  without root) read from `/sys`, with the daily software inventory. Devices behind a relay agent
+  now get their Redfish or SNMP sheet read by the relay (`probe.inventory` relay command).
+- **Audit log labels** for network maps, dashboards, calculated metrics, business services and
+  correlation rules; creating, editing and deleting business services and correlation rules is now
+  recorded in the audit log.
+
+- **A dashboard as the home page.** Each account can open one of its dashboards, or a shared
+  one, at `/` in place of the Overview, and an administrator can set a shared dashboard as the
+  home page of every account (each account can still pick its own, or keep the Overview). The
+  Overview stays one click away at `/overview`; the wall is not affected. Dashboards also take
+  the panels of the Overview as widgets (status line, key figures, *Act now*, *Coming up*, fleet
+  by site, services, recent events), filled with each viewer's own access, and **Start from the
+  Overview** creates a dashboard laid out like it, alongside homelab, network and servers
+  templates. `GET|PUT /api/dashboards/home`, `PUT /api/dashboards/home/instance`; part of backups.
+- **Inventory sheet per device**, in the spirit of the Checkmk HW/SW inventory. An **Inventory**
+  tab on each monitor and a fleet-wide **Inventory** page (filters, search, CSV export) list the
+  model, manufacturer, serial number, BIOS and firmware, operating system, processors, memory,
+  disks and installed packages, aggregated from what DumbMonit already reads (agent inventory,
+  Proxmox and agent series) plus a new daily read of Redfish and SNMP (ENTITY-MIB) devices. Changes
+  (firmware updated, disk replaced, package added or removed) are kept for a year in SQL; serial
+  numbers are never metric labels. New collectors can fill the sheet through the optional
+  `Collector::inventory` method. API: `GET /api/inventory`, `/api/inventory/changes`,
+  `/api/inventory/export.csv`, `/api/targets/{id}/inventory[/changes]`, `POST /api/inventory/refresh`.
+- **Business services.** Group monitors (or other services) behind something your users rely
+  on, such as mail or billing, and choose how their states add up: all of them, at least N of M,
+  or the worst. The state is computed every 30 seconds, kept with its cause and shown as a tree
+  under Status, Services. A service is also a monitor, so SLOs, SLA reports and status pages take
+  it as is, and an optional *Service down* alert covers it. REST API under
+  `/api/business-services`; part of backups.
+- **Event correlation.** A correlation rule (Alerts, Rules, *Correlation*) turns several alerts
+  into one incident: when an alert matching the cause and alerts matching the symptoms start
+  less than N minutes apart on the same device, site or tag value, the cause notifies and the
+  symptoms are suppressed (`suppressed_by` the device of the cause, `correlated_to` its
+  fingerprint) until it clears. The *Now* list says which alert a symptom belongs to.
+  `GET/POST /api/alerts/correlations`, `PUT/DELETE /api/alerts/correlations/{id}`; part of
+  the configuration backup.
+- **Calculated metrics and guided alert conditions.** Define a metric from existing ones (ratio,
+  sum, change, sliding average) in `/api/calculated-metrics`, then cite it as
+  `dumbmonit_calc_<name>` in a rule, a chart query or a backtest: it is translated to MetricsQL,
+  no new engine. A guided rule editor builds "no data for X", "changed", "N occurrences in X
+  minutes", "above X for Y" and AND / OR combinations (`condition` on `POST /api/alerts/rules`,
+  preview in `POST /api/alerts/conditions/preview`) and generates the ordinary rule, expert mode
+  untouched. Packs gain `derive` steps (ratio, sum, difference computed at each poll) and
+  `nodata` rules. Calculated metrics are part of backups.
+- **Drawn network maps.** Monitors, Map, Drawn: as many named maps as you want, with devices
+  dragged where they stand (position kept as a fraction of the plan, saved by itself, arrow keys
+  as an alternative), an optional background image (PNG, JPEG or WebP checked from its content,
+  2 MiB at most, SVG refused), links from the topology (cabling, or every link) coloured and
+  thickened by the load of their port from the interface counters already collected, and
+  devices marked by state. Export and import as portable JSON, part of the configuration backup
+  (`network_maps`), shown full screen on the wall with `/wall?map=<id>`. The automatic map stays
+  the default. API: `/api/network-maps` (migration 0520).
+- **Relay groups for multi-site setups.** Several relays of one site share the monitors given to
+  the group (Settings, Monitoring, Relay groups; *Reached through* in the monitor form): each
+  monitor goes to the least loaded connected relay, a relay silent for the failover delay (2
+  minutes by default) hands its monitors to the others, and gets its share back gradually once
+  it has stayed up as long. A relay only receives the monitors of its own group and their
+  credentials; it must connect directly (no relay behind a relay). Configuration backups and
+  integration packs go through a group too. The topology map draws a grouped monitor from the
+  relay its group chose and names the group; configuration files give a monitor to a group by
+  name (`relay_group`). Groups are part of backups.
+- **Integration packs through a relay.** A pack's monitor can be reached through a relay agent
+  or a relay group: the server sends the pack's YAML with each probe and in the outage schedule,
+  and the relay runs it with the same engine and limits (relay agent of this version needed).
+- **Child monitors of hypervisors and clusters.** Turn it on for a Proxmox VE, vSphere,
+  Kubernetes, XCP-ng, Hyper-V or Nutanix monitor (or an agent with libvirt guests) and DumbMonit
+  creates a ping monitor for each node, VM and container, under the right parent, so dependency
+  suppression keeps a node's guests quiet when it goes down. A monitor that already watches the
+  same machine (MAC tag, IP address, agent host name, machine name) is linked instead, never
+  doubled; every child has a unique origin key, so concurrent syncs, restarts, two monitors of the
+  same cluster and migrations between nodes never create a second monitor. Rules by kind, name
+  pattern and Proxmox tag, a preview of what will be created or linked before turning it on, and
+  children that disappear are paused, then removed after a configurable delay (never at once). The
+  Proxmox collector now also publishes `proxmox_guest_tags_info` and `proxmox_guest_mac_info`.
+- **Child monitors: vSphere hosts, guest addresses and NAS guests.** vSphere VMs now go under the
+  ESXi host that runs them (`vsphere_vm_host_info`, from `runtime.host`) and follow a vMotion with
+  the same monitor; after a migration or a vMotion, the most recent host wins while both are still
+  in the metrics window. Guests can now be created, not only linked, on more hypervisors: XCP-ng
+  (`xcpng_vm_ip_info`, guest tools), Hyper-V (`hyperv_vm_ip_info`, integration services), Nutanix
+  (`nutanix_vm_ip_info`), the agent's libvirt (`agent_libvirt_domain_ip_info`, `virsh domifaddr`)
+  and vSphere (every card of `guest.net`), at most four addresses per VM. Synology (Virtual
+  Machine Manager and Container Manager: `synology_vm_running`, `synology_vm_mac_info`,
+  `synology_container_running`), TrueNAS (VMs and apps) and Unraid (VMs, new `unraid_vm_running`,
+  and Docker containers) list their guests on the topology map and can turn on child monitors; a
+  container, which shares the NAS address, is only linked, never created.
+- **Database switch from the web interface, both ways.** Settings, Database shows the engine
+  in use and suggests PostgreSQL only for a measured reason (file over 2 GiB, more than 500
+  monitors, repeated SQLite lock waits, high availability). Test a PostgreSQL URL, schedule the
+  switch with your password, then restart from the same page: at that start the server copies
+  the database with the checks of `dumbmonit db copy` and uses the target; on failure it keeps
+  the previous database and shows the error. Switching back to SQLite keeps the old file aside.
+  The choice lives in `/data/database.json` (URL encrypted, never returned by the API, not part
+  of backups); `DUMBMONIT_DATABASE_URL` still wins when set. The restart relies on the
+  container's restart policy (`restart: unless-stopped` in the Compose files).
+- `dumbmonit db copy --to sqlite:PATH` copies a PostgreSQL database back into a new SQLite file,
+  with the same guarantees as the other direction (consistent read-only snapshot, new target,
+  one transaction, row counts and key checksums compared).
+- **Dashboards, small and on purpose.** Each account builds its own pages on a 12-column grid
+  with five kinds of widget: a chart of one to four MetricsQL queries, a single value with
+  warning and critical thresholds, the state of a folder's monitors, a top N list and the map
+  of locations. Drag and resize to lay them out, share one with every account through its link
+  (each viewer only sees the data their own access allows), export and import it as JSON. Reached
+  from the foot of the rail and the command palette; included in backups (`dashboards`
+  section). The dashboards of earlier versions, removed since, stay unread.
+- **Graphics cards on agent hosts.** The Linux agent reads Nvidia cards through `nvidia-smi`, AMD
+  cards through `amdgpu` (`/sys/class/drm`) and Intel cards through `i915`/`xe` (frequency, and
+  usage where the driver exposes it): `gpu_utilization_percent`, `gpu_memory_used_bytes`,
+  `gpu_memory_total_bytes`, `gpu_memory_used_percent`, `gpu_temperature_celsius`,
+  `gpu_power_watts`, `gpu_frequency_mhz`, labelled `gpu` and `name`. Nothing is sent where the
+  tool or driver is missing. The host page shows a **Graphics cards** panel, and two built-in
+  rules watch them: **GPU temperature high** (above 90 °C for 10 minutes) and **GPU memory full**
+  (above 95 % for 15 minutes).
+- **Change a problem's severity, or close it by hand.** In an alert's details, operators and
+  admins pick the severity of the current occurrence (it moves to the matching group and the
+  next notifications carry it, until the condition clears) and **Close problem**: the alert is
+  resolved at once without a message, and the engine keeps it closed while its condition holds,
+  so it only comes back as a new alert after a return to normal. History records *closed by …*;
+  both gestures are audited (`alert.closed`, `alert.severity_changed`). API:
+  `PUT /api/alerts/{fingerprint}/severity`, `POST /api/alerts/{fingerprint}/close`.
+- **Global variables and value maps.** Settings → Monitoring → Variables: values cited as
+  `{$NAME}` in any monitor or pack setting (address, options, credentials), expanded by the
+  server at each probe, so changing one changes every monitor that cites it. A secret variable
+  is encrypted, never returned by the API, and only expanded in credentials and secret-named
+  options. Value maps (`1` → *Online*, `2` → *On battery*, with a tone) attached to metric
+  families turn their codes into words on device pages; **Import from Zabbix** creates them from
+  the `valuemaps` of a Zabbix export. Both are in the configuration backup. See
+  [Variables and value maps](docs/using/variables.md).
+- **SNMPv3 traps and informs.** The trap receiver accepts SNMPv3 (USM) traps and informs,
+  authNoPriv and authPriv, with SHA-1 or SHA-2 (SHA-224 to SHA-512) authentication and AES-128,
+  AES-192 or AES-256 encryption — with the Blumenthal key extension or the Reeder one used by
+  Cisco, chosen per user like net-snmp's `AES-256` / `AES-256-C` — or legacy DES, for the users
+  declared in Settings → System → SNMPv3 trap users. Informs are answered with the receiver's own
+  engine ID (discovery, clock reports and a signed, encrypted response, RFC 3414), derived from
+  the instance key and shown in the same panel (`GET /api/traps/engine`,
+  `DUMBMONIT_TRAPS_ENGINE_ID` to choose it). Passwords are encrypted, never returned, part of the
+  backup with the privacy protocol (migration 0560); unknown users, bad signatures,
+  unauthenticated messages and replays (outside the 150-second window of their engine) are
+  refused.
+- **Log rules: regular expression and deduplication.** A log pattern rule takes a regular
+  expression on the message (`_msg:~"…"`) and a deduplication key — monitor, sender, source,
+  SNMP trap OID or message text: within the window, lines sharing the value are one alert
+  (labelled with it), another value another alert. Works on syslog, traps and agent logs.
+- **Game server monitor.** New *Game server* type: the Steam/Source query (A2S_INFO, challenge
+  included, over UDP) and the Minecraft Java Server List Ping (TCP), written natively: players
+  online, slots, bots, latency and the server's name, game and version
+  (`probe_gameserver_*`), down when the server does not answer its query.
+- **SSH tunnel per check.** TCP, TLS, SSH, HTTP and Minecraft checks can go through an SSH
+  bastion (`ssh_tunnel` = `user@bastion[:port]`): the password or the Ed25519/ECDSA key is the
+  reference of a secret global variable (encrypted, refused in clear), the bastion's host key is
+  pinned (`ssh_tunnel_fingerprint`, never trusted on first use), and HTTP checks keep their URL,
+  name and certificate through a local proxy limited to the URL's host. The certificate of an
+  HTTPS check (expiry, issuer, validity) is read through the tunnel too, as without one.
+- **Java applications (JMX) documentation.** A new page explains how to watch a JVM and its MBeans
+  (Tomcat, Kafka, Cassandra…) with the Prometheus JMX exporter, as a Java agent or standalone,
+  read by a Prometheus exporter monitor, with alert rules for heap, garbage collection, deadlocks
+  and scrape errors.
+
+### Changed
+
+- **Tidier wall.** No instance label or "Updated" line, a wider left panel with taller monitor tiles (a green "…" tile for the rest), and advisories alone no longer turn the verdict or the weather: the wall reads "All good" while still listing them.
+- **Wall touch-ups.** The quay is thick enough for the bottom figures to sit on its stone, the barge sails along its foot with a compositor-only animation, the moon is a plain crescent again, the Arc de Triomphe no longer twinkles, and the grey haze on the edges of the scene is gone.
+- **The dark wall sky loops.** In the dark theme the sky no longer follows the real hour: it drifts dusk, night, dawn, golden hour every 25 minutes (the same on every screen, fixed night with reduced motion).
+
+- **Calmer wall.** The wall never shows snoozed, muted, acknowledged or suppressed alerts, nor maintenance; the croissant pigeon is gone, the quay is a third as thick with the city resting on it, and the availability graph only draws when it has two days of data.
+- A business service monitor opens the business service form from its *Settings* menu, can no
+  longer be duplicated as a generic monitor, and stays out of configuration file exports (a file
+  declaring one is refused).
+### Fixed
+
+- **Global variables**: updating a secret variable without the `secret` field no longer turns it
+  into an ordinary one and sends its value back in clear; omitting `secret` keeps the flag, and
+  making a secret ordinary needs a new value.
+- **Monitor unreachable** no longer fires for a configuration error (no relay available in a relay
+  group, wrong credentials, bad option): the error is shown on the monitor, never notified. Real
+  outages (timeout, unreachable, failed service check) still fire.
+- **Dashboards**: on a phone, a chart widget no longer grows without end; each widget has a fixed
+  height in the one-column layout and its content scrolls inside.
+- **Alerts**: a correlated symptom is filed under *Symptoms of another problem*, not *Suppressed by
+  parent*.
+- **Checked on save**, not at the first probe: the regular expressions of a log pattern rule, the
+  SSH tunnel options (bastion host, port 1-65535, SHA256 fingerprint, secret variables that exist
+  and are secret) and blank automatic child patterns. `POST /api/targets/test` now tests every kind
+  with an active probe, not only SNMP.
+- **API**: network map positions outside 0 to 1 are a 400 instead of being moved to the edge; an
+  alert rule with both a `query` and a guided `condition` that disagree is a 400. Value maps have
+  their own line in the backup sections. Creating, editing, enabling, disabling and deleting alert
+  rules, and saving automatic child monitor settings, are now audited.
+- **Docs**: value map tones (`ok`, `warning`, `critical`, `neutral`), the fleet Inventory tab, the
+  network map background size.
+- **Wall: a tidier Paris rooftop.** The flower box, the chimney stack and the floating Montmartre
+  hill are gone, the lamp post now stands on the parapet (its sleeping pigeon a little higher),
+  the fly-by now loops past the edge of the problems panel, behind the Eiffel Tower (smaller, farther
+  away) and under the lamp's light, Mimi pecks at a real croissant sized to her head, the Invalides
+  dome gets a few more lines, and a small Arc de Triomphe glints faintly by the problems panel.
+
+### Security
+
+- **Sign-in attempts are also limited per account, across addresses.** Password and two-factor
+  failures spread over many addresses (an IPv6 /64, a botnet) now slow the account down: after
+  ten failures, 1 minute between attempts, doubling up to 15 minutes. An address where the
+  account already signed in is never slowed down, so a stranger cannot keep the owner out; the
+  slowdown ends at the next successful sign-in, is shown in Users (**Clear slowdown**,
+  `POST /api/users/{id}/unlock`) and logged (`login.throttled`, `user.unlocked`). The per-address
+  limits stay, and an IPv6 /64 now counts as one address.
+- **Sensitive actions ask for the password again.** Exporting or restoring a backup, creating a
+  `write` API token, creating or promoting an admin (or resetting another admin's password),
+  changing OIDC, SAML or LDAP settings and accepting unsigned agent builds need a sign-in or a
+  password confirmation less than 10 minutes old. The interface asks for it in a dialog
+  (accounts without a password: an authenticator code, or sign in again); the API answers
+  `403` with `code: reauth_required` and takes the password in `X-DumbMonit-Confirm`. Wrong
+  passwords are rate-limited and logged (`reauth.failed`).
+- **Sessions close after 12 hours without activity**, on top of their 30-day lifetime
+  (`DUMBMONIT_SESSION_IDLE_HOURS`, `0` turns it off; wall displays are exempt).
+- **SAML no longer links an identity to an account that has a password by its e-mail alone.**
+  SAML has no "verified e-mail" flag: only accounts created without a password, waiting for
+  their first single sign-on, are linked, unless the new **Trust the email attribute** setting
+  is on (off by default). OIDC keeps requiring `email_verified`.
+- `SECURITY.md`: corrected (HTTPS-only web port, first-run setup code, Compose privileges) and
+  a threat model added.
+- **Re-enrolment window and relay mode need an administrator signed in.** An API token, even
+  `write`, can no longer open a machine's re-enrolment window or switch relay mode; both take a
+  confirmation in the interface and are written to the audit log (`agent.rebind_opened`,
+  `agent.relay_changed`). A relay re-enrols only with the token that enrolled it or a new
+  single-use token, never with a fleet token, since it receives the credentials of the devices
+  it carries.
+- **Active Directory kit: default deadline and cap.** A kit's fleet token now enrols for 14
+  days and at most 100 servers unless set otherwise (0 days still means never expires). With
+  the *AD domain* approval mode, a machine declaring the name of an already enrolled machine
+  waits for approval instead of being accepted. The wizard warns that without a security group
+  every computer of the domain can read the token in SYSVOL; the docs explain how to rotate it.
+- **Outbound guard.** Notification channels refuse link-local addresses and cloud metadata
+  services (`169.254.169.254`, `fd00:ec2::254`, …). Integrations (REST, Proxmox, Prometheus and
+  the other API collectors) never connect to a cloud metadata service or to DumbMonit's own
+  services (web port, agent port, VictoriaMetrics, VictoriaLogs, browser container), checked on
+  the address actually reached; the rest of the LAN stays reachable.
+- **Assistant (MCP) follows teams and clients.** The tools apply the team and client scope of
+  the token's owner, like the REST API: a restricted account sees only its own monitors,
+  alerts and metrics, and the tools that cover the whole instance are refused to it.
+- Bulk edit no longer changes undeclared connection settings (`scheme`, `insecure_tls`,
+  `allow_private_targets`…) as tags.
+- *Accept unsigned builds* for agent updates turns itself off 24 hours after being turned on.
+- `install.sh` checks the values it writes to `agent.yaml` and quotes them, so a crafted
+  install command cannot add configuration keys.
+- The community pack registry must be served over HTTPS (plain HTTP only for a private IP).
+
 ## 0.23.0 — 2026-11-29
 
 ### Added

@@ -36,18 +36,14 @@ test('pages wrap around', () => {
 
 import { wallNotices } from '../src/lib/components/wall/wallNotice.ts';
 
-test('the banner lists open incidents and maintenances in progress only', () => {
-	const now = Date.parse('2026-01-05T12:00:00Z');
-	const inc = (id, kind, status, starts_at, ends_at = null, severity = 'minor') => ({ id, kind, status, starts_at, ends_at, severity, title: `t${id}` });
-	const list = wallNotices(
-		[
-			inc(1, 'incident', 'resolved', '2026-01-05 08:00:00'),
-			inc(2, 'incident', 'investigating', '2026-01-05 09:00:00'),
-			inc(3, 'maintenance', 'scheduled', '2026-01-06 09:00:00', '2026-01-06 10:00:00'),
-			inc(4, 'maintenance', 'in_progress', '2026-01-05 11:00:00', '2026-01-05 13:00:00')
-		],
-		[{ id: 9, name: 'Backups', enabled: true, active_now: true, active_until: '2026-01-05 12:30:00' }],
-		now
-	);
-	assert.deepEqual(list.map((n) => n.key), ['i2', 'i4', 's9']);
+test('the banner lists open incidents only, never maintenance', () => {
+	const inc = (id, kind, status, severity = 'minor') => ({ id, kind, status, severity, title: `t${id}` });
+	const list = wallNotices([
+		inc(1, 'incident', 'resolved'),
+		inc(2, 'incident', 'investigating'),
+		inc(3, 'maintenance', 'scheduled'),
+		inc(4, 'maintenance', 'in_progress'),
+		inc(5, 'incident', 'investigating', 'major')
+	]);
+	assert.deepEqual(list.map((n) => n.key), ['i5', 'i2']);
 });

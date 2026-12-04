@@ -1,5 +1,5 @@
 /**
- * Runbooks and remediation. Mirrors `crates/server/src/api/remediation.rs`;
+ * Runbooks and remediation. Mirrors `crates/api/src/api/remediation.rs`;
  * types live in `types.ts`. Remediation routes are session only (API tokens
  * are refused by the server).
  */

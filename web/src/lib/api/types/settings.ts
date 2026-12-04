@@ -128,7 +128,7 @@ export interface InstancePatch {
 
 // --- Backup and restore -----------------------------------------------------
 
-/** One section of the backup bundle. Mirrors `Section` in `crates/server/src/api/backup.rs`. */
+/** One section of the backup bundle. Mirrors `Section` in `crates/api/src/api/backup.rs`. */
 export interface BackupSection {
 	section: string;
 	description: string;

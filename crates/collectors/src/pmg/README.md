@@ -15,12 +15,12 @@ Déjà fait, mais pour mémoire :
 * `crates/collectors/src/lib.rs` : `pub mod pmg;`, `pub use pmg::PmgCollector;`
   et l'enregistrement dans `Registry::remote` ;
 * `crates/server/src/collectors/mod.rs` : la réexportation et `pmg_history` ;
-* `crates/server/src/main.rs` :
+* `crates/server/src/collectors/mod.rs` (`collectors::builtin`) :
   `registry.register(Arc::new(collectors::PmgCollector::new().with_observer(…)))` ;
-* `crates/server/src/api/collectors/` : la notice de mise en route et
+* `crates/api/src/api/collectors/` : la notice de mise en route et
   `PMG_OPTIONS` ;
 * `crates/server/src/alerting/rules/` : les règles `pmg_*` ;
-* `crates/server/src/api/pmg.rs` : les panneaux de la page d'équipement.
+* `crates/api/src/api/pmg.rs` : les panneaux de la page d'équipement.
 
 Les cibles de type `pmg` sont alors interrogées par le planificateur.
 

@@ -122,12 +122,30 @@ impl HttpCollector {
         insecure_tls: bool,
         allow_private: bool,
     ) -> Result<(Client, Arc<PhaseClock>), ProbeError> {
+        self.client_through(insecure_tls, allow_private, None)
+    }
+
+    /// Le même client, passant au besoin par le mandataire local d'un tunnel SSH
+    /// (`uptime::tunnel`) : l'URL, son nom d'hôte et son certificat restent ceux
+    /// de la cible, seule la connexion fait le détour par le bastion.
+    fn client_through(
+        &self,
+        insecure_tls: bool,
+        allow_private: bool,
+        proxy: Option<&str>,
+    ) -> Result<(Client, Arc<PhaseClock>), ProbeError> {
         let clock = Arc::new(PhaseClock::default());
-        let client = crate::http::tls_policy(Client::builder(), insecure_tls)
+        let mut builder = crate::http::tls_policy(Client::builder(), insecure_tls)
             .redirect(Policy::none())
             .pool_max_idle_per_host(0)
             .dns_resolver(Arc::new(TimedResolver::new(allow_private, Arc::clone(&clock))))
-            .connector_layer(SetupTimer::new(Arc::clone(&clock)))
+            .connector_layer(SetupTimer::new(Arc::clone(&clock)));
+        if let Some(proxy) = proxy {
+            let proxy = reqwest::Proxy::all(proxy)
+                .map_err(|error| ProbeError::Config(format!("SSH tunnel proxy: {error}")))?;
+            builder = builder.proxy(proxy);
+        }
+        let client = builder
             .build()
             .map_err(|error| ProbeError::Config(format!("HTTP client unusable: {error}")))?;
         Ok((client, clock))
@@ -143,7 +161,8 @@ impl Collector for HttpCollector {
     async fn probe(&self, target: &Target) -> Result<Vec<Sample>, ProbeError> {
         let options = Options::from_target(target)?;
         let allow_private = guard::allowed(target)?;
-        let (client, clock) = self.client(options.insecure_tls, allow_private)?;
+        let tunnel = super::tags::tag(target, super::tunnel::PROXY_TAG);
+        let (client, clock) = self.client_through(options.insecure_tls, allow_private, tunnel)?;
 
         // Avant toute connexion, relevé de certificat compris : un refus est une
         // erreur de configuration, pas une mesure.
@@ -152,12 +171,15 @@ impl Collector for HttpCollector {
         let mut report = Report::new(self.kind()).label("url", options.url_label());
         let started = Instant::now();
 
+        // À travers un tunnel SSH, le certificat est relevé par le même
+        // mandataire local que la requête : de bout en bout, dans le canal
+        // du bastion.
         if let Some((host, port)) = options.tls_endpoint() {
-            super::tls::measure(
+            let endpoint = super::tls::Endpoint { host: &host, port, server_name: &host };
+            super::tls::measure_through(
                 &mut report,
-                &host,
-                port,
-                &host,
+                tunnel,
+                endpoint,
                 options.insecure_tls,
                 allow_private,
                 options.timeout / CERTIFICATE_BUDGET_RATIO,

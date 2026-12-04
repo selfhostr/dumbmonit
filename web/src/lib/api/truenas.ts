@@ -1,6 +1,6 @@
 /**
  * TrueNAS: the device page's pools, data protection and health. Mirrors
- * `crates/server/src/api/truenas.rs`. Everything is read from what the probe
+ * `crates/api/src/api/truenas.rs`. Everything is read from what the probe
  * stored — opening the page never queries the NAS itself.
  */
 import { request } from './client';

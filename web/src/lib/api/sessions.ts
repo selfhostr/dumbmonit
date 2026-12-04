@@ -1,7 +1,7 @@
 /**
  * Open sessions of the current account, signing an account out everywhere
  * (admin), and the instance authentication policy (admin). Mirrors
- * `crates/server/src/api/sessions.rs`.
+ * `crates/api/src/api/sessions.rs`.
  */
 import { request } from './client';
 import type { AuthPolicy, Session } from './types';

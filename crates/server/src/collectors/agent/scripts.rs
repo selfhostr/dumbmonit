@@ -294,7 +294,7 @@ pub async fn record(
 
 /// Les mesures d'un verdict, étiquetées comme la cible du contrôle.
 pub fn samples_for(target: &Target, result: &ScriptResult, received_at_ms: i64) -> Vec<Sample> {
-    let options = crate::api::collector_option_keys(KIND);
+    let options = crate::web::collector_options::option_keys(KIND);
     let base = target.base_labels_except(|key| options.iter().any(|option| option == key));
     // L'heure de l'exécution, bornée comme pour toute mesure d'agent.
     let (oldest, newest) = (received_at_ms - MAX_BACKFILL_MS, received_at_ms + MAX_SKEW_AHEAD_MS);

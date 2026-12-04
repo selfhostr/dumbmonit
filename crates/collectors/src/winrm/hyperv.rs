@@ -11,13 +11,16 @@
 //! * chaque machine virtuelle (étiquette `vm`) : état, santé, uptime, charge
 //!   processeur, processeurs, mémoire attribuée, services d'intégration
 //!   (battement de cœur), réplication, points de contrôle (nombre et âge du plus
-//!   ancien).
+//!   ancien), et ses adresses IP quand les services d'intégration les
+//!   rapportent (`hyperv_vm_ip_info{vm, ip}`, lues dans
+//!   `Msvm_GuestNetworkAdapterConfiguration.IPAddresses`, alimenté par l'échange
+//!   KVP).
 //!
 //! # Lectures facultatives
 //!
 //! La liste des machines est la seule lecture obligatoire. Le résumé
-//! (`Msvm_SummaryInformation`), les points de contrôle, la charge de l'hôte et le
-//! système d'exploitation sont facultatifs : refusés ou absents, la série
+//! (`Msvm_SummaryInformation`), les points de contrôle, les adresses des invités,
+//! la charge de l'hôte et le système d'exploitation sont facultatifs : refusés ou absents, la série
 //! correspondante manque, et `winrm_section_readable{section}` le dit.
 //!
 //! Hôte sans le rôle Hyper-V : l'espace de noms n'existe pas, la sonde rend une
@@ -45,6 +48,9 @@ const SUMMARY_WQL: &str = "SELECT Name, NumberOfProcessors, ProcessorLoad, Memor
 const CHECKPOINTS_WQL: &str = "SELECT VirtualSystemIdentifier, CreationTime \
     FROM Msvm_VirtualSystemSettingData \
     WHERE VirtualSystemType = 'Microsoft:Hyper-V:Snapshot:Realized'";
+/// `InstanceID` vaut `Microsoft:GuestNetwork\<GUID de la VM>\<GUID de la carte>`.
+const GUEST_NETWORK_WQL: &str =
+    "SELECT InstanceID, IPAddresses FROM Msvm_GuestNetworkAdapterConfiguration";
 const HOST_CPU_WQL: &str = "SELECT PercentTotalRunTime FROM \
     Win32_PerfFormattedData_HvStats_HyperVHypervisorLogicalProcessor WHERE Name = '_Total'";
 
@@ -71,6 +77,7 @@ pub struct Replies {
     pub vms: Vec<Row>,
     pub summary: Option<Vec<Row>>,
     pub checkpoints: Option<Vec<Row>>,
+    pub guest_network: Option<Vec<Row>>,
     pub host_cpu: Option<Vec<Row>>,
     pub os: Option<Vec<Row>>,
 }
@@ -100,6 +107,7 @@ impl Collector for HypervCollector {
             vms,
             summary: optional(&mut session, NAMESPACE, SUMMARY_WQL).await?,
             checkpoints: optional(&mut session, NAMESPACE, CHECKPOINTS_WQL).await?,
+            guest_network: optional(&mut session, NAMESPACE, GUEST_NETWORK_WQL).await?,
             host_cpu: optional(&mut session, CIMV2, HOST_CPU_WQL).await?,
             os: optional(&mut session, CIMV2, OS_WQL).await?,
         };
@@ -200,6 +208,16 @@ pub fn samples(r: &Replies, ts_ms: i64) -> Vec<Sample> {
         entry.1 = entry.1.min(created);
     }
 
+    // Adresses par machine (GUID en majuscules), toutes cartes confondues.
+    let mut addresses: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+    for row in r.guest_network.iter().flatten() {
+        let (Some(id), Some(ips)) = (row.get("InstanceID"), row.get("IPAddresses")) else {
+            continue;
+        };
+        let Some(vm) = id.split('\\').nth(1).filter(|vm| !vm.is_empty()) else { continue };
+        addresses.entry(vm.to_ascii_uppercase()).or_default().extend(ips.lines());
+    }
+
     for vm in r.vms.iter().take(MAX_NAMED) {
         let Some(id) = vm.get("Name") else { continue };
         let name = names[id].as_str();
@@ -219,6 +237,11 @@ pub fn samples(r: &Replies, ts_ms: i64) -> Vec<Sample> {
         let is_running = state == Some(STATE_RUNNING);
         if is_running && let Some(ms) = number(vm, "OnTimeInMilliseconds") {
             out.push(labelled("hyperv_vm_uptime_seconds", ms / 1000.0));
+        }
+        if is_running && let Some(ips) = addresses.get(&id.to_ascii_uppercase()) {
+            for ip in crate::ifaddr::guest_ips(ips.iter().copied()) {
+                out.push(labelled("hyperv_vm_ip_info", 1.0).with_label("ip", ip.to_string()));
+            }
         }
 
         if let Some(info) = summary.get(id.as_str()) {
@@ -267,6 +290,7 @@ pub fn samples(r: &Replies, ts_ms: i64) -> Vec<Sample> {
     for (section, rows) in [
         ("hyperv_summary", &r.summary),
         ("hyperv_checkpoints", &r.checkpoints),
+        ("hyperv_guest_network", &r.guest_network),
         ("hyperv_host_cpu", &r.host_cpu),
         ("hyperv_os", &r.os),
     ] {
@@ -298,7 +322,14 @@ mod tests {
     }
 
     fn replies(vms: Vec<Row>) -> Replies {
-        Replies { vms, summary: None, checkpoints: None, host_cpu: None, os: None }
+        Replies {
+            vms,
+            summary: None,
+            checkpoints: None,
+            guest_network: None,
+            host_cpu: None,
+            os: None,
+        }
     }
 
     fn value(samples: &[Sample], metric: &str, vm: &str) -> Option<f64> {
@@ -405,6 +436,33 @@ mod tests {
             .iter()
             .filter(|s| s.metric == "winrm_section_readable" && s.value == 0.0)
             .count();
-        assert_eq!(unreadable, 4);
+        assert_eq!(unreadable, 5);
+    }
+
+    #[test]
+    fn les_adresses_rapportees_par_l_invite_sont_publiees_pour_une_machine_en_marche() {
+        let mut r = replies(vec![vm("4764334D-E001", "web", "2"), vm("B2", "db", "3")]);
+        r.guest_network = Some(vec![
+            row(&[
+                ("InstanceID", "Microsoft:GuestNetwork\\4764334d-e001\\NIC1"),
+                ("IPAddresses", "192.168.10.30\nfe80::215:5dff:fe00:1"),
+            ]),
+            row(&[
+                ("InstanceID", "Microsoft:GuestNetwork\\4764334D-E001\\NIC2"),
+                ("IPAddresses", "10.0.5.30"),
+            ]),
+            // Arrêtée : ses dernières adresses connues ne sont pas publiées.
+            row(&[
+                ("InstanceID", "Microsoft:GuestNetwork\\B2\\NIC1"),
+                ("IPAddresses", "10.0.5.31"),
+            ]),
+        ]);
+        let samples = samples(&r, NOW_MS);
+        let ips: Vec<(&str, &str)> = samples
+            .iter()
+            .filter(|s| s.metric == "hyperv_vm_ip_info")
+            .map(|s| (s.labels["vm"].as_str(), s.labels["ip"].as_str()))
+            .collect();
+        assert_eq!(ips, [("web", "192.168.10.30"), ("web", "10.0.5.30")]);
     }
 }

@@ -69,6 +69,10 @@ only the monitors those teams grant. See
 - `?theme=dark|light` and `?scene=paris|none` (the same as `?city=`) configure
   one display from its address without changing what is remembered. `?city=`
   and `?weather=` work as described below.
+- `?map=<id>` shows one [drawn network map](network-maps.md) full screen instead of the
+  usual wall: the plan with its devices by state and its links by load, a line saying whether
+  anything on it is down, refreshed every 30 seconds. A wall-display account can open it, and
+  one limited by its teams only sees the devices of those teams on it.
 
 ## Backdrop
 

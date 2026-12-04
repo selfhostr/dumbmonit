@@ -68,7 +68,7 @@ export interface UpgradeNotes {
 	notes: UpgradeNote[];
 }
 
-// --- Bulk import of websites (crates/server/src/api/targets_import.rs) -------
+// --- Bulk import of websites (crates/api/src/api/targets_import.rs) -------
 
 export type TargetImportStatus = 'ok' | 'created' | 'skipped' | 'error';
 
@@ -96,7 +96,7 @@ export interface TargetImportReport {
 	rows: TargetImportRow[];
 }
 
-/** One monitor of an Uptime Kuma backup. Mirrors `crates/server/src/api/kuma_import.rs`. */
+/** One monitor of an Uptime Kuma backup. Mirrors `crates/api/src/api/kuma_import.rs`. */
 export interface KumaImportRow {
 	/** Position of the monitor in the file, from 1. */
 	row: number;
@@ -128,7 +128,7 @@ export interface KumaImportReport {
 }
 
 // --- Website health & SEO (kind `website`) ----------------------------------
-// Mirrors `crates/server/src/api/website.rs`.
+// Mirrors `crates/api/src/api/website.rs`.
 
 export interface WebsiteHop {
 	url: string;
@@ -199,7 +199,7 @@ export interface WebsiteChange {
 	after: string;
 }
 
-// --- DNS blocklists (crates/server/src/api/blacklist.rs) -----------------------
+// --- DNS blocklists (crates/api/src/api/blacklist.rs) -----------------------
 // Mail server reputation (`mail_blacklist`) and IP range blocklist
 // (`ip_blacklist`), rebuilt from the last `dumbmonit_blacklist_*` series. The
 // lookup and delisting links come from the collector's catalogue.
@@ -290,7 +290,7 @@ export interface BlacklistOverview {
 }
 
 // ---------------------------------------------------------------------------
-// Geocoding (`crates/server/src/api/geocode.rs`)
+// Geocoding (`crates/api/src/api/geocode.rs`)
 
 /** A place, as the geocoding returned it (`GET /api/locations/geocode`). */
 export interface WallPlace {

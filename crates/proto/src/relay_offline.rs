@@ -43,6 +43,10 @@ pub struct PlannedProbe {
     pub target: Target,
     /// Délai maximal de la sonde, en secondes, le même que sur le serveur.
     pub timeout_secs: u64,
+    /// Le paquet d'intégration d'une cible `pack.*` (voir
+    /// [`crate::ProbeJob::pack`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pack: Option<String>,
 }
 
 /// Un lot de résultats obtenus pendant une coupure.

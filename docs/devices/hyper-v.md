@@ -98,7 +98,8 @@ appended).
 | `vm_integration_ok` | `vm` | 1 when the guest answers the heartbeat integration service of a running VM, 0 when there is no contact. Absent when the service state is unknown. |
 | `vm_replication_ok` | `vm` | Only for replicated VMs: 1 when the replication health is Normal, 0 for Warning or Critical. |
 | `vm_checkpoints`, `vm_checkpoint_oldest_age_seconds` | `vm` | Checkpoints of the VM, and the age of the oldest one. |
-| `winrm_section_readable` | `section` | 0 when an optional read (`hyperv_summary`, `hyperv_checkpoints`, `hyperv_host_cpu`, `hyperv_os`) is refused: that series is then missing. |
+| `vm_ip_info` | `vm`, `ip` | Addresses of a running VM, as its integration services report them (up to four). Used by the [topology map](../using/topology.md) and [child monitors](../using/auto-children.md). |
+| `winrm_section_readable` | `section` | 0 when an optional read (`hyperv_summary`, `hyperv_checkpoints`, `hyperv_guest_network`, `hyperv_host_cpu`, `hyperv_os`) is refused: that series is then missing. |
 
 Only the list of virtual machines is mandatory. A host without the Hyper-V role,
 or an account without access to the namespace, is shown as a configuration error

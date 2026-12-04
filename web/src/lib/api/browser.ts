@@ -1,6 +1,6 @@
 /**
  * Browser scenarios: play a scenario now, try one from the form, read the
- * latest run and its screenshot. Mirrors `crates/server/src/api/browser.rs`.
+ * latest run and its screenshot. Mirrors `crates/api/src/api/browser.rs`.
  */
 import { request } from './client';
 import { withBase } from '#lib/paths.js';

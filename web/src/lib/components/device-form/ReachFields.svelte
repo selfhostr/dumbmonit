@@ -1,13 +1,13 @@
 <script lang="ts">
 	/**
-	 * "Reached through" (relay agents) and "Several locations" of the device form. Both are
-	 * exclusive: probing from several locations replaces the relay. Rendered as grid items of
-	 * the form's two-column grid.
+	 * "Reached through" (relay agents or a relay group) and "Several locations" of the device
+	 * form. Both are exclusive: probing from several locations replaces the relay. Rendered as
+	 * grid items of the form's two-column grid.
 	 */
 	import { withBase } from '#lib/paths.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { CollectorInfo } from '#lib/api/index.js';
-	import type { RelayAgent } from '#lib/api/types.js';
+	import type { RelayAgent, RelayGroup } from '#lib/api/types.js';
 	import { Field, Toggle } from '#lib/ui/index.js';
 
 	interface Props {
@@ -19,7 +19,10 @@
 		/** Set once the list came back, so the "no relay yet" hint never flashes before it. */
 		relaysRead: boolean;
 		editing: boolean;
+		/** Relay groups offered next to single relays (empty when this kind cannot use one). */
+		groups: RelayGroup[];
 		viaAgent: number | null;
+		relayGroupId: number | null;
 		msOn: boolean;
 		msServer: boolean;
 		msAgents: number[];
@@ -33,7 +36,9 @@
 		relays,
 		relaysRead,
 		editing,
+		groups,
 		viaAgent = $bindable(),
+		relayGroupId = $bindable(),
 		msOn = $bindable(),
 		msServer = $bindable(),
 		msAgents = $bindable(),
@@ -62,22 +67,52 @@
 	function relayLabel(relay: RelayAgent): string {
 		return relay.site ? m.deviceform_form_relay_site({ name: relay.name, site: relay.site }) : relay.name;
 	}
+
+	// One select for both: `a:<id>` a relay, `g:<id>` a relay group, `` the server.
+	const reachValue = $derived(relayGroupId !== null ? `g:${relayGroupId}` : viaAgent !== null ? `a:${viaAgent}` : '');
+	const reached = $derived(viaAgent !== null || relayGroupId !== null);
+	function chooseReach(value: string) {
+		const id = Number(value.slice(2));
+		viaAgent = value.startsWith('a:') ? id : null;
+		relayGroupId = value.startsWith('g:') ? id : null;
+	}
+	const chosenGroup = $derived(groups.find((g) => g.id === relayGroupId) ?? null);
+	/** The chosen group has no relay able to take its monitors right now. */
+	const groupNotReady = $derived(chosenGroup !== null && !chosenGroup.members.some((r) => r.status === 'online'));
 </script>
 
-{#if canRelay && !(canMultisite && msOn) && (relayCandidates.length > 0 || viaAgent !== null)}
+{#if canRelay && !(canMultisite && msOn) && (relayCandidates.length > 0 || groups.length > 0 || reached)}
 	<Field
 		label={m.deviceform_form_relay_label()}
 		for="target-relay"
-		help={relayNotReady ? m.deviceform_form_relay_not_ready() : undefined}
+		help={relayNotReady
+			? m.deviceform_form_relay_not_ready()
+			: groupNotReady
+				? m.deviceform_form_relay_group_not_ready()
+				: chosenGroup
+					? m.deviceform_form_relay_group_help()
+					: undefined}
 	>
-		<select id="target-relay" class="input" bind:value={viaAgent}>
-			<option value={null}>{m.deviceform_form_relay_direct()}</option>
-			{#each relayCandidates as relay (relay.id)}
-				<option value={relay.id}>{relay.relay ? relayLabel(relay) : m.deviceform_form_relay_off({ label: relayLabel(relay) })}</option>
-			{/each}
-			{#if viaAgent !== null && !relayCandidates.some((r) => r.id === viaAgent)}
-				<option value={viaAgent}>{m.deviceform_form_relay_agent_n({ id: viaAgent })}</option>
+		<select id="target-relay" class="input" value={reachValue} onchange={(e) => chooseReach(e.currentTarget.value)}>
+			<option value="">{m.deviceform_form_relay_direct()}</option>
+			{#if groups.length > 0 || relayGroupId !== null}
+				<optgroup label={m.deviceform_form_relay_groups()}>
+					{#each groups as group (group.id)}
+						<option value={`g:${group.id}`}>{m.deviceform_form_relay_group_option({ name: group.name })}</option>
+					{/each}
+					{#if relayGroupId !== null && !groups.some((g) => g.id === relayGroupId)}
+						<option value={`g:${relayGroupId}`}>{m.deviceform_form_relay_group_n({ id: relayGroupId })}</option>
+					{/if}
+				</optgroup>
 			{/if}
+			<optgroup label={m.deviceform_form_relay_agents()}>
+				{#each relayCandidates as relay (relay.id)}
+					<option value={`a:${relay.id}`}>{relay.relay ? relayLabel(relay) : m.deviceform_form_relay_off({ label: relayLabel(relay) })}</option>
+				{/each}
+				{#if viaAgent !== null && !relayCandidates.some((r) => r.id === viaAgent)}
+					<option value={`a:${viaAgent}`}>{m.deviceform_form_relay_agent_n({ id: viaAgent })}</option>
+				{/if}
+			</optgroup>
 		</select>
 	</Field>
 {:else if canRelay && relaysRead && !editing}
@@ -93,15 +128,18 @@
 			label={m.deviceform_multisite_label()}
 			for="target-multisite"
 			inline
-			help={viaAgent !== null && !msOn ? m.deviceform_multisite_exclusive() : undefined}
+			help={reached && !msOn ? m.deviceform_multisite_exclusive() : undefined}
 		>
 			<Toggle
 				id="target-multisite"
 				bind:checked={msOn}
-				disabled={viaAgent !== null && !msOn}
+				disabled={reached && !msOn}
 				label={m.deviceform_multisite_label()}
 				onchange={(on) => {
-					if (on) viaAgent = null;
+					if (on) {
+						viaAgent = null;
+						relayGroupId = null;
+					}
 				}}
 			/>
 		</Field>

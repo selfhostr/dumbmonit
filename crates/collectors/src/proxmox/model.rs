@@ -1048,6 +1048,9 @@ pub struct ResourceEntry {
     pub pool: Option<String>,
     #[serde(default)]
     pub lock: Option<String>,
+    /// Étiquettes Proxmox de l'invité, séparées par `;` (`prod;web`).
+    #[serde(default)]
+    pub tags: Option<String>,
 }
 
 impl ResourceEntry {
@@ -1489,6 +1492,8 @@ pub struct AgentInterfaces {
 pub struct AgentInterface {
     #[serde(default)]
     pub name: Option<String>,
+    #[serde(rename = "hardware-address", default)]
+    pub hardware_address: Option<String>,
     #[serde(rename = "ip-addresses", default)]
     pub ip_addresses: Vec<AgentIpAddress>,
 }
@@ -1507,6 +1512,8 @@ pub struct AgentIpAddress {
 pub struct LxcInterface {
     #[serde(default)]
     pub name: Option<String>,
+    #[serde(default)]
+    pub hwaddr: Option<String>,
     #[serde(default)]
     pub inet: Option<String>,
     #[serde(default)]

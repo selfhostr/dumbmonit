@@ -15,6 +15,7 @@ metrics:
   - { name: xcpng_vm_vcpus, label: "VM vCPUs" }
   - { name: xcpng_vm_memory_bytes, label: "VM memory", unit: "B" }
   - { name: xcpng_vm_running, label: "VM running", unit: "bool" }
+  - { name: xcpng_vm_ip_info, label: "VM IP", kind: info }
   - { name: xcpng_vms, label: "VMs" }
   - { name: xcpng_vms_running, label: "VMs running" }
   - { name: xcpng_vm_ha_protected_down, label: "VM HA protected down", better: "lower" }

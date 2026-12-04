@@ -1,0 +1,68 @@
+[package]
+name = "dumbmonit-api"
+description = "API HTTP de DumbMonit : gestionnaires axum et routeur, compilés à part du serveur."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# Distribué par image Docker, jamais sur crates.io.
+publish = false
+
+[lib]
+name = "dumbmonit_api"
+path = "src/lib.rs"
+
+[dependencies]
+# Tout le serveur hors API : base, collecteurs, alerting, notifications…
+# (réexporté à la racine de cette crate, voir `src/lib.rs`).
+dumbmonit-server = { path = "../server" }
+dumbmonit-proto = { path = "../proto" }
+dumbmonit-collectors = { path = "../collectors" }
+dumbmonit-pack = { path = "../pack" }
+# Build de l'interface incorporé, servi par `api::spa`.
+dumbmonit-web-assets = { path = "../web-assets" }
+
+anyhow.workspace = true
+chrono.workspace = true
+chrono-tz.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util"] }
+tracing.workspace = true
+
+axum.workspace = true
+base64.workspace = true
+flate2.workspace = true
+futures.workspace = true
+hex.workspace = true
+hmac.workspace = true
+ipnet.workspace = true
+lettre.workspace = true
+mime_guess.workspace = true
+rand.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+rustls.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+tokio-rustls.workspace = true
+tower-http.workspace = true
+web-push-native.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+async-trait.workspace = true
+http-body-util.workspace = true
+jsonwebtoken.workspace = true
+ldap3.workspace = true
+p256.workspace = true
+rcgen.workspace = true
+tempfile.workspace = true
+tokio-tungstenite.workspace = true
+tokio-util.workspace = true
+# `oneshot` permet d'appeler le routeur sans ouvrir de socket.
+tower.workspace = true
+tracing-subscriber.workspace = true
+yamux.workspace = true

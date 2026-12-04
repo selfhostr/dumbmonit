@@ -1,6 +1,6 @@
 /**
  * Health of DumbMonit itself and the outgoing heartbeat. Mirrors
- * `crates/server/src/api/self_monitoring.rs`. The heartbeat URL often holds
+ * `crates/api/src/api/self_monitoring.rs`. The heartbeat URL often holds
  * its own secret: it is sent, never read back (`has_url`, `url_host`).
  */
 import { request } from './client';

@@ -21,10 +21,11 @@ dumbmonit watches servers, network gear, hypervisors, storage, applications and 
 - **Yours.** Data stays in your volume. Sign in with TOTP, passkeys, OIDC, SAML or LDAP. API and MCP server included. Native mobile apps are coming soon; the console is an installable PWA today.
 
 <p align="center">
-<img src="docs/assets/readme/wall.webp" alt="Wall mode on a spare screen" width="49%">
-<img src="docs/assets/readme/overview.webp" alt="Overview" width="49%">
-<br>
-<img src="docs/assets/readme/mobile.webp" alt="Overview on a phone" width="180">
+<img src="docs/assets/readme/wall.webp" alt="Wall mode on a spare screen" width="900">
+</p>
+
+<p align="center">
+<img src="docs/assets/readme/overview.webp" alt="Overview" width="900">
 </p>
 
 ## Quick start
@@ -43,19 +44,24 @@ On Kubernetes: a Helm chart (`oci://ghcr.io/selfhostr/charts/dumbmonit`) and pla
 
 ## How it compares
 
-Each of these is a good tool; the choice depends on what you watch.
+Each of these is a good tool; the choice depends on what you watch. Read from their public documentation in November 2026; check their own pages before deciding.
 
-| | dumbmonit | Uptime Kuma | Beszel | Zabbix |
-|---|---|---|---|---|
-| Setup | One container | One container | Hub + agents | Server, database, frontend |
-| Website checks | Yes | Best in class | No | Yes |
-| Server metrics | Agent | No | Light and simple | Yes |
-| SNMP, NAS, hypervisors | Built-in profiles | Basic | No | Templates galore |
-| Alert grouping by topology | Yes | No | No | Yes (dependencies) |
-| Status pages | Yes | Yes | No | No |
-| Maturity | Young (0.x) | Large community | Young | Decades |
+| | dumbmonit | Uptime Kuma | Beszel | Zabbix | Checkmk | Netdata |
+|---|---|---|---|---|---|---|
+| Install | One container | One container | Hub + agent per host | Server, database, frontend | Server package or container | Agent per host, optional parents and Cloud |
+| Website and service checks | ✓ | ✓ | partial | ✓ | ✓ | partial |
+| Server agents | ✓ | — | ✓ | ✓ | ✓ | ✓ |
+| SNMP and network gear | ✓ | partial | — | ✓ | ✓ | ✓ |
+| Hypervisors and NAS | ✓ | — | partial | ✓ | ✓ | partial |
+| Alerts held back behind a failed parent | ✓ | — | — | ✓ | ✓ | — |
+| Public status pages | ✓ | ✓ | — | — | — | — |
+| Auto-discovery | partial | — | partial | ✓ | ✓ | ✓ |
+| Custom dashboards | — | — | — | ✓ | ✓ | ✓ |
+| Integrations and templates | ~120 types, community packs | partial | — | Very large | Very large | Very large |
+| Maturity | Young (0.x) | Large community | Young | Decades | Mature | Large community |
+| Licence | MIT, no paid edition | MIT | MIT | AGPLv3, paid support | GPLv2 Community, paid Pro and Ultimate | GPLv3 agent, closed UI, paid Cloud tiers |
 
-Pick Uptime Kuma if you only need "is my site up", Beszel for lightweight host stats, Zabbix for proven scale and high availability. Pick dumbmonit for hosts, network gear, storage and sites in one small console.
+Where the others are better: Zabbix and Checkmk have years of production use, far larger template and plugin catalogues and proven distributed setups for thousands of hosts; Netdata gives per-second detail and anomaly detection on every metric; Uptime Kuma has a much larger community. dumbmonit is younger and has no custom dashboards. It is for hosts, network gear, hypervisors, storage and sites in one small console, with alert dependencies and status pages built in.
 
 ## Architecture
 

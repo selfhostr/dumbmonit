@@ -8,7 +8,9 @@ built-in ones, and its monitors are polled, charted and alerted on like any
 other.
 
 A pack is declarative: no code, no scripts. DumbMonit runs every request
-itself, under rules the pack cannot change.
+itself, under rules the pack cannot change — on the server, or on the relay
+agent of a remote site, which receives the pack with each probe (see
+[Integration packs through a relay](../install/remote-site.md#integration-packs-through-a-relay)).
 
 ## What a pack can and cannot do
 

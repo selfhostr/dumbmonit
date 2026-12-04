@@ -86,6 +86,14 @@ pub struct SamlConfig {
     pub allow_idp_initiated: bool,
     /// Création de comptes à la première connexion. Désactivée par défaut.
     pub auto_create: bool,
+    /// Croire l'adresse annoncée par l'IdP au point de rattacher l'identité à
+    /// un compte local qui a déjà un mot de passe (ou qui vient de l'annuaire).
+    /// Désactivé par défaut : SAML n'a pas d'équivalent d'`email_verified`, et
+    /// un IdP qui laisse chacun modifier son adresse livrerait ces comptes.
+    /// Un compte créé sans mot de passe pour attendre sa première connexion
+    /// SSO est rattaché dans tous les cas ; un administrateur à mot de passe,
+    /// jamais.
+    pub trust_email: bool,
     /// Libellé du bouton de l'écran de connexion.
     pub button_label: String,
     /// Noms des attributs ; vides : les noms courants sont essayés.

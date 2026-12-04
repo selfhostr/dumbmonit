@@ -221,6 +221,28 @@ if [ -n "$PIN_VERSION" ]; then
         || echec "invalid --version value (expected x.y.z): $PIN_VERSION"
 fi
 
+# Les valeurs écrites dans agent.yaml sont vérifiées par motif : un retour à la
+# ligne glissé dans une commande d'installation piégée (`--hostname=$'x\n
+# scripts: true'`) ouvrirait sinon une clé que seul l'administrateur de la
+# machine doit pouvoir poser. La valeur n'est pas répétée : c'est peut-être le
+# jeton.
+SAUT='
+'
+verifier() {
+    [ -n "$2" ] || return 0
+    case "$2" in *"$SAUT"*) echec "invalid $1 value (line break)" ;; esac
+    printf '%s' "$2" | grep -Eq "$3" || echec "invalid $1 value"
+}
+SANS_BLANC='^[^[:space:]'"'"'"]+$'
+verifier --token "$TOKEN" '^[A-Za-z0-9_.-]+$'
+verifier --url "$URL" "$SANS_BLANC"
+verifier --tls-url "$TLS_URL" "$SANS_BLANC"
+verifier --ca-pin "$CA_PIN" '^[A-Za-z0-9:+/=_-]+$'
+verifier --transport "$TRANSPORT" '^[a-z0-9_-]+$'
+verifier --interval "$INTERVAL" '^[0-9]{1,6}$'
+verifier --hostname "$HOSTNAME_OVERRIDE" '^[A-Za-z0-9_][A-Za-z0-9_.-]{0,252}$'
+verifier --services "$SERVICES" '^[A-Za-z0-9_.@:, -]+$'
+
 # Les noms de modules sont vérifiés avant toute chose : une faute de frappe
 # ferait refuser le démarrage de l'agent, une fois tout installé.
 if [ "$MODULES_SET" -eq 1 ]; then
@@ -699,11 +721,11 @@ umask 077
 {
     echo "# DumbMonit system agent configuration."
     echo "# Written by install.sh — environment variables override it."
-    echo "server_url: $URL"
-    echo "token: $TOKEN"
+    echo "server_url: '$URL'"
+    echo "token: '$TOKEN'"
     if [ -n "$PINNED_KEY" ]; then echo "server_pin: $PINNED_KEY"; fi
-    if [ -n "$TLS_URL" ]; then echo "tls_url: $TLS_URL"; fi
-    if [ -n "$CA_PIN" ]; then echo "ca_pin: $CA_PIN"; fi
+    if [ -n "$TLS_URL" ]; then echo "tls_url: '$TLS_URL'"; fi
+    if [ -n "$CA_PIN" ]; then echo "ca_pin: '$CA_PIN'"; fi
     if [ -n "$TRANSPORT" ]; then echo "transport: $TRANSPORT"; fi
     if [ -n "$PROXY" ]; then
         # Entre apostrophes : des identifiants peuvent contenir « : » ou « # ».
@@ -713,7 +735,7 @@ umask 077
         echo "no_proxy: '$(echo "$NO_PROXY_LIST" | sed "s/'/''/g")'"
     fi
     if [ -n "$INTERVAL" ]; then echo "interval_secs: $INTERVAL"; fi
-    if [ -n "$HOSTNAME_OVERRIDE" ]; then echo "hostname: $HOSTNAME_OVERRIDE"; fi
+    if [ -n "$HOSTNAME_OVERRIDE" ]; then echo "hostname: '$HOSTNAME_OVERRIDE'"; fi
     if [ "$RELAY" -eq 1 ]; then echo "relay: true"; fi
     if [ -n "$SITE" ]; then
         # Entre apostrophes : un nom de site peut contenir « : » ou « # ».
@@ -732,8 +754,13 @@ umask 077
         echo "tags:"
         echo "$TAGS" | tr ',' '\n' | while read -r pair; do
             cle="$(echo "${pair%%=*}" | tr -d ' ')"
-            valeur="${pair#*=}"
-            if [ -n "$cle" ]; then echo "  $cle: $valeur"; fi
+            valeur="$(echo "${pair#*=}" | sed "s/'/''/g")"
+            # Clé vérifiée, valeur entre apostrophes : une étiquette reste une étiquette.
+            if [ -n "$cle" ]; then
+                printf '%s' "$cle" | grep -Eq '^[A-Za-z0-9_.-]+$' \
+                    || echec "invalid --tags key '$cle' (letters, digits, '.', '_', '-')"
+                echo "  $cle: '$valeur'"
+            fi
         done
     fi
 

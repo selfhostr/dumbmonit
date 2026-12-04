@@ -1,4 +1,4 @@
-// --- Proxmox VE guests (`crates/server/src/api/proxmox.rs`) -----------------
+// --- Proxmox VE guests (`crates/api/src/api/proxmox.rs`) -----------------
 
 export type ProxmoxGuestStatus = 'running' | 'stopped' | 'paused' | 'suspended' | 'template' | 'unknown';
 

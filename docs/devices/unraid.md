@@ -55,7 +55,7 @@ All metrics are prefixed `dumbmonit_unraid_`.
 | `containers`, `containers_running`, `containers_autostart_stopped` | | Docker containers. |
 | `container_running`, `container_autostart_stopped` | `container` | Per container; the second is 1 when a container set to start with the array is not running. |
 | `vms`, `vms_running` | | VMs. |
-| `vm_state_info`, `vm_crashed` | `vm` (and `state`) | Per VM. |
+| `vm_state_info`, `vm_crashed`, `vm_running` | `vm` (and `state`) | Per VM. The [topology map](../using/topology.md) draws VMs and containers under the server, and [child monitors](../using/auto-children.md) can link each one to the monitor that already watches it. |
 | `notifications_unread` | `importance`: `alert`, `warning`, `info` | Unread notifications. |
 | `registration_ok` | | 1 when Unraid reports no license problem, 0 when the license state is an error (expired trial, key that does not match the flash drive, missing key file…). |
 | `registration_info` | `state`, `type` | Value 1: the license state as Unraid reports it (`trial`, `pro`, `eexpired`, `eguid`…) and the license type. |

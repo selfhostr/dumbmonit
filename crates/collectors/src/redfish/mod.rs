@@ -40,6 +40,7 @@
 //! | `logs` | `true` | Compte les entrées des journaux par gravité. |
 
 mod client;
+mod inventory;
 mod metrics;
 mod model;
 mod options;
@@ -48,7 +49,9 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use async_trait::async_trait;
-use dumbmonit_proto::{Collector, Credential, MetricKind, ProbeError, Sample, Target, TargetId};
+use dumbmonit_proto::{
+    Collector, Credential, InventoryFact, MetricKind, ProbeError, Sample, Target, TargetId,
+};
 use futures::StreamExt;
 use serde_json::Value;
 use tracing::{debug, warn};
@@ -166,6 +169,17 @@ impl Collector for RedfishCollector {
             ts_ms,
         ));
         Ok(samples)
+    }
+
+    fn has_inventory(&self) -> bool {
+        true
+    }
+
+    async fn inventory(&self, target: &Target) -> Result<Vec<InventoryFact>, ProbeError> {
+        let options = Options::from_target(target)?;
+        let client = self.client(target, &options)?;
+        let root = client.service_root().await?;
+        inventory::collect(&client, &options, &root).await
     }
 
     async fn discover(&self, target: &Target) -> Result<Option<String>, ProbeError> {

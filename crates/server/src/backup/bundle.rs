@@ -29,6 +29,7 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::backup::auto_children::BundleAutoChildren;
 use crate::crypto::Cipher;
 
 /// Marqueur de format, vérifié avant toute autre chose.
@@ -166,6 +167,9 @@ pub struct Bundle {
     /// Règles de la carte, acceptées ou refusées (migration 0072).
     #[serde(default)]
     pub topology_rules: Vec<BundleTopologyRule>,
+    /// Cartes réseau dessinées, avec leurs nœuds posés et leur fond (migration 0520).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub network_maps: Vec<crate::web::network_maps::NetworkMapDoc>,
     /// Procédures et leurs rattachements (migration 0150).
     #[serde(default)]
     pub runbooks: Vec<BundleRunbook>,
@@ -255,10 +259,17 @@ pub struct Bundle {
     /// Repères de changement (migration 0288), moniteurs désignés par référence.
     #[serde(default)]
     pub annotations: Vec<crate::backup::annotations::BundleAnnotation>,
+    /// Métriques calculées (migration 0540), retrouvées par leur nom.
+    #[serde(default)]
+    pub calculated_metrics: Vec<crate::backup::calculated::BundleCalculated>,
     /// Réception Telegraf : jetons (empreintes) et correspondance des hôtes
     /// (migration 0340, clé `telegraf` de `settings`).
     #[serde(default)]
     pub telegraf: crate::backup::telegraf::BundleTelegraf,
+    /// Services métier (migration 0460) : règle d'agrégation et composants,
+    /// désignés par référence ; la cible du service est dans `targets`.
+    #[serde(default)]
+    pub business_services: Vec<crate::backup::business::BundleBusinessService>,
     /// Politique d'authentification : second facteur exigé des administrateurs
     /// et des opérateurs (clé `auth.policy` de `settings`). Absente tant
     /// qu'elle n'a jamais été réglée.
@@ -282,6 +293,33 @@ pub struct Bundle {
     /// de `settings`). Absent tant qu'il n'a jamais été réglé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub flows: Option<Value>,
+    /// Règles de corrélation d'événements (migration 0420).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub alert_correlations: Vec<crate::backup::correlations::BundleCorrelation>,
+    /// Tableaux de bord personnalisés (migration 0400), désignés par leur
+    /// propriétaire et leur nom.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dashboards: Vec<crate::backup::dashboards::BundleDashboard>,
+    /// Pages d'accueil (migration 0620) : celle de l'instance et le choix des
+    /// comptes, leurs tableaux désignés par propriétaire et nom.
+    #[serde(default, skip_serializing_if = "crate::backup::dashboards::BundleHomes::is_empty")]
+    pub dashboard_homes: crate::backup::dashboards::BundleHomes,
+    /// Groupes de relais, leurs relais et leurs moniteurs par référence
+    /// (migration 0480).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub relay_groups: Vec<crate::backup::relay_groups::BundleRelayGroup>,
+    /// Moniteurs enfants automatiques : réglage de chaque parent et enfants
+    /// connus avec leur clé d'origine (migration 0440).
+    #[serde(default, skip_serializing_if = "BundleAutoChildren::is_empty")]
+    pub auto_children: BundleAutoChildren,
+    /// Variables globales, leur valeur en clair dans le lot (lui-même chiffré
+    /// par la phrase de passe), et tables de valeurs (migration 0382).
+    #[serde(default, skip_serializing_if = "crate::backup::variables::BundleVariables::is_empty")]
+    pub variables: crate::backup::variables::BundleVariables,
+    /// Utilisateurs SNMPv3 du récepteur de traps (migration 0384), leurs mots
+    /// de passe en clair dans le lot, lui-même chiffré par la phrase de passe.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub snmp_trap_users: Vec<crate::backup::trap_users::BundleTrapUser>,
 }
 
 /// Serveur de courriel enregistré et son mot de passe.
@@ -316,6 +354,7 @@ impl Bundle {
             ("oncall".to_string(), self.oncall.count()),
             ("topology_corrections".to_string(), self.topology_corrections.len()),
             ("topology_rules".to_string(), self.topology_rules.len()),
+            ("network_maps".to_string(), self.network_maps.len()),
             ("runbooks".to_string(), self.runbooks.len()),
             ("remediation_actions".to_string(), self.remediation_actions.len()),
             ("remediation_policies".to_string(), self.remediation_policies.len()),
@@ -329,11 +368,20 @@ impl Bundle {
             ("monitor_templates".to_string(), self.monitor_templates.len()),
             ("target_channels".to_string(), self.target_channels.len()),
             ("annotations".to_string(), self.annotations.len()),
+            ("calculated_metrics".to_string(), self.calculated_metrics.len()),
             ("telegraf".to_string(), self.telegraf.count()),
+            ("business_services".to_string(), self.business_services.len()),
             ("backup_destinations".to_string(), self.backup_destinations.len()),
             ("invitations".to_string(), self.accounts.invitations.len()),
             ("notification_prefs".to_string(), self.accounts.notification_prefs.len()),
             ("custom_roles".to_string(), self.accounts.roles.len()),
+            ("alert_correlations".to_string(), self.alert_correlations.len()),
+            ("dashboards".to_string(), self.dashboards.len()),
+            ("relay_groups".to_string(), self.relay_groups.len()),
+            ("auto_children".to_string(), self.auto_children.count()),
+            ("variables".to_string(), self.variables.variables.len()),
+            ("value_maps".to_string(), self.variables.value_maps.len()),
+            ("snmp_trap_users".to_string(), self.snmp_trap_users.len()),
         ])
     }
 }
@@ -361,6 +409,12 @@ pub struct BundleTarget {
     /// Référence de l'agent relais qui interroge cet équipement.
     #[serde(default)]
     pub via_agent: Option<String>,
+    /// Nom du groupe de relais auquel l'équipement est confié (même client).
+    /// Informatif dans une sauvegarde, où la section `relay_groups` fait foi ;
+    /// appliqué par un fichier de configuration (GitOps), où il remplace
+    /// `via_agent`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relay_group: Option<String>,
     pub interval_secs: i64,
     pub enabled: bool,
     /// Contrôle des failles connues (CVE) de l'équipement (migration 0235).
@@ -1213,6 +1267,7 @@ mod tests {
                 profile_id: None,
                 parent: None,
                 via_agent: None,
+                relay_group: None,
                 interval_secs: 60,
                 enabled: true,
                 cve_scan: true,

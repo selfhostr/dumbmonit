@@ -1,6 +1,6 @@
 /**
  * Bulk edit of monitors: one request for a selection. Mirrors
- * `crates/server/src/api/targets_bulk.rs`. Each monitor gets its own verdict;
+ * `crates/api/src/api/targets_bulk.rs`. Each monitor gets its own verdict;
  * those that pass are written together.
  */
 import { request } from './client';

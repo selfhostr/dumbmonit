@@ -77,6 +77,10 @@ async fn run(state: AppState) -> anyhow::Result<()> {
     let mut relays: HashMap<TargetId, TargetId> = HashMap::new();
     // Cibles sondées depuis plusieurs emplacements (voir `crate::multisite`).
     let mut multisite: HashMap<TargetId, db::multisite::MultisiteConfig> = HashMap::new();
+    // Groupes de relais : présence des relais d'un passage à l'autre, et
+    // moniteurs confiés à un groupe dont aucun relais n'est disponible.
+    let mut liveness = crate::collectors::relay_groups::Liveness::new(Instant::now());
+    let mut unrouted: HashMap<TargetId, String> = HashMap::new();
 
     info!(
         max_concurrent = state.config.max_concurrent_probes,
@@ -104,9 +108,55 @@ async fn run(state: AppState) -> anyhow::Result<()> {
                 }
                 Err(error) => warn!(?error, "cannot reload targets"),
             }
+            // Les relais déclarés d'abord : les groupes de relais en ont besoin
+            // pour savoir qui peut recevoir des sondes.
+            let relay_agents: Option<std::collections::HashSet<TargetId>> =
+                match crate::collectors::agent::list_hosts(&state.pool).await {
+                    Ok(hosts) => Some(
+                        hosts
+                            .into_iter()
+                            .filter(|(_, _, info)| info.relay)
+                            .map(|(id, _, _)| id)
+                            .collect(),
+                    ),
+                    Err(error) => {
+                        warn!(?error, "cannot reload relay agents");
+                        None
+                    }
+                };
+            if let Some(relay_agents) = &relay_agents {
+                let contacts = state.relay().contacts();
+                if let Err(error) = crate::collectors::relay_groups::sync(
+                    &state.pool,
+                    &mut liveness,
+                    relay_agents,
+                    &contacts,
+                    now,
+                )
+                .await
+                {
+                    warn!(?error, "cannot balance the relay groups");
+                }
+            }
             match db::targets::relay_map(&state.pool).await {
-                Ok(loaded) => relays = loaded,
+                Ok(loaded) => {
+                    // Un moniteur qui change de relais (bascule d'un groupe,
+                    // relais changé à la main) est sondé aussitôt par le nouveau :
+                    // son dernier verdict venait de l'ancien.
+                    if warmed {
+                        for (id, agent) in &loaded {
+                            if relays.get(id) != Some(agent) && next_run.contains_key(id) {
+                                next_run.insert(*id, now);
+                            }
+                        }
+                    }
+                    relays = loaded;
+                }
                 Err(error) => warn!(?error, "cannot reload relay assignments"),
+            }
+            match db::relay_groups::unrouted(&state.pool).await {
+                Ok(loaded) => unrouted = loaded,
+                Err(error) => warn!(?error, "cannot reload the monitors of relay groups"),
             }
             match db::multisite::all(&state.pool).await {
                 Ok(loaded) => {
@@ -116,15 +166,8 @@ async fn run(state: AppState) -> anyhow::Result<()> {
                 }
                 Err(error) => warn!(?error, "cannot reload multi-location probes"),
             }
-            match crate::collectors::agent::list_hosts(&state.pool).await {
-                Ok(hosts) => state.multisite().set_relays(
-                    hosts
-                        .into_iter()
-                        .filter(|(_, _, info)| info.relay)
-                        .map(|(id, _, _)| id)
-                        .collect(),
-                ),
-                Err(error) => warn!(?error, "cannot reload relay agents"),
+            if let Some(relay_agents) = relay_agents {
+                state.multisite().set_relays(relay_agents);
             }
             last_reload = now;
         }
@@ -170,6 +213,21 @@ async fn run(state: AppState) -> anyhow::Result<()> {
                 // Une ronde encore en cours n'est pas doublée : le tour est sauté.
                 if crate::multisite::start(&state, target, config, false).is_none() {
                     debug!(target = target.id, "multi-location round still running");
+                }
+                continue;
+            }
+
+            // Confié à un groupe de relais dont aucun relais n'est disponible :
+            // l'équipement est dans un autre réseau, le serveur ne le sonde pas
+            // à sa place. Le moniteur dit pourquoi, sans alerte de panne.
+            if !relays.contains_key(&target.id)
+                && let Some(group) = unrouted.get(&target.id)
+            {
+                let message = db::relay_groups::unrouted_message(group);
+                if let Err(error) =
+                    db::targets::record_probe(&state.pool, target.id, Some(&message)).await
+                {
+                    warn!(target = target.id, ?error, "cannot record the result");
                 }
                 continue;
             }
@@ -228,6 +286,11 @@ async fn run(state: AppState) -> anyhow::Result<()> {
 }
 
 async fn probe_once(state: AppState, target: dumbmonit_proto::Target) {
+    // Un service métier se calcule depuis la base, sans collecteur ni réseau.
+    if target.kind == crate::business::KIND {
+        crate::business::engine::probe(&state, &target).await;
+        return;
+    }
     let result = state.collectors.probe(&target, state.config.probe_timeout).await;
     stats().probe(&target.kind, result.is_err());
 

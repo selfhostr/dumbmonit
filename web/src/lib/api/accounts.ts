@@ -1,6 +1,6 @@
 /**
  * Account links and personal notifications: "Forgot password?", reset links,
- * invitations, and "My notifications". Mirrors `crates/server/src/api/recovery.rs`,
+ * invitations, and "My notifications". Mirrors `crates/api/src/api/recovery.rs`,
  * `invitations.rs` and `my_notifications.rs`.
  *
  * The public calls (`/auth/password-reset*`, `/auth/invitations/check|accept`)

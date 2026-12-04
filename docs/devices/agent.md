@@ -45,8 +45,9 @@ cannot write into another machine's series, even by forging its labels.
 | Services | `service_up` (1 = running) | `service` |
 | Containers | `container_up`, `container_stop_expected` (stopped containers only: 1 when Docker would not restart it — one-shot run finished, never started, stopped by hand without a restart policy), `container_count`, `container_running_count`, `container_series_skipped` (containers beyond `docker_max_containers`), `container_cpu_percent` (percent of one core, from the second cycle), `container_memory_bytes` (cache excluded), `container_memory_limit_bytes` and `container_memory_percent` (only with a limit), `container_net_rx_bytes` / `container_net_tx_bytes` and `container_block_read_bytes` / `container_block_write_bytes` (cumulative counters), `container_pids`, and the host-wide `container_df_images_bytes`, `container_df_containers_bytes`, `container_df_volumes_bytes`, `container_df_build_cache_bytes`, `container_df_reclaimable_bytes` (read every ten minutes) | `container`, `image` |
 | Sensors | `agent_sensor_temperature_celsius`, `agent_sensor_temperature_critical_celsius` (the threshold the hardware itself declares), `agent_sensor_fan_rpm` | `sensor`, `fan` |
+| Graphics cards | `gpu_utilization_percent`, `gpu_memory_used_bytes`, `gpu_memory_total_bytes`, `gpu_memory_used_percent`, `gpu_temperature_celsius`, `gpu_power_watts`, `gpu_frequency_mhz` — only what the card and its driver expose; see [Graphics cards](#graphics-cards) | `gpu` (`nvidia0`, `amd1`, `intel0`), `name`, `vendor` |
 | Disk health (SMART) | `agent_disk_smart_ok` (1 = the disk passes its own self-assessment), `agent_disk_temperature_celsius`, `agent_disk_power_on_hours`, `agent_disk_wearout_percent`, `agent_disk_reallocated_sectors`, `agent_disk_pending_sectors`, `agent_disk_media_errors` | `device`, `model` |
-| KVM / libvirt | `agent_libvirt_domains`, `agent_libvirt_domains_running`, `agent_libvirt_pools`; per domain `agent_libvirt_domain_state_info`, `agent_libvirt_domain_running`, `agent_libvirt_domain_crashed`, `agent_libvirt_domain_vcpus`, `agent_libvirt_domain_memory_max_bytes`, `agent_libvirt_domain_memory_used_bytes`; per storage pool `agent_libvirt_pool_state_info`, `agent_libvirt_pool_active`, `agent_libvirt_pool_capacity_bytes`, `agent_libvirt_pool_allocation_bytes`, `agent_libvirt_pool_used_percent` — see [KVM virtual machines through libvirt](#kvm-virtual-machines-through-libvirt) | `domain`, `pool`, `state` |
+| KVM / libvirt | `agent_libvirt_domains`, `agent_libvirt_domains_running`, `agent_libvirt_pools`; per domain `agent_libvirt_domain_state_info`, `agent_libvirt_domain_running`, `agent_libvirt_domain_crashed`, `agent_libvirt_domain_vcpus`, `agent_libvirt_domain_memory_max_bytes`, `agent_libvirt_domain_memory_used_bytes`, `agent_libvirt_domain_ip_info` (running domains); per storage pool `agent_libvirt_pool_state_info`, `agent_libvirt_pool_active`, `agent_libvirt_pool_capacity_bytes`, `agent_libvirt_pool_allocation_bytes`, `agent_libvirt_pool_used_percent` — see [KVM virtual machines through libvirt](#kvm-virtual-machines-through-libvirt) | `domain`, `pool`, `state`, `ip` |
 | ZFS | `agent_zfs_pool_health` (0 online, 1 degraded, 2 worse), `agent_zfs_pool_size/used/free_bytes`, `agent_zfs_pool_used_percent`, `agent_zfs_pool_fragmentation_percent`, `agent_zfs_pool_device_errors`, `agent_zfs_pool_data_errors`, `agent_zfs_pool_scrub_running`, `agent_zfs_pool_scrub_errors`, `agent_zfs_pool_scrub_age_seconds` | `pool` |
 | WireGuard | `agent_wireguard_interface_peers`; per peer `agent_wireguard_peer_handshake_age_seconds`, `agent_wireguard_peer_has_handshake`, `agent_wireguard_peer_keepalive_seconds`, `agent_wireguard_peer_rx_bytes`, `agent_wireguard_peer_tx_bytes` (counters) — see [WireGuard tunnels](#wireguard-tunnels) | `interface`, `peer`, `allowed_ips`, `name` |
 | IPsec (strongSwan) | `agent_ipsec_tunnel_up`; when up, `agent_ipsec_tunnel_bytes_in/out` (counters) and `agent_ipsec_tunnel_rekey_seconds` — see [IPsec tunnels](#ipsec-tunnels) | `connection`, `tunnel` |
@@ -73,6 +74,7 @@ than fans, and an empty one reads zero like a dead fan does.
 | Docker containers | yes | yes, if `docker_socket` points at Docker Desktop's socket | no (no Docker daemon) | no |
 | Temperatures | `/sys/class/hwmon` | SMC sensors | `dev.cpu.N.temperature` (CPU only) | no |
 | Fans | `/sys/class/hwmon` | no | no | no |
+| Graphics cards | `nvidia-smi`, `amdgpu` and `i915`/`xe` in `/sys/class/drm` | no | no | `nvidia-smi` |
 | Disk health (SMART) | `smartctl` | `smartctl` (Homebrew) | `smartctl` (`sysutils/smartmontools`) | `smartctl` |
 | ZFS pools | `zpool` (OpenZFS) | no | `zpool` | no |
 | KVM virtual machines (libvirt) | `virsh` | no | no | no |
@@ -104,7 +106,7 @@ unreachable" works on agents too: the server checks the age of the last batch
 received and declares the machine silent after three missed periods (at least
 90 seconds).
 
-Four more fire only on machines that produce the matching series, so they need
+Several more fire only on machines that produce the matching series, so they need
 no setting up and cannot go off on a machine without the hardware:
 
 | Rule | Fires when |
@@ -115,6 +117,8 @@ no setting up and cannot go off on a machine without the hardware:
 | **KVM domain crashed** (critical) | libvirt reports a domain as `crashed` |
 | **libvirt pool almost full** (warning) | a storage pool's allocation reaches 90% of its capacity for fifteen minutes |
 | **Temperature above critical** (critical) | a sensor exceeds the critical threshold **its own hardware declares** — no value is hard-coded, 85 °C being an emergency on a disk and a normal afternoon on a laptop CPU |
+| **GPU temperature high** (warning) | a graphics card stays above 90 °C for ten minutes (clears below 85 °C) |
+| **GPU memory full** (warning) | a graphics card uses more than 95 % of its memory for fifteen minutes |
 
 Several more watch what you declare or run yourself, and stay silent otherwise:
 **WireGuard peer silent** (a peer with a persistent keepalive and no handshake
@@ -134,6 +138,35 @@ queue high** (see [Rules](../alerting/rules.md#mdaemon-and-securitygateway)).
 On a Hyper-V host, three watch the virtual machines: **Hyper-V VM health
 critical**, **Hyper-V host CPU high** and **Hyper-V virtual disk errors** (see
 [Hyper-V hosts](#hyper-v-hosts)).
+
+
+## Graphics cards
+
+The agent reports every graphics card it can read, with no setting: it is part
+of the hardware readings (`sensors: true`, the default) and stays silent on a
+machine without a card or without the tools.
+
+- **Nvidia**: `nvidia-smi` (installed with the driver) is run once per cycle
+  with `--query-gpu`: usage, memory used and total, temperature, power draw and
+  SM clock. Where `nvidia-smi` is missing, the agent looks for it again every
+  ten minutes, so installing the driver later is picked up without a restart.
+- **AMD**: the `amdgpu` driver exposes usage (`gpu_busy_percent`), video memory
+  (`mem_info_vram_used`, `mem_info_vram_total`) and, through its `hwmon`
+  directory, the edge temperature, average power and shader clock.
+- **Intel**: `i915` and `xe` expose the actual frequency; usage is reported
+  only when the driver publishes `gpu_busy_percent`, which integrated graphics
+  rarely do (`intel_gpu_top` reads performance counters the agent does not).
+
+Each card gets a stable `gpu` label (`nvidia0` from `nvidia-smi`'s index,
+`amd1` or `intel0` from the DRM card number) and its model in `name`. A value
+the card does not expose produces no series at all, never a zero. The host page
+shows a **Graphics cards** panel once the first series arrives, and two
+built-in rules watch them: **GPU temperature high** and **GPU memory full**
+(see above).
+
+Inside a container, the agent needs the card: `--gpus all` (Nvidia Container
+Toolkit) for `nvidia-smi`, or `/sys/class/drm` visible for AMD and Intel (the
+default with the host's `/sys`).
 
 ## Install
 
@@ -543,7 +576,7 @@ cannot change these settings). The same settings are available through
 | Window | **Any time** (default), **only during a maintenance window** (an active silence on the device) or **manual only** (Update now). |
 | Progressive rollout | Agents marked **canary** get the update first. The others wait until every eligible canary has run the new build for N minutes (default 60, maximum 10080) without failure; a failed canary holds the rollout. With no canary, everyone updates at once. |
 | Update now / Update all now | Per agent, or for all of them: ignores the window and the rollout, and retries a failed build once. |
-| Accept unsigned builds (development) | Off by default, with a warning in the UI. See [Security](#automatic-updates-security). |
+| Accept unsigned builds (development) | Off by default, with a warning in the UI. Turns itself off 24 hours after being turned on: turn it on again if older agents still need it. See [Security](#automatic-updates-security). |
 
 The agent list shows the version and an update status for each agent: up to
 date, pending, updating, failed (with the reason), refused, disabled, manual,
@@ -884,6 +917,14 @@ off: libvirt only knows its configured maximum. Storage pool sizes come from
 `virsh`'s human-readable output, rounded to two decimals, so
 `agent_libvirt_pool_used_percent` is an approximation, close enough to warn
 before a pool fills up. At most 200 domains and 64 pools are detailed.
+
+For a running domain, the agent also asks `virsh domifaddr --domain <name>` for
+its addresses: first from the QEMU guest agent (`--source agent`), then from the
+DHCP lease of a libvirt network (`--source lease`), then from the host's ARP
+table (`--source arp`). Up to four addresses, loopback and link-local left out,
+go to `agent_libvirt_domain_ip_info`: the [topology map](../using/topology.md)
+and [child monitors](../using/auto-children.md) use them to recognise or create
+the guest's monitor.
 
 Next to it, `/etc/dumbmonit/agent-secret` (`C:\ProgramData\DumbMonit\agent-secret`
 on Windows) holds the binding secret the server handed this machine. The agent
@@ -1286,6 +1327,18 @@ binds that machine again, with a fresh secret; the old secret stops working,
 and the window closes as soon as it is used. The agent retries on its own in
 the meantime, so there is nothing to restart on the machine — and nothing is
 lost, since its readings stay buffered until the link is accepted again.
+
+Opening the window takes a confirmation click, needs an administrator signed in
+to the web interface (an API token cannot open it, even with the `write`
+scope), and is recorded in the audit log. The same goes for switching relay
+mode on or off.
+
+A **relay** receives the credentials of the devices it carries, so its window
+is stricter: it binds again only with the enrollment token that enrolled it, or
+with a new single-use token. A fleet token (reusable, or from the Active
+Directory kit) is refused. If the original token is used up or gone, create a
+single-use token in **Settings → Agents** and re-run the install command with
+it.
 
 Until someone opens that window, the agent's log says what to do:
 

@@ -2,7 +2,7 @@
  * Security score per device (PingCastle / Secure Score style), opt-in from
  * Settings: the checks run for one device, the fleet-wide summary the device
  * list reads its badges from, and the on/off switch. Mirrors
- * `crates/server/src/api/security.rs`. The two reads can answer 502 when
+ * `crates/api/src/api/security.rs`. The two reads can answer 502 when
  * VictoriaMetrics is unreachable; turned off, they answer `enabled: false`
  * without touching it.
  */

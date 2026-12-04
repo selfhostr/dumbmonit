@@ -28,6 +28,7 @@ configuration file to mount.
 | `DUMBMONIT_AGENT_DIR` | `/agents` | Directory of the agent binaries served under `/download/`. Empty or missing: the install command fails with `404`, the server still runs. |
 | `DUMBMONIT_RESET_PASSWORD` | *(off)* | `1`, `true`, `yes` or `on`: clear the password and every session at startup. The UI then shows `/setup` again. Remove it afterwards. |
 | `DUMBMONIT_SESSION_DAYS` | `30` | Lifetime of a sign-in session, in days, from 1 to 365 (a value outside is brought back to the nearest bound). The browser cookie expires at the same time. Applies to sessions opened after a restart; open ones keep their expiry. For a wall display account the session is renewed while the screen shows the wall, so this is how long it may stay idle. Each user can see and close their sessions in **Settings → Account & security**. |
+| `DUMBMONIT_SESSION_IDLE_HOURS` | `12` | A session with no API request for this many hours is closed, even before its lifetime ends (a tab left open on a dashboard counts as activity). From 0 to 8760; `0` turns the idle timeout off. Wall display accounts are exempt: their idle limit is `DUMBMONIT_SESSION_DAYS`. Read at start-up, applies to open sessions too. |
 | `DUMBMONIT_AGENT_LISTEN` | `0.0.0.0:8443` | Listen address of the encrypted agent channel (TLS 1.3, client certificates). `off` closes it. The only port agents on other networks need; see [Agent channel security](../install/agent-security.md). |
 | `DUMBMONIT_AGENT_PUBLIC_PORT` | listen port | Port written in the agent install commands, when a port forward or a TCP proxy publishes another number. |
 | `DUMBMONIT_AGENT_PUBLIC_URL` | *(unset)* | Dedicated address of the agent channel, `https://host[:port]` (for example `https://agents.example.com:443` behind an SNI passthrough). Wins over the browser's host and `DUMBMONIT_AGENT_PUBLIC_PORT` in install commands and in the channel announcement. Checked at startup. See [Dedicated agent address](#dedicated-agent-address). |
@@ -212,10 +213,11 @@ container does not run as root; publish the ports you use in
 | `DUMBMONIT_SYSLOG_PORT` | `5514` | UDP and TCP port. |
 | `DUMBMONIT_SYSLOG_BIND` | `0.0.0.0` | Listen address. |
 | `DUMBMONIT_SYSLOG_UDP` / `DUMBMONIT_SYSLOG_TCP` | `true` | Enable each transport. |
-| `DUMBMONIT_TRAPS_ENABLED` | `false` | Start the SNMP trap receiver (v1, v2c). |
+| `DUMBMONIT_TRAPS_ENABLED` | `false` | Start the SNMP trap receiver (v1, v2c, and v3 traps and informs for the users of Settings → System). |
 | `DUMBMONIT_TRAPS_PORT` | `1162` | UDP port. |
 | `DUMBMONIT_TRAPS_BIND` | `0.0.0.0` | Listen address. |
-| `DUMBMONIT_TRAPS_COMMUNITIES` | empty | Comma-separated communities to accept; empty accepts any. |
+| `DUMBMONIT_TRAPS_COMMUNITIES` | empty | Comma-separated communities to accept (v1, v2c); empty accepts any. SNMPv3 traps are checked against their user instead. |
+| `DUMBMONIT_TRAPS_ENGINE_ID` | derived from the instance key | SNMP engine ID of the receiver, in hexadecimal (5 to 32 bytes), that SNMPv3 informs are keyed on. |
 
 On the machine of an agent, `DUMBMONIT_AGENT_LOGS=off` forbids log collection
 there whatever the server asks.

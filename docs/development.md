@@ -1,7 +1,8 @@
 # Development
 
-DumbMonit is one Rust binary (`crates/server`, which embeds the SvelteKit
-build) plus VictoriaMetrics for time series, started by the server from the
+DumbMonit is one Rust binary (`crates/dumbmonit`, built from the server
+library `crates/server` and the HTTP API `crates/api`, and embedding the
+SvelteKit build) plus VictoriaMetrics for time series, started by the server from the
 binary shipped in the image, and an embedded SQLite database for configuration
 and state. One container. Rust code and comments are in French; the web UI is
 in English.
@@ -10,16 +11,25 @@ in English.
 
 ```
 crates/proto     shared types: Sample, Target, Credential, trait Collector (+ ProbeError)
-crates/server    the binary
+crates/dumbmonit the binary: sub-commands, startup, wiring of the API and the server
+crates/api       the HTTP API, compiled apart from the server library
   api/           axum routes (mod.rs is the route table); spa.rs serves web/build
+crates/server    the server library (everything but the HTTP API)
+  web/           the few API pieces the rest of the server needs (ApiError, agent files…)
   auth/          single instance password, HttpOnly session cookie, rate limit
   collectors/    snmp (profiles/*.yaml loaded at startup), proxmox, pbs, synology, agent, uptime
   scheduler.rs   runs every enabled target on its interval through the collector registry
   tsdb/          VictoriaMetrics writer (batched flush) + query proxy; embedded.rs supervises the child VictoriaMetrics
-  db/            SQLite + numbered migrations in db/migrations/
+  db/            SQLite and PostgreSQL access; numbered migrations in crates/migrations
   alerting/      rules, state machine (Phase/EffectivePhase), suppression by parent, silences, seasonal baseline
   notify/        22 notification channels, described to the UI by notify/catalog.rs
-  crypto.rs      AES-256-GCM for credentials/tokens, key derived from /data/secret.key or DUMBMONIT_SECRET
+crates/core      leaf modules re-exported by the server: crypto.rs (AES-256-GCM for credentials/tokens,
+                 key derived from /data/secret.key or DUMBMONIT_SECRET), stats.rs, untrusted.rs, timestamps.rs
+crates/alerting-model  rule types (model.rs), threshold units (units.rs), capacity families (capacity.rs),
+                 re-exported by the server as alerting::model, alerting::units, alerting::capacity
+crates/alert-rules  built-in alert rules (builtin_*.rs, one file per product), re-exported as alerting::rules
+crates/migrations  SQLite (sqlite/) and PostgreSQL (postgres/) migrations, embedded by sqlx::migrate!
+crates/web-assets  web/build embedded in the binary (rust_embed)
 crates/agent     Linux/macOS/FreeBSD/Windows agent; install/ holds install.sh/.ps1 served by the server
 web/             SvelteKit (Svelte 5 runes, Tailwind 4, uPlot, Leaflet), adapter-static SPA fallback, ssr=false
 profiles/        SNMP collection profiles, auto-applied by sysObjectID
@@ -37,8 +47,8 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 # Rust, inside the builder stage (musl/alpine)
 docker build -t dumbmonit-devenv --target builder .
 docker run --rm -v "$PWD:/build" -w /build dumbmonit-devenv cargo test
-docker run --rm -v "$PWD:/build" -w /build dumbmonit-devenv cargo test -p dumbmonit-server --test it alerts_api::   # one integration test file
-docker run --rm -v "$PWD:/build" -w /build dumbmonit-devenv cargo test -p dumbmonit-server test_name          # one test by name
+docker run --rm -v "$PWD:/build" -w /build dumbmonit-devenv cargo test -p dumbmonit-api --test it alerts_api::      # one integration test module (plain cargo; CI uses cargo nextest run)
+docker run --rm -v "$PWD:/build" -w /build dumbmonit-devenv cargo test -p dumbmonit-server test_name          # one test by name (server library)
 docker run --rm -v "$PWD:/build" -w /build dumbmonit-devenv cargo clippy --all-targets --all-features -- -D warnings
 docker run --rm -v "$PWD:/build" -w /build dumbmonit-devenv cargo fmt --all --check
 ```
@@ -67,7 +77,7 @@ cd web && npm run build      # static build into web/build, embedded by rust_emb
 Conventions: Svelte 5 runes only (`$props`, `$state`, `$derived`, `$effect`,
 snippets, `onclick`). All network access goes through `src/lib/api/`;
 components never `fetch`. Types in `api/types.ts` mirror the Rust structs
-exactly and must be kept in sync with `crates/server/src/api/*.rs`. The design
+exactly and must be kept in sync with `crates/api/src/api/*.rs`. The design
 system lives in `src/app.css` (tokens) and `src/lib/ui/` (primitives). Never run two `vite build`s
 at once: they wipe `.svelte-kit/output`.
 
@@ -75,7 +85,7 @@ at once: they wipe `.svelte-kit/output`.
 
 The documentation is in English only; the web UI is translated into fourteen languages. The web UI is translated by pull request, like any other contribution. The source language is English (`web/messages/en.json`: flat keys, `{param}` placeholders); each other language is one file, `web/messages/<locale>.json`, compiled by [Paraglide JS](https://paraglidejs.com) into tree-shaken message functions under `web/src/lib/paraglide/` (generated, untracked).
 
-1. Edit `web/messages/<locale>.json` (`fr`, `de`, `es`, `it`, `pt`, `pt-BR`, `ru`, `zh-Hans`, `zh-Hant`, `ja`, `ko`, `nl`, `pl`, `tr`, `ar`), or copy `en.json` to add a new locale.
+1. Edit `web/messages/<locale>.json` (`fr`, `de`, `es`, `it`, `pt`, `pt-BR`, `ru`, `zh-Hans`, `zh-Hant`, `ja`, `ko`, `nl`, `pl`, `tr`, `ar`, `uk`), or copy `en.json` to add a new locale.
 2. Keep every key and every `{variable}` of `en.json`; translate only the values. Never put HTML markup in a message.
 3. Plurals use the message syntax, not hand-built strings: keep the `match`/`plural` structure of the English message and translate each branch.
 4. Run `cd web && npm run i18n:check`: it fails when a locale lacks a key or changes its `{variables}`.
@@ -110,7 +120,7 @@ secret `AGENT_SIGNING_KEY`; the matching public keys, several during a
 rotation, are in `crates/agent/signing/release-keys.pem`. Maintainer procedure:
 [Signing the agent binaries](development/agent-signing.md).
 
-Integration tests live in `crates/server/tests/`; pure modules (metric
+Integration tests live in `crates/api/tests/`; pure modules (metric
 conversion, option parsing, alert state machine, silences) are tested in place
 without network.
 
@@ -210,16 +220,16 @@ fits.
    down" (alerted) or as a configuration error (shown on the monitor, not
    notified).
 2. Read your options from `Target::tags` in an `options.rs`, with defaults.
-3. Register it in `crates/server/src/main.rs` with `registry.register(...)`.
+3. Register it in `collectors::builtin` (`crates/server/src/collectors/mod.rs`).
    The scheduler and the API never know concrete types.
-4. Describe it in `crates/server/src/api/collectors/`: label, summary,
+4. Describe it in `crates/api/src/api/collectors/`: label, summary,
    examples, credential types, address hint, setup notice and the `options`
    list (key, label, help, placeholder, default, input, choices). The UI builds
    its form from this; a test there checks every registered kind has a notice
    and that the option keys match what the collector reads.
 5. Name metrics `<what>_<unit>` without the `dumbmonit_` prefix (the writer
    adds it) and add any new metric a built-in rule targets to the list in
-   `alerting/rules/` tests.
+   `crates/alert-rules/src/produites.rs` (checked by the tests of that crate).
 6. Add a page under `docs/devices/`.
 
 Samples are `Sample::new(name, value, MetricKind::Gauge | Counter,

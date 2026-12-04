@@ -22,7 +22,7 @@ Deux lignes à ajouter en dehors de ce répertoire :
   pub use proxmox::ProxmoxCollector;
   ```
 
-* `crates/server/src/main.rs`, sous l'enregistrement du collecteur de démonstration :
+* `crates/server/src/collectors/mod.rs` (`collectors::builtin`), sous l'enregistrement du collecteur de démonstration :
 
   ```rust
   registry.register(Arc::new(collectors::ProxmoxCollector::new()));

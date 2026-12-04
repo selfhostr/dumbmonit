@@ -67,9 +67,11 @@ fn under_api(path: &str) -> String {
     path.strip_prefix("/api").unwrap_or(path).to_string()
 }
 
-/// Routeur complet du port des agents.
-pub fn router(state: AppState) -> Router {
-    let certified = crate::api::agent_routes(&state)
+/// Routeur complet du port des agents. `agent_routes` : le protocole des
+/// agents tel que l'API le sert (`api::agent_routes`, dans `dumbmonit-api`),
+/// passé par l'appelant.
+pub fn router(state: AppState, agent_routes: Router<AppState>) -> Router {
+    let certified = agent_routes
         .route("/agent/tls/renew", post(renew))
         .route(&under_api(RELAY_TUNNEL_PATH), get(open_tunnel))
         .route_layer(middleware::from_fn_with_state(state.clone(), require_certificate));
@@ -298,7 +300,7 @@ async fn site_install_sh(
 ) -> Response {
     match site_files_refused(&state, peer.as_deref()).await {
         Some(refused) => refused,
-        None => crate::api::agent_files::install_sh().await,
+        None => crate::web::agent_files::install_sh().await,
     }
 }
 
@@ -308,7 +310,7 @@ async fn site_install_ps1(
 ) -> Response {
     match site_files_refused(&state, peer.as_deref()).await {
         Some(refused) => refused,
-        None => crate::api::agent_files::install_ps1().await,
+        None => crate::web::agent_files::install_ps1().await,
     }
 }
 
@@ -320,7 +322,7 @@ async fn site_download(
     if let Some(refused) = site_files_refused(&state, peer.as_deref()).await {
         return refused;
     }
-    crate::api::agent_files::download(State(state), name).await
+    crate::web::agent_files::download(State(state), name).await
 }
 
 /// `POST /api/agent/tls/enroll` : jeton d'enrôlement (et secret de liaison

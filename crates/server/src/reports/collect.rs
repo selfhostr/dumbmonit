@@ -12,13 +12,13 @@ use anyhow::{Context, Result};
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
 use dumbmonit_proto::{Target, TargetId};
 
-use crate::api::status_pages::{
-    PROBE_KINDS, first_up_query, instant_map, presence_slots, probe_uptime_query, rescale, selector,
-};
 use crate::db;
 use crate::reports::layout::{Objectives, Scope};
 use crate::reports::schedule::{Frequency, Period};
 use crate::state::AppState;
+use crate::web::status_pages::{
+    PROBE_KINDS, first_up_query, instant_map, presence_slots, probe_uptime_query, rescale, selector,
+};
 
 /// Plafonds d'affichage : un rapport reste lisible dans un client de messagerie.
 pub const MAX_DEVICE_ROWS: usize = 40;

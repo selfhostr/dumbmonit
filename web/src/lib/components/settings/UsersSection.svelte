@@ -18,6 +18,7 @@
 		createUser,
 		deleteUser,
 		listUsers,
+		unlockUser,
 		updateUser,
 		type CreateUserPayload,
 		type Role,
@@ -304,6 +305,20 @@
 		}
 	}
 
+	/** Admin: clears the sign-in slowdown that failures from many addresses put on an account. */
+	async function unlock(user: User) {
+		busyId = user.id;
+		rowError = null;
+		try {
+			await unlockUser(user.id);
+			users = users.map((u) => (u.id === user.id ? { ...u, sign_in_wait_secs: undefined } : u));
+		} catch (cause) {
+			rowError = { id: user.id, cause };
+		} finally {
+			busyId = null;
+		}
+	}
+
 	/** Users whose sessions were just closed, to confirm it on their row. */
 	let signedOut = $state<{ id: number; count: number } | null>(null);
 
@@ -549,6 +564,7 @@
 									/>
 									{#if user.totp_enabled}<Plate tone="signal" bare label="2FA" title={m.settings_users_2fa_title()} />{/if}
 									{#if user.disabled}<Plate tone="muted" label={m.settings_users_disabled()} />{/if}
+									{#if user.sign_in_wait_secs}<Plate tone="warning" label={m.settings_users_throttled()} title={m.settings_users_throttled_title()} />{/if}
 									{#if me}<span class="text-[0.75rem] font-semibold text-ink-3">{m.settings_users_you()}</span>{/if}
 								</div>
 								{#if user.email}
@@ -583,6 +599,9 @@
 											onlink={(owner, link) => (linkShown = { user: owner, link })}
 											onerror={(cause) => (rowError = { id: user.id, cause })}
 										/>
+									{/if}
+									{#if user.sign_in_wait_secs}
+										<Button variant="secondary" size="sm" loading={busy} onclick={() => void unlock(user)}>{m.settings_users_unlock()}</Button>
 									{/if}
 									{#if user.totp_enabled && !me}
 										<span title={m.settings_users_reset2fa_title()}>

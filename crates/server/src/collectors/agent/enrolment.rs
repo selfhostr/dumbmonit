@@ -607,7 +607,19 @@ pub async fn admit(
         return Ok(Err(Refusal::RateLimited));
     }
 
-    match verdict(settings.mode_for(fleet), token.ad_domain.as_deref(), &identity.hostname) {
+    let mode = settings.mode_for(fleet);
+    let mut decision = verdict(mode, token.ad_domain.as_deref(), &identity.hostname);
+    // `ad_domain` se fie au nom que la machine déclare : un nom déjà porté par
+    // une machine enrôlée n'entre donc pas d'office. C'est ce que ferait qui a
+    // lu le jeton dans SYSVOL pour préempter ou doubler un serveur du domaine.
+    if mode == ApprovalMode::AdDomain
+        && decision == Verdict::Accept
+        && hostname_taken(pool, &identity.hostname).await?
+    {
+        warn!(hote = identity.hostname, "nom déjà enrôlé : la machine attend sa validation");
+        decision = Verdict::Ask;
+    }
+    match decision {
         Verdict::Accept => Ok(Ok(None)),
         Verdict::Ask => {
             if pending_count(pool).await? >= MAX_PENDING {
@@ -620,6 +632,19 @@ pub async fn admit(
             Ok(Err(Refusal::Pending))
         }
     }
+}
+
+/// Vrai si une machine enrôlée porte déjà ce nom d'hôte (sans égard à la
+/// casse). Appelée pour une clé d'identité inconnue : c'est donc une autre
+/// machine qui le porte.
+async fn hostname_taken(pool: &Db, hostname: &str) -> Result<bool> {
+    let hit =
+        db::query("SELECT 1 AS hit FROM agent_hosts WHERE LOWER(hostname) = LOWER(?) LIMIT 1")
+            .bind(hostname)
+            .fetch_optional(pool)
+            .await
+            .context("looking for a machine of the same name")?;
+    Ok(hit.is_some())
 }
 
 /// Note un enrôlement servi : il compte pour le débit et l'alerte, remet à zéro

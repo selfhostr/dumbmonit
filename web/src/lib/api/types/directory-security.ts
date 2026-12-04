@@ -1,6 +1,6 @@
 import type { TargetId } from './targets.js';
 
-// --- Active Directory (crates/server/src/api/activedirectory.rs) -------------
+// --- Active Directory (crates/api/src/api/activedirectory.rs) -------------
 
 /** The security score's scale; the interface shows it as info, advisory, warning. */
 export type AdFindingSeverity = 'low' | 'medium' | 'high' | 'critical';
@@ -176,7 +176,7 @@ export interface AdFindings {
 	counts: AdFindingCounts;
 }
 
-// --- Security score (crates/server/src/api/security.rs) -----------------------
+// --- Security score (crates/api/src/api/security.rs) -----------------------
 
 export type SecurityCategory =
 	| 'exposure'

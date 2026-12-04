@@ -11,6 +11,7 @@ mod description;
 mod discovery;
 pub mod env;
 mod eventlog;
+mod inventory;
 mod logs;
 mod push;
 mod relay_offline;
@@ -26,9 +27,9 @@ mod version;
 pub use collector::{Collector, ProbeError};
 pub use command::{
     AgentCommand, CMD_AGENT_UNINSTALL, CMD_CONTAINER_RESTART, CMD_CONTAINER_UPDATE, CMD_PROBE,
-    COMMAND_MAX_AGE_SECS, COMMAND_RESULT_MAX_BYTES, COMMAND_RESULT_TRUNCATED, COMMANDS_PATH,
-    CommandReport, CommandStatus, NetconfigCapture, ProbeJob, ProbeOutcome, RELAY_PATH,
-    RELAY_POLL_HOLD_SECS, RELAY_RESYNC_HEADER, truncate_result,
+    CMD_PROBE_INVENTORY, COMMAND_MAX_AGE_SECS, COMMAND_RESULT_MAX_BYTES, COMMAND_RESULT_TRUNCATED,
+    COMMANDS_PATH, CommandReport, CommandStatus, NetconfigCapture, ProbeJob, ProbeOutcome,
+    RELAY_PATH, RELAY_POLL_HOLD_SECS, RELAY_RESYNC_HEADER, truncate_result,
 };
 pub use credential::{
     Credential, CredentialInput, Resolved, SnmpV3Auth, SnmpV3AuthInput, SnmpV3AuthProtocol,
@@ -51,6 +52,12 @@ pub use eventlog::{
     MAX_EVENT_MESSAGE_CHARS, format_event_ids, parse_event_ids, truncate_message,
 };
 
+pub use inventory::{
+    HardwareDisk, HardwareInventory, INVENTORY_CATEGORIES, INVENTORY_CPU, INVENTORY_DISK,
+    INVENTORY_FIRMWARE, INVENTORY_MAX_TEXT, INVENTORY_MEMORY, INVENTORY_OS, INVENTORY_PACKAGE,
+    INVENTORY_SYSTEM, InventoryFact, MAX_HARDWARE_DISKS, capacity_binary, capacity_decimal,
+    join_parts,
+};
 pub use logs::{
     LOGS_PATH, LogBatch, LogLine, LogsSetting, MAX_LOG_LINES, MAX_LOG_MESSAGE, level_rank,
 };

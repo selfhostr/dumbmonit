@@ -555,7 +555,7 @@ pub async fn map_identity(
     };
     let mut user = match known {
         Some(user) => user,
-        None => match find_linkable(pool, identity).await? {
+        None => match find_linkable(pool, config, identity).await? {
             // Un compte désactivé n'est pas rattaché au passage.
             Some(user) if user.disabled => return Err(FlowError::Disabled),
             Some(user) => {
@@ -598,7 +598,18 @@ pub async fn map_identity(
 /// Le compte local auquel rattacher l'identité, par son adresse : un compte
 /// qui n'a pas déjà une autre identité SAML, et jamais un administrateur qui a
 /// un mot de passe — celui-là garde la main, le SSO crée un compte distinct.
-async fn find_linkable(pool: &Db, identity: &Identity) -> anyhow::Result<Option<User>> {
+///
+/// SAML n'a pas d'`email_verified` : l'adresse est ce que l'IdP veut bien
+/// annoncer, parfois ce que l'utilisateur a tapé dans son profil. Un compte
+/// qui a déjà un moyen de se connecter (mot de passe, annuaire) n'est donc
+/// rattaché que si l'administrateur a déclaré l'IdP digne de confiance pour
+/// les adresses (`trust_email`, désactivé par défaut). Un compte créé sans
+/// mot de passe, qui attend sa première connexion SSO, l'est toujours.
+async fn find_linkable(
+    pool: &Db,
+    config: &SamlConfig,
+    identity: &Identity,
+) -> anyhow::Result<Option<User>> {
     let Some(email) = identity.email.as_deref() else { return Ok(None) };
     let Some(user) = users::by_username(pool, email).await? else { return Ok(None) };
     let same_identity = user.saml_issuer.as_deref() == Some(identity.issuer.as_str())
@@ -614,7 +625,23 @@ async fn find_linkable(pool: &Db, identity: &Identity) -> anyhow::Result<Option<
         );
         return Ok(None);
     }
+    if !linkable_by_email(&user, config.trust_email) {
+        warn!(
+            user = %user.username,
+            "SAML login matches an account that already signs in another way; not linked by an \
+             unverified email — turn on 'trust the email attribute' to allow it"
+        );
+        return Ok(None);
+    }
     Ok(Some(user))
+}
+
+/// Un compte qui se connecte déjà autrement (mot de passe local, annuaire,
+/// OIDC) ne se rattache par l'adresse que si l'IdP en est garant.
+fn linkable_by_email(user: &User, trust_email: bool) -> bool {
+    let signs_in_already =
+        user.password_hash.is_some() || user.ldap_id.is_some() || user.oidc_subject.is_some();
+    trust_email || !signs_in_already
 }
 
 async fn create_account(pool: &Db, identity: &Identity, role: Role) -> Result<User, FlowError> {

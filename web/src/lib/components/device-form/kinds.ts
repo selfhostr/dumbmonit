@@ -364,7 +364,7 @@ export const AGENT_FEATURES: AgentFeature[] = [
 	},
 	{
 		// Not an install either: opens the group-policy deployment wizard, which
-		// enrols every Windows server of a domain (`crates/server/src/api/ad_deploy.rs`).
+		// enrols every Windows server of a domain (`crates/api/src/api/ad_deploy.rs`).
 		id: 'ad',
 		label: m.deviceform_feature_ad_label(),
 		summary: m.deviceform_feature_ad_summary(),
