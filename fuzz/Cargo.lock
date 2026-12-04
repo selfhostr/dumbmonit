@@ -1314,21 +1314,21 @@ checksum = "1aaf95b3e5c8f23aa320147307562d361db0ae0d51242340f558153b4eb2439b"
 
 [[package]]
 name = "dumbmonit-alert-rules"
-version = "0.23.0"
+version = "0.24.0"
 dependencies = [
  "dumbmonit-alerting-model",
 ]
 
 [[package]]
 name = "dumbmonit-alerting-model"
-version = "0.23.0"
+version = "0.24.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "dumbmonit-collectors"
-version = "0.23.0"
+version = "0.24.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1374,7 +1374,7 @@ dependencies = [
 
 [[package]]
 name = "dumbmonit-core"
-version = "0.23.0"
+version = "0.24.0"
 dependencies = [
  "aes-gcm 0.11.1",
  "anyhow",
@@ -1399,14 +1399,14 @@ dependencies = [
 
 [[package]]
 name = "dumbmonit-migrations"
-version = "0.23.0"
+version = "0.24.0"
 dependencies = [
  "sqlx",
 ]
 
 [[package]]
 name = "dumbmonit-pack"
-version = "0.23.0"
+version = "0.24.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -1426,7 +1426,7 @@ dependencies = [
 
 [[package]]
 name = "dumbmonit-proto"
-version = "0.23.0"
+version = "0.24.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1439,7 +1439,7 @@ dependencies = [
 
 [[package]]
 name = "dumbmonit-server"
-version = "0.23.0"
+version = "0.24.0"
 dependencies = [
  "aes-gcm 0.11.1",
  "anyhow",
@@ -1501,7 +1501,7 @@ dependencies = [
 
 [[package]]
 name = "dumbmonit-web-assets"
-version = "0.23.0"
+version = "0.24.0"
 dependencies = [
  "rust-embed",
 ]
