@@ -5,6 +5,19 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+### Added
+
+- **A mobile app for iPhone and Android.** Pair it from Settings, Mobile app, by scanning a QR code
+  (a one-time code valid for two minutes, with the server certificate pinned). It shows the
+  overview, alerts (acknowledge, mute), monitors with charts and the management screens, keeps
+  several servers, caches what it last saw for offline use, and offers a Face ID or fingerprint
+  lock, home-screen widgets and notification actions.
+- **Device keys.** The app signs in with its own revocable key (`dmd_...`), listed in the account's
+  sessions under the device name. A device key cannot manage accounts or API tokens or confirm
+  step-up actions. Migration 0561 adds the mobile sessions.
+- **Push relay with APNs.** The push relay now delivers to iOS through Apple Push Notification
+  service as well as to Android through FCM; messages stay end-to-end encrypted.
+
 ## 0.24.0 — 2026-12-03
 
 ### Added

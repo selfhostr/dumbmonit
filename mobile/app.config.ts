@@ -12,9 +12,11 @@ const config: ExpoConfig = {
   slug: 'dumbmonit',
   version: '0.1.0',
   scheme: 'dumbmonit',
+  icon: './assets/icon.png',
   orientation: 'default',
   userInterfaceStyle: 'automatic',
   ios: {
+    icon: './assets/icon.png',
     bundleIdentifier: 'io.selfhostr.dumbmonit',
     supportsTablet: true,
     infoPlist: {
@@ -28,11 +30,25 @@ const config: ExpoConfig = {
   },
   android: {
     package: 'io.selfhostr.dumbmonit',
+    adaptiveIcon: {
+      foregroundImage: './assets/adaptive-icon.png',
+      backgroundColor: '#6f83a3'
+    },
     ...(hasGoogleServices ? { googleServicesFile: googleServices } : {}),
     permissions: ['CAMERA', 'USE_BIOMETRIC', 'POST_NOTIFICATIONS']
   },
   plugins: [
     'expo-router',
+    [
+      'expo-splash-screen',
+      {
+        image: './assets/splash-icon.png',
+        imageWidth: 200,
+        resizeMode: 'contain',
+        backgroundColor: '#ffffff',
+        dark: { image: './assets/splash-icon.png', backgroundColor: '#1e2640' }
+      }
+    ],
     ['expo-camera', { cameraPermission: 'The camera scans the pairing QR code shown by your DumbMonit server.' }],
     ['expo-local-authentication', { faceIDPermission: 'Face ID unlocks the app when you turn the lock on.' }],
     // Native module (pinned TLS, secure storage, push): written in mobile/modules/dm-native.
