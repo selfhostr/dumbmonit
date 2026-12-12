@@ -12,6 +12,7 @@ members = [
     "crates/migrations",
     "crates/pack",
     "crates/proto",
+    "crates/push-relay",
     "crates/server",
     "crates/web-assets",
 ]

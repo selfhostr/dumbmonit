@@ -57,6 +57,7 @@ COPY crates/migrations/Cargo.toml crates/migrations/
 COPY crates/web-assets/Cargo.toml crates/web-assets/
 COPY crates/agent/Cargo.toml crates/agent/
 COPY crates/cli/Cargo.toml crates/cli/
+COPY crates/push-relay/Cargo.toml crates/push-relay/
 # Une source factice par cible déclarée dans les manifestes — bibliothèques
 # incluses, sans quoi cargo échoue avant même de compiler les dépendances.
 # L'agent n'est pas compilé ici (il l'est dans l'étape `agent`, pour trois
@@ -64,7 +65,7 @@ COPY crates/cli/Cargo.toml crates/cli/
 RUN mkdir -p crates/proto/src crates/collectors/src crates/pack/src crates/server/src \
       crates/api/src crates/dumbmonit/src \
       crates/core/src crates/alerting-model/src crates/alert-rules/src \
-      crates/migrations/src crates/web-assets/src crates/agent/src crates/cli/src \
+      crates/migrations/src crates/web-assets/src crates/agent/src crates/cli/src crates/push-relay/src \
  && echo '' > crates/proto/src/lib.rs \
  && echo '' > crates/collectors/src/lib.rs \
  && echo '' > crates/pack/src/lib.rs \
@@ -78,6 +79,8 @@ RUN mkdir -p crates/proto/src crates/collectors/src crates/pack/src crates/serve
  && echo 'fn main() {}' > crates/dumbmonit/src/main.rs \
  && echo 'fn main() {}' > crates/agent/src/main.rs \
  && echo 'fn main() {}' > crates/cli/src/main.rs \
+ && echo '' > crates/push-relay/src/lib.rs \
+ && echo 'fn main() {}' > crates/push-relay/src/main.rs \
  && cargo build --release --locked -p dumbmonit \
  && rm -rf crates/proto/src crates/collectors/src crates/pack/src crates/server/src \
       crates/api/src crates/dumbmonit/src \
@@ -215,10 +218,11 @@ COPY crates/migrations/Cargo.toml crates/migrations/
 COPY crates/web-assets/Cargo.toml crates/web-assets/
 COPY crates/agent/Cargo.toml crates/agent/
 COPY crates/cli/Cargo.toml crates/cli/
+COPY crates/push-relay/Cargo.toml crates/push-relay/
 RUN mkdir -p crates/proto/src crates/collectors/src crates/pack/src crates/server/src \
       crates/api/src crates/dumbmonit/src \
       crates/core/src crates/alerting-model/src crates/alert-rules/src \
-      crates/migrations/src crates/web-assets/src crates/agent/src crates/cli/src \
+      crates/migrations/src crates/web-assets/src crates/agent/src crates/cli/src crates/push-relay/src \
  && echo '' > crates/proto/src/lib.rs \
  && echo '' > crates/collectors/src/lib.rs \
  && echo '' > crates/pack/src/lib.rs \
@@ -232,6 +236,8 @@ RUN mkdir -p crates/proto/src crates/collectors/src crates/pack/src crates/serve
  && echo 'fn main() {}' > crates/dumbmonit/src/main.rs \
  && echo 'fn main() {}' > crates/agent/src/main.rs \
  && echo 'fn main() {}' > crates/cli/src/main.rs \
+ && echo '' > crates/push-relay/src/lib.rs \
+ && echo 'fn main() {}' > crates/push-relay/src/main.rs \
  && cargo zigbuild --release --locked -p dumbmonit-agent \
       $(for t in $AGENT_TARGETS; do echo "--target $t"; done) \
  && rm -rf crates/proto/src crates/collectors/src crates/pack/src crates/agent/src
