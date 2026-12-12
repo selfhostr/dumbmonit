@@ -71,14 +71,20 @@ pub struct SubscriptionKeys {
 /// Les navigateurs encodent en base64url sans remplissage ; certains anciens
 /// le laissent. Les deux sont acceptés.
 fn decode_key(value: &str, name: &str, len: usize) -> ApiResult<Vec<u8>> {
+    decode_field(value, &format!("keys.{name}"), len)
+}
+
+/// Décode une clé d'abonnement en base64url, `field` étant le nom du champ
+/// tel que le client l'a envoyé (pour le message d'erreur).
+pub(crate) fn decode_field(value: &str, field: &str, len: usize) -> ApiResult<Vec<u8>> {
     let value = value.trim();
     let bytes = URL_SAFE_NO_PAD
         .decode(value.trim_end_matches('='))
         .or_else(|_| URL_SAFE.decode(value))
-        .map_err(|_| ApiError::BadRequest(format!("\"keys.{name}\" is not base64url.")))?;
+        .map_err(|_| ApiError::BadRequest(format!("\"{field}\" is not base64url.")))?;
     if bytes.len() != len {
         return Err(ApiError::BadRequest(format!(
-            "\"keys.{name}\" must be {len} bytes, got {}.",
+            "\"{field}\" must be {len} bytes, got {}.",
             bytes.len()
         )));
     }

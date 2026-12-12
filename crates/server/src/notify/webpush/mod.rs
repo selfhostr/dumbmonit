@@ -169,6 +169,10 @@ impl Notifier for WebPush {
 /// Le titre dit la gravité et l'appareil, le corps reste court : c'est ce
 /// qu'un écran verrouillé affiche. `url` est relative, `tag` regroupe les
 /// notifications d'une même alerte (la résolution remplace le déclenchement).
+/// `alert_id` (l'empreinte de l'alerte, celle de `/api/alerts/{id}/ack`) et
+/// `target_id` (l'équipement, pour une maintenance) servent aux boutons de
+/// l'application mobile ; [`send`] y ajoute `server_id` ([`crate::server_id`]),
+/// le serveur à qui les adresser quand l'application en suit plusieurs.
 pub fn payload(message: &Message) -> serde_json::Value {
     payload_for(message, false)
 }
@@ -197,6 +201,8 @@ pub fn payload_for(message: &Message, with_actions: bool) -> serde_json::Value {
         "body": secret::truncate(&body.join("\n"), MAX_BODY_CHARS),
         "url": CLICK_URL,
         "tag": message.fingerprint,
+        "alert_id": message.fingerprint,
+        "target_id": message.target_id,
         "severity": message.severity.as_str(),
         "resolved": message.resolved,
         "timestamp": message.at.timestamp_millis(),
@@ -209,6 +215,12 @@ pub fn payload_for(message: &Message, with_actions: bool) -> serde_json::Value {
             .collect();
     }
     out
+}
+
+/// Ajoute au contenu l'identifiant de l'instance qui l'envoie.
+pub fn with_server_id(mut payload: serde_json::Value, server_id: &str) -> serde_json::Value {
+    payload["server_id"] = json!(server_id);
+    payload
 }
 
 /// Bilan d'un envoi vers tous les appareils visés.
@@ -313,8 +325,9 @@ pub async fn send(
     let keys = vapid::load_or_create(store.pool, store.cipher).await.map_err(internal)?;
     let subscriptions =
         store::recipients(store.pool, store.cipher, audience).await.map_err(internal)?;
-    let body = payload_for(message, false).to_string();
-    let body_with_actions = payload_for(message, true).to_string();
+    let server_id = crate::server_id::get_or_create(store.pool).await.map_err(internal)?;
+    let body = with_server_id(payload_for(message, false), &server_id).to_string();
+    let body_with_actions = with_server_id(payload_for(message, true), &server_id).to_string();
 
     let mut outcome = Outcome::default();
     // Un compte restreint par ses équipes ne reçoit que les alertes de ses
@@ -499,6 +512,10 @@ mod tests {
         assert_eq!(json["body"], "Disk /volume1 above 95 %\nsecond line");
         assert_eq!(json["url"], "/alerts", "relative URL");
         assert_eq!(json["tag"], message.fingerprint);
+        assert_eq!(json["alert_id"], message.fingerprint);
+        let stamped = with_server_id(json.clone(), "0f8e2c1a-1b2c-4d3e-8f90-123456789abc");
+        assert_eq!(stamped["server_id"], "0f8e2c1a-1b2c-4d3e-8f90-123456789abc");
+        assert_eq!(stamped["title"], json["title"]);
 
         message.resolved = true;
         message.count = 3;

@@ -144,6 +144,7 @@ servers:
 security:
   - bearerAuth: []
   - cookieAuth: []
+  - deviceKey: []
 tags:
   - name: Health
     description: Liveness of the server and its dependencies.
@@ -1015,6 +1016,187 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/auth/mobile/pairing:
+    post:
+      operationId: createMobilePairing
+      tags: [Accounts]
+      summary: Pairing link for the mobile app
+      description: >-
+        Browser session only. Returns the link shown as a QR code in
+        Settings → Mobile app: `dumbmonit://pair?u=<base URL>&c=<code>&p=<pin>`.
+        The code is single use, valid 120 seconds, bound to the account, and
+        kept in memory only; asking again cancels the previous code. `p` is the
+        `sha256//…` public key pin of the self-signed certificate (or of a
+        self-signed reverse proxy) the app must require at that address, empty
+        when the certificate there is trusted or the address is `http://`.
+        Refused to a device key (`403`).
+      security: [{ cookieAuth: [] }]
+      x-token-scope: none
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [base_url]
+              properties:
+                base_url: { type: string, format: uri, description: "Address of this server as the browser sees it (origin and base path), `http://` or `https://`, without credentials, query or fragment.", examples: ["https://dumbmonit.lan:8080"] }
+      responses:
+        "200":
+          description: Pairing link.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [link, expires_in]
+                properties:
+                  link: { type: string, examples: ["dumbmonit://pair?u=https%3A%2F%2Fdumbmonit.lan%3A8080&c=…&p=sha256%2F%2F…"] }
+                  expires_in: { type: integer, description: Seconds the code stays valid., examples: [120] }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/auth/mobile/complete:
+    post:
+      operationId: completeMobilePairing
+      tags: [Accounts]
+      summary: Exchange a pairing code for a mobile app session
+      description: >-
+        Public: the code is the authorization. Uses the code up and opens a
+        session of its account with `via: mobile`, listed in the account's
+        sessions under `device_name` and revocable like any other. The session
+        is renewed while it is used and closes after `idle_days` without use
+        (90, or `DUMBMONIT_SESSION_DAYS` when longer).
+
+
+        With `"mode": "token"` the answer carries the **device key**
+        (`dmd_…`, shown only here): send it as `Authorization: Bearer dmd_…`
+        on every call, without any cookie (see the `deviceKey` scheme). Without
+        `mode` (or `"cookie"`), the older app gets the session cookie instead
+        (`204`) and the request must carry `X-Requested-With: DumbMonit`.
+
+
+        `404` for any code that opens nothing (unknown, used, expired, account
+        disabled), always with the same message; failures count against the
+        address (`429`).
+      security: []
+      x-token-scope: public
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, description: "The `c` parameter of the pairing link." }
+                device_name: { type: string, maxLength: 64, description: Shown in the sessions list and on push registrations., examples: [Pixel 8] }
+                mode: { type: string, enum: [token, cookie], default: cookie, description: "`token`: answer with a device key." }
+      responses:
+        "200":
+          description: "Device key (`mode: token`). Sent with `Cache-Control: no-store`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MobileDeviceKey" }
+        "204": { description: "Session opened; the cookie is set (no `mode`, or `mode: cookie`)." }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /api/auth/mobile/session:
+    delete:
+      operationId: signOutMobileApp
+      tags: [Accounts]
+      summary: Sign the mobile app out (revoke its own device key)
+      description: >-
+        Closes the mobile session making the request: its device key stops
+        working at once and its native push registration is deleted with it.
+        `403` from any session that is not a mobile app session. The same
+        session can also be revoked from a browser with
+        `DELETE /api/auth/sessions/{id}`.
+      security: [{ deviceKey: [] }, { cookieAuth: [] }]
+      x-token-scope: none
+      responses:
+        "204": { description: "Session closed (and, for the older app, cookie cleared)." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/auth/mobile/push:
+    get:
+      operationId: getMobilePush
+      tags: [Notifications]
+      summary: Native push registration of this mobile session
+      security: [{ deviceKey: [] }, { cookieAuth: [] }]
+      x-token-scope: none
+      responses:
+        "200":
+          description: The registration.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebPushDevice" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      operationId: registerMobilePush
+      tags: [Notifications]
+      summary: Register the mobile app for native push notifications
+      description: >-
+        Mobile app session only (`403` otherwise). Stores a Web Push
+        subscription tied to this session: alerts are encrypted with
+        `p256dh`/`auth` (RFC 8291, `aes128gcm`), signed with the server's
+        VAPID key (`GET /api/webpush` gives the public key) and posted to
+        `relay_endpoint`, the app's relay, which hands them to APNs or FCM.
+        Registering again replaces the previous registration of the session.
+        The registration is deleted when the session is revoked, expires or
+        signs out. At most 10 push devices per account (`409`).
+
+
+        The decrypted message is JSON: `title`, `body`, `url` (relative),
+        `tag` and `alert_id` (the alert fingerprint, as in
+        `POST /api/alerts/{fingerprint}/ack`), `target_id` (the device, for a
+        maintenance window with `POST /api/alerts/silences`), `severity`,
+        `resolved`, `timestamp` (ms), `server_id` (the instance, as returned by
+        `POST /api/auth/mobile/complete`) and, for accounts that may
+        acknowledge, `actions` (`[{action, title, url}]`).
+      security: [{ deviceKey: [] }, { cookieAuth: [] }]
+      x-token-scope: none
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [platform, relay_endpoint, p256dh, auth]
+              properties:
+                platform: { type: string, enum: [ios, android] }
+                relay_endpoint: { type: string, format: uri, description: "HTTPS address of the app's push relay for this phone (public host only).", examples: ["https://push.example.org/v1/subscriptions/abc"] }
+                p256dh: { type: string, description: "P-256 ECDH public key of the phone, base64url (65 bytes, uncompressed)." }
+                auth: { type: string, description: "Web Push authentication secret, base64url (16 bytes)." }
+      responses:
+        "201":
+          description: Registered.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebPushDevice" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      operationId: removeMobilePush
+      tags: [Notifications]
+      summary: Stop native push notifications for this mobile session
+      description: The session stays open.
+      security: [{ deviceKey: [] }, { cookieAuth: [] }]
+      x-token-scope: none
+      responses:
+        "204": { description: Registration removed. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /api/auth/policy:
     get:
@@ -15064,6 +15246,27 @@ components:
         The SCIM token generated in Settings for the identity provider. Valid
         only on `/api/scim/v2`; repeated failures from one address are answered
         429.
+    deviceKey:
+      type: http
+      scheme: bearer
+      bearerFormat: dmd_…
+      description: >-
+        Device key of the paired mobile app, returned once by
+        `POST /api/auth/mobile/complete` with `"mode": "token"` and sent as
+        `Authorization: Bearer dmd_…`. Never together with the session cookie
+        (`401`). It grants the rights of its account — viewer, operator or
+        admin, alert handling included — except managing accounts, roles,
+        teams, clients, sessions, two-factor authentication and tokens
+        (`/api/users`, `/api/roles`, `/api/tokens`, agent and Telegraf tokens,
+        writes to `/api/teams` and `/api/clients`, and every `/api/auth` route
+        but `GET /api/auth/me`, `GET /api/auth/sessions`, the account's
+        notification settings, `DELETE /api/auth/mobile/session` and
+        `/api/auth/mobile/push`): those answer `403`. No `X-Requested-With`
+        needed. The key expires after its idle period without use, is listed
+        in the account's sessions and revoked like one. 300 calls per minute
+        per key (`429` with `Retry-After`; `RateLimit-*` headers on every
+        answer). Operations marked `x-token-scope: none` accept it only within
+        these limits.
     cookieAuth:
       type: apiKey
       in: cookie
@@ -16053,7 +16256,9 @@ components:
         user_agent: { type: [string, "null"], description: "`User-Agent` at sign-in, truncated to 256 characters." }
         browser: { type: [string, "null"], examples: [Firefox] }
         os: { type: [string, "null"], examples: [Linux] }
-        via: { type: [string, "null"], enum: [password, passkey, ldap, oidc, saml, null] }
+        via: { type: [string, "null"], enum: [password, passkey, ldap, oidc, saml, mobile, null], description: "`mobile`: the mobile app, paired with a one-time code; such a session is renewed while it is used." }
+        device_name: { type: [string, "null"], description: Name of the paired device, for a `mobile` session. }
+        credential: { type: string, enum: [cookie, device_key], description: "`device_key`: a mobile app session opened in token mode (`Authorization: Bearer dmd_…`)." }
         current: { type: boolean }
     SessionsClosed:
       type: object
@@ -18582,6 +18787,16 @@ components:
         created_at: { type: string }
         last_success_at: { type: [string, "null"] }
         last_error: { type: [string, "null"] }
+        platform: { type: [string, "null"], enum: [ios, android, null], description: "Native registration of the mobile app (`POST /api/auth/mobile/push`), tied to its session; `null` for a browser." }
+    MobileDeviceKey:
+      type: object
+      required: [token, session_id, server_id, idle_days, user]
+      properties:
+        token: { type: string, description: "The device key, `dmd_<session id>.<secret>`. Shown once; only its SHA-256 is stored." }
+        session_id: { type: string, description: Identifier of the session in the sessions list. }
+        server_id: { type: string, format: uuid, description: "Stable identifier of this server, also carried by every push notification; lets the app tell several servers apart." }
+        idle_days: { type: integer, description: Days without use after which the key expires; every use restarts the count., examples: [90] }
+        user: { $ref: "#/components/schemas/User" }
     WebPushOverview:
       type: object
       required: [public_key, devices]

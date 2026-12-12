@@ -146,6 +146,7 @@ pub async fn collect(pool: &Db, cipher: &Cipher, options: ExportOptions) -> Resu
         auto_children: crate::backup::auto_children::collect(pool, &refs).await?,
         variables: crate::backup::variables::collect(pool, cipher).await?,
         snmp_trap_users: crate::backup::trap_users::collect(pool, cipher).await?,
+        server_id: crate::server_id::stored(pool).await?,
     })
 }
 
@@ -1271,6 +1272,10 @@ pub fn sections() -> BTreeMap<&'static str, &'static str> {
         ("variables", "Global variables, secret ones included, with their value."),
         ("value_maps", "Value maps: the word and tone given to each code a metric reports."),
         ("snmp_trap_users", "SNMPv3 users of the trap receiver, with their passwords."),
+        (
+            "server_id",
+            "The identifier of this server, which the mobile app uses to tell servers apart.",
+        ),
     ])
 }
 

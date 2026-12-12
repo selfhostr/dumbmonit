@@ -25,10 +25,12 @@ pub mod clients;
 pub mod cookie;
 pub mod cors;
 pub mod custom_roles;
+pub mod device_key;
 pub mod invitations;
 pub mod ldap;
 pub mod link_token;
 pub mod middleware;
+pub mod mobile_pairing;
 pub mod oidc;
 pub mod passkeys;
 pub mod password;
@@ -104,6 +106,9 @@ struct Inner {
     /// Code exigé par la création du premier administrateur (voir
     /// [`setup_code`]). En mémoire seulement : jamais écrit nulle part.
     setup_code: String,
+    /// Codes d'appairage de l'application mobile, en mémoire seulement (voir
+    /// [`mobile_pairing`]).
+    pairings: Mutex<mobile_pairing::PendingPairings>,
 }
 
 /// Valeurs du cache [`Inner::configured`], encodées dans un `AtomicU8`.
@@ -158,12 +163,17 @@ impl AuthState {
             // Un code que personne n'a vu ne sert à rien : `main` fixe celui
             // qu'il affiche dans `Config::setup_code`.
             setup_code: setup_code::generate(),
+            pairings: Mutex::new(mobile_pairing::PendingPairings::default()),
         }))
     }
 
     /// Le code de première configuration attendu.
     pub fn setup_code(&self) -> &str {
         &self.0.setup_code
+    }
+
+    pub fn pairings(&self) -> &Mutex<mobile_pairing::PendingPairings> {
+        &self.0.pairings
     }
 
     pub fn limiter(&self) -> &Mutex<Buckets> {

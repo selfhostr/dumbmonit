@@ -47,11 +47,14 @@
 		passkey: () => m.settings_sessions_via_passkey(),
 		ldap: () => 'LDAP',
 		oidc: () => auth.oidc.provider_name || 'SSO',
-		saml: () => auth.saml.label || 'SAML'
+		saml: () => auth.saml.label || 'SAML',
+		mobile: () => m.mobile_app_sessions_via()
 	};
 
 	/** "Firefox on Linux", or what is known of it. */
 	function device(session: Session): string {
+		// The paired phone goes by its own name ("Pixel 8"); the plate says it is the app.
+		if (session.via === 'mobile' && session.device_name) return session.device_name;
 		if (session.browser && session.os) return m.settings_sessions_device({ browser: session.browser, os: session.os });
 		if (session.browser) return session.browser;
 		if (session.os) return session.os;

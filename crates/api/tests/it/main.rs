@@ -95,6 +95,7 @@ mod mcp_api;
 mod mcp_protocol_api;
 mod mcp_scope_api;
 mod metrics_export_api;
+mod mobile_api;
 mod monitor_imports_api;
 mod monitor_templates_backup;
 mod moved_kinds_packs;

@@ -18,7 +18,11 @@ pub const NAME: &str = "__Host-dumbmonit_session";
 /// jours par défaut) : le navigateur oublie le cookie au moment même où le
 /// serveur oublie la session.
 fn max_age_secs() -> i64 {
-    crate::auth::session::lifetime_days() * 24 * 60 * 60
+    days_to_secs(crate::auth::session::lifetime_days())
+}
+
+fn days_to_secs(days: i64) -> i64 {
+    days * 24 * 60 * 60
 }
 
 /// Construit l'en-tête `Set-Cookie` d'une session ouverte.
@@ -32,10 +36,19 @@ fn max_age_secs() -> i64 {
 /// réponse du fournisseur pose le cookie, l'interface s'en sert ensuite.
 /// `Secure` toujours : le cookie ne part jamais sur un lien `http://`.
 pub fn set(token: &SessionToken) -> HeaderValue {
+    with_max_age(token, max_age_secs())
+}
+
+/// Le même cookie, pour une session d'une autre durée que celle par défaut
+/// (ancienne application mobile : `session::mobile_lifetime_days`).
+pub fn set_for_days(token: &SessionToken, days: i64) -> HeaderValue {
+    with_max_age(token, days_to_secs(days))
+}
+
+fn with_max_age(token: &SessionToken, max_age: i64) -> HeaderValue {
     header_value(format!(
-        "{NAME}={}; Path=/; HttpOnly; SameSite=Strict; Max-Age={}; Secure",
-        token.cookie_value(),
-        max_age_secs()
+        "{NAME}={}; Path=/; HttpOnly; SameSite=Strict; Max-Age={max_age}; Secure",
+        token.cookie_value()
     ))
 }
 

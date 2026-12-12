@@ -179,8 +179,11 @@ export interface TotpEnrolment {
 	account: string;
 }
 
-/** How a session was opened. Mirrors `auth::session::Via`. */
-export type SessionVia = 'password' | 'passkey' | 'ldap' | 'oidc' | 'saml';
+/** How a session was opened. Mirrors `auth::session::Via`; `mobile` is the paired mobile app. */
+export type SessionVia = 'password' | 'passkey' | 'ldap' | 'oidc' | 'saml' | 'mobile';
+
+/** What a session accepts as proof. Mirrors `auth::session::Credential`. */
+export type SessionCredential = 'cookie' | 'device_key';
 
 /** One open session of the current account. Mirrors `auth::session::SessionView`. */
 export interface Session {
@@ -195,8 +198,20 @@ export interface Session {
 	browser: string | null;
 	os: string | null;
 	via: SessionVia | null;
+	/** Name of the paired device, for a `mobile` session. */
+	device_name: string | null;
+	/** `device_key`: the mobile app paired in token mode (`Authorization: Bearer dmd_…`). */
+	credential: SessionCredential;
 	/** The session making the request: it is closed by signing out. */
 	current: boolean;
+}
+
+/** `POST /auth/mobile/pairing`. Mirrors `api::mobile::PairingView`. */
+export interface MobilePairing {
+	/** `dumbmonit://pair?u=…&c=…&p=…`, shown as a QR code or copied. */
+	link: string;
+	/** Seconds the one-time code stays valid. */
+	expires_in: number;
 }
 
 /** Mirrors `auth::policy::Policy`. */

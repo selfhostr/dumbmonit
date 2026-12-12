@@ -32,7 +32,13 @@ pub struct Device {
     pub created_at: String,
     pub last_success_at: Option<String>,
     pub last_error: Option<String>,
+    /// `ios` ou `android` : abonnement natif de l'application mobile, lié à sa
+    /// session (supprimé avec elle). `None` pour un navigateur.
+    pub platform: Option<String>,
 }
+
+/// Plateformes des notifications natives de l'application mobile.
+pub const PLATFORMS: [&str; 2] = ["ios", "android"];
 
 /// Abonnement prêt à recevoir un message, clés déchiffrées.
 pub struct Subscription {
@@ -99,6 +105,83 @@ pub async fn upsert(
     get(pool, id).await?.context("push subscription missing after insert")
 }
 
+/// Enregistre l'abonnement natif de l'application mobile : le relais de
+/// l'application (`endpoint`) reçoit les messages Web Push chiffrés pour le
+/// téléphone, et l'abonnement appartient à la session mobile `session_id` —
+/// révoquer la session, ou la laisser expirer, le supprime (clé étrangère
+/// `ON DELETE CASCADE`). Une session n'a qu'un abonnement : en enregistrer un
+/// autre (relais ou clés renouvelés) remplace le précédent.
+#[allow(clippy::too_many_arguments)]
+pub async fn upsert_native(
+    pool: &Db,
+    cipher: &Cipher,
+    user_id: i64,
+    session_id: &str,
+    platform: &str,
+    endpoint: &str,
+    p256dh: &[u8],
+    auth: &[u8],
+    device: &str,
+) -> Result<Device> {
+    anyhow::ensure!(PLATFORMS.contains(&platform), "unknown push platform");
+    let p256dh_enc = cipher.encrypt(p256dh)?;
+    let auth_enc = cipher.encrypt(auth)?;
+    db::query("DELETE FROM webpush_subscriptions WHERE session_id = ? AND endpoint <> ?")
+        .bind(session_id)
+        .bind(endpoint)
+        .execute(pool)
+        .await
+        .context("replacing the native push subscription")?;
+    let id: i64 = db::query_scalar(
+        "INSERT INTO webpush_subscriptions
+             (user_id, endpoint, p256dh_enc, auth_enc, device, session_id, platform)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(endpoint) DO UPDATE SET
+             user_id = excluded.user_id,
+             p256dh_enc = excluded.p256dh_enc,
+             auth_enc = excluded.auth_enc,
+             device = excluded.device,
+             session_id = excluded.session_id,
+             platform = excluded.platform,
+             last_error = NULL
+         RETURNING id",
+    )
+    .bind(user_id)
+    .bind(endpoint)
+    .bind(&p256dh_enc)
+    .bind(&auth_enc)
+    .bind(device)
+    .bind(session_id)
+    .bind(platform)
+    .fetch_one(pool)
+    .await
+    .context("storing the native push subscription")?;
+    get(pool, id).await?.context("push subscription missing after insert")
+}
+
+/// Abonnement natif de la session mobile, s'il y en a un.
+pub async fn for_session(pool: &Db, session_id: &str) -> Result<Option<Device>> {
+    let row = db::query(
+        "SELECT id, endpoint, device, created_at, last_success_at, last_error, platform
+         FROM webpush_subscriptions WHERE session_id = ?",
+    )
+    .bind(session_id)
+    .fetch_optional(pool)
+    .await
+    .context("reading the native push subscription")?;
+    row.as_ref().map(device_from).transpose()
+}
+
+/// Retire l'abonnement natif de la session mobile. Vrai s'il y en avait un.
+pub async fn delete_for_session(pool: &Db, session_id: &str) -> Result<bool> {
+    let result = db::query("DELETE FROM webpush_subscriptions WHERE session_id = ?")
+        .bind(session_id)
+        .execute(pool)
+        .await
+        .context("removing the native push subscription")?;
+    Ok(result.rows_affected() > 0)
+}
+
 fn device_from(row: &db::Row) -> Result<Device> {
     let endpoint: String = row.try_get("endpoint")?;
     Ok(Device {
@@ -109,12 +192,13 @@ fn device_from(row: &db::Row) -> Result<Device> {
         created_at: row.try_get("created_at")?,
         last_success_at: row.try_get("last_success_at")?,
         last_error: row.try_get("last_error")?,
+        platform: row.try_get("platform")?,
     })
 }
 
 async fn get(pool: &Db, id: i64) -> Result<Option<Device>> {
     let row = db::query(
-        "SELECT id, endpoint, device, created_at, last_success_at, last_error
+        "SELECT id, endpoint, device, created_at, last_success_at, last_error, platform
          FROM webpush_subscriptions WHERE id = ?",
     )
     .bind(id)
@@ -148,7 +232,7 @@ pub async fn owns_endpoint(pool: &Db, user_id: i64, endpoint: &str) -> Result<bo
 /// Appareils abonnés d'un compte, du plus récent au plus ancien.
 pub async fn list_for_user(pool: &Db, user_id: i64) -> Result<Vec<Device>> {
     let rows = db::query(
-        "SELECT id, endpoint, device, created_at, last_success_at, last_error
+        "SELECT id, endpoint, device, created_at, last_success_at, last_error, platform
              FROM webpush_subscriptions WHERE user_id = ? ORDER BY id DESC",
     )
     .bind(user_id)
@@ -300,6 +384,11 @@ pub fn describe_user_agent(user_agent: &str) -> String {
     } else {
         ""
     };
+    // L'application mobile ajoute sa marque à son agent : « Android app »
+    // plutôt que « Chrome on Android ».
+    if ua.contains("DumbMonitApp/") {
+        return if system.is_empty() { "Mobile app".to_string() } else { format!("{system} app") };
+    }
     if system.is_empty() { browser.to_string() } else { format!("{browser} on {system}") }
 }
 
@@ -330,6 +419,12 @@ mod tests {
                 "Chrome on Linux",
             ),
             ("curl/8.0", "Browser"),
+            (
+                "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) \
+                 Chrome/131.0.0.0 Mobile Safari/537.36 DumbMonitApp/0.24.1",
+                "Android app",
+            ),
+            ("DumbMonitApp/0.24.1 (iPhone; iOS 18.1)", "iPhone app"),
         ] {
             assert_eq!(describe_user_agent(ua), expected, "{ua}");
         }

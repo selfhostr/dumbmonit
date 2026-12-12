@@ -154,6 +154,7 @@ mod tests {
                 | "/api/auth/saml/metadata"
                 | "/api/auth/passkey/login/begin"
                 | "/api/auth/passkey/login/finish"
+                | "/api/auth/mobile/complete"
                 | "/api/push/{token}"
                 | "/api/push/{token}/{action}"
                 | "/api/calendar/maintenance.ics"

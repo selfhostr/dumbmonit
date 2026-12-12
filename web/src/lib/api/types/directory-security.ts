@@ -390,6 +390,8 @@ export interface PushDevice {
 	created_at: string;
 	last_success_at: string | null;
 	last_error: string | null;
+	/** Native registration of the mobile app (`ios`, `android`), tied to its session; `null` for a browser. */
+	platform: 'ios' | 'android' | null;
 }
 
 /** `GET /api/webpush`. Mirrors `api::webpush::Overview`. */

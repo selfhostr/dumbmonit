@@ -24,6 +24,11 @@
 //! ce sont des gestes que l'on fait soi-même, dans l'interface. Une requête
 //! portée par un jeton n'a pas de cookie, donc pas de CSRF possible : la preuve
 //! d'origine n'est exigée que des sessions.
+//!
+//! L'application mobile appairée en mode clé présente sa clé d'appareil
+//! (`Authorization: Bearer dmd_…`, voir [`device_key`]) : une session comme
+//! les autres, avec les droits du compte, sans cookie — donc sans preuve
+//! d'origine à fournir —, mais fermée à la gestion des comptes et des jetons.
 
 use std::net::IpAddr;
 
@@ -34,10 +39,12 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
 use crate::auth::permissions::{self, Delegated};
-use crate::auth::session::SessionToken;
+use crate::auth::session::{Credential, SessionToken};
 use crate::auth::token::{self, ApiToken, Scope};
 use crate::auth::users::{self, User};
-use crate::auth::{AuthError, AuthState, clients, cookie, policy, session, teams, wall};
+use crate::auth::{
+    AuthError, AuthState, clients, cookie, device_key, policy, session, teams, wall,
+};
 use crate::db::Db;
 use crate::state::AppState;
 
@@ -46,6 +53,12 @@ use crate::state::AppState;
 /// contre la base, inutile de recommencer.
 #[derive(Clone)]
 pub struct CurrentSession(pub SessionToken);
+
+/// Ce que la base dit de la session courante (façon dont elle a été ouverte,
+/// preuve qu'elle accepte), déposé à côté de [`CurrentSession`] : une route de
+/// l'application mobile s'en sert pour n'accepter qu'une session `mobile`.
+#[derive(Clone)]
+pub struct CurrentSessionInfo(pub session::Verified);
 
 /// Compte de la session, déposé de la même façon. Absent quand la requête est
 /// portée par un jeton d'API : voir [`CurrentPrincipal`].
@@ -116,6 +129,11 @@ const SELF_SERVICE: &[&str] = &[
     "/auth/totp/recovery-codes",
     "/auth/notifications",
     "/auth/notifications/test",
+    // Appairer l'application mobile : une session de plus pour soi (`api::mobile`).
+    "/auth/mobile/pairing",
+    // L'application mobile : se déconnecter, gérer ses notifications natives.
+    "/auth/mobile/session",
+    "/auth/mobile/push",
 ];
 
 /// Écritures ouvertes au rôle `operator`, en plus de [`SELF_SERVICE`] : le
@@ -279,13 +297,22 @@ pub async fn require_session(
         return response;
     }
 
-    let found = current_session_details(&state.pool, request.headers()).await;
-    let (token, user, verified) = match found {
-        Ok(Some(found)) => found,
-        Ok(None) => {
-            return AuthError::Unauthorized("Authentication required.".into()).into_response();
+    // Clé d'appareil de l'application mobile : vérifiée, comptée et bornée
+    // avant tout le reste. `rate` n'existe que pour elle.
+    let (token, user, verified, rate) = if device_key::extract(request.headers()).is_some() {
+        let (method, uri) = (request.method().clone(), request.uri().clone());
+        match device_key_identity(&state.pool, request.headers(), &method, &uri).await {
+            Ok((token, user, verified, rate)) => (token, user, verified, Some(rate)),
+            Err(response) => return *response,
         }
-        Err(error) => return error.into_response(),
+    } else {
+        match current_session_details(&state.pool, request.headers()).await {
+            Ok(Some((token, user, verified))) => (token, user, verified, None),
+            Ok(None) => {
+                return AuthError::Unauthorized("Authentication required.".into()).into_response();
+            }
+            Err(error) => return error.into_response(),
+        }
     };
 
     // Un écran mural ne joint que ce que lit le mur : tout le reste, lecture
@@ -328,7 +355,12 @@ pub async fn require_session(
         };
 
     if is_mutation(request.method()) {
-        if let Err(reason) = same_origin(request.headers()) {
+        // Une clé d'appareil n'est jamais envoyée d'office par un navigateur
+        // (et la requête n'a pas de cookie) : pas de CSRF possible, pas de
+        // preuve d'origine à exiger.
+        if rate.is_none()
+            && let Err(reason) = same_origin(request.headers())
+        {
             return AuthError::Forbidden(reason.into()).into_response();
         }
         let path = request.uri().path();
@@ -360,20 +392,23 @@ pub async fn require_session(
 
     // Dernière activité, pour la liste « mes sessions » : au plus une écriture
     // toutes les quelques minutes, et seulement pour une requête admise. Un
-    // échec ne coûte que l'horodatage. Un écran mural renouvelle au passage sa
-    // session et son cookie (voir `session::touch`) : il reste connecté tant
-    // qu'il affiche le mur.
+    // échec ne coûte que l'horodatage. Un écran mural et l'application mobile
+    // renouvellent au passage leur session (voir `session::touch`) — et leur
+    // cookie, s'ils en ont un : ils restent connectés tant qu'ils servent.
     let mut renewed = None;
     if verified.needs_touch(chrono::Utc::now()) {
         let ip = token::request_ip(request.extensions(), request.headers());
-        let slide = user.role.is_wall();
+        let slide = session::sliding_days(user.role.is_wall(), verified.via);
         match session::touch(&state.pool, token.id(), ip, slide).await {
-            Ok(()) if slide => renewed = Some(cookie::set(&token)),
+            Ok(()) if verified.credential == Credential::Cookie => {
+                renewed = slide.map(|days| cookie::set_for_days(&token, days));
+            }
             Ok(()) => {}
             Err(error) => tracing::warn!(?error, "activité de la session non notée"),
         }
     }
 
+    request.extensions_mut().insert(CurrentSessionInfo(verified));
     request.extensions_mut().insert(CurrentSession(token));
     request.extensions_mut().insert(CurrentPrincipal(Principal::User(user.clone())));
     request.extensions_mut().insert(CurrentUser(user));
@@ -385,7 +420,63 @@ pub async fn require_session(
     {
         response.headers_mut().append(header::SET_COOKIE, value);
     }
+    if let Some(rate) = rate {
+        rate.apply(response.headers_mut());
+    }
     response
+}
+
+/// Vérifie la clé d'appareil d'une requête et ce qu'elle a le droit de faire
+/// ici : jamais avec un cookie de session (401), seulement pour une session
+/// `mobile` ouverte en mode clé (401 sinon, comme une clé inconnue), jamais
+/// pour gérer comptes et jetons (403), au plus
+/// [`device_key::RATE_LIMIT_PER_MINUTE`] appels par minute (429).
+async fn device_key_identity(
+    pool: &Db,
+    headers: &HeaderMap,
+    method: &Method,
+    uri: &axum::http::Uri,
+) -> Result<(SessionToken, User, session::Verified, token::RateStatus), Box<Response>> {
+    let refuse = |error: AuthError| Box::new(error.into_response());
+    if cookie::extract(headers).is_some() {
+        return Err(refuse(AuthError::Unauthorized(
+            "Send either the device key or the session cookie, not both.".into(),
+        )));
+    }
+    let unknown = || refuse(AuthError::Unauthorized("Authentication required.".into()));
+    let raw = device_key::extract(headers).ok_or_else(unknown)?;
+    let token = SessionToken::parse_device_key(raw).ok_or_else(unknown)?;
+    let verified = match session::authenticate(pool, &token).await {
+        Ok(Some(verified)) => verified,
+        Ok(None) => return Err(unknown()),
+        Err(error) => return Err(refuse(error.into())),
+    };
+    if verified.credential != Credential::DeviceKey || verified.via != Some(session::Via::Mobile) {
+        return Err(unknown());
+    }
+    let user = match users::get(pool, verified.user_id).await {
+        Ok(Some(user)) if !user.disabled && !user.role.is_wall() => user,
+        Ok(_) => {
+            if let Err(error) = session::delete(pool, token.id()).await {
+                return Err(refuse(error.into()));
+            }
+            return Err(unknown());
+        }
+        Err(error) => return Err(refuse(error.into())),
+    };
+    let rate = match device_key::count(token.id()) {
+        Ok(rate) => rate,
+        Err(retry_after) => {
+            tracing::warn!(user = %user.username, "mobile device key rate limit reached");
+            return Err(Box::new(device_key::too_many_requests(retry_after)));
+        }
+    };
+    if device_key::is_denied(method, uri.path()) {
+        let mut response = AuthError::Forbidden(device_key::DENIED_MESSAGE.into()).into_response();
+        rate.apply(response.headers_mut());
+        return Err(Box::new(response));
+    }
+    Ok((token, user, verified, rate))
 }
 
 /// Vérifie le jeton d'API d'une requête et ce qu'il a le droit de faire ici.
@@ -578,6 +669,11 @@ pub async fn current_session_details(
 ) -> Result<Option<(SessionToken, User, session::Verified)>, AuthError> {
     let Some(token) = cookie::extract(headers) else { return Ok(None) };
     let Some(verified) = session::authenticate(pool, &token).await? else { return Ok(None) };
+    // La clé d'appareil de l'application mobile ne s'ouvre jamais par cookie :
+    // elle n'aurait plus les limites d'une clé d'appareil.
+    if verified.credential != Credential::Cookie {
+        return Ok(None);
+    }
     match users::get(pool, verified.user_id).await? {
         // Inactive trop longtemps (`DUMBMONIT_SESSION_IDLE_HOURS`) : fermée.
         Some(user) if !user.disabled => {
@@ -706,6 +802,10 @@ mod tests {
         assert!(is_self_service("/auth/totp/recovery-codes"));
         assert!(is_self_service("/api/auth/notifications"));
         assert!(is_self_service("/auth/notifications/test"));
+        assert!(is_self_service("/api/auth/mobile/pairing"));
+        assert!(is_self_service("/api/auth/mobile/session"));
+        assert!(is_self_service("/api/auth/mobile/push"));
+        assert!(!is_self_service("/api/auth/mobile/complete"));
         assert!(!is_self_service("/auth/recovery"));
         assert!(!is_self_service("/auth/policy"));
         assert!(!is_self_service("/users/3/sessions"));

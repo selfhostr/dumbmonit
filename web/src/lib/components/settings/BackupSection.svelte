@@ -129,7 +129,8 @@
 		backup_destinations: m.w5backups_section_destinations,
 		accounts: m.w6accounts_backup_section_accounts,
 		variables: m.settings_backup_section_variables,
-		snmp_trap_users: m.settings_backup_section_snmp_trap_users
+		snmp_trap_users: m.settings_backup_section_snmp_trap_users,
+		server_id: m.settings_backup_section_server_id
 	};
 	function sectionText(key: string, fallback: string): string {
 		return SECTION_TEXT[key]?.() ?? fallback;

@@ -56,6 +56,7 @@ mod luns;
 mod mail_server;
 mod mcp;
 mod metrics;
+mod mobile;
 mod monitor_imports;
 mod monitor_templates;
 mod my_notifications;
@@ -209,6 +210,9 @@ pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> 
         .merge(sessions::routes())
         // Clés d'accès : liste, ajout, renommage, suppression (`passkeys.rs`).
         .merge(passkeys::routes())
+        // Application mobile : code d'appairage, déconnexion, notifications
+        // natives (`mobile.rs`).
+        .merge(mobile::routes())
         .route(
             "/auth/oidc/config",
             get(oidc::get_config).put(oidc::put_config).delete(oidc::delete_config),
@@ -530,6 +534,9 @@ pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> 
         .merge(invitations::public_routes())
         // Connexion par clé d'accès (WebAuthn), publique comme `login`.
         .merge(passkeys::public_routes())
+        // Fin de l'appairage de l'application mobile : le code à usage unique
+        // est l'autorisation (`mobile.rs`).
+        .merge(mobile::public_routes())
         .route("/auth/oidc/start", get(oidc::start))
         .route("/auth/oidc/callback", get(oidc::callback))
         // Connexion SAML : métadonnées du fournisseur de service, départ vers

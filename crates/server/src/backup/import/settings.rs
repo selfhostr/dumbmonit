@@ -49,6 +49,48 @@ pub(super) async fn restore_backup_schedule(
     Ok(report)
 }
 
+/// Identifiant de l'instance (`crate::server_id`) : celui du lot remplace le
+/// sien, pour que les applications mobiles reconnaissent le serveur restauré.
+/// Un lot sans identifiant, ou avec un identifiant illisible, n'y touche pas.
+pub(super) async fn restore_server_id(tx: &mut db::Tx, bundle: &Bundle) -> Result<SectionReport> {
+    let mut report = SectionReport::new("server_id");
+    let Some(id) = &bundle.server_id else { return Ok(report) };
+    if !crate::server_id::is_valid(id) {
+        report.skipped += 1;
+        report.notes.push("The server identifier of the backup is not a UUID".into());
+        return Ok(report);
+    }
+    let value = serde_json::to_vec(id)?;
+    let existing = db::query("SELECT value FROM settings WHERE key = ?")
+        .bind(crate::server_id::KEY)
+        .fetch_optional(&mut **tx)
+        .await
+        .context("lecture de l'identifiant d'instance")?;
+    if let Some(row) = &existing
+        && row.try_get::<Vec<u8>, _>("value")? == value
+    {
+        report.skipped += 1;
+        return Ok(report);
+    }
+    db::query(
+        "INSERT INTO settings (key, value) VALUES (?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value,
+             updated_at = ?",
+    )
+    .bind(crate::server_id::KEY)
+    .bind(&value)
+    .bind(crate::db::now_iso_z())
+    .execute(&mut **tx)
+    .await
+    .context("écriture de l'identifiant d'instance")?;
+    report.count(if existing.is_some() {
+        RestoreOutcome::Updated
+    } else {
+        RestoreOutcome::Created
+    });
+    Ok(report)
+}
+
 /// Météo du mur (lieu et unité) : remplacée par celle du lot, après contrôle.
 /// Un lot sans section ne touche pas au réglage de l'instance.
 pub(super) async fn restore_wall_weather(

@@ -320,6 +320,11 @@ pub struct Bundle {
     /// de passe en clair dans le lot, lui-même chiffré par la phrase de passe.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub snmp_trap_users: Vec<crate::backup::trap_users::BundleTrapUser>,
+    /// Identifiant stable de l'instance ([`crate::server_id`]) : restauré, il
+    /// garde l'instance reconnaissable par les applications mobiles qui la
+    /// suivent. Absent tant qu'aucun ne l'a demandé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_id: Option<String>,
 }
 
 /// Serveur de courriel enregistré et son mot de passe.

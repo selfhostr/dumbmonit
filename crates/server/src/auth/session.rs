@@ -53,6 +53,20 @@ pub const TOUCH_INTERVAL_SECS: i64 = 300;
 /// quoi remplir la base avec ce qu'un client voudra bien envoyer.
 const USER_AGENT_MAX: usize = 256;
 
+/// Délai d'inactivité minimal des sessions de l'application mobile, en jours.
+/// Un téléphone appairé n'a personne pour retaper un mot de passe à chaque
+/// ouverture : sa session glisse comme celle d'un écran mural, et se ferme
+/// après ce délai sans usage (ou `DUMBMONIT_SESSION_DAYS`, s'il est plus long).
+pub const MOBILE_IDLE_DAYS: i64 = 90;
+
+/// Longueur gardée du nom d'un appareil appairé.
+pub const DEVICE_NAME_MAX: usize = 64;
+
+/// Préfixe de la clé d'appareil de l'application mobile : « DumbMonit
+/// device ». Il la distingue d'un jeton d'API (`dmt_`) dans un en-tête
+/// `Authorization`, et la rend repérable par un scanner de secrets.
+pub const DEVICE_KEY_PREFIX: &str = "dmd_";
+
 /// Lue une fois par processus : la valeur ne change qu'au redémarrage.
 static LIFETIME: LazyLock<i64> = LazyLock::new(|| {
     let raw = crate::config::env_var(LIFETIME_ENV);
@@ -109,6 +123,24 @@ pub fn parse_idle(raw: Option<&str>) -> i64 {
     }
 }
 
+/// Délai d'inactivité des sessions de l'application mobile, en jours.
+pub fn mobile_lifetime_days() -> i64 {
+    lifetime_days().max(MOBILE_IDLE_DAYS)
+}
+
+/// Durée dont une session glisse à chaque usage, en jours ; `None` pour une
+/// session à échéance fixe. Glissent : l'application mobile (quel que soit le
+/// rôle du compte) et les écrans muraux (rôle `wall`).
+pub fn sliding_days(wall: bool, via: Option<Via>) -> Option<i64> {
+    if via == Some(Via::Mobile) {
+        Some(mobile_lifetime_days())
+    } else if wall {
+        Some(lifetime_days())
+    } else {
+        None
+    }
+}
+
 /// Lit la durée voulue : absente ou illisible, le défaut ; hors bornes, la
 /// borne la plus proche.
 pub fn parse_lifetime(raw: Option<&str>) -> i64 {
@@ -132,6 +164,9 @@ pub enum Via {
     Ldap,
     Oidc,
     Saml,
+    /// Application mobile appairée par un code à usage unique, depuis une
+    /// session déjà ouverte (`api::mobile`).
+    Mobile,
 }
 
 impl Via {
@@ -142,6 +177,7 @@ impl Via {
             Self::Ldap => "ldap",
             Self::Oidc => "oidc",
             Self::Saml => "saml",
+            Self::Mobile => "mobile",
         }
     }
 
@@ -152,6 +188,7 @@ impl Via {
             "ldap" => Some(Self::Ldap),
             "oidc" => Some(Self::Oidc),
             "saml" => Some(Self::Saml),
+            "mobile" => Some(Self::Mobile),
             _ => None,
         }
     }
@@ -159,9 +196,41 @@ impl Via {
     /// Vrai quand le second facteur se joue ailleurs que dans notre TOTP : chez
     /// le fournisseur d'identité (OIDC, SAML, annuaire), ou dans la clé d'accès
     /// elle-même (possession et vérification de l'utilisateur). La politique
-    /// « 2FA obligatoire » ne vise que les connexions par mot de passe local.
+    /// « 2FA obligatoire » ne vise que les connexions par mot de passe local —
+    /// et l'application mobile, qui ne prouve que la session qui l'a appairée :
+    /// un compte que la politique rattrape enrôle son second facteur dans le
+    /// navigateur, puis l'application reprend.
     pub fn exempt_from_totp_policy(self) -> bool {
-        !matches!(self, Self::Password)
+        !matches!(self, Self::Password | Self::Mobile)
+    }
+}
+
+/// Ce qu'une session accepte comme preuve.
+///
+/// Un navigateur présente le cookie ; l'application mobile appairée en mode
+/// jeton présente sa clé d'appareil (`Authorization: Bearer dmd_…`). Les deux
+/// portent la même paire identifiant + secret, dont la base ne garde que
+/// l'empreinte : la colonne `credential` empêche qu'une clé d'appareil serve
+/// de cookie — avec les droits entiers d'une session de navigateur — ou
+/// qu'un cookie volé serve de clé d'appareil.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Credential {
+    Cookie,
+    DeviceKey,
+}
+
+impl Credential {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Cookie => "cookie",
+            Self::DeviceKey => "device_key",
+        }
+    }
+
+    /// Valeur inconnue : `cookie`, la valeur par défaut de la colonne.
+    pub fn parse(raw: &str) -> Self {
+        if raw == "device_key" { Self::DeviceKey } else { Self::Cookie }
     }
 }
 
@@ -241,6 +310,18 @@ impl SessionToken {
         format!("{}.{}", self.id, self.secret)
     }
 
+    /// Clé d'appareil remise à l'application mobile : `dmd_<identifiant>.<secret>`.
+    /// Montrée une seule fois, dans la réponse de l'appairage.
+    pub fn device_key(&self) -> String {
+        format!("{DEVICE_KEY_PREFIX}{}.{}", self.id, self.secret)
+    }
+
+    /// Relit une clé d'appareil. `None` sans le préfixe ou sur une forme
+    /// inattendue, comme pour un cookie.
+    pub fn parse_device_key(value: &str) -> Option<Self> {
+        Self::parse(value.strip_prefix(DEVICE_KEY_PREFIX)?)
+    }
+
     pub fn id(&self) -> &str {
         &self.id
     }
@@ -259,9 +340,44 @@ fn to_sql(at: DateTime<Utc>) -> String {
 /// La purge des sessions expirées est faite ici : les connexions sont rares, et
 /// c'est le seul moment où la table grossit. Cela évite une tâche de fond dédiée.
 pub async fn create(pool: &Db, user_id: i64, origin: &SignIn<'_>) -> Result<SessionToken> {
+    insert(pool, user_id, origin, lifetime_days(), None, Credential::Cookie).await
+}
+
+/// Ouvre la session d'une application mobile appairée (`via = mobile`) : elle
+/// porte le nom de l'appareil, accepte la preuve demandée (cookie de l'ancienne
+/// application, ou clé d'appareil) et dure [`mobile_lifetime_days`], renouvelés
+/// à chaque usage (voir [`touch`]).
+pub async fn create_mobile(
+    pool: &Db,
+    user_id: i64,
+    origin: &SignIn<'_>,
+    device_name: &str,
+    credential: Credential,
+) -> Result<SessionToken> {
+    let origin = SignIn { via: Via::Mobile, ..*origin };
+    let device = device_label(device_name);
+    insert(pool, user_id, &origin, mobile_lifetime_days(), device.as_deref(), credential).await
+}
+
+/// Nom d'appareil tel qu'on le garde : sans caractère de contrôle, tronqué,
+/// `None` s'il ne reste rien.
+pub fn device_label(raw: &str) -> Option<String> {
+    let cleaned: String = raw.chars().filter(|c| !c.is_control()).take(DEVICE_NAME_MAX).collect();
+    let cleaned = cleaned.trim();
+    (!cleaned.is_empty()).then(|| cleaned.to_string())
+}
+
+async fn insert(
+    pool: &Db,
+    user_id: i64,
+    origin: &SignIn<'_>,
+    days: i64,
+    device_name: Option<&str>,
+    credential: Credential,
+) -> Result<SessionToken> {
     let token = SessionToken::generate();
     let now = Utc::now();
-    let expires_at = now + Duration::days(lifetime_days());
+    let expires_at = now + Duration::days(days);
     let user_agent: Option<String> =
         origin.user_agent.map(|ua| ua.chars().take(USER_AGENT_MAX).collect());
 
@@ -270,8 +386,8 @@ pub async fn create(pool: &Db, user_id: i64, origin: &SignIn<'_>) -> Result<Sess
     db::query(
         "INSERT INTO auth_sessions
              (id, token_hash, created_at, expires_at, user_id, last_seen_at, ip, user_agent, via,
-              reauth_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+              reauth_at, device_name, credential)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&token.id)
     .bind(token.secret_hash())
@@ -283,6 +399,8 @@ pub async fn create(pool: &Db, user_id: i64, origin: &SignIn<'_>) -> Result<Sess
     .bind(user_agent)
     .bind(origin.via.as_str())
     .bind(to_sql(now))
+    .bind(device_name)
+    .bind(credential.as_str())
     .execute(pool)
     .await
     .context("ouverture de session")?;
@@ -300,8 +418,11 @@ pub struct Verified {
     pub via: Option<Via>,
     pub last_seen_at: Option<String>,
     /// Inactive depuis plus de [`idle_hours`] : à fermer, sauf pour un écran
-    /// mural (le délai d'inactivité de celui-ci est sa durée de vie).
+    /// mural ou l'application mobile (leur délai d'inactivité est leur durée
+    /// de vie, qui glisse).
     pub idle: bool,
+    /// Preuve que la session accepte : cookie ou clé d'appareil.
+    pub credential: Credential,
 }
 
 /// Vrai quand la dernière activité (à défaut, l'ouverture) date de plus de
@@ -318,7 +439,7 @@ pub fn is_idle(last_active: Option<&str>, now: DateTime<Utc>, hours: i64) -> boo
 /// Ferme la session si elle est restée inactive trop longtemps. Vrai si elle
 /// vient d'être fermée : la requête est alors traitée comme sans session.
 pub async fn close_if_idle(pool: &Db, id: &str, verified: &Verified, wall: bool) -> Result<bool> {
-    if !verified.idle || wall {
+    if !verified.idle || wall || verified.via == Some(Via::Mobile) {
         return Ok(false);
     }
     delete(pool, id).await?;
@@ -372,7 +493,7 @@ impl Verified {
 /// migration — vaut « pas authentifié ».
 pub async fn authenticate(pool: &Db, token: &SessionToken) -> Result<Option<Verified>> {
     let row = db::query(
-        "SELECT token_hash, expires_at, user_id, via, last_seen_at, created_at
+        "SELECT token_hash, expires_at, user_id, via, last_seen_at, created_at, credential
          FROM auth_sessions WHERE id = ?",
     )
     .bind(&token.id)
@@ -405,12 +526,14 @@ pub async fn authenticate(pool: &Db, token: &SessionToken) -> Result<Option<Veri
     let via: Option<String> = row.try_get("via")?;
     let last_seen_at: Option<String> = row.try_get("last_seen_at")?;
     let created_at: String = row.try_get("created_at")?;
+    let credential: String = row.try_get("credential")?;
     let last_active = last_seen_at.as_deref().unwrap_or(&created_at);
     Ok(Some(Verified {
         user_id,
         via: via.as_deref().and_then(Via::parse),
         idle: is_idle(Some(last_active), Utc::now(), idle_hours()),
         last_seen_at,
+        credential: Credential::parse(&credential),
     }))
 }
 
@@ -418,23 +541,24 @@ pub async fn authenticate(pool: &Db, token: &SessionToken) -> Result<Option<Veri
 /// maintenant (un portable change de réseau). À n'appeler que si
 /// [`Verified::needs_touch`] le demande.
 ///
-/// `slide` prolonge en plus la session de [`lifetime_days`] à compter de
-/// maintenant : c'est le régime des écrans muraux (rôle `wall`). Un écran fixé
-/// au mur n'a personne pour retaper un mot de passe ; tant qu'il affiche le
-/// mur, sa session se renouvelle, et `DUMBMONIT_SESSION_DAYS` devient le délai
-/// d'inactivité au-delà duquel elle se ferme. Jamais plus long que ce délai :
-/// un écran éteint ou débranché finit par se déconnecter comme un autre poste.
-pub async fn touch(pool: &Db, id: &str, ip: Option<IpAddr>, slide: bool) -> Result<()> {
+/// `slide` (voir [`sliding_days`]) prolonge en plus la session d'autant de
+/// jours à compter de maintenant : c'est le régime des écrans muraux (rôle
+/// `wall`) et de l'application mobile. Un écran fixé au mur, un téléphone
+/// appairé, n'ont personne pour retaper un mot de passe ; tant qu'ils servent,
+/// leur session se renouvelle, et la durée devient le délai d'inactivité
+/// au-delà duquel elle se ferme. Un écran éteint, un téléphone oublié dans un
+/// tiroir, finissent par se déconnecter comme un autre poste.
+pub async fn touch(pool: &Db, id: &str, ip: Option<IpAddr>, slide: Option<i64>) -> Result<()> {
     let now = Utc::now();
     let ip = ip.map(|ip| ip.to_canonical().to_string());
-    let query = if slide {
+    let query = if let Some(days) = slide {
         db::query(
             "UPDATE auth_sessions SET last_seen_at = ?, ip = COALESCE(?, ip), expires_at = ?
              WHERE id = ?",
         )
         .bind(to_sql(now))
         .bind(ip)
-        .bind(to_sql(now + Duration::days(lifetime_days())))
+        .bind(to_sql(now + Duration::days(days)))
     } else {
         db::query("UPDATE auth_sessions SET last_seen_at = ?, ip = COALESCE(?, ip) WHERE id = ?")
             .bind(to_sql(now))
@@ -458,6 +582,11 @@ pub struct SessionView {
     pub browser: Option<&'static str>,
     pub os: Option<&'static str>,
     pub via: Option<Via>,
+    /// Nom de l'appareil appairé, pour une session de l'application mobile.
+    pub device_name: Option<String>,
+    /// Preuve acceptée : `cookie`, ou `device_key` pour l'application mobile
+    /// appairée en mode jeton.
+    pub credential: Credential,
     /// La session qui fait la demande.
     pub current: bool,
 }
@@ -469,7 +598,8 @@ pub async fn list_for_user(
     current: Option<&str>,
 ) -> Result<Vec<SessionView>> {
     let rows = db::query(
-        "SELECT id, created_at, last_seen_at, expires_at, ip, user_agent, via
+        "SELECT id, created_at, last_seen_at, expires_at, ip, user_agent, via, device_name,
+                credential
          FROM auth_sessions
          WHERE user_id = ? AND expires_at > ?
          ORDER BY COALESCE(last_seen_at, created_at) DESC",
@@ -484,6 +614,7 @@ pub async fn list_for_user(
             let id: String = row.try_get("id")?;
             let user_agent: Option<String> = row.try_get("user_agent")?;
             let via: Option<String> = row.try_get("via")?;
+            let credential: String = row.try_get("credential")?;
             let (browser, os) = user_agent.as_deref().map(describe_user_agent).unwrap_or_default();
             Ok(SessionView {
                 current: current == Some(id.as_str()),
@@ -496,6 +627,8 @@ pub async fn list_for_user(
                 browser,
                 os,
                 via: via.as_deref().and_then(Via::parse),
+                device_name: row.try_get("device_name")?,
+                credential: Credential::parse(&credential),
             })
         })
         .collect()
@@ -514,14 +647,29 @@ pub async fn delete_own(pool: &Db, user_id: i64, id: &str) -> Result<bool> {
     Ok(result.rows_affected() > 0)
 }
 
+/// Nom de l'appareil d'une session de l'application mobile, s'il en a un.
+pub async fn device_name_of(pool: &Db, id: &str) -> Result<Option<String>> {
+    let name = db::query_scalar::<Option<String>>(
+        "SELECT device_name FROM auth_sessions WHERE id = ?",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await
+    .context("nom de l'appareil de la session")?;
+    Ok(name.flatten())
+}
+
 /// Reconnaît, sans prétention, le navigateur et le système d'un `User-Agent`.
 /// Seulement de quoi dire « Firefox sur Linux » dans une liste ; le texte
 /// complet reste affiché pour qui veut le détail.
 pub fn describe_user_agent(ua: &str) -> (Option<&'static str>, Option<&'static str>) {
     let has = |needle: &str| ua.contains(needle);
     // L'ordre compte : Edge et Opera se disent aussi Chrome, Chrome se dit
-    // aussi Safari, et Android se dit aussi Linux.
-    let browser = if has("Edg/") || has("EdgA/") || has("EdgiOS/") {
+    // aussi Safari, et Android se dit aussi Linux. L'application mobile ajoute
+    // sa marque (`DumbMonitApp/<version>`) à son agent.
+    let browser = if has("DumbMonitApp/") {
+        Some("DumbMonit app")
+    } else if has("Edg/") || has("EdgA/") || has("EdgiOS/") {
         Some("Edge")
     } else if has("OPR/") || has("Opera") {
         Some("Opera")
@@ -666,6 +814,7 @@ mod tests {
             via: Some(Via::Password),
             last_seen_at: at.map(to_sql),
             idle: false,
+            credential: Credential::Cookie,
         };
         assert!(seen(None).needs_touch(now));
         assert!(!seen(Some(now - Duration::seconds(30))).needs_touch(now));
@@ -688,19 +837,56 @@ mod tests {
                        Chrome/131.0.0.0 Mobile Safari/537.36";
         assert_eq!(describe_user_agent(android), (Some("Chrome"), Some("Android")));
         assert_eq!(describe_user_agent("curl/8.11.0"), (Some("curl"), None));
+        let app = format!("{android} DumbMonitApp/0.24.1");
+        assert_eq!(describe_user_agent(&app), (Some("DumbMonit app"), Some("Android")));
         assert_eq!(describe_user_agent("quelque chose"), (None, None));
     }
 
     #[test]
     fn sign_in_methods_round_trip_and_only_passwords_fall_under_the_policy() {
-        for via in [Via::Password, Via::Passkey, Via::Ldap, Via::Oidc, Via::Saml] {
+        for via in [Via::Password, Via::Passkey, Via::Ldap, Via::Oidc, Via::Saml, Via::Mobile] {
             assert_eq!(Via::parse(via.as_str()), Some(via));
         }
         assert!(!Via::Password.exempt_from_totp_policy());
+        assert!(!Via::Mobile.exempt_from_totp_policy());
         assert!(Via::Oidc.exempt_from_totp_policy());
         assert!(Via::Saml.exempt_from_totp_policy());
         assert!(Via::Ldap.exempt_from_totp_policy());
         assert!(Via::Passkey.exempt_from_totp_policy());
+    }
+
+    #[test]
+    fn device_names_are_cleaned_and_bounded() {
+        assert_eq!(device_label("  Pixel 8\n"), Some("Pixel 8".into()));
+        assert_eq!(device_label(" \t "), None);
+        assert_eq!(device_label(&"x".repeat(500)).map(|name| name.len()), Some(DEVICE_NAME_MAX));
+    }
+
+    #[test]
+    fn mobile_and_wall_sessions_slide_and_the_others_do_not() {
+        assert_eq!(sliding_days(false, Some(Via::Password)), None);
+        assert_eq!(sliding_days(false, None), None);
+        assert_eq!(sliding_days(true, Some(Via::Password)), Some(lifetime_days()));
+        assert_eq!(sliding_days(false, Some(Via::Mobile)), Some(mobile_lifetime_days()));
+        assert_eq!(sliding_days(true, Some(Via::Mobile)), Some(mobile_lifetime_days()));
+        assert!(mobile_lifetime_days() >= MOBILE_IDLE_DAYS);
+        assert!(mobile_lifetime_days() >= lifetime_days());
+    }
+
+    #[test]
+    fn a_device_key_round_trips_and_never_reads_as_a_bare_cookie_value() {
+        let token = SessionToken::generate();
+        let key = token.device_key();
+        assert!(key.starts_with(DEVICE_KEY_PREFIX), "{key}");
+        let parsed = SessionToken::parse_device_key(&key).expect("clé relue");
+        assert_eq!((parsed.id, parsed.secret), (token.id.clone(), token.secret.clone()));
+        assert!(SessionToken::parse_device_key(&token.cookie_value()).is_none(), "sans préfixe");
+        assert!(SessionToken::parse_device_key("dmt_abc.def").is_none());
+        assert!(SessionToken::parse_device_key("dmd_").is_none());
+        for credential in [Credential::Cookie, Credential::DeviceKey] {
+            assert_eq!(Credential::parse(credential.as_str()), credential);
+        }
+        assert_eq!(Credential::parse("autre"), Credential::Cookie);
     }
 
     #[test]
