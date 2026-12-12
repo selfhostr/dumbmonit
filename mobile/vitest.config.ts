@@ -26,5 +26,7 @@ function mobileResolver(): Plugin {
 
 export default defineConfig({
   plugins: [mobileResolver()],
+  // web/tsconfig.json extends the SvelteKit-generated one, absent here.
+  oxc: { tsconfig: false },
   test: { include: ['tests/**/*.test.ts'], environment: 'node' }
 });

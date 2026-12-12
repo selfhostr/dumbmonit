@@ -5,7 +5,6 @@
     "resolveJsonModule": true,
     "allowImportingTsExtensions": true,
     "noEmit": true,
-    "baseUrl": ".",
     "paths": {
       "dm-native": ["./modules/dm-native"],
       "#lib/api/client.js": ["./src/api/client.ts"],
