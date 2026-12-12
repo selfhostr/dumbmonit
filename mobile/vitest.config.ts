@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { defineConfig, type Plugin, type UserConfig } from 'vitest/config';
+import { defineConfig, type Plugin, type ViteUserConfig } from 'vitest/config';
 
 const root = __dirname;
 const webLib = path.resolve(root, '../web/src/lib');
@@ -28,6 +28,6 @@ export default defineConfig({
   plugins: [mobileResolver()],
   // web/tsconfig.json extends the SvelteKit-generated one, absent here. `tsconfig: false` works at
   // runtime but is missing from the OxcOptions type, hence the narrow cast.
-  oxc: { tsconfig: false } as unknown as NonNullable<UserConfig['oxc']>,
+  oxc: { tsconfig: false } as unknown as NonNullable<ViteUserConfig['oxc']>,
   test: { include: ['tests/**/*.test.ts'], environment: 'node' }
 });
