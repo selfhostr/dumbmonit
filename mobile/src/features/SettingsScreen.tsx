@@ -126,6 +126,13 @@ export function SettingsScreen() {
         </>
       ) : null}
 
+      {active ? (
+        <>
+          <SectionTitle>{m.mobile_manage_title()}</SectionTitle>
+          <ListRow title={m.mobile_manage_title()} subtitle={m.mobile_manage_lead()} onPress={() => router.push('/manage')} />
+        </>
+      ) : null}
+
       <SectionTitle>{m.mobile_settings_security()}</SectionTitle>
       <Card>
         <SwitchRow label={m.mobile_settings_biometric()} hint={m.mobile_settings_biometric_lead()} value={lockOn} disabled={busy} onValueChange={(v) => void toggleLock(v)} />

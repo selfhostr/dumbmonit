@@ -68,6 +68,7 @@ export default function RootLayout() {
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="pair" options={{ headerShown: false }} />
+          <Stack.Screen name="(manage)" options={{ headerShown: false }} />
           <Stack.Screen name="alert/[fingerprint]" options={{ title: m.mobile_alert_title() }} />
           <Stack.Screen name="monitor/[id]" options={{ title: m.mobile_monitor_title() }} />
         </Stack>

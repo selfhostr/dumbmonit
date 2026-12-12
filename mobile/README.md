@@ -52,8 +52,25 @@ Several servers (switcher in the header and in Settings), Overview, Alerts (filt
 duration and reason), Monitors (search, filter, 1 h / 24 h / 7 d chart), Settings (notifications, optional
 biometric lock on launch and after 5 minutes away, open in browser, log out), offline cache with a "last
 updated" banner, two-pane layout from 768 pt, and 17 languages: web keys come from `web/messages`; the
-app's own keys (`mobile_*`) are in `src/i18n/mobile/<locale>.json` for en, fr, de, es, it, pt, pt-BR, nl,
-pl (other languages fall back to English for those). `scripts/extract-messages.mjs` keeps only the keys used.
+app's own keys (`mobile_*`) are in `src/i18n/mobile/<locale>.json` for all 17 locales (English is the fallback
+for a missing key). `scripts/extract-messages.mjs` keeps only the keys used.
+
+### Management (Settings, Manage)
+
+Under `app/(manage)/manage/` (logic and screens in `src/manage/`): Monitors (create, edit, test, pause, delete;
+the form is built from `GET /api/collectors`), Alert rules, Notification channels (`GET /api/notify/kinds`,
+test, delete), Maintenance windows (schedule, end), Status pages (basic fields, open the public page), Wall
+(full screen, landscape, kept awake), Reports (send now, retry, open the PDF), Topology (read-only, drag and
+pinch), Backups (run, share a file). Accounts and API tokens stay in the browser (the device key cannot manage
+them): the hub shows "open in browser" rows.
+
+- Forms never read a secret back: the server sends `has_secret`; a blank secret field is left out of the
+  payload (the saved value is kept), clearing is a separate switch (`credential: none` for monitors,
+  `secrets: {}` for channels). A field or option type this build does not know is edited as text.
+- Files (report PDF, backups) are downloaded with `expo-file-system` and the device key, then handed to the
+  share sheet (`expo-sharing`). That download uses the system trust store: a server paired with a pinned
+  self-signed certificate cannot serve files this way, and the app says to open it in the browser.
+- The topology view uses `react-native-svg` with the built-in `PanResponder` (drag, pinch, zoom buttons).
 
 ## Extending (management screens)
 
