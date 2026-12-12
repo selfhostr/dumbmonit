@@ -653,13 +653,12 @@ pub async fn delete_own(pool: &Db, user_id: i64, id: &str) -> Result<bool> {
 
 /// Nom de l'appareil d'une session de l'application mobile, s'il en a un.
 pub async fn device_name_of(pool: &Db, id: &str) -> Result<Option<String>> {
-    let name = db::query_scalar::<Option<String>>(
-        "SELECT device_name FROM auth_sessions WHERE id = ?",
-    )
-    .bind(id)
-    .fetch_optional(pool)
-    .await
-    .context("nom de l'appareil de la session")?;
+    let name =
+        db::query_scalar::<Option<String>>("SELECT device_name FROM auth_sessions WHERE id = ?")
+            .bind(id)
+            .fetch_optional(pool)
+            .await
+            .context("nom de l'appareil de la session")?;
     Ok(name.flatten())
 }
 
