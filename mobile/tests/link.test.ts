@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { buildPairLink, isUnencrypted, normalizeBaseUrl, normalizePin, parseOpenAlertLink, parsePairLink } from '../src/link';
 
-const PIN = 'ab'.repeat(32);
+// What the server writes in the QR code: `sha256//` + base64 of a 32-byte SPKI digest.
+const PIN = 'sha256//+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/8=';
+const URL_SAFE = '-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_8';
 
 describe('parsePairLink', () => {
   it('reads a full pairing link', () => {
-    const link = `dumbmonit://pair?u=${encodeURIComponent('https://mon.example.org:8443/')}&c=ABC123&p=${PIN}`;
+    const link = `dumbmonit://pair?u=${encodeURIComponent('https://mon.example.org:8443/')}&c=ABC123&p=${encodeURIComponent(PIN)}`;
     expect(parsePairLink(link)).toEqual({ ok: true, link: { baseUrl: 'https://mon.example.org:8443', code: 'ABC123', pin: PIN } });
   });
 
@@ -14,10 +16,16 @@ describe('parsePairLink', () => {
     expect(result).toEqual({ ok: true, link: { baseUrl: 'http://192.168.1.5:8080', code: 'xyz', pin: null } });
   });
 
-  it('normalises a colon-separated, upper-case fingerprint', () => {
-    const colon = PIN.toUpperCase().match(/../g)!.join(':');
-    const result = parsePairLink(`dumbmonit://pair?u=https%3A%2F%2Fh&c=1&p=${encodeURIComponent(colon)}`);
-    expect(result.ok && result.link.pin).toBe(PIN);
+  it('reads an empty pin as none (trusted certificate: system trust store)', () => {
+    const result = parsePairLink('dumbmonit://pair?u=https%3A%2F%2Fmon.example.org&c=xyz&p=');
+    expect(result).toEqual({ ok: true, link: { baseUrl: 'https://mon.example.org', code: 'xyz', pin: null } });
+  });
+
+  it('normalises a URL-safe pin without prefix, and a pasted one whose + became a space', () => {
+    const safe = parsePairLink(`dumbmonit://pair?u=https%3A%2F%2Fh&c=1&p=${URL_SAFE}`);
+    expect(safe.ok && safe.link.pin).toBe(PIN);
+    const pasted = parsePairLink(`dumbmonit://pair?u=https%3A%2F%2Fh&c=1&p=${PIN.replace(/\+/g, ' ')}`);
+    expect(pasted.ok && pasted.link.pin).toBe(PIN);
   });
 
   it('rejects what is not a pairing link', () => {
@@ -41,7 +49,9 @@ describe('helpers', () => {
     expect(normalizeBaseUrl('host')).toBeNull();
   });
   it('normalizePin', () => {
-    expect(normalizePin(`sha256/${PIN}`)).toBe(PIN);
+    expect(normalizePin(PIN)).toBe(PIN);
+    expect(normalizePin(URL_SAFE)).toBe(PIN);
+    expect(normalizePin('ab'.repeat(32))).toBeNull();
     expect(normalizePin('abc')).toBeNull();
   });
   it('isUnencrypted', () => {

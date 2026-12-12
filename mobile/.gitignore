@@ -4,3 +4,4 @@ android/
 .expo/
 dist/
 src/i18n/generated/
+google-services.json

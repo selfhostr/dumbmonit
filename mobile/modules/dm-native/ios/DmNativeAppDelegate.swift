@@ -54,7 +54,7 @@ public class DmNativeAppDelegate: BaseExpoAppDelegateSubscriber, ExpoAppDelegate
           UIApplication.shared.endBackgroundTask(task)
           task = .invalid
         }
-        NotificationRouter.shared.action(action, alertId: alertId, serverId: fields.serverId) {
+        NotificationRouter.shared.action(action, alertId: alertId, serverId: fields.serverId, targetId: fields.targetId) {
           DispatchQueue.main.async {
             completionHandler()
             if task != .invalid {

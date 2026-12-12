@@ -10,10 +10,11 @@ class PushPayloadTest {
   @Test
   fun prefersAlertIdAndReadsTheServer() {
     val payload = PushPayload.parse(
-      """{"title":"Warning · nas01","body":"Disk","url":"/alerts","tag":"fp","alert_id":"fp2","server_id":"home","resolved":true}""",
+      """{"title":"Warning · nas01","body":"Disk","url":"/alerts","tag":"fp","alert_id":"fp2","server_id":"home","target_id":12,"resolved":true}""",
     )!!
     assertEquals("fp2", payload.alertId)
     assertEquals("home", payload.serverId)
+    assertEquals("12", payload.targetId)
     assertTrue(payload.resolved)
   }
 

@@ -3,7 +3,8 @@ import Foundation
 /// The decrypted Web Push payload written by the server
 /// (`crates/server/src/notify/webpush`, `payload_for`): `title`, `body`,
 /// `url` (relative), `tag` (alert fingerprint), `severity`, `resolved`,
-/// `timestamp`, optional `actions`; `alert_id` and `server_id` when present.
+/// `timestamp`, optional `actions`; `alert_id`, `target_id` and `server_id`
+/// when present.
 struct PushPayload: Equatable {
   let title: String
   let body: String
@@ -11,6 +12,8 @@ struct PushPayload: Equatable {
   /// Alert fingerprint: `alert_id` when sent, else `tag`.
   let alertId: String?
   let serverId: String?
+  /// Monitor id (`target_id`), for Mute 1 h (a maintenance window on it).
+  let targetId: String?
   let resolved: Bool
   /// Groups the notifications of one alert (resolution replaces firing).
   let tag: String?
@@ -26,6 +29,7 @@ struct PushPayload: Equatable {
       url: text(object["url"]),
       alertId: text(object["alert_id"]) ?? tag,
       serverId: text(object["server_id"]),
+      targetId: text(object["target_id"]),
       resolved: (object["resolved"] as? Bool) ?? false,
       tag: tag
     )
@@ -50,6 +54,7 @@ struct PushPayload: Equatable {
     if let alertId { info["alert_id"] = alertId }
     if let url { info["url"] = url }
     if let serverId { info["server_id"] = serverId }
+    if let targetId { info["target_id"] = targetId }
     info["resolved"] = resolved
     return info
   }

@@ -1,4 +1,11 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type { ExpoConfig } from 'expo/config';
+
+// Firebase config for FCM (Android push), never committed: GOOGLE_SERVICES_JSON
+// or ./google-services.json. Without it the app builds, push just stays off.
+const googleServices = process.env.GOOGLE_SERVICES_JSON ?? './google-services.json';
+const hasGoogleServices = fs.existsSync(path.resolve(__dirname, googleServices));
 
 const config: ExpoConfig = {
   name: 'DumbMonit',
@@ -22,6 +29,7 @@ const config: ExpoConfig = {
   },
   android: {
     package: 'io.selfhostr.dumbmonit',
+    ...(hasGoogleServices ? { googleServicesFile: googleServices } : {}),
     permissions: ['CAMERA', 'USE_BIOMETRIC', 'POST_NOTIFICATIONS']
   },
   plugins: [
@@ -29,6 +37,7 @@ const config: ExpoConfig = {
     ['expo-camera', { cameraPermission: 'The camera scans the pairing QR code shown by your DumbMonit server.' }],
     ['expo-local-authentication', { faceIDPermission: 'Face ID unlocks the app when you turn the lock on.' }],
     // Native module (pinned TLS, secure storage, push): written in mobile/modules/dm-native.
+    // App Group `group.io.selfhostr.dumbmonit` (also the shared Keychain group) is the plugin default.
     './plugins/with-dm-native'
   ],
   experiments: { typedRoutes: false }

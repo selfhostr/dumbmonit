@@ -9,7 +9,7 @@
  */
 import { pinnedFetch } from 'dm-native';
 import { m } from '../i18n/messages';
-import { getActive, type ServerRecord } from '../session/servers';
+import { findByBaseUrl, getActive, type ServerRecord } from '../session/servers';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -72,7 +72,7 @@ export interface Endpoint {
 type UnauthorizedHandler = (server: ServerRecord | null) => void;
 let unauthorizedHandler: UnauthorizedHandler | null = null;
 
-/** Installed once by the root layout: a 401 removes the key and goes back to pairing. */
+/** Installed once by the root layout: a 401 forgets that server (back to pairing if it was the last). */
 export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
   unauthorizedHandler = handler;
 }
@@ -162,9 +162,11 @@ export async function requestOn<T>(endpoint: Endpoint, path: string, options: Re
   const status = response.status;
   if (status < 200 || status >= 300) {
     const { message, demo, code } = readError(status, response.body);
+    // Only a 401 means the key is gone (revoked, expired). A 403 is a refusal
+    // of this one route (browser-only, role, step-up): the key stays.
     if (status === 401 && !allowUnauthorized && endpoint.token) {
-      const active = getActive();
-      unauthorizedHandler?.(active && active.baseUrl === endpoint.baseUrl ? active : null);
+      const server = findByBaseUrl(endpoint.baseUrl);
+      unauthorizedHandler?.(server && server.token === endpoint.token ? server : null);
     }
     const missing = anticipated && status === 404;
     const error = new ApiError(message, status, missing, demo && status === 403);

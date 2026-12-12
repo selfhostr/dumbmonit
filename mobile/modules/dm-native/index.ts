@@ -72,15 +72,16 @@ export function addNotificationOpenListener(cb: (data: NotificationOpenData) => 
 
 /**
  * Acknowledge / Mute 1 h pressed on a notification. While a listener is
- * registered, JS performs the action; otherwise the native side calls
- * `POST {server}/api/alerts/{alertId}/ack` itself with the stored token.
+ * registered, JS performs the action; otherwise the native side does it with
+ * the stored token: `POST {server}/api/alerts/{alertId}/ack`, or for Mute
+ * `POST {server}/api/alerts/silences` (one hour on `targetId`).
  */
 export function addNotificationActionListener(cb: (data: NotificationActionData) => void): Subscription {
   return DmNative.addListener('onNotificationAction', cb);
 }
 
 /** The notification tap that launched the app, returned once. */
-export function getInitialNotification(): Promise<{ alertId?: string; url?: string; serverId?: string } | null> {
+export function getInitialNotification(): Promise<NotificationOpenData | null> {
   return DmNative.getInitialNotification();
 }
 

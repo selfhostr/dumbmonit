@@ -3,13 +3,12 @@ import { Alert, View } from 'react-native';
 import Constants from 'expo-constants';
 import * as WebBrowser from 'expo-web-browser';
 import { useRouter } from 'expo-router';
-import { pushDeviceId, registerDevicePush, revokeSession, sendTestPush, toApiError, unregisterDevicePush } from '../api';
-import { CACHE_KEYS, clearCache } from '../cache';
+import { forgetServer, hasDevicePush, registerDevicePush, sendTestPush, toApiError, unregisterDevicePush } from '../api';
 import { m } from '../i18n/messages';
 import { isUnencrypted } from '../link';
 import { lockAvailable, setLockEnabled, useLockEnabled } from '../lock';
 import { useServers } from '../session/hooks';
-import { removeServer, setActive, type ServerRecord } from '../session/servers';
+import { setActive, type ServerRecord } from '../session/servers';
 import { space } from '../theme';
 import { AppText, Banner, Button, Card, ListRow, Screen, SectionTitle, SwitchRow } from '../ui';
 
@@ -23,7 +22,7 @@ export function SettingsScreen() {
 
   useEffect(() => {
     setPushOn(false);
-    if (active) void pushDeviceId(active.id).then((id) => setPushOn(id !== null));
+    if (active) void hasDevicePush().then(setPushOn, () => setPushOn(false));
   }, [active?.id]);
 
   const guarded = useCallback(async (action: () => Promise<void>) => {
@@ -72,13 +71,8 @@ export function SettingsScreen() {
         style: 'destructive',
         onPress: () =>
           void guarded(async () => {
-            try {
-              await revokeSession(server);
-            } catch {
-              /* unreachable or already revoked: forget it here anyway */
-            }
-            await clearCache(server.id, CACHE_KEYS);
-            await removeServer(server.id);
+            // Stops its push, revokes the key on the server, then forgets it here.
+            await forgetServer(server, true);
           })
       }
     ]);

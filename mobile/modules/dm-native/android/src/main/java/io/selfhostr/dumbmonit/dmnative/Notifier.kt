@@ -13,6 +13,7 @@ object Notifier {
   const val EXTRA_ALERT_ID = "dm_alert_id"
   const val EXTRA_URL = "dm_url"
   const val EXTRA_SERVER_ID = "dm_server_id"
+  const val EXTRA_TARGET_ID = "dm_target_id"
   const val EXTRA_FROM_NOTIFICATION = "dm_from_notification"
 
   const val GENERIC_TITLE = "DumbMonit"
@@ -48,8 +49,8 @@ object Notifier {
 
     val alertId = payload?.alertId
     if (payload != null && alertId != null && !payload.resolved) {
-      builder.addAction(0, context.getString(R.string.dm_action_ack), actionIntent(context, id, "ack", alertId, payload.serverId))
-      builder.addAction(0, context.getString(R.string.dm_action_mute), actionIntent(context, id, "mute", alertId, payload.serverId))
+      builder.addAction(0, context.getString(R.string.dm_action_ack), actionIntent(context, id, "ack", alertId, payload))
+      builder.addAction(0, context.getString(R.string.dm_action_mute), actionIntent(context, id, "mute", alertId, payload))
     }
     try {
       manager.notify(id, builder.build())
@@ -75,13 +76,14 @@ object Notifier {
     )
   }
 
-  private fun actionIntent(context: Context, id: Int, action: String, alertId: String, serverId: String?): PendingIntent {
+  private fun actionIntent(context: Context, id: Int, action: String, alertId: String, payload: PushPayload): PendingIntent {
     val intent = Intent(context, ActionReceiver::class.java)
       .setAction(ActionReceiver.ACTION)
       .putExtra(ActionReceiver.EXTRA_ACTION, action)
       .putExtra(EXTRA_ALERT_ID, alertId)
       .putExtra(ActionReceiver.EXTRA_NOTIFICATION_ID, id)
-    serverId?.let { intent.putExtra(EXTRA_SERVER_ID, it) }
+    payload.serverId?.let { intent.putExtra(EXTRA_SERVER_ID, it) }
+    payload.targetId?.let { intent.putExtra(EXTRA_TARGET_ID, it) }
     // Distinct request codes: one PendingIntent per (notification, action).
     val requestCode = id * 31 + if (action == "ack") 1 else 2
     return PendingIntent.getBroadcast(

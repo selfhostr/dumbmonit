@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { calls, handlers } from './stubs/dm-native';
+import { calls, handlers, store } from './stubs/dm-native';
 import { ApiError, setUnauthorizedHandler } from '../src/api/client';
 import { completePairing } from '../src/api/pairing';
 import { ackAlert, listAlerts } from '../src/api';
-import { addServer, resetForTests } from '../src/session/servers';
+import { addServer, removeServer, resetForTests } from '../src/session/servers';
+import { performNotificationAction } from '../src/api/actions';
 
-const PIN = 'cd'.repeat(32);
+const PIN = 'sha256//+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/8=';
 
 function reply(status: number, body: unknown) {
   handlers.pinnedFetch = async () => ({ status, headers: {}, body: body === undefined ? '' : JSON.stringify(body) });
@@ -15,7 +16,8 @@ beforeEach(async () => {
   calls.length = 0;
   resetForTests();
   setUnauthorizedHandler(null);
-  await addServer({ name: 'h', baseUrl: 'https://h:8443', pin: PIN, token: 'dmd_secret' });
+  store.clear();
+  await addServer({ id: 'srv1', name: 'h', baseUrl: 'https://h:8443', pin: PIN, token: 'dmd_secret' });
 });
 
 describe('API adapter (web modules over the pinned transport)', () => {
@@ -45,6 +47,14 @@ describe('API adapter (web modules over the pinned transport)', () => {
   it('turns an anticipated 404 into an empty list (web behaviour kept)', async () => {
     reply(404, { error: 'nope' });
     expect(await listAlerts()).toEqual([]);
+  });
+
+  it('does not treat a 403 (browser-only route, step-up) as a revoked key', async () => {
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    reply(403, { error: 'The mobile app cannot manage accounts' });
+    await expect(listAlerts()).rejects.toBeInstanceOf(ApiError);
+    expect(handler).not.toHaveBeenCalled();
   });
 
   it('calls the unauthorized handler on 401 and throws an ApiError', async () => {
@@ -77,7 +87,7 @@ describe('API adapter (web modules over the pinned transport)', () => {
 
 describe('pairing', () => {
   it('exchanges the code in token mode, without a key', async () => {
-    reply(200, { token: 'dmd_new', session_id: 7, user: { username: 'noe' } });
+    reply(200, { token: 'dmd_new', session_id: '7', server_id: 'sid', idle_days: 90, user: { username: 'noe' } });
     const done = await completePairing({ baseUrl: 'https://p:1', code: 'C0DE', pin: null }, 'Phone');
     expect(done.token).toBe('dmd_new');
     const [url, init, pin] = calls[0] as [string, { body: string; headers: Record<string, string> }, string | null];
@@ -85,5 +95,46 @@ describe('pairing', () => {
     expect(pin).toBeNull();
     expect(JSON.parse(init.body)).toEqual({ code: 'C0DE', device_name: 'Phone', mode: 'token' });
     expect(init.headers.authorization).toBeUndefined();
+  });
+});
+
+describe('native mirror of the servers', () => {
+  it('writes the per-server keys the extensions read, and removes them', async () => {
+    expect(store.get('server:srv1:url')).toBe('https://h:8443');
+    expect(store.get('server:srv1:token')).toBe('dmd_secret');
+    expect(store.get('server:srv1:pin')).toBe(PIN);
+    expect(store.get('servers:active')).toBe('srv1');
+
+    await addServer({ id: 'srv2', name: 'p', baseUrl: 'http://p:8080', pin: null, token: 'dmd_two' });
+    expect(store.get('servers:active')).toBe('srv2');
+    expect(store.has('server:srv2:pin')).toBe(false);
+
+    await removeServer('srv2');
+    expect(store.has('server:srv2:url')).toBe(false);
+    expect(store.has('server:srv2:token')).toBe(false);
+    expect(store.get('servers:active')).toBe('srv1');
+    await removeServer('srv1');
+    expect(store.has('servers:active')).toBe(false);
+  });
+});
+
+describe('notification actions', () => {
+  it('acknowledges on the server named by the push', async () => {
+    reply(200, {});
+    await performNotificationAction({ action: 'ack', alertId: 'a/b', serverId: 'srv1' });
+    const [url, init] = calls[0] as [string, { method: string; body: string }];
+    expect(url).toBe('https://h:8443/api/alerts/a%2Fb/ack');
+    expect(init.method).toBe('POST');
+  });
+
+  it('mutes the monitor for one hour with a maintenance window', async () => {
+    reply(201, {});
+    await performNotificationAction({ action: 'mute', alertId: 'fp', serverId: 'srv1', targetId: '12' });
+    const [url, init] = calls[0] as [string, { body: string }];
+    expect(url).toBe('https://h:8443/api/alerts/silences');
+    const body = JSON.parse(init.body);
+    expect(body.target_id).toBe(12);
+    expect(body.schedule.kind).toBe('once');
+    expect(Date.parse(body.schedule.ends_at) - Date.parse(body.schedule.starts_at)).toBe(3600_000);
   });
 });

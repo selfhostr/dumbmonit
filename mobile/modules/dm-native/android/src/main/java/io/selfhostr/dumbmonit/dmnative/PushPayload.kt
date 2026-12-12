@@ -6,7 +6,8 @@ import org.json.JSONObject
  * The decrypted Web Push payload written by the server
  * (`crates/server/src/notify/webpush`, `payload_for`): `title`, `body`,
  * `url` (relative), `tag` (alert fingerprint), `severity`, `resolved`,
- * `timestamp`, optional `actions`; `alert_id` and `server_id` when present.
+ * `timestamp`, optional `actions`; `alert_id`, `target_id` and `server_id`
+ * when present.
  */
 data class PushPayload(
   val title: String,
@@ -18,6 +19,8 @@ data class PushPayload(
   val resolved: Boolean,
   /** Groups the notifications of one alert (resolution replaces firing). */
   val tag: String?,
+  /** Monitor id (`target_id`), for Mute 1 h (a maintenance window on it). */
+  val targetId: String? = null,
 ) {
   companion object {
     fun parse(json: String): PushPayload? {
@@ -37,6 +40,7 @@ data class PushPayload(
         serverId = text(obj, "server_id"),
         resolved = obj.optBoolean("resolved", false),
         tag = tag,
+        targetId = text(obj, "target_id"),
       )
     }
 

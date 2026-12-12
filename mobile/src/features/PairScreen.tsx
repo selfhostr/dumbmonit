@@ -47,7 +47,16 @@ export function PairScreen() {
       setMessage(null);
       try {
         const done = await completePairing(link, Constants.deviceName ?? (Platform.OS === 'ios' ? 'iPhone' : 'Android'));
-        await addServer({ name: hostOf(link.baseUrl), baseUrl: link.baseUrl, pin: link.pin, token: done.token, sessionId: String(done.session_id), user: done.user });
+        await addServer({
+          // The server's own id: push payloads and the native keys (`server:<id>:…`) use it.
+          id: done.server_id,
+          name: hostOf(link.baseUrl),
+          baseUrl: link.baseUrl,
+          pin: link.pin,
+          token: done.token,
+          sessionId: String(done.session_id),
+          user: done.user
+        });
         setPending(null);
         router.replace('/(tabs)');
       } catch (cause) {

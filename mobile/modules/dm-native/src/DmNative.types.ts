@@ -26,7 +26,10 @@ export type NotificationActionData = {
   action: 'ack' | 'mute';
   /** Alert fingerprint, as used by `POST /api/alerts/{fingerprint}/ack`. */
   alertId: string;
+  /** `server_id` of the server that sent the alert. */
   serverId?: string;
+  /** Monitor id (`target_id`), for Mute 1 h (a maintenance window on it). */
+  targetId?: string;
 };
 
 export type Subscription = { remove(): void };

@@ -1,15 +1,17 @@
 import '../src/i18n/polyfill';
 import { useEffect, useState } from 'react';
+import { Alert } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { addNotificationOpenListener, getInitialNotification } from 'dm-native';
+import { addNotificationActionListener, addNotificationOpenListener, getInitialNotification } from 'dm-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { setUnauthorizedHandler } from '../src/api';
+import { forgetServer, setUnauthorizedHandler, toApiError } from '../src/api';
+import { performNotificationAction } from '../src/api/actions';
 import { m } from '../src/i18n/messages';
 import { loadLockPref, LockGate } from '../src/lock';
 import { resolveOpen, type OpenPayload } from '../src/notifications';
 import { useServers } from '../src/session/hooks';
-import { getState, loadServers, removeServer, setActive } from '../src/session/servers';
+import { getState, loadServers, setActive } from '../src/session/servers';
 import { useTheme } from '../src/theme';
 
 export default function RootLayout() {
@@ -22,8 +24,9 @@ export default function RootLayout() {
   useEffect(() => {
     void Promise.all([loadServers(), loadLockPref()]).then(() => setReady(true));
     // A 401 means the device key was revoked or expired: forget that server (back to pairing if it was the last).
+    // A 403 never comes here: a browser-only route or a refused step-up leaves the key alone.
     setUnauthorizedHandler((server) => {
-      if (server) void removeServer(server.id);
+      if (server) void forgetServer(server, false);
     });
     return () => setUnauthorizedHandler(null);
   }, []);
@@ -49,7 +52,17 @@ export default function RootLayout() {
     };
     void getInitialNotification().then(open);
     const subscription = addNotificationOpenListener(open);
-    return () => subscription.remove();
+    // Acknowledge / Mute 1 h on a notification while the app runs: done here, on the alert's server.
+    const actions = addNotificationActionListener((data) => {
+      void performNotificationAction(data).catch((cause: unknown) => {
+        const error = toApiError(cause);
+        Alert.alert(error.message, error.hint);
+      });
+    });
+    return () => {
+      subscription.remove();
+      actions.remove();
+    };
   }, [ready, router]);
 
   if (!ready) return null;

@@ -566,3 +566,59 @@ async fn the_server_id_is_stable_and_survives_a_backup() {
     let section = again.sections.iter().find(|s| s.section == "server_id").expect("section");
     assert_eq!((section.created, section.updated, section.skipped), (0, 0, 1), "{section:?}");
 }
+
+/// Une clé d'appareil ne satisfait jamais la ressaisie des gestes sensibles :
+/// ni juste après l'appairage (qui n'est pas une connexion), ni avec le mot de
+/// passe dans `X-DumbMonit-Confirm`, ni plus tard dans sa vie.
+#[tokio::test]
+async fn a_device_key_never_passes_the_step_up() {
+    let app = TestApp::configured().await;
+    let admin = app.admin_cookie().await;
+    let key = key_of(&pair_token(&app, &admin).await);
+
+    let unsigned = || json!({ "allow_unsigned": true });
+    let backup = || json!({ "passphrase": "une phrase de passe bien assez longue" });
+    let good = base64::engine::general_purpose::STANDARD.encode(common::PASSWORD);
+
+    // Appairage à l'instant : pas une preuve d'identité.
+    let sensitive = [("PUT", "/api/agent/updates", unsigned()), ("POST", "/api/backup", backup())];
+    for (method, uri, body) in sensitive {
+        let reply = call(&app, method, uri, &key, Some(body.clone()), None).await;
+        assert_eq!(reply.status, StatusCode::FORBIDDEN, "{method} {uri}: {}", reply.body);
+        assert_ne!(reply.body["code"], json!("reauth_required"), "{}", reply.body);
+
+        // Le bon mot de passe ressaisi depuis le téléphone n'y change rien.
+        let request = Request::builder()
+            .method(method)
+            .uri(uri)
+            .header(header::AUTHORIZATION, format!("Bearer {key}"))
+            .header(header::USER_AGENT, APP_AGENT)
+            .header("x-dumbmonit-confirm", good.as_str())
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap();
+        let reply = send(&app, request).await;
+        assert_eq!(reply.status, StatusCode::FORBIDDEN, "{method} {uri}: {}", reply.body);
+    }
+
+    // Même une date de confirmation récente posée en base ne compte pas pour
+    // une session à clé.
+    let now = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
+    db::query("UPDATE auth_sessions SET reauth_at = ?, created_at = ? WHERE credential = ?")
+        .bind(&now)
+        .bind(&now)
+        .bind("device_key")
+        .execute(&*app.db)
+        .await
+        .expect("session rajeunie");
+    let reply = call(&app, "PUT", "/api/agent/updates", &key, Some(unsigned()), None).await;
+    assert_eq!(reply.status, StatusCode::FORBIDDEN, "{}", reply.body);
+
+    // Un réglage sans danger passe toujours, et le navigateur fraîchement
+    // connecté garde son droit.
+    let quiet = json!({ "allow_unsigned": false });
+    let reply = call(&app, "PUT", "/api/agent/updates", &key, Some(quiet), None).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    let browser = app.put("/api/agent/updates", unsigned(), Some(&admin)).await;
+    assert_eq!(browser.status, StatusCode::OK, "{}", browser.body);
+}

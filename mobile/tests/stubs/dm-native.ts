@@ -8,7 +8,7 @@ export async function pinnedFetch(url: string, init: unknown, pin: string | null
   calls.push([url, init, pin]);
   return handlers.pinnedFetch(url, init, pin);
 }
-const store = new Map<string, string>();
+export const store = new Map<string, string>();
 export async function secureSet(key: string, value: string): Promise<void> {
   store.set(key, value);
 }
@@ -25,6 +25,10 @@ export async function unregisterPush(): Promise<void> {}
 export function addNotificationOpenListener() {
   return { remove() {} };
 }
+export function addNotificationActionListener() {
+  return { remove() {} };
+}
+export async function updateWidgetSnapshot(_json: string): Promise<void> {}
 export async function getInitialNotification() {
   return null;
 }

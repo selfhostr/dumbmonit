@@ -23,7 +23,7 @@ export { getTopology } from '#lib/api/topology.js';
 export { countsAsProblem } from '#lib/alerts-attention.js';
 export type * from '#lib/api/types.js';
 
-export { completePairing, revokeSession } from './pairing';
-export { registerDevicePush, unregisterDevicePush, sendTestPush, pushDeviceId } from './push';
+export { completePairing, revokeSession, forgetServer } from './pairing';
+export { registerDevicePush, unregisterDevicePush, sendTestPush, hasDevicePush } from './push';
 export { loadMonitorChart, availability, RANGES } from './metrics';
 export type { Range, Point, MonitorChart } from './metrics';

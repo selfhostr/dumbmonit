@@ -451,7 +451,11 @@ pub async fn close_if_idle(pool: &Db, id: &str, verified: &Verified, wall: bool)
 /// mot de passe ressaisi) il y a moins de `seconds` secondes.
 pub async fn reauthenticated_within(pool: &Db, id: &str, seconds: i64) -> Result<bool> {
     let at = db::query_scalar::<Option<String>>(
-        "SELECT COALESCE(reauth_at, created_at) FROM auth_sessions WHERE id = ?",
+        // Une session à clé d'appareil n'est jamais « fraîche » : l'appairage
+        // ne vaut pas connexion (voir `api::step_up`).
+        "SELECT CASE WHEN credential = 'device_key' THEN NULL
+                     ELSE COALESCE(reauth_at, created_at) END
+         FROM auth_sessions WHERE id = ?",
     )
     .bind(id)
     .fetch_optional(pool)

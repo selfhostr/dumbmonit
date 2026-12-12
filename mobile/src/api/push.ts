@@ -1,46 +1,37 @@
 /**
- * Push notifications of the phone.
+ * Native push notifications of the phone, per paired server.
  *
- * Flow (relay contract, crates/push-relay `POST /v1/register`):
- *  1. native `registerPush()` gives the APNs / FCM device token and the p256dh + auth secrets;
- *  2. the relay turns {token, vapid, platform} into a sealed Web Push endpoint
- *     (`https://push.dumbmonit.selfhostr.io/v1/p/<sealed>`); `vapid` is the server's own public key;
- *  3. that endpoint is registered on the server like a browser subscription
- *     (`POST /api/webpush/subscriptions`, same route as the web interface).
+ * Flow:
+ *  1. native `registerPush()` gives the APNs / FCM device token and this
+ *     phone's Web Push keys (p256dh + auth, the same for every server);
+ *  2. the relay (crates/push-relay, `POST /v1/register`) turns
+ *     {token, vapid, platform} into a sealed Web Push endpoint
+ *     (`https://push.dumbmonit.selfhostr.io/v1/p/<sealed>`); `vapid` is the
+ *     server's own VAPID public key, so each server gets its own endpoint;
+ *  3. that endpoint is registered on the server for this app session
+ *     (`POST /api/auth/mobile/push`, `api::mobile::NativePushPayload`); it
+ *     leaves with the session (sign-out, revocation).
  */
-import { registerPush, secureDelete, secureGet, secureSet, unregisterPush } from 'dm-native';
-import { deletePushDevice, getPushOverview, savePushSubscription, sendPushTest } from '#lib/api/webpush.js';
+import { registerPush } from 'dm-native';
+import { getPushOverview, sendPushTest } from '#lib/api/webpush.js';
 import type { PushDevice, PushTestReport } from '#lib/api/types.js';
-import { ApiError } from './client';
+import { ApiError, request } from './client';
 import { m } from '../i18n/messages';
 import { getActive } from '../session/servers';
 
 export const PUSH_RELAY_URL = 'https://push.dumbmonit.selfhostr.io';
 
-const deviceKey = (serverId: string) => `dm.push.device.${serverId}`;
+const MOBILE_PUSH = '/auth/mobile/push';
 
-export async function pushDeviceId(serverId: string): Promise<number | null> {
-  const raw = await secureGet(deviceKey(serverId));
-  const id = raw ? Number(raw) : NaN;
-  return Number.isFinite(id) ? id : null;
-}
-
-/**
- * REGISTER THIS PHONE FOR PUSH ON THE ACTIVE SERVER.
- * The only place that knows the relay; everything else calls this function.
- */
-export async function registerDevicePush(): Promise<PushDevice> {
-  const server = getActive();
-  if (!server) throw new ApiError(m.api_hint_unauthorized(), 401);
-  const overview = await getPushOverview();
-  const device = await registerPush();
+/** Asks the relay for this phone's sealed endpoint for one server (its VAPID key). */
+async function relayEndpoint(token: string, vapid: string, platform: 'ios' | 'android'): Promise<string> {
   let endpoint: string | undefined;
   try {
     const response = await fetch(`${PUSH_RELAY_URL}/v1/register`, {
       method: 'POST',
       credentials: 'omit',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ token: device.deviceToken, vapid: overview.public_key, platform: device.platform })
+      body: JSON.stringify({ token, vapid, platform })
     });
     if (!response.ok) throw new ApiError(m.mobile_push_relay_refused(), response.status);
     endpoint = ((await response.json()) as { endpoint?: string }).endpoint;
@@ -48,27 +39,43 @@ export async function registerDevicePush(): Promise<PushDevice> {
     if (cause instanceof ApiError) throw cause;
     throw new ApiError(m.mobile_push_relay_unreachable(), 0);
   }
-  if (!endpoint) throw new ApiError(m.mobile_push_relay_refused(), 502);
-  const saved = await savePushSubscription({ endpoint, keys: { p256dh: device.p256dh, auth: device.auth } });
-  await secureSet(deviceKey(server.id), String(saved.id));
-  return saved;
+  if (!endpoint || !endpoint.startsWith('https://')) throw new ApiError(m.mobile_push_relay_refused(), 502);
+  return endpoint;
 }
 
-/** Stops push for this phone: server side row, then the native registration. */
-export async function unregisterDevicePush(): Promise<void> {
-  const server = getActive();
-  if (server) {
-    const id = await pushDeviceId(server.id);
-    if (id !== null) {
-      try {
-        await deletePushDevice(id);
-      } catch {
-        /* the server may already have dropped it */
-      }
-      await secureDelete(deviceKey(server.id));
-    }
+/** REGISTER THIS PHONE FOR PUSH ON THE ACTIVE SERVER. The only place that knows the relay. */
+export async function registerDevicePush(): Promise<PushDevice> {
+  if (!getActive()) throw new ApiError(m.api_hint_unauthorized(), 401);
+  const overview = await getPushOverview();
+  const device = await registerPush();
+  const relay_endpoint = await relayEndpoint(device.deviceToken, overview.public_key, device.platform);
+  return request<PushDevice>(MOBILE_PUSH, {
+    method: 'POST',
+    body: { platform: device.platform, relay_endpoint, p256dh: device.p256dh, auth: device.auth }
+  });
+}
+
+/** True when this app session has a push registration on the active server. */
+export async function hasDevicePush(): Promise<boolean> {
+  try {
+    await request<PushDevice>(MOBILE_PUSH, { anticipated: true });
+    return true;
+  } catch (cause) {
+    if (cause instanceof ApiError && cause.status === 404) return false;
+    throw cause;
   }
-  await unregisterPush();
+}
+
+/**
+ * Stops push from the active server for this phone. The native registration
+ * stays: other paired servers may still use it (see `forgetServer`).
+ */
+export async function unregisterDevicePush(): Promise<void> {
+  try {
+    await request<void>(MOBILE_PUSH, { method: 'DELETE', anticipated: true });
+  } catch (cause) {
+    if (!(cause instanceof ApiError && cause.status === 404)) throw cause;
+  }
 }
 
 export function sendTestPush(): Promise<PushTestReport> {

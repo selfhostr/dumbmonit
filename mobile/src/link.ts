@@ -1,7 +1,7 @@
 /**
  * Links the app understands.
  *
- *  - pairing: `dumbmonit://pair?u=<base url>&c=<code>&p=<sha256 pin>` (QR code or deep link);
+ *  - pairing: `dumbmonit://pair?u=<base url>&c=<code>&p=<sha256//base64 pin, or empty>` (QR code or deep link);
  *  - opening an alert (notification payload `url`): `dumbmonit://alert/<fingerprint>?u=<base url>`.
  *
  * Pure functions, no React Native import: they run under the unit tests.
@@ -13,10 +13,22 @@ export type PairParseError = 'not_a_link' | 'wrong_target' | 'bad_url' | 'no_cod
 
 export type PairParse = { ok: true; link: PairLink } | { ok: false; error: PairParseError };
 
-/** Lower-case hex of a SHA-256 certificate fingerprint, from `AB:CD:…` or plain hex; null if not one. */
+export const PIN_PREFIX = 'sha256//';
+
+/**
+ * A public key pin as the server writes it in the QR code and as the native
+ * `pinnedFetch` expects it: `sha256//<base64 of the SHA-256 of the certificate's
+ * SubjectPublicKeyInfo>`. Accepts the prefix or not, standard or URL-safe
+ * base64, padding or not (and a `+` turned into a space by a pasted link);
+ * returns the canonical `sha256//<standard base64>`, or null if not a pin.
+ */
 export function normalizePin(raw: string): string | null {
-  const hex = raw.trim().replace(/^sha256[/:=]/i, '').replace(/[:\s-]/g, '').toLowerCase();
-  return /^[0-9a-f]{64}$/.test(hex) ? hex : null;
+  let text = raw.trim();
+  if (text.toLowerCase().startsWith(PIN_PREFIX)) text = text.slice(PIN_PREFIX.length);
+  text = text.replace(/ /g, '+').replace(/-/g, '+').replace(/_/g, '/').replace(/=+$/, '');
+  // 32 bytes = 43 base64 characters (the last one carries 2 padding bits, always zero).
+  if (!/^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]$/.test(text)) return null;
+  return `${PIN_PREFIX}${text}=`;
 }
 
 /** `https://host:8443/` -> `https://host:8443`; null unless an http(s) URL without credentials. */

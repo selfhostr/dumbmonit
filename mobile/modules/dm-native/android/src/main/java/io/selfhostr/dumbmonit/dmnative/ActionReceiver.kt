@@ -23,9 +23,10 @@ class ActionReceiver : BroadcastReceiver() {
     val action = intent.getStringExtra(EXTRA_ACTION)?.takeIf { it == "ack" || it == "mute" } ?: return
     val alertId = intent.getStringExtra(Notifier.EXTRA_ALERT_ID) ?: return
     val serverId = intent.getStringExtra(Notifier.EXTRA_SERVER_ID)
+    val targetId = intent.getStringExtra(Notifier.EXTRA_TARGET_ID)
     val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, 0)
 
-    if (NotificationBridge.emitAction(action, alertId, serverId)) {
+    if (NotificationBridge.emitAction(action, alertId, serverId, targetId)) {
       Notifier.cancel(context, notificationId)
       return
     }
@@ -33,7 +34,7 @@ class ActionReceiver : BroadcastReceiver() {
     val pending = goAsync()
     executor.execute {
       try {
-        val ok = AlertActions.perform(app, action, alertId, serverId)
+        val ok = AlertActions.perform(app, action, alertId, serverId, targetId)
         if (ok) {
           Notifier.cancel(app, notificationId)
         } else {

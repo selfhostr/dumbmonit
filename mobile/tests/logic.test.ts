@@ -100,6 +100,10 @@ describe('notifications and lock', () => {
     expect(resolveOpen({ alertId: 'fp9' }, servers)).toEqual({ serverId: null, fingerprint: 'fp9' });
     expect(resolveOpen({}, servers)).toBeNull();
   });
+  it('opens the alert on the server named by the push server_id', () => {
+    expect(resolveOpen({ alertId: 'fp2', serverId: 's2', url: '/alerts' }, servers)).toEqual({ serverId: 's2', fingerprint: 'fp2' });
+    expect(resolveOpen({ alertId: 'fp2', serverId: 'gone' }, servers)).toBeNull();
+  });
   it('locks after five minutes away', () => {
     expect(lockDue(4 * 60_000)).toBe(false);
     expect(lockDue(5 * 60_000)).toBe(true);

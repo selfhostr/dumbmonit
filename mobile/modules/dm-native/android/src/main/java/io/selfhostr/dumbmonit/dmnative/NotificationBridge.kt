@@ -7,13 +7,14 @@ object NotificationBridge {
   @Volatile var actionObserved = false
 
   /** True when JS received the action and will perform it. */
-  fun emitAction(action: String, alertId: String, serverId: String?): Boolean {
+  fun emitAction(action: String, alertId: String, serverId: String?, targetId: String? = null): Boolean {
     val target = module ?: return false
     if (!actionObserved) return false
     val data = HashMap<String, Any?>()
     data["action"] = action
     data["alertId"] = alertId
     if (serverId != null) data["serverId"] = serverId
+    if (targetId != null) data["targetId"] = targetId
     return try {
       target.sendEvent("onNotificationAction", data)
       true

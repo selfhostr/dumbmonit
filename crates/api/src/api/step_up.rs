@@ -24,7 +24,7 @@ use base64::engine::general_purpose::STANDARD;
 use crate::api::ApiError;
 use crate::api::auth::{guard_attempt, limiter_keys, record_failure};
 use crate::auth::client_ip::ClientIp;
-use crate::auth::middleware::{CurrentSession, CurrentUser};
+use crate::auth::middleware::{CurrentSession, CurrentSessionInfo, CurrentUser};
 use crate::auth::users::User;
 use crate::auth::{AuthError, AuthResult, AuthState, audit, password, session, totp};
 use crate::state::AppState;
@@ -46,7 +46,14 @@ pub struct StepUp {
     given: Option<String>,
     ip: Option<IpAddr>,
     auth: Option<AuthState>,
+    /// Requête portée par une clé d'appareil (`dmd_…`) : jamais de geste
+    /// sensible, quelle que soit la fraîcheur de l'appairage.
+    device_key: bool,
 }
+
+/// Refus d'un geste sensible demandé par l'application mobile.
+pub const DEVICE_KEY_REFUSED: &str = "This action needs a fresh sign-in to the web interface: the \
+                                      mobile app cannot confirm it.";
 
 impl<S: Send + Sync> FromRequestParts<S> for StepUp {
     type Rejection = std::convert::Infallible;
@@ -65,6 +72,10 @@ impl<S: Send + Sync> FromRequestParts<S> for StepUp {
             given,
             ip,
             auth: parts.extensions.get::<AuthState>().cloned(),
+            device_key: parts
+                .extensions
+                .get::<CurrentSessionInfo>()
+                .is_some_and(|info| info.0.credential == session::Credential::DeviceKey),
         })
     }
 }
@@ -85,6 +96,12 @@ impl StepUp {
                     .into(),
             ));
         };
+        // Une clé d'appareil ne vaut jamais confirmation : ni l'appairage
+        // (qui ouvre la session), ni un mot de passe ressaisi depuis le
+        // téléphone. Un téléphone volé et déverrouillé ne doit pas suffire.
+        if self.device_key {
+            return Err(AuthError::Forbidden(DEVICE_KEY_REFUSED.into()));
+        }
         if let Some(given) = &self.given {
             let Some(auth) = &self.auth else {
                 return Err(AuthError::Internal(anyhow::anyhow!("état d'authentification absent")));

@@ -37,14 +37,23 @@ On the server: Settings, Mobile app, shows a QR code with `dumbmonit://pair?u=<b
 The app scans it (or opens it as a deep link, or takes it pasted), then `POST /api/auth/mobile/complete`
 with `{code, device_name, mode: "token"}` and keeps the returned `dmd_...` key in the Keychain/Keystore.
 Every call sends `Authorization: Bearer dmd_...` and `X-Requested-With: DumbMonit`. A 401 forgets that server.
-`http://` servers are allowed with an "unencrypted" mention. Pairing again with the same address replaces it.
+A 403 (browser-only route, step-up) never forgets it: a device key can never confirm a sensitive action.
+`http://` servers are allowed with an "unencrypted" mention. Pairing again with the same server or address replaces it.
+The QR pin `p` is `sha256//<base64 SPKI digest>`; empty means a trusted certificate (system trust store) or `http://`.
 
-Notification payload contract: `alertId` (the alert fingerprint) and/or
-`url = dumbmonit://alert/<fingerprint>?u=<server base url>`; `u` selects the paired server.
+Servers are keyed by the `server_id` of the pairing response. Besides the JSON list, the app mirrors
+`server:<id>:url`, `server:<id>:token`, `server:<id>:pin` and `servers:active` into the secure storage for the
+native side (Notification Service Extension, notification actions while the app is closed).
+
+Notification payload contract (decrypted natively): `alert_id`, `target_id`, `server_id`, `title`, `body`, `url`, `tag`.
+A tap opens the alert on the server named by `server_id`; Acknowledge calls `POST /api/alerts/{fp}/ack`, Mute 1 h
+`POST /api/alerts/silences` (one hour on `target_id`). Widget links `dumbmonit://alerts/<fp>` are rewritten by
+`app/+native-intent.tsx`.
 
 Push: `src/api/push.ts` `registerDevicePush()` registers the device token on
 `https://push.dumbmonit.selfhostr.io/v1/register` with the server's VAPID key and registers the sealed endpoint
-it returns through `POST /api/webpush/subscriptions`.
+it returns through `POST /api/auth/mobile/push` (`{platform, relay_endpoint, p256dh, auth}`). Signing out
+deletes it; Android needs `google-services.json` (or `GOOGLE_SERVICES_JSON`), never committed.
 
 ## Features
 
