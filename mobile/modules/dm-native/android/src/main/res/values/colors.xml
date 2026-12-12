@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="dm_widget_background">#FFFFFFFF</color>
+  <color name="dm_widget_text">#FF1C1C1E</color>
+  <color name="dm_widget_muted">#FF6B6B70</color>
+  <color name="dm_widget_ok">#FF1E7F45</color>
+  <color name="dm_widget_warning">#FFB25E00</color>
+  <color name="dm_widget_critical">#FFC62828</color>
+</resources>

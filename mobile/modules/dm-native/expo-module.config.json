@@ -1,0 +1,10 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["DmNativeModule"],
+    "appDelegateSubscribers": ["DmNativeAppDelegate"]
+  },
+  "android": {
+    "modules": ["io.selfhostr.dumbmonit.dmnative.DmNativeModule"]
+  }
+}

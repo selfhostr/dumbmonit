@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="DmWidgetAlert">
+    <item name="android:layout_marginTop">4dp</item>
+    <item name="android:ellipsize">end</item>
+    <item name="android:maxLines">1</item>
+    <item name="android:minHeight">20dp</item>
+    <item name="android:textSize">12sp</item>
+    <item name="android:textColor">@color/dm_widget_text</item>
+    <item name="android:visibility">gone</item>
+  </style>
+</resources>

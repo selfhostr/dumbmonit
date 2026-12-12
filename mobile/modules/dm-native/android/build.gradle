@@ -1,0 +1,32 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'io.selfhostr.dumbmonit.dmnative'
+version = '0.1.0'
+
+android {
+  namespace "io.selfhostr.dumbmonit.dmnative"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+  lintOptions {
+    abortOnError false
+  }
+  testOptions {
+    unitTests.returnDefaultValues = true
+  }
+}
+
+dependencies {
+  // FirebaseApp is initialised by the google-services plugin, which Expo
+  // applies when app.json sets `android.googleServicesFile`.
+  implementation 'com.google.firebase:firebase-messaging:26.0.3'
+  implementation 'androidx.core:core:1.19.1'
+
+  testImplementation 'junit:junit:4.13.2'
+  // org.json is only a stub in local unit tests.
+  testImplementation 'org.json:json:20260814'
+}
