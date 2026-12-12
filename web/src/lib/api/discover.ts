@@ -1,4 +1,5 @@
 import { request } from './client';
+import { listTargets } from './core';
 import { normalizeCollector } from './types';
 import type {
 	CollectorInfo,

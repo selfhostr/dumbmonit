@@ -59,7 +59,7 @@ export function ItemList<T>({
   return (
     <FlatList
       contentContainerStyle={{ padding: space.lg, gap: space.sm, paddingBottom: space.xxl }}
-      ListHeaderComponent={header ? <View style={{ marginBottom: space.sm }}>{header}</View> : null}
+      ListHeaderComponent={header ? <View style={{ marginBottom: space.sm }}>{header}</View> : undefined}
       ListEmptyComponent={<EmptyState title={emptyTitle} />}
       keyboardShouldPersistTaps="handled"
       {...props}

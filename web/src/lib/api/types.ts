@@ -31,6 +31,7 @@ export * from './types/oncall.js';
 export * from './types/storage-metrics.js';
 export * from './types/remediation-deadlines.js';
 export * from './types/overview.js';
+export type { BackupRun } from './types/settings.js';
 export * from './types/flows.js';
 export * from './types/telegraf.js';
 export * from './types/business.js';

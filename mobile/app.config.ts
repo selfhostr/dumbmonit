@@ -14,7 +14,6 @@ const config: ExpoConfig = {
   scheme: 'dumbmonit',
   orientation: 'default',
   userInterfaceStyle: 'automatic',
-  newArchEnabled: true,
   ios: {
     bundleIdentifier: 'io.selfhostr.dumbmonit',
     supportsTablet: true,

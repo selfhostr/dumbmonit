@@ -214,7 +214,7 @@ export async function staticFetch(url: string, method: string, anticipated: bool
 
 	const { path, query } = normalise(url);
 	const exact = `GET ${path}${query ? `?${query}` : ''}`;
-	let file = index.entries[exact];
+	let file: string | undefined = index.entries[exact];
 	if (file === undefined && path === RANGE_PATH) {
 		// Never another chart's data: the same query recorded, else a synthesized series.
 		file = recordedRange(index, query);

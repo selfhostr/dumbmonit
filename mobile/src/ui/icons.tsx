@@ -1,9 +1,10 @@
+import type { ColorValue } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 export type IconName = 'overview' | 'alerts' | 'monitors' | 'settings';
 
 /** Tab-bar icons: 24 px outlines. Tabs always carry a text label too. */
-export function TabIcon({ name, color, size = 24 }: { name: IconName; color: string; size?: number }) {
+export function TabIcon({ name, color, size = 24 }: { name: IconName; color: ColorValue; size?: number }) {
   const s = { stroke: color, strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
