@@ -1,0 +1,18 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "dm-native": ["./modules/dm-native"],
+      "#lib/api/client.js": ["./src/api/client.ts"],
+      "#lib/paraglide/messages.js": ["./src/i18n/messages.ts"],
+      "#lib/*": ["../web/src/lib/*"],
+      "@/*": ["./src/*"]
+    }
+  },
+  "include": ["app", "src", "tests", "*.ts", "types.d.ts", "modules/**/*.ts"]
+}
