@@ -10,10 +10,7 @@ use crate::db::{self, Db};
 
 /// Les langues de l'interface, les seules acceptées (un test du front vérifie
 /// que la liste suit `project.inlang/settings.json`).
-pub const SUPPORTED: [&str; 17] = [
-    "en", "de", "es", "fr", "it", "pt", "pt-BR", "ru", "zh-Hans", "zh-Hant", "ja", "ko", "nl",
-    "pl", "tr", "ar", "uk",
-];
+pub const SUPPORTED: [&str; 6] = ["en", "de", "es", "fr", "it", "pt"];
 
 /// Les textes d'une page dans une langue ; un champ vide garde le texte écrit.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

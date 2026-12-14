@@ -8,7 +8,7 @@ import { RTL_LOCALES, applyDocumentLocale, directionOf, isRtl } from '../src/lib
 
 test('Arabic and its regional tags read right to left, the rest left to right', () => {
 	for (const tag of ['ar', 'ar-EG', 'AR', 'ar_SA']) assert.equal(isRtl(tag), true, tag);
-	for (const tag of ['en', 'fr', 'zh-Hans', 'pt-BR', 'tr', '', null, undefined]) assert.equal(isRtl(tag), false, String(tag));
+	for (const tag of ['en', 'fr', 'pt-BR', 'zh-Hans', '', null, undefined]) assert.equal(isRtl(tag), false, String(tag));
 	assert.equal(directionOf('ar'), 'rtl');
 	assert.equal(directionOf('ja'), 'ltr');
 });
@@ -23,9 +23,8 @@ test('lang and dir land on the document root', () => {
 	assert.doesNotThrow(() => applyDocumentLocale('ar', undefined));
 });
 
-test('every right-to-left language is an interface language', () => {
-	const settings = JSON.parse(readFileSync(new URL('../project.inlang/settings.json', import.meta.url), 'utf8'));
-	for (const locale of RTL_LOCALES) assert.ok(settings.locales.includes(locale), locale);
+test('the list of right-to-left languages is kept for a future interface language', () => {
+	assert.deepEqual([...RTL_LOCALES], ['ar']);
 });
 
 test('app.html guesses the direction from the same list before the first paint', () => {

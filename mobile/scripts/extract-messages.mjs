@@ -13,7 +13,7 @@ const webMessages = resolve(root, '../web/messages');
 const mobileMessages = join(root, 'src/i18n/mobile');
 const out = join(root, 'src/i18n/generated');
 const KEEP_PREFIXES = ['api_hint_', 'api_error_'];
-const LOCALES = ['en', 'fr', 'de', 'es', 'it', 'pt', 'pt-BR', 'ru', 'zh-Hans', 'zh-Hant', 'ja', 'ko', 'nl', 'pl', 'tr', 'ar', 'uk'];
+const LOCALES = ['en', 'fr', 'de', 'es', 'it', 'pt'];
 
 function walk(dir, files = []) {
   for (const name of readdirSync(dir)) {

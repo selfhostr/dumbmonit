@@ -611,7 +611,7 @@
 	<!-- Header band: flat surface, identity on the left, one main action on the right. -->
 	<section class="rise-in overflow-x-clip rounded-[var(--radius-card)] border border-line bg-surface px-4 py-4 shadow-lift sm:px-6 sm:py-5" aria-labelledby="device-name">
 		<div class="flex flex-col gap-5 max-sm:gap-3 lg:flex-row lg:items-start lg:justify-between">
-			<HeaderIdentity {target} {id} {parent} {relay} {tone} {blink} {stateNow} {kindLabel} {identity} {tagChips} {certificate} {summary} {headerAlertCounts} />
+			<HeaderIdentity {target} {id} {parent} {relay} {tone} {blink} {stateNow} {kindLabel} beta={collector?.beta === true} {identity} {tagChips} {certificate} {summary} {headerAlertCounts} />
 
 			<HeaderActions {target} {refreshKey} {probing} {savingEnabled} {deleting} {probe} {setEnabled} {remove} askRemoval={() => (askAgentRemoval = true)} />
 		</div>

@@ -24,10 +24,7 @@ pub const KEY: &str = "instance";
 pub const MAX_NAME_LEN: usize = 80;
 
 /// Langues de l'interface, telles que Paraglide les nomme.
-pub const LANGUAGES: [&str; 17] = [
-    "en", "fr", "de", "es", "it", "pt", "pt-BR", "ru", "zh-Hans", "zh-Hant", "ja", "ko", "nl",
-    "pl", "tr", "ar", "uk",
-];
+pub const LANGUAGES: [&str; 6] = ["en", "fr", "de", "es", "it", "pt"];
 
 /// Ce qui est écrit en base, et ce qui voyage dans la sauvegarde.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -65,7 +62,13 @@ pub fn is_valid_accent(value: &str) -> bool {
 /// défaut : l'interface doit toujours pouvoir se charger.
 pub async fn load(pool: &Db) -> InstanceSettings {
     match settings::get::<InstanceSettings>(pool, KEY).await {
-        Ok(Some(stored)) => stored,
+        Ok(Some(mut stored)) => {
+            // Une langue retirée de l'interface se lit comme « celle du navigateur ».
+            if !LANGUAGES.contains(&stored.language.as_str()) {
+                stored.language.clear();
+            }
+            stored
+        }
         Ok(None) => InstanceSettings::default(),
         Err(error) => {
             tracing::warn!(?error, "instance settings unreadable, defaults used");

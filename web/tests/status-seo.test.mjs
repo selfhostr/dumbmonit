@@ -120,13 +120,11 @@ test('bad fields are left out and reported, long ones are shortened', () => {
 });
 
 test('the prompt is written in the page language when the interface has it, else in the interface one', () => {
-	const locales = ['en', 'fr', 'de', 'es', 'it', 'pt', 'pt-BR', 'ru', 'zh-Hans', 'zh-Hant', 'ar'];
+	const locales = ['en', 'fr', 'de', 'es', 'it', 'pt'];
 	assert.equal(promptLocale('fr', locales, 'en'), 'fr');
 	assert.equal(promptLocale('fr-CH', locales, 'en'), 'fr');
-	assert.equal(promptLocale('pt-br', locales, 'en'), 'pt-BR');
-	assert.equal(promptLocale('zh', locales, 'en'), 'zh-Hans');
-	assert.equal(promptLocale('zh-TW', locales, 'en'), 'zh-Hant');
-	assert.equal(promptLocale('ar-EG', locales, 'en'), 'ar');
+	assert.equal(promptLocale('pt-br', locales, 'en'), 'pt');
+	assert.equal(promptLocale('zh-TW', locales, 'en'), 'en');
 	assert.equal(promptLocale('ja', locales, 'de'), 'de');
 	assert.equal(promptLocale('', locales, 'it'), 'it');
 });
