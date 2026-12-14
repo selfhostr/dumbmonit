@@ -40,12 +40,7 @@ async fn tls_app() -> (TestApp, AppState) {
     });
     web_tls::load(&state).await.expect("certificat autosigné");
     let (router, public) = api::routers(state.clone());
-    let app = TestApp {
-        router,
-        public,
-        db: pool,
-        _dir: dir,
-    };
+    let app = TestApp { router, public, db: pool, _dir: dir };
     app.create_admin().await;
     (app, state)
 }

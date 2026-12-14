@@ -116,12 +116,7 @@ async fn harness() -> Harness {
     let hub = WeatherHub::new(Endpoints { forecast: base.clone(), geocoding: base });
     let db = pool.db();
     let (router, public) = api::routers_with(state, hub);
-    let app = TestApp {
-        router,
-        public,
-        db: pool,
-        _dir: dir,
-    };
+    let app = TestApp { router, public, db: pool, _dir: dir };
     app.create_admin().await;
     let admin = app.admin_cookie().await;
     Harness { app, pool: db, fake, admin }

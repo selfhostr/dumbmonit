@@ -60,12 +60,7 @@ async fn lab_configured<T>(
         collectors: registry,
     });
     let (router, public) = api::routers(state.clone());
-    let app = TestApp {
-        router,
-        public,
-        db: pool,
-        _dir: dir,
-    };
+    let app = TestApp { router, public, db: pool, _dir: dir };
     app.create_admin().await;
     let admin = app.admin_cookie().await;
     let prepared = before_init(&app, &admin).await;
