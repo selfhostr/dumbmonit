@@ -107,7 +107,7 @@ In scope, roughly in order of how much we care:
   certificates), the internal certificate authority and its rotation,
   enrolment and renewal, certificate pinning on the agent, revocation, and any
   way to downgrade an agent to the plain channel. See
-  [Agent channel security](docs/install/agent-security.md).
+  [Agent channel security](../docs/install/agent-security.md).
 - **Outbound requests** — SSRF through device addresses, notification webhooks
   or the VictoriaMetrics proxy; TLS verification of integrations.
 - **Injection** — SQL, MetricsQL, notification templates, the SNMP and HTTP

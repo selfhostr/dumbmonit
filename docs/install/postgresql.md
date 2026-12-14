@@ -51,10 +51,10 @@ services:
 ```
 
 A complete example with a PostgreSQL container is in
-`docker-compose.postgres.yml`, an overlay of the main Compose file:
+`deploy/compose/docker-compose.postgres.yml`, an overlay of the main Compose file:
 
 ```sh
-docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d
+docker compose -f docker-compose.yml -f deploy/compose/docker-compose.postgres.yml up -d
 ```
 
 With the Helm chart, set `database.url`, or `database.existingSecret` to read

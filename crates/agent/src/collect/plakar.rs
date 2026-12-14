@@ -1228,7 +1228,7 @@ mod tests {
     #[test]
     fn a_discovered_kloset_runs_with_its_owners_home_and_the_agents_cache() {
         // Cas relevé sur une Fedora : agent root sous systemd, sans `HOME`,
-        // kloset `@diskext` dans le `stores.yml` de noe, greffon rclone dans
+        // kloset `@diskext` dans le `stores.yml` d'un utilisateur, greffon rclone dans
         // son `~/.local/share/plakar`.
         let root = lab_tree();
         std::fs::create_dir_all(root.join("home/alice/.local/share/plakar")).unwrap();

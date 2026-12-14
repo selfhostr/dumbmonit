@@ -34,7 +34,7 @@ and contribute.
   maintainer decides after the discussion and explains the decision in the
   issue.
 - The project follows its [Code of Conduct](CODE_OF_CONDUCT.md).
-- What shipped is in the [changelog](CHANGELOG.md) and the
+- What shipped is in the [changelog](../CHANGELOG.md) and the
   [release notes](https://github.com/selfhostr/dumbmonit/releases); ideas and
   bugs live in the [issue tracker](https://github.com/selfhostr/dumbmonit/issues).
 

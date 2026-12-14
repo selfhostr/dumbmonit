@@ -2,7 +2,7 @@
 # sources instead of pulling it, and publishes the embedded VictoriaMetrics on
 # the host so MetricsQL can be queried directly while debugging.
 #
-#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+#   docker compose -f docker-compose.yml -f deploy/compose/docker-compose.dev.yml up -d --build
 #   curl -s 'localhost:8428/api/v1/query?query=dumbmonit_up'
 
 services:

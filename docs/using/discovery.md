@@ -56,7 +56,7 @@ container in **host network mode**, where it shares the host's network stack and
 can read the neighbour (ARP) table:
 
 ```bash
-docker compose -f docker-compose.host.yml up -d
+docker compose -f deploy/compose/docker-compose.host.yml up -d
 ```
 
 Use that file on its own, not merged with `docker-compose.yml`.

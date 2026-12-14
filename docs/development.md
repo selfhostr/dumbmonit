@@ -33,7 +33,7 @@ crates/web-assets  web/build embedded in the binary (rust_embed)
 crates/agent     Linux/macOS/FreeBSD/Windows agent; install/ holds install.sh/.ps1 served by the server
 web/             SvelteKit (Svelte 5 runes, Tailwind 4, uPlot, Leaflet), adapter-static SPA fallback, ssr=false
 profiles/        SNMP collection profiles, auto-applied by sysObjectID
-docs/            this documentation (MkDocs sources, published with Starlight)
+docs/            this documentation (Markdown sources, published with Starlight)
 ```
 
 ## Building without a Rust toolchain
@@ -42,7 +42,7 @@ Compilation happens in Docker; nothing Rust needs to be installed on the host.
 
 ```bash
 # Full stack (builds the image: about 10 min cold) — UI on https://localhost:8080
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+docker compose -f docker-compose.yml -f deploy/compose/docker-compose.dev.yml up -d --build
 
 # Rust, inside the builder stage (musl/alpine)
 docker build -t dumbmonit-devenv --target builder .
@@ -91,7 +91,7 @@ The documentation is in English only; the web UI is translated into fourteen lan
 4. Run `cd web && npm run i18n:check`: it fails when a locale lacks a key or changes its `{variables}`.
 5. Open a pull request.
 
-New UI strings are added to `web/messages/en.json` first (that is the only file a feature pull request needs; `npm run i18n:merge` merges transient fragments). A locale appears in the language picker (Settings, Appearance) once its file exists. See `CONTRIBUTING.md` for the key naming convention.
+New UI strings are added to `web/messages/en.json` first (that is the only file a feature pull request needs; `npm run i18n:merge` merges transient fragments). A locale appears in the language picker (Settings, Appearance) once its file exists. See `.github/CONTRIBUTING.md` for the key naming convention.
 
 `web/project.inlang/settings.json` points its one plugin (message-format) at
 `./node_modules/@inlang/plugin-message-format/dist/index.js` rather than the
@@ -257,14 +257,5 @@ kept as `exported_<name>`, and the options listed for the kind in
    that anchor in the online documentation.
 
 ## Documentation
-
-This site is built with MkDocs and Material for MkDocs from `docs/`
-(`mkdocs.yml` at the root). To preview:
-
-```bash
-pip install -r docs/requirements.txt
-mkdocs serve
-mkdocs build --strict   # must pass with no warnings
-```
 
 The documentation is published with Starlight at https://dumbmonit.selfhostr.io/docs/. The `page.<lang>.md` files replace the English pages in each language; a page without translation stays in English.

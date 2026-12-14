@@ -9,7 +9,7 @@ time series.
 !!! note "Image tags"
     `ghcr.io/selfhostr/dumbmonit:latest` is the last tagged release (amd64;
     arm64 images are paused for now); `:edge` follows the last commit on `dev`. To run from source,
-    `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+    `docker compose -f docker-compose.yml -f deploy/compose/docker-compose.dev.yml up -d
     --build` builds the same image locally (about ten minutes the first time;
     only Docker is needed).
 
@@ -76,7 +76,7 @@ The published image is pulled; the read-only file system, the capabilities,
 
 !!! tip "Building the image yourself"
     From a clone of the repository, `docker compose -f docker-compose.yml -f
-    docker-compose.dev.yml up -d --build` builds the same image locally instead
+    deploy/compose/docker-compose.dev.yml up -d --build` builds the same image locally instead
     (about ten minutes cold; no Rust or Node toolchain is needed on the host).
     Use that to run from source or from a branch.
 
@@ -453,9 +453,9 @@ bridge in `/etc/snmp/snmpd.conf`) and add an SNMP device with the host's
 address on that bridge (`172.17.0.1` by default): the profile is detected
 automatically and interfaces, memory and processes show up.
 
-Developers can add the `docker-compose.dev.yml` overlay to publish the embedded
+Developers can add the `deploy/compose/docker-compose.dev.yml` overlay to publish the embedded
 VictoriaMetrics on the host's `:8428` for direct MetricsQL queries:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+docker compose -f docker-compose.yml -f deploy/compose/docker-compose.dev.yml up -d
 ```

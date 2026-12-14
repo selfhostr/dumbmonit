@@ -131,4 +131,4 @@ sign-in settings or other tokens. See the
 
 It is written with the help of AI coding assistants; every change is reviewed
 and tested by the maintainers, and CI runs linting, the full test suite,
-cargo-deny, fuzzing and CodeQL. See `CONTRIBUTING.md` in the repository.
+cargo-deny, fuzzing and CodeQL. See `.github/CONTRIBUTING.md` in the repository.

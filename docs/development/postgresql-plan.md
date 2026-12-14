@@ -268,7 +268,7 @@ runs through the facade: the one-off Meraki tag cleanup in `packs/mod.rs`
 **Phase 3: PostgreSQL schema (5-7 days).** The baseline described above
 (128 tables, 92 indexes, 8 triggers), the second migrator, the version-parity
 test and the schema comparison test. The rule "write each migration twice"
-goes into `CONTRIBUTING.md` and the development docs.
+goes into `.github/CONTRIBUTING.md` and the development docs.
 
 **Phase 4: PostgreSQL at run time (4-6 days).**
 
@@ -349,7 +349,7 @@ cheap once the first exists and gives a way out; propose it as a follow-up.
 Status: done in `crates/server/src/db/copy/`, user procedure in
 `docs/install/postgresql.md`. TLS follows `sslmode` since phase 4.
 
-**Phase 7: deploy and docs (2-3 days).** A `docker-compose.postgres.yml`
+**Phase 7: deploy and docs (2-3 days).** A `deploy/compose/docker-compose.postgres.yml`
 overlay example; Helm values `database.url` / `database.existingSecret` (the
 "one replica" rule stays, see below); `docs/install/postgresql.md`, the
 configuration reference, the backup and HA pages. Status: done with phase 4.

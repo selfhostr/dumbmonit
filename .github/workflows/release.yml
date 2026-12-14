@@ -456,7 +456,7 @@ jobs:
   # l'API anonyme ne montre pas les brouillons. Les signatures et attestations
   # ne dépendent pas de la publication (faites avant, sur les fichiers), et
   # l'envoi des pièces jointes marche sur un brouillon. Publication à la main :
-  # voir « Releasing » dans CONTRIBUTING.md.
+  # voir « Releasing » dans .github/CONTRIBUTING.md.
   # ---------------------------------------------------------------------------
   github-release:
     name: Publish the GitHub release

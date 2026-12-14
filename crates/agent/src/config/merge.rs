@@ -487,7 +487,7 @@ impl Config {
 
         // Mandataire vers le serveur : la clé `proxy` (ou sa variable), à défaut
         // HTTPS_PROXY et consorts, que le client HTTP lit de lui-même.
-        // Une variable vide (celles de docker-compose.agent.yml) laisse le fichier
+        // Une variable vide (celles de deploy/compose/docker-compose.agent.yml) laisse le fichier
         // décider.
         let set = |name: &str| env.get(name).filter(|value| !value.is_empty());
         let proxy = crate::proxy::ProxyConfig::parse(

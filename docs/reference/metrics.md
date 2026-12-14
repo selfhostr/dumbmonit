@@ -109,7 +109,7 @@ Alert history is kept 90 days and the baselines of series that disappeared for
 - From an existing Prometheus or Grafana: `GET /federate`, `GET /metrics` and
   the `/prometheus` data source, with an API token —
   [below](#scraping-dumbmonit).
-- Directly, in development: the overlay `docker-compose.dev.yml` publishes
+- Directly, in development: the overlay `deploy/compose/docker-compose.dev.yml` publishes
   the embedded VictoriaMetrics on `http://localhost:8428`, with its own UI at
   `http://localhost:8428/vmui/`. In production it listens on the container's
   loopback only; set `DUMBMONIT_VM_LISTEN=0.0.0.0:8428` and publish the port

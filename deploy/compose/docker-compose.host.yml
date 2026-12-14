@@ -3,7 +3,7 @@
 # Use this file ON ITS OWN (not merged with docker-compose.yml), because host
 # mode is incompatible with the `ports` and the `sysctls` of the default file:
 #
-#   docker compose -f docker-compose.host.yml up -d
+#   docker compose -f deploy/compose/docker-compose.host.yml up -d
 #
 # What it adds: the container shares the host's network stack, so discovery sees
 # the real layer-2 segment and can read neighbours' MAC addresses (and their
@@ -33,7 +33,7 @@ services:
     volumes:
       - dumbmonit-data:/data
       # Or a host directory; on a SELinux host (Fedora, RHEL) add `:Z`:
-      # - ./dumbmonit:/data:Z
+      # - /srv/dumbmonit:/data:Z
     # environment:
     #   PUID: "1000"   # owner of the files in /data (default 65532)
     #   PGID: "1000"

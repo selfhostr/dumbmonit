@@ -1,7 +1,7 @@
 # Overlay: DumbMonit on PostgreSQL instead of SQLite (see docs/install/postgresql.md).
 #
 #   openssl rand -hex 24 > db_password && chmod 644 db_password
-#   docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d
+#   docker compose -f docker-compose.yml -f deploy/compose/docker-compose.postgres.yml up -d
 #
 # The password file must be readable by the server's user (65532, or PUID).
 # Moving an existing installation: stop it, run `dumbmonit db copy` first (same page).

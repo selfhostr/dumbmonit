@@ -93,7 +93,7 @@ Copy the real command from DumbMonit: it carries the pins and the checksums.
 
 On Windows, add `-Relay -Site 'Lyon office'` to the PowerShell install command.
 
-Or any machine at the remote site with Docker, using `docker-compose.agent.yml`
+Or any machine at the remote site with Docker, using `deploy/compose/docker-compose.agent.yml`
 from the repository:
 
 ```sh
@@ -104,7 +104,7 @@ DUMBMONIT_AGENT_TOKEN=dmon_… \
 DUMBMONIT_AGENT_HOSTNAME=relay-lyon \
 DUMBMONIT_AGENT_RELAY=true \
 DUMBMONIT_AGENT_SITE="Lyon office" \
-docker compose -f docker-compose.agent.yml up -d
+docker compose -f deploy/compose/docker-compose.agent.yml up -d
 ```
 
 An agent already installed becomes a relay with two more keys in
@@ -192,7 +192,7 @@ The install command of a relay opens that port on the relay's own firewall,
 **to the site's network only** (firewalld or ufw on Linux, the Windows firewall
 with `LocalSubnet`), says so on screen, and `--uninstall` (`-Uninstall`) removes
 the rule; `--no-firewall` (`-NoFirewall`) leaves the firewall alone. On a Docker
-relay, `docker-compose.agent.yml` publishes 8443
+relay, `deploy/compose/docker-compose.agent.yml` publishes 8443
 (`DUMBMONIT_AGENT_GATEWAY_PUBLISH=192.168.10.5:8443` keeps it on the LAN
 address). `gateway_listen: 0.0.0.0:9443` in the relay's `agent.yaml`
 (`DUMBMONIT_AGENT_GATEWAY_LISTEN`) wins over the setting in the UI; the
