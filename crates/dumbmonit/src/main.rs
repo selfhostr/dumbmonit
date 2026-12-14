@@ -270,7 +270,6 @@ async fn run(mut config: Config, startup: Startup) -> Result<()> {
 
     // Un relevé de configuration interrompu par un arrêt du serveur a laissé
     // son verrou : il est levé avant que le collecteur ne reprenne.
-    dumbmonit_server::netconfig::store::release_all(&pool).await?;
 
     // Le registre écarte des étiquettes les options des types compilés, que
     // décrivent les tables de l'API : elles sont posées dans le serveur d'abord.
@@ -323,8 +322,6 @@ async fn run(mut config: Config, startup: Startup) -> Result<()> {
         dumbmonit_server::logs::syslog::spawn();
         dumbmonit_server::logs::traps::spawn();
         dumbmonit_server::logs::trap_users::spawn_load(state.clone());
-        // Flux réseau (bêta) : récepteurs NetFlow/IPFIX et sFlow, coupés par défaut.
-        dumbmonit_server::flows::spawn(state.clone());
     }
 
     scheduler::spawn(state.clone());
@@ -336,15 +333,12 @@ async fn run(mut config: Config, startup: Startup) -> Result<()> {
     api::spawn_auto_children(state.clone());
     alerting::spawn(state.clone());
     dumbmonit_server::remediation::spawn(state.clone());
-    dumbmonit_server::security::spawn(state.clone());
-    dumbmonit_server::vulns::spawn(state.clone());
     // Fiche d'inventaire par équipement et historique de ses changements.
     dumbmonit_server::inventory::spawn(state.clone());
     // Mesures de l'instance elle-même et battement de cœur sortant (`selfmon`).
     dumbmonit_server::selfmon::spawn(state.clone());
     // Scans de découverte planifiés et inventaire du réseau.
     dumbmonit_server::netinventory::spawn(state.clone());
-    dumbmonit_server::netconfig::spawn(state.clone());
     collectors::agent::spawn_policy_scheduler(state.clone());
     // Garde de l'enrôlement : message groupé chaque minute, jetons en veille.
     collectors::agent::enrolment::spawn(state.clone());

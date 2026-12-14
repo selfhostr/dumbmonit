@@ -28,13 +28,11 @@ mod channels;
 mod chat_actions;
 pub(crate) mod clients;
 mod collectors;
-mod cves;
 mod dashboards;
 mod database_settings;
 mod deadlines;
 pub(crate) mod discovery;
 mod features;
-mod flows;
 mod forecasts;
 mod geocode;
 mod gitops;
@@ -60,14 +58,12 @@ mod mobile;
 mod monitor_imports;
 mod monitor_templates;
 mod my_notifications;
-mod netconfig;
 mod netinventory;
 mod network_maps;
 mod notify_policy;
 mod observability;
 mod oidc;
 mod onboarding;
-mod oncall;
 mod openapi;
 mod opnsense;
 mod opnsense_live;
@@ -93,7 +89,6 @@ mod reports;
 mod roles;
 mod saml;
 mod scim;
-mod security;
 mod self_monitoring;
 mod seo_files;
 mod sessions;
@@ -116,7 +111,6 @@ mod targets_redaction;
 mod teams;
 mod telegraf;
 mod telegraf_import;
-mod threats;
 mod tokens;
 mod topology;
 pub(crate) mod topology_edits;
@@ -349,8 +343,6 @@ fn protected_routes(state: &AppState) -> Router<AppState> {
         .merge(agent_sentinel::routes())
         // Panneau Synology : vue d'ensemble et appareils Active Backup (`synology.rs`).
         .merge(synology::routes())
-        // Flux réseau (bêta) : réglage du récepteur, échanges d'une cible (`flows.rs`).
-        .merge(flows::routes())
         // Prévisions de remplissage d'un équipement (`forecasts.rs`).
         .merge(forecasts::routes())
         // LUN iSCSI et zvols d'un NAS, et leur consommateur (`luns.rs`).
@@ -371,8 +363,6 @@ fn protected_routes(state: &AppState) -> Router<AppState> {
         .merge(notify_policy::routes())
         // Serveur de courriel de l'instance : réglage et essai (`mail_server.rs`).
         .merge(mail_server::routes())
-        // Astreintes : plannings, escalades, contacts et heures de chacun (`oncall.rs`).
-        .merge(oncall::routes())
         // Rapports périodiques par courriel (`reports.rs`).
         .merge(reports::routes())
         // Pages de statut et incidents (`status_pages.rs`).
@@ -428,16 +418,8 @@ fn protected_routes(state: &AppState) -> Router<AppState> {
         .merge(telegraf::routes())
         // Scénarios de navigateur : passage, essai, dernier résultat, capture (`browser.rs`).
         .merge(browser::routes())
-        // Sauvegarde des configurations réseau : versions, diff, clé d'hôte (`netconfig.rs`).
-        .merge(netconfig::routes())
         // Météo du mode mur : lieu, unité et température du moment (`wall_weather.rs`).
         .merge(wall_weather::routes())
-        // Note de sécurité par équipement et vue du parc (`security.rs`).
-        .merge(security::routes())
-        // Carte des menaces par pays, toutes sources réunies (`threats.rs`).
-        .merge(threats::routes())
-        // Failles connues (CVE) de l'inventaire logiciel (`cves.rs`).
-        .merge(cves::routes())
         // Fiche d'inventaire par équipement, historique et export CSV (`inventory.rs`).
         .merge(inventory::routes())
         // Notifications Web Push du compte connecté : appareils abonnés, test (`webpush.rs`).
@@ -596,9 +578,6 @@ fn build_router(
         // Boutons interactifs de Slack et Telegram : la signature de la
         // plateforme, puis le jeton signé du bouton (`chat_actions.rs`).
         .merge(chat_actions::public_routes())
-        // Calendrier iCal d'astreinte d'une personne : l'URL secrète est
-        // l'autorisation, une application de calendrier n'a pas de session.
-        .merge(oncall::public_routes())
         // Heartbeats : l'URL secrète qu'un cron ou un script appelle (`push.rs`).
         // Ouverte par nécessité — une crontab n'a ni session ni en-tête anti-CSRF.
         .merge(push::public_routes())

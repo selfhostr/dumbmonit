@@ -35,7 +35,6 @@ pub mod local;
 pub mod monitor_templates;
 pub mod network_maps;
 pub mod offsite;
-pub mod oncall;
 pub mod relay_groups;
 pub mod telegraf;
 pub mod trap_users;

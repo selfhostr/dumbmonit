@@ -11,8 +11,8 @@ test('a tab is named in ?tab= and the old query rides along', () => {
 	assert.equal(tabUrl('/targets', 'logs', from('target=12&source=agent')), '/targets?target=12&source=agent&tab=logs');
 });
 
-test('the old ?tab= (the security page had one) is replaced, not duplicated', () => {
-	assert.equal(tabUrl('/targets', 'security', from('tab=cves&target=7')), '/targets?tab=security&target=7');
+test('the old ?tab= is replaced, not duplicated', () => {
+	assert.equal(tabUrl('/targets', 'inventory', from('tab=x&target=7')), '/targets?tab=inventory&target=7');
 });
 
 test('the default tab needs no ?tab=', () => {

@@ -191,8 +191,7 @@ pub struct InventoryView {
     pub stale_days_computers: u32,
 }
 
-/// Gravité d'un constat, sur l'échelle du score de sécurité
-/// (`security::checks`) : low → medium → high → critical. L'interface la
+/// Gravité d'un constat : low → medium → high → critical. L'interface la
 /// traduit en ses propres mots (info, advisory, warning).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "snake_case")]

@@ -79,8 +79,6 @@ export function upcomingTitle(row: UpcomingRow): string {
 			return late ? m.overview_upcoming_t_disk_full({ what: row.what }) : m.overview_upcoming_t_disk({ what: row.what });
 		case 'backup':
 			return late ? m.overview_upcoming_t_backup_late({ what: row.what }) : m.overview_upcoming_t_backup({ what: row.what });
-		case 'vulnerability':
-			return m.overview_upcoming_t_vuln({ count: row.count ?? 0 });
 		case 'update':
 			return m.overview_upcoming_t_update({ version: row.latest ?? '' });
 		default:
@@ -96,8 +94,6 @@ export function upcomingContext(row: UpcomingRow): string {
 			return m.overview_upcoming_c_disk({ percent: Math.round(row.value ?? 0), monitor });
 		case 'backup':
 			return m.overview_upcoming_c_backup({ count: Math.max(1, Math.round(row.value ?? 0)), monitor });
-		case 'vulnerability':
-			return row.exploited ? m.overview_upcoming_c_vuln_exploited({ monitor }) : m.overview_upcoming_c_vuln({ monitor });
 		case 'update':
 			return m.overview_upcoming_c_update({ current: row.current ?? '' });
 		default:
@@ -107,10 +103,9 @@ export function upcomingContext(row: UpcomingRow): string {
 	}
 }
 
-/** "in 6 days", "~11 days" (a forecast), "3 days ago", "today", "now", "available". */
+/** "in 6 days", "~11 days" (a forecast), "3 days ago", "today", "available". */
 export function upcomingDue(row: UpcomingRow): string {
 	if (row.kind === 'update') return m.overview_upcoming_due_available();
-	if (row.kind === 'vulnerability') return m.overview_upcoming_due_now();
 	const days = row.days ?? 0;
 	if (days <= -1) return m.overview_upcoming_due_ago({ count: Math.ceil(-days) });
 	if (days < 1) return m.overview_upcoming_due_today();

@@ -166,10 +166,6 @@ pub const OPERATOR_ROUTES: &[(&str, &str)] = &[
     ("POST", "/alerts/history/*/dismiss"),
     ("PUT", "/alerts/rules/*/overrides/*"),
     ("DELETE", "/alerts/rules/*/overrides/*"),
-    // Remplacements d'astreinte : prendre la garde d'un collègue est un geste
-    // d'exploitation, pas de configuration (`api::oncall`).
-    ("POST", "/oncall/schedules/*/overrides"),
-    ("DELETE", "/oncall/schedules/*/overrides/*"),
     // Lancer à la main une action de remédiation définie par un
     // administrateur, depuis une alerte en cours (`api::remediation::run_action`).
     ("POST", "/remediation/actions/*/run"),
@@ -570,7 +566,6 @@ fn is_self_service(path: &str) -> bool {
     let path = path.strip_prefix("/api").unwrap_or(path);
     SELF_SERVICE.contains(&path)
         || is_own_push_device(path)
-        || is_own_oncall_profile(path)
         || is_own_passkey(path)
         || is_own_session(path)
         || is_own_dashboard(path)
@@ -595,19 +590,6 @@ fn is_own_dashboard(path: &str) -> bool {
 fn is_own_session(path: &str) -> bool {
     path.strip_prefix("/auth/sessions/")
         .is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_hexdigit()))
-}
-
-/// Contacts, heures calmes et lien de calendrier d'astreinte : chacun gère les
-/// siens (`api::oncall`), en session seulement — les gestionnaires exigent un
-/// compte connecté et ne voient que ce compte.
-fn is_own_oncall_profile(path: &str) -> bool {
-    let digits = |id: &str| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit());
-    match path {
-        "/account/contacts" | "/account/oncall" | "/account/oncall/calendar" => true,
-        _ => path
-            .strip_prefix("/account/contacts/")
-            .is_some_and(|rest| digits(rest) || rest.strip_suffix("/test").is_some_and(digits)),
-    }
 }
 
 /// Clés d'accès : chacun renomme et retire *les siennes* (`api::passkeys` filtre
@@ -783,13 +765,6 @@ mod tests {
         assert!(is_self_service("/webpush/test"));
         assert!(!is_self_service("/webpush/subscriptions/12/../../users"));
         assert!(!is_self_service("/webpush/subscriptions/"));
-        assert!(is_self_service("/api/account/contacts"));
-        assert!(is_self_service("/account/contacts/3"));
-        assert!(is_self_service("/account/contacts/3/test"));
-        assert!(is_self_service("/account/oncall/calendar"));
-        assert!(!is_self_service("/account/contacts/3/../../../users"));
-        assert!(!is_self_service("/account/contacts//test"));
-        assert!(!is_self_service("/oncall/schedules"));
         assert!(is_self_service("/api/auth/passkeys/register/begin"));
         assert!(is_self_service("/auth/passkeys/register/finish"));
         assert!(is_self_service("/api/auth/passkeys/3"));

@@ -1,15 +1,14 @@
 /**
  * What decorates the monitor list on top of the shared store: sparklines (tiles), the 24 hourly
- * bars (table), security badges, kind labels and option keys. Every read is a decoration: a
+ * bars (table), kind labels and option keys. Every read is a decoration: a
  * failure never takes the list down.
  */
 import { untrack } from 'svelte';
 import { startPolling } from '#lib/poll.js';
 import { kindLabel } from '#lib/kind-label.js';
-import { listCollectors, type SecurityGrade, type Target, type TargetId } from '#lib/api/index.js';
+import { listCollectors, type Target, type TargetId } from '#lib/api/index.js';
 import { loadSparklines } from '#lib/metrics.js';
 import { loadRiver, DAY_SECONDS, type RiverCell } from '#lib/components/enterprise/fleet.js';
-import { getSecuritySummary } from '#lib/api/security.js';
 import type { Serie } from '#lib/components/Chart.svelte';
 import type { RackView } from '#lib/components/devices/view.js';
 
@@ -17,8 +16,6 @@ export class ListDecor {
 	sparklines = $state<Map<TargetId, Serie[]>>(new Map());
 	/** Last 24 hours per monitor, one cell per hour: the table's bars. */
 	river = $state<Map<TargetId, RiverCell[]>>(new Map());
-	/** Security badges: empty while the score is off in Settings, or for unrated kinds. */
-	security = $state<Map<TargetId, { grade: SecurityGrade | null; score: number | null }>>(new Map());
 	kindLabels = $state<Map<string, string>>(new Map());
 	/** Option keys per device type: what is not an option of its type is a free tag. */
 	optionKeys = $state<Map<string, Set<string>>>(new Map());
@@ -49,15 +46,6 @@ export class ListDecor {
 		return cells !== null;
 	}
 
-	private async loadSecurity(signal?: AbortSignal) {
-		// Decoration too: no badge rather than an error when it cannot be read.
-		const summary = await getSecuritySummary(signal).catch(() => null);
-		if (!summary) return false;
-		this.security = new Map(
-			summary.enabled ? summary.devices.map((d) => [d.target_id, { grade: d.grade, score: d.score }]) : []
-		);
-	}
-
 	private async loadKinds(signal?: AbortSignal) {
 		try {
 			const collectors = await listCollectors(signal);
@@ -68,15 +56,11 @@ export class ListDecor {
 		}
 	}
 
-	/** Kind labels, then the security scores (they move slowly: recomputed every 15 min server-side). */
+	/** Kind labels. */
 	listenStatic() {
 		const controller = new AbortController();
 		void this.loadKinds(controller.signal);
-		const stopSecurity = startPolling((signal) => this.loadSecurity(signal), 120_000);
-		return () => {
-			controller.abort();
-			stopSecurity();
-		};
+		return () => controller.abort();
 	}
 
 	// The "Last 24 h" bars are drawn by the compact table (the default): they

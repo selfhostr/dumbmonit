@@ -32,8 +32,8 @@
 
 <script lang="ts">
 	/**
-	 * The one world map every page builds on (sites, cloud regions, threats,
-	 * a firewall's live traffic). It wraps `WorldMap` — Leaflet, the built-in
+	 * The one world map every page builds on (sites, cloud regions, a
+	 * firewall's live traffic). It wraps `WorldMap` — Leaflet, the built-in
 	 * Natural Earth outlines, accessible pins — and adds three layers, all
 	 * optional and all fed by props:
 	 *

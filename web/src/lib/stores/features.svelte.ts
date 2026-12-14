@@ -1,6 +1,6 @@
 /**
  * Optional modules (`GET /api/settings/features`): wall, SLA reports, status
- * pages, SLO and the threat map. Off on a new install; the navigation, the
+ * pages and SLO. Off on a new install; the navigation, the
  * settings sections and the pages of a module that is off are hidden.
  *
  * While the answer is not in, every module counts as off (nothing flashes).
@@ -10,7 +10,7 @@
 import { getFeatures, updateFeatures } from '#lib/api/features.js';
 import type { Features, FeaturesPatch } from '#lib/api/types.js';
 
-const KEYS: (keyof Features)[] = ['wall', 'sla_reports', 'status_pages', 'slo', 'threat_map'];
+const KEYS: (keyof Features)[] = ['wall', 'sla_reports', 'status_pages', 'slo'];
 
 /** Anything that is not a full object of booleans is not an answer. */
 function parse(value: unknown): Features | null {

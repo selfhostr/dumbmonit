@@ -37,13 +37,6 @@ pub struct ExportOptions {
     /// longtemps qu'on veut. L'opérateur peut demander l'inverse quand il
     /// déménage une instance entière.
     pub include_account_secrets: bool,
-    /// Versions des configurations réseau sauvegardées (`netconfig`).
-    ///
-    /// Faux par défaut : chacune contient tous les secrets de son équipement
-    /// (mots de passe, communautés, clés partagées), et un lot est fait pour
-    /// voyager. Les équipements, leurs options et les clés d'hôte mémorisées
-    /// partent toujours.
-    pub include_netconfig_versions: bool,
 }
 
 /// Construit le lot complet à partir de la base.
@@ -77,19 +70,12 @@ pub async fn collect(pool: &Db, cipher: &Cipher, options: ExportOptions) -> Resu
         teams: teams(pool).await?,
         teams_settings: crate::auth::settings::get::<Value>(pool, crate::auth::teams::SETTINGS_KEY)
             .await?,
-        oncall: crate::backup::oncall::collect(pool, cipher).await?,
         topology_corrections: topology_corrections(pool, &refs).await?,
         topology_rules: topology_rules(pool, &refs).await?,
         network_maps: crate::backup::network_maps::collect(pool, &refs).await?,
         runbooks: runbooks(pool).await?,
         remediation_actions: remediation_actions(pool, cipher, &refs).await?,
         remediation_policies: remediation_policies(pool, &refs).await?,
-        netconfig_host_keys: netconfig_host_keys(pool, &refs).await?,
-        netconfig_versions: if options.include_netconfig_versions {
-            netconfig_versions(pool, cipher, &refs).await?
-        } else {
-            Vec::new()
-        },
         instance: crate::instance::stored(pool).await?,
         features: crate::features::stored(pool).await?,
         clients: clients(pool).await?,
@@ -132,7 +118,6 @@ pub async fn collect(pool: &Db, cipher: &Cipher, options: ExportOptions) -> Resu
             .await?,
         backup_destinations: crate::backup::offsite::bundle::collect(pool, cipher).await?,
         accounts: crate::backup::accounts::collect(pool).await?,
-        flows: crate::auth::settings::get::<Value>(pool, crate::flows::SETTINGS_KEY).await?,
         alert_correlations: crate::backup::correlations::collect(pool).await?,
         dashboards: crate::backup::dashboards::collect(pool).await?,
         dashboard_homes: crate::backup::dashboards::collect_homes(pool).await?,
@@ -353,14 +338,6 @@ async fn client_assignments(
     }
     // Objets du lot 4, par nom (titre pour une procédure).
     for (kind, sql) in [
-        (
-            Kind::Schedule,
-            "SELECT name, client_id FROM oncall_schedules WHERE client_id IS NOT NULL",
-        ),
-        (
-            Kind::EscalationPolicy,
-            "SELECT name, client_id FROM oncall_policies WHERE client_id IS NOT NULL",
-        ),
         (Kind::Runbook, "SELECT title, client_id FROM runbooks WHERE client_id IS NOT NULL"),
         (
             Kind::RemediationAction,
@@ -399,56 +376,6 @@ async fn teams(pool: &Db) -> Result<Vec<BundleTeam>> {
             scim_id,
             scim_external_id,
             scim_created: scim_created != 0,
-        });
-    }
-    Ok(out)
-}
-
-async fn netconfig_host_keys(
-    pool: &Db,
-    refs: &HashMap<i64, String>,
-) -> Result<Vec<BundleNetconfigHostKey>> {
-    Ok(crate::netconfig::store::pinned_keys(pool)
-        .await?
-        .into_iter()
-        .filter_map(|(id, host_key)| {
-            Some(BundleNetconfigHostKey { target: refs.get(&id)?.clone(), host_key })
-        })
-        .collect())
-}
-
-async fn netconfig_versions(
-    pool: &Db,
-    cipher: &Cipher,
-    refs: &HashMap<i64, String>,
-) -> Result<Vec<BundleNetconfigVersion>> {
-    let rows = db::query(
-        "SELECT target_id, fetched_at, last_seen_at, profile, added, removed, content_enc
-         FROM netconfig_versions ORDER BY target_id, id",
-    )
-    .fetch_all(pool)
-    .await
-    .context("lecture des versions de configuration")?;
-    let mut out = Vec::with_capacity(rows.len());
-    for row in &rows {
-        let target_id: i64 = row.try_get("target_id")?;
-        let Some(target) = refs.get(&target_id).cloned() else { continue };
-        let sealed: Vec<u8> = row.try_get("content_enc")?;
-        let content = match crate::netconfig::open(cipher, &sealed) {
-            Ok(content) => content,
-            Err(error) => {
-                tracing::warn!(target = target_id, %error, "version de configuration illisible");
-                continue;
-            }
-        };
-        out.push(BundleNetconfigVersion {
-            target,
-            fetched_at: row.try_get("fetched_at")?,
-            last_seen_at: row.try_get("last_seen_at")?,
-            profile: row.try_get("profile")?,
-            added: row.try_get("added")?,
-            removed: row.try_get("removed")?,
-            content,
         });
     }
     Ok(out)
@@ -565,7 +492,7 @@ async fn targets(
 ) -> Result<Vec<BundleTarget>> {
     let rows = db::query(
         "SELECT id, name, address, kind, profile_id, parent_id, via_agent, interval_secs,
-                enabled, cve_scan, tags, credential_enc, group_name, note, position,
+                enabled, tags, credential_enc, group_name, note, position,
                 (SELECT l.name FROM locations l WHERE l.id = targets.location_id) AS location
          FROM targets ORDER BY id",
     )
@@ -623,7 +550,6 @@ async fn targets(
             relay_group: relay_groups.remove(&id),
             interval_secs: row.try_get("interval_secs")?,
             enabled: row.try_get::<i64, _>("enabled")? != 0,
-            cve_scan: row.try_get::<i64, _>("cve_scan")? != 0,
             tags: serde_json::from_str(&tags).unwrap_or_default(),
             credential,
             group_name: row.try_get("group_name")?,
@@ -1226,22 +1152,8 @@ pub fn sections() -> BTreeMap<&'static str, &'static str> {
              (with its secret).",
         ),
         ("teams", "Teams, their members and their folder rights."),
-        (
-            "oncall",
-            "On-call schedules, replacements, escalation policies, and each account's contacts \
-             (with their secrets) and quiet hours.",
-        ),
-        (
-            "netconfig_host_keys",
-            "Remembered SSH host keys of configuration backups, so no device is trusted anew.",
-        ),
-        (
-            "netconfig_versions",
-            "Network configuration versions, only when you include them: they hold device secrets.",
-        ),
         ("instance", "Instance name, language, time zone and setup state."),
         ("features", "Which optional modules are turned on."),
-        ("flows", "Network flow receiver (beta): on or off, and its ports."),
         ("backup_schedule", "The schedule of the local backups, when you changed it."),
         ("backup_destinations", "Off-site backup destinations and their credentials."),
         ("clients", "MSP clients, their members, branding, and what belongs to each."),

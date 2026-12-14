@@ -309,36 +309,6 @@ pub(super) fn rules() -> Vec<Rule> {
             repeat_interval: None,
             ..base("http_content_changed", "Page content changed", RuleKind::Threshold, "changes_prometheus(dumbmonit_probe_http_content_fingerprint[1h])")
         },
-        // --- Sauvegarde des configurations réseau (`netconfig`) ---
-        //
-        // La jauge vaut 1 quand le dernier relevé réussi a produit une nouvelle
-        // version (jamais pour la toute première). Elle retombe au relevé
-        // suivant sans changement. Pas de rappel : un changement est un fait.
-        Rule {
-            description: "The configuration of a backed-up network device changed since the previous version. The device page shows the line diff, secrets masked."
-                .to_string(),
-            operator: Operator::Gt,
-            threshold: 0.0,
-            for_duration: Duration::from_secs(30),
-            severity: Severity::Info,
-            repeat_interval: None,
-            ..base("netconfig_changed", "Network configuration changed", RuleKind::Threshold, "dumbmonit_netconfig_config_changed")
-        },
-        // Clé d'hôte SSH différente de celle mémorisée : la connexion est
-        // refusée avant toute authentification, plus aucune sauvegarde n'a lieu
-        // tant qu'un administrateur n'a pas accepté la nouvelle clé. Équipement
-        // remplacé ou réinstallé… ou interception : à vérifier, d'où le niveau.
-        Rule {
-            description: "A backed-up device presented an SSH host key other than the remembered one. Backups are stopped and no credential was sent; check the device, then accept the new key on its page."
-                .to_string(),
-            operator: Operator::Gt,
-            threshold: 0.0,
-            // La jauge reste à 1 tant que la clé n'est pas acceptée : une minute
-            // de retenue écarte un relevé isolé sans retarder l'alerte.
-            for_duration: Duration::from_secs(60),
-            severity: Severity::Critical,
-            ..base("netconfig_host_key_changed", "SSH host key changed", RuleKind::Threshold, "dumbmonit_netconfig_host_key_changed")
-        },
         // --- Active Directory (`collectors/activedirectory`) ---
         //
         // Le contrôleur interrogé lui-même relève de « Monitor unreachable » ;

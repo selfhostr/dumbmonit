@@ -1,5 +1,4 @@
-//! Inventaire logiciel de la machine, pour la recherche de failles (CVE) côté
-//! serveur.
+//! Inventaire logiciel de la machine, pour la fiche d'inventaire du serveur.
 //!
 //! Une fois par jour, une tâche de fond relève ce qui est installé : la liste du
 //! gestionnaire de paquets (`dpkg-query`, `rpm -qa`, `apk list -I`) sous Linux, la

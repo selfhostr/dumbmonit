@@ -5,11 +5,6 @@
 // Proxmox VE et PBS et le registre, préfixe `dumbmonit_` inclus.
 pub(crate) const PRODUITES: &[&str] = &[
     "dumbmonit_up",
-    // Note de sécurité, calculée par le serveur (`security/mod.rs`).
-    "dumbmonit_security_score",
-    // Failles connues, publiées par le serveur (`vulns/mod.rs`).
-    "dumbmonit_cve_vulnerable",
-    "dumbmonit_cve_exploited_vulnerable",
     "dumbmonit_cpu_load_percent",
     "dumbmonit_cpu_usage_percent",
     "dumbmonit_storage_bytes_used",
@@ -390,9 +385,6 @@ pub(crate) const PRODUITES: &[&str] = &[
     "dumbmonit_probe_dns_answer_fingerprint",
     // Sonde HTTP, option `alert_on_change` (`uptime/http/content.rs`).
     "dumbmonit_probe_http_content_fingerprint",
-    // Sauvegarde des configurations réseau (`netconfig/mod.rs`).
-    "dumbmonit_netconfig_config_changed",
-    "dumbmonit_netconfig_host_key_changed",
     // Appareils clients, générique (`collectors/client_devices.rs`).
     "dumbmonit_client_device_stale_seconds",
     // Active Directory (`collectors/activedirectory/metrics.rs`).

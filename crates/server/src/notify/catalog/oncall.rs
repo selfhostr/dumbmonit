@@ -53,27 +53,6 @@ pub(super) fn describe(kind: &'static str) -> Option<KindInfo> {
                 .required(),
             ],
         ),
-
-        // Astreintes intégrées : rien ne part vers un tiers, le canal ouvre une
-        // escalade (`crate::oncall`).
-        "oncall" => info(
-            kind,
-            "DumbMonit on-call",
-            "Runs an escalation policy: pages whoever is on call, then the next step until \
-             someone acknowledges.",
-            "https://dumbmonit.selfhostr.io/docs/notifications/#dumbmonit-on-call",
-            vec![
-                number(
-                    "policy_id",
-                    "Escalation policy",
-                    "The policy to run, set up in Alerts → On-call.",
-                    "1",
-                )
-                .required()
-                .lookup("oncall_policies"),
-            ],
-            vec![],
-        ),
         _ => return None,
     })
 }

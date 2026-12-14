@@ -76,7 +76,6 @@ async fn setup(secret: &str) -> TestApp {
             sla_reports: true,
             status_pages: true,
             slo: true,
-            threat_map: true,
         },
     )
     .await

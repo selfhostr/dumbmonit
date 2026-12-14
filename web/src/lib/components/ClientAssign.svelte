@@ -27,8 +27,6 @@
 		rule: 'rules',
 		silence: 'silences',
 		report: 'reports',
-		schedule: 'oncall_schedules',
-		escalation_policy: 'oncall_policies',
 		runbook: 'runbooks',
 		remediation_action: 'remediation_actions'
 	};

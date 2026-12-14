@@ -5,7 +5,7 @@
 		id: string;
 		label: string;
 		icon?: typeof LucideIcon;
-		/** A count after the label (alerts needing attention, CVEs). */
+		/** A count after the label (alerts needing attention). */
 		badge?: number | string | null;
 		/** The badge asks for attention: warning fill instead of the quiet one. */
 		attention?: boolean;

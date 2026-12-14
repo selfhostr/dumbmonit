@@ -388,12 +388,6 @@ pub async fn settle(state: &AppState, mut job: Job, result: JobResult) {
         job.reply(result);
         return;
     }
-    // Relevé de configuration (`netconfig`) : son demandeur range le texte et
-    // le verdict lui-même ; rien ne part vers la base de séries.
-    if target.kind == crate::netconfig::KIND && !job.discover {
-        job.reply(result);
-        return;
-    }
     // Le moniteur a changé de relais entre-temps (bascule d'un groupe de
     // relais, relais changé à la main) : le compte rendu — ou l'échéance —
     // de l'ancien n'écrase pas le verdict que le nouveau va rendre.
@@ -490,7 +484,6 @@ pub async fn plan_for(state: &AppState, agent_id: TargetId) -> anyhow::Result<Re
         .await?
         .into_iter()
         .filter(|target| relays.get(&target.id) == Some(&agent_id))
-        .filter(|target| target.kind != crate::netconfig::KIND)
         .filter(|target| {
             !(multisite.contains_key(&target.id) && crate::multisite::supports(&target.kind))
         })
@@ -559,9 +552,7 @@ pub async fn ingest_backlog(
             ack.ignored += 1;
             continue;
         }
-        let target = targets
-            .get(&result.target_id)
-            .filter(|target| target.enabled && target.kind != crate::netconfig::KIND);
+        let target = targets.get(&result.target_id).filter(|target| target.enabled);
         let Some(target) = target else {
             ack.ignored += 1;
             continue;
@@ -682,7 +673,7 @@ mod tests {
             error: None,
             samples: Vec::new(),
             profile_id: None,
-            netconfig: None,
+           
             inventory: Vec::new(),
         }));
         assert!(matches!(rx.await, Ok(JobResult::Done(_))));

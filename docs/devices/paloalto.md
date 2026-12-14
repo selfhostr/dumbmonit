@@ -9,9 +9,7 @@ management plane CPU and memory, licenses expiring.
     password, generate a key for it (step 3 below). The last configuration
     commit is not watched.
 
-    Configuration backups of PAN-OS ([network configuration](netconfig.md)) are
     a separate monitor.
-
 
 ## Network ports to open
 

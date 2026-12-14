@@ -129,7 +129,6 @@ const KINDS_ENREGISTRES: &[&str] = &[
     "pop3",
     "provider",
     "push",
-    "netconfig",
     "dummy",
     "snmp_oid",
     "radius",
@@ -580,14 +579,6 @@ fn les_options_des_sondes_reprennent_les_etiquettes_lues_par_les_collecteurs() {
         ("push", &["expected_interval", "grace", "schedule", "timezone", "max_duration"]),
         ("agent_script", &["agent_id", "command", "args", "format", "timeout_seconds", "env"]),
         (
-            "netconfig",
-            &[
-                "profile",
-                "fetch_interval_hours",
-                "keep_versions",
-                "keep_days",
-                "fetch_timeout_seconds",
-                "insecure_tls",
             ],
         ),
         (
@@ -1619,7 +1610,6 @@ fn la_documentation_reprend_les_notices_mot_pour_mot() {
         ("agent_service", include_str!("../../../../../docs/devices/agent.md")),
         ("agent_script", include_str!("../../../../../docs/devices/custom-scripts.md")),
         ("push", include_str!("../../../../../docs/devices/push.md")),
-        ("netconfig", include_str!("../../../../../docs/devices/netconfig.md")),
         ("smtp", include_str!("../../../../../docs/devices/services.md")),
         ("postgres", include_str!("../../../../../docs/devices/services.md")),
         ("mysql", include_str!("../../../../../docs/devices/services.md")),

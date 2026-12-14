@@ -200,7 +200,7 @@ class AuthStore {
 
 	/**
 	 * True for an account whose view is limited by its teams: it only reaches
-	 * the devices, alerts, map, status pages and CVEs those teams grant.
+	 * the devices, alerts, map and status pages those teams grant.
 	 */
 	get scoped(): boolean {
 		return !this.isAdmin && this.access?.scoped === true;

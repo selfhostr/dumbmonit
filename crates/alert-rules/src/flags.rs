@@ -149,8 +149,6 @@ pub(super) const FLAG_RULES: &[&str] = &[
     "domain_redemption",
     "domain_dnssec_lost",
     "blacklist_reverse_dns",
-    "netconfig_changed",
-    "netconfig_host_key_changed",
     "ad_dc_unreachable",
     "ad_bind_failed",
     "k8s_node_not_ready",
@@ -189,7 +187,6 @@ pub(super) const FLAG_RULES: &[&str] = &[
     "xcpng_vm_ha_protected_down",
     "xcpng_pool_ha_overcommitted",
     "nutanix_host_degraded",
-    "cve_exploited_vulnerable",
     // `rules/cloud/cloudflare.rs`
     "cloudflare_tunnel_down",
     "cloudflare_tunnel_degraded",

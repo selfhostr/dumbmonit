@@ -200,10 +200,6 @@ pub enum Kind {
     Rule,
     Silence,
     Report,
-    /// Planning d'astreinte.
-    Schedule,
-    /// Politique d'escalade d'astreinte.
-    EscalationPolicy,
     /// Procédure (runbook).
     Runbook,
     /// Action de remédiation.
@@ -211,7 +207,7 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const ALL: [Kind; 11] = [
+    pub const ALL: [Kind; 9] = [
         Kind::Target,
         Kind::StatusPage,
         Kind::AgentToken,
@@ -219,8 +215,6 @@ impl Kind {
         Kind::Rule,
         Kind::Silence,
         Kind::Report,
-        Kind::Schedule,
-        Kind::EscalationPolicy,
         Kind::Runbook,
         Kind::RemediationAction,
     ];
@@ -235,8 +229,6 @@ impl Kind {
             Self::Rule => "alert_rules",
             Self::Silence => "silences",
             Self::Report => "report_schedules",
-            Self::Schedule => "oncall_schedules",
-            Self::EscalationPolicy => "oncall_policies",
             Self::Runbook => "runbooks",
             Self::RemediationAction => "remediation_actions",
         }
@@ -252,8 +244,6 @@ impl Kind {
             Self::Rule => "rules",
             Self::Silence => "silences",
             Self::Report => "reports",
-            Self::Schedule => "oncall_schedules",
-            Self::EscalationPolicy => "oncall_policies",
             Self::Runbook => "runbooks",
             Self::RemediationAction => "remediation_actions",
         }
@@ -473,13 +463,7 @@ pub async fn assign(
                 }
             }
         }
-        Kind::AgentToken
-        | Kind::Channel
-        | Kind::Rule
-        | Kind::Report
-        | Kind::Schedule
-        | Kind::EscalationPolicy
-        | Kind::Runbook => {}
+        Kind::AgentToken | Kind::Channel | Kind::Rule | Kind::Report | Kind::Runbook => {}
     }
     let mut tx = pool.begin().await?;
     let sql = format!("UPDATE {} SET client_id = ? WHERE id = ?", kind.table());

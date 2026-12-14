@@ -17,12 +17,10 @@
 	import Chart, { type Serie } from '#lib/components/Chart.svelte';
 	import KindIcon from '#lib/components/KindIcon.svelte';
 	import { CornerDownRight } from 'lucide-svelte';
-	import SecurityBadge from './SecurityBadge.svelte';
 	import SiteBadge from './SiteBadge.svelte';
 	import StatusText from './StatusText.svelte';
 	import AlertBell from './AlertBell.svelte';
 	import type { TargetAlertCounts } from '#lib/alerts-attention.js';
-	import type { SecurityGrade } from '#lib/api/index.js';
 
 	interface Props {
 		target: Target;
@@ -34,13 +32,11 @@
 		/** Name of the unit this one sits behind, when it is a child. */
 		parentName?: string | null;
 		shadowed?: boolean;
-		/** Security grade, when the score is on and this kind is rated. */
-		security?: { grade: SecurityGrade | null; score: number | null } | null;
 		/** Active alerts of this monitor; nothing without any. */
 		alerts?: TargetAlertCounts;
 	}
 
-	let { target, state, kindLabel, site = null, sparkline = null, parentName = null, shadowed = false, security = null, alerts }: Props = $props();
+	let { target, state, kindLabel, site = null, sparkline = null, parentName = null, shadowed = false, alerts }: Props = $props();
 
 	const tone = $derived(STATE_TONE[state]);
 	// Phones: two small tiles a row — icon, name and the state. The rest
@@ -80,9 +76,6 @@
 	<div class="mt-auto flex min-w-0 items-center gap-x-2">
 		<StatusText {state} title={target.last_error ?? undefined} class="flex-1" />
 		<AlertBell quiet targetId={target.id} counts={alerts} class="-my-1.5" />
-		{#if security?.grade && !phone}
-			<SecurityBadge quiet grade={security.grade} score={security.score} href={`/targets/${target.id}#security`} class="relative z-[1] -my-1.5" />
-		{/if}
 		{#if !phone}
 			<span class="tnum w-10 shrink-0 text-end text-[0.8125rem] text-ink-3" title={target.last_probe_at ? formatDateTime(target.last_probe_at) : undefined}>{formatAge(target.last_probe_at)}</span>
 		{/if}

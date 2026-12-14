@@ -44,6 +44,9 @@ All notable changes to this project are documented here. The format follows
   `node_exporter`, `shelly_plug` and `speedtest_tracker`; existing monitors keep their settings and
   history (migration 0640), and their alert rules ship with the other built-in rules. The import of
   Zabbix value maps goes too. The Uptime Kuma, Gatus and Telegraf imports stay.
+- **On-call schedules, the CVE scan, the security score and threat map, network flows (NetFlow,
+  sFlow, IPFIX), network configuration backups and the Terraform provider.** Alert reminders,
+  escalation to a second channel, PagerDuty and Opsgenie stay; migration 0660 drops their tables.
 
 ## 0.24.0 — 2026-12-03
 

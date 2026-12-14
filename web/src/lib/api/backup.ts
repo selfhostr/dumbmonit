@@ -16,21 +16,12 @@ export function getBackupStatus(signal?: AbortSignal): Promise<BackupStatus> {
 
 /**
  * Produces the bundle. `includeAccountSecrets` also carries password hashes and
- * 2FA secrets; `includeNetconfigVersions` the stored network configurations,
- * which hold device secrets.
+ * 2FA secrets.
  */
-export function exportBackup(
-	passphrase: string,
-	includeAccountSecrets = false,
-	includeNetconfigVersions = false
-): Promise<BackupEnvelope> {
+export function exportBackup(passphrase: string, includeAccountSecrets = false): Promise<BackupEnvelope> {
 	return request<BackupEnvelope>('/backup', {
 		method: 'POST',
-		body: {
-			passphrase,
-			include_account_secrets: includeAccountSecrets,
-			include_netconfig_versions: includeNetconfigVersions
-		}
+		body: { passphrase, include_account_secrets: includeAccountSecrets }
 	});
 }
 

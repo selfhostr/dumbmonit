@@ -362,12 +362,11 @@ pub struct DeclaredMonitor {
 /// refuser son lot.
 pub const MAX_INVENTORY_PACKAGES: usize = 20_000;
 
-/// Ce qui est installé sur la machine, pour la recherche de failles (CVE).
+/// Ce qui est installé sur la machine, pour la fiche d'inventaire.
 ///
 /// Relevé une fois par jour par l'agent, à partir du gestionnaire de paquets
 /// (`dpkg-query`, `rpm -qa`, `apk`) ou, sous Windows, de la liste des
-/// programmes installés et du numéro de build du système. Le serveur n'en
-/// garde que le dernier : rien n'est historisé.
+/// programmes installés et du numéro de build du système.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct SoftwareInventory {
     /// Horodatage du relevé, en millisecondes depuis l'époque Unix.

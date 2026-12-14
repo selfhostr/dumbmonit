@@ -80,7 +80,6 @@ const WORD: Record<string, () => string> = {
 	domain: () => m.devices_kindtag_domain(),
 	ip_blacklist: () => m.devices_kindtag_blocklist(),
 	mail_blacklist: () => m.devices_kindtag_reputation(),
-	netconfig: () => m.devices_kindtag_netconfig(),
 	dummy: () => m.devices_kindtag_demo()
 };
 

@@ -40,8 +40,8 @@ It opens on **Your first alert**: type one address to watch (an URL, a host or
 webhook or any other channel), then **Send a test alert**. The monitor is probed
 at once and the test proves the chain end to end, in about two minutes: see
 [First alert in five minutes](quickstart.md). The next steps cover the instance
-name, language and time zone; more monitors; an agent; an optional on-call
-rotation; optional single sign-on; and data retention. You can reopen it from
+name, language and time zone; more monitors; an agent; optional single
+sign-on; and data retention. You can reopen it from
 **Settings → System**.
 
 ## The three first steps {#the-three-first-steps}

@@ -214,8 +214,7 @@ so ("Already done").
 ## Message templates
 
 Every channel that sends a message (all but the custom webhook, which has its own
-[body template](#the-custom-channel), the DumbMonit on-call channel and the ticket
-channels) can rewrite the **title** and the **body** of its messages: open
+[body template](#the-custom-channel), and the ticket channels) can rewrite the **title** and the **body** of its messages: open
 **Message template** in the channel form. Leave a field empty to keep the usual
 text; **Reset to default** empties both. A channel without a template sends exactly
 what it sent before.
@@ -1066,14 +1065,6 @@ In SIGNL4, copy the team webhook from **Teams → Team settings**: it is
 
 An alert reaches the team's phones (`X-S4-Status: new`) and its resolution closes it
 (`resolved`), matched on a per-device external ID.
-
-### DumbMonit on-call
-
-Pages the person on call, then escalates step by step until someone
-acknowledges. It has a single setting, the **escalation policy** to run, and no
-secret. Schedules, contacts and policies are described in
-[On-call](alerting/oncall.md); the channel goes through the usual routing
-(labels, minimum severity, channels chosen per rule).
 
 ### Automatic tickets (Jira, GLPI, Zammad, GitHub, GitLab)
 

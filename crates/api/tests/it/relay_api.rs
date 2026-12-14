@@ -141,7 +141,7 @@ async fn take_probe(app: &TestApp, token: &str, key: &str) -> (AgentCommand, Pro
                 error: None,
                 samples: Vec::new(),
                 profile_id: None,
-                netconfig: None,
+               
                 inventory: Vec::new(),
             };
             let (status, body) = as_agent(
@@ -233,7 +233,7 @@ async fn an_http_probe_is_relayed_through_the_agent_and_recorded_on_the_target()
         error: None,
         samples,
         profile_id: None,
-        netconfig: None,
+       
         inventory: Vec::new(),
     };
     let (status, body) = as_agent(
@@ -301,7 +301,7 @@ async fn a_failed_relayed_probe_lands_in_last_error() {
         error: Some("Monitor unreachable: connection refused".into()),
         samples: Vec::new(),
         profile_id: None,
-        netconfig: None,
+       
         inventory: Vec::new(),
     };
     let (status, _) = as_agent(
@@ -354,7 +354,7 @@ async fn the_relay_channel_requires_the_token_and_a_known_machine() {
         error: None,
         samples: vec![],
         profile_id: None,
-        netconfig: None,
+       
         inventory: Vec::new(),
     };
     let (status, _) = as_agent(
@@ -538,7 +538,7 @@ async fn an_uptime_monitor_is_probed_from_several_locations() {
         error: None,
         samples,
         profile_id: None,
-        netconfig: None,
+       
         inventory: Vec::new(),
     };
     let (status, body) = as_agent(
@@ -669,9 +669,9 @@ async fn a_relay_gets_its_plan_and_its_offline_results_are_taken_once() {
 }
 
 #[tokio::test]
-async fn a_yaml_integration_and_a_config_backup_go_through_a_relay_or_a_relay_group() {
-    // Le registre du harnais, plus la sauvegarde de configuration réseau et les
-    // intégrations déclarées en YAML (dont la prise Shelly).
+async fn a_yaml_integration_goes_through_a_relay_or_a_relay_group() {
+    // Le registre du harnais, plus les intégrations déclarées en YAML (dont la
+    // prise Shelly).
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let config = common::base_config(dir.path());
     let pool = common::open_db(&config.database_path()).await;
@@ -684,9 +684,6 @@ async fn a_yaml_integration_and_a_config_backup_go_through_a_relay_or_a_relay_gr
     registry.register(std::sync::Arc::new(
         dumbmonit_server::collectors::AgentServiceCollector::new(pool.db()),
     ));
-    registry.register(std::sync::Arc::new(dumbmonit_server::netconfig::NetconfigCollector::new(
-        pool.db(),
-    )));
     dumbmonit_pack::builtin::register(&mut registry);
     let app = common::build_with_registry(dir, config, pool, registry).await;
     app.create_admin().await;
@@ -731,24 +728,10 @@ async fn a_yaml_integration_and_a_config_backup_go_through_a_relay_or_a_relay_gr
         .await;
     assert_eq!(grouped_plug.status, StatusCode::CREATED, "{}", grouped_plug.body);
     assert_eq!(grouped_plug.body["relay_group_id"], json!(group));
-    let backup = app
-        .post(
-            "/api/targets",
-            json!({
-                "name": "sw1", "address": "192.0.2.10", "kind": "netconfig",
-                "tags": { "profile": "cisco_ios" }, "relay_group_id": group,
-                "credential": { "type": "ssh_login", "username": "backup",
-                                "password": "a-long-enough-password" }
-            }),
-            Some(&admin),
-        )
-        .await;
-    assert_eq!(backup.status, StatusCode::CREATED, "{}", backup.body);
-    assert_eq!(backup.body["relay_group_id"], json!(group));
 
     // Le relais du groupe ne reçoit les moniteurs qu'une fois choisi par
     // l'équilibreur ; d'ici là, personne ne les sonde, surtout pas le serveur.
-    let backup_id = backup.body["id"].as_i64().unwrap();
-    let route = dumbmonit_server::db::relay_groups::route(&app.db, backup_id).await.unwrap();
+    let grouped_id = grouped_pack.body["id"].as_i64().unwrap();
+    let route = dumbmonit_server::db::relay_groups::route(&app.db, grouped_id).await.unwrap();
     assert!(matches!(route, dumbmonit_server::db::relay_groups::Route::Unrouted(_)), "{route:?}");
 }

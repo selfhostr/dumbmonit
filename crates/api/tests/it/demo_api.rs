@@ -161,9 +161,6 @@ async fn chaque_page_cle_a_des_donnees() {
         ("/api/notify/channels", None, 7),
         ("/api/status-pages", None, 4),
         ("/api/incidents", None, 3),
-        ("/api/oncall/schedules", None, 2),
-        ("/api/oncall/policies", None, 2),
-        ("/api/oncall/people", None, 4),
         ("/api/runbooks", None, 4),
         ("/api/reports/schedules", None, 2),
         ("/api/teams", Some("teams"), 1),
@@ -171,7 +168,6 @@ async fn chaque_page_cle_a_des_donnees() {
         ("/api/clients/overview", None, 2),
         ("/api/locations", Some("locations"), 3),
         ("/api/relays", None, 3),
-        ("/api/security/cves", Some("findings"), 4),
         ("/api/discovery/inventory", Some("devices"), 8),
         ("/api/agent/tokens", None, 3),
     ];
@@ -199,11 +195,6 @@ async fn chaque_page_cle_a_des_donnees() {
     assert_eq!(relay["site"], demo::synthetic::OFFICE_SITE);
     let relayed = relay["relayed"].as_u64().unwrap_or(0) as usize;
     assert!(relayed >= demo::workspace::OFFICE_CHECKS.len(), "{relay}");
-
-    // Les failles : activées, une exploitée, rien de téléchargé.
-    let cves = app.get("/api/security/cves", Some(&cookie)).await;
-    assert_eq!(cves.body["enabled"], true, "{}", cves.body);
-    assert!(cves.body.to_string().contains("CVE-2025-32463"), "{}", cves.body);
 
     // La page publique du bureau a son incident, suivi de près.
     let office = app.get("/api/public/status/larkspur", None).await;

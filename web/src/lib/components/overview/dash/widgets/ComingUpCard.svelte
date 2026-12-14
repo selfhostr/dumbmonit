@@ -3,18 +3,17 @@
 	 * Coming up: one list, in time order, of what is planned or due. The
 	 * maintenance windows of the next 14 days (running ones first), then the
 	 * expiries, late backups, disk forecasts (the deadlines and the
-	 * widgets' forecasts) and critical vulnerabilities of the next 90 days,
+	 * widgets' forecasts) of the next 90 days,
 	 * and a DumbMonit update last (it has no date).
 	 *
 	 * Each row: an icon whose shape says the kind, what and where, then the
 	 * day and how far off. Read every five minutes; the panel scrolls, the
 	 * title leads to the deadlines (Reports).
 	 */
-	import { AlertTriangle, ArrowUpCircle, CalendarClock, CircleAlert, ShieldAlert, Wrench } from 'lucide-svelte';
-	import { listCves } from '#lib/api/cves.js';
+	import { AlertTriangle, ArrowUpCircle, CalendarClock, CircleAlert, Wrench } from 'lucide-svelte';
 	import { listDeadlines } from '#lib/api/deadlines.js';
 	import { getUpdate } from '#lib/api/update.js';
-	import { listSilenceOccurrences, type CveFinding, type Deadline, type SilenceOccurrence, type UpdateInfo } from '#lib/api/index.js';
+	import { listSilenceOccurrences, type Deadline, type SilenceOccurrence, type UpdateInfo } from '#lib/api/index.js';
 	import { formatDuration, parseServerDate } from '#lib/format.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { withBase } from '#lib/paths.js';
@@ -40,13 +39,12 @@
 
 	let occurrences = $state<SilenceOccurrence[] | null>(null);
 	let deadlines = $state<Deadline[] | null>(null);
-	let findings = $state<CveFinding[]>([]);
 	let update = $state<UpdateInfo | null>(null);
 	let failed = $state(false);
 	let now = $state(new Date());
 
 	// Maintenance and deadlines are the card's own data: only both failing shows the error
-	// line. Vulnerabilities and the update are extras, silent when absent (off, or not for this role).
+	// line. The update is an extra, silent when absent (not for this role).
 	$effect(() =>
 		startPolling(async (signal) => {
 			// A local copy: the effect must not read the state it writes.
@@ -67,9 +65,6 @@
 						return true;
 					})
 					.catch(() => false),
-				listCves({ severity: 'critical', state: 'vulnerable', ignored: false }, signal)
-					.then((list) => (findings = list.findings))
-					.catch(() => {}),
 				getUpdate(signal, true)
 					.then((info) => (update = info))
 					.catch(() => {})
@@ -90,7 +85,6 @@
 		/** How far off, or when: "in 31 days", "until 06:00", "available". */
 		when: string;
 		tone: Tone;
-		cve: boolean;
 		title: string;
 		meta: string;
 		href: string;
@@ -112,19 +106,18 @@
 				day: active ? m.w9layout_next_now() : dayLabel(start, now),
 				when: active ? m.w9layout_next_until({ time: clock(end) }) : clock(start),
 				tone: 'maint',
-				cve: false,
 				title: occurrence.name,
 				meta: active ? m.w9layout_next_maint_active() : m.w9layout_next_maint_meta({ duration: formatDuration(seconds) }),
 				href: MAINTENANCE_HREF
 			});
 		}
 		const due = withDiskForecasts(
-			upcomingRows({ deadlines: deadlines ?? [], findings, update, horizonDays: DUE_DAYS }),
+			upcomingRows({ deadlines: deadlines ?? [], update, horizonDays: DUE_DAYS }),
 			widgetsStore.data?.top.disk ?? [],
 			DUE_DAYS
 		);
 		for (const row of due) {
-			const undated = row.kind === 'update' || row.kind === 'vulnerability';
+			const undated = row.kind === 'update';
 			// A disk forecast has no date of its own: its days count from now.
 			const at = undated ? null : (parseServerDate(row.at) ?? (row.days !== null ? new Date(nowMs + row.days * 86_400_000) : null));
 			// Due today: the day says it ("Today"), no second "today" under it.
@@ -132,11 +125,10 @@
 			out.push({
 				key: row.key,
 				sort: row.kind === 'update' ? Number.POSITIVE_INFINITY : at ? at.getTime() : nowMs,
-				// The update has no day ("available"); a vulnerability is due now, said once.
+				// The update has no day ("available").
 				day: row.kind === 'update' ? '' : at ? dayLabel(at, now) : m.w9layout_next_now(),
-				when: row.kind === 'vulnerability' || (today && at) ? '' : upcomingDue(row),
+				when: today && at ? '' : upcomingDue(row),
 				tone: row.kind === 'update' ? 'update' : row.tone,
-				cve: row.kind === 'vulnerability',
 				title: upcomingTitle(row),
 				meta: upcomingContext(row),
 				href: row.href
@@ -171,7 +163,7 @@
 	<DataState {loading} error={failed ? true : null} empty={rows.length === 0} emptyText={m.w10hybrid_coming_empty()} rows={4}>
 		<ul class="m-0 list-none p-0" aria-label={m.overview_upcoming_list_label()}>
 			{#each shown as row, i (keys[i])}
-				{@const Icon = row.cve ? ShieldAlert : ICON[row.tone]}
+				{@const Icon = ICON[row.tone]}
 				<li>
 					<a href={withBase(row.href)} class={`flex items-center gap-3 hover:bg-surface-2 ${ROW}`}>
 						<Icon class={`${ROW_ICON} ${INK[row.tone]}`} aria-hidden="true" />

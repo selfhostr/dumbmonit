@@ -26,7 +26,7 @@
 	 * row is dragged or picked up with the keyboard, every row is drawn: the
 	 * reorder hit-tests their elements.
 	 */
-	import type { SecurityGrade, TargetId } from '#lib/api/index.js';
+	import type { TargetId } from '#lib/api/index.js';
 	import type { Serie } from '#lib/components/Chart.svelte';
 	import type { TargetAlertCounts } from '#lib/alerts-attention.js';
 	import CompactRow from './CompactRow.svelte';
@@ -82,8 +82,6 @@
 		layout?: RackView;
 		/** id → name, so a tile can say which unit it sits behind, and a sub-monitor drop its parent's name. */
 		names?: Map<TargetId, string>;
-		/** id → security grade, only for rated devices while the score is on. */
-		security?: Map<TargetId, { grade: SecurityGrade | null; score: number | null }>;
 		/** id → active alert counts, for the bell on each monitor. */
 		alertCounts?: Map<TargetId, TargetAlertCounts>;
 		/** When given (admins), every row carries a checkbox. */
@@ -98,7 +96,7 @@
 		rowActions?: RowActionHandlers | null;
 	}
 
-	let { rows, sparklines, kindLabels, sites = new Map(), showSite = true, reorder = null, layout = 'compact', names = new Map(), security = new Map(), alertCounts = new Map(), selection = null, river = new Map(), ontoggle = null, tags = new Map(), rowActions = null }: Props = $props();
+	let { rows, sparklines, kindLabels, sites = new Map(), showSite = true, reorder = null, layout = 'compact', names = new Map(), alertCounts = new Map(), selection = null, river = new Map(), ontoggle = null, tags = new Map(), rowActions = null }: Props = $props();
 
 	// --- Windowing (compact layout, long lists) -------------------------------
 	const reordering = $derived(reorder !== null && (reorder.dragging !== null || reorder.pickedUp !== null));
@@ -172,7 +170,6 @@
 					depth={row.depth}
 					parentName={row.target.parent_id !== null ? (names.get(row.target.parent_id) ?? null) : null}
 					shadowed={row.shadowed}
-					security={security.get(row.target.id) ?? null}
 					alerts={alertCounts.get(row.target.id)}
 					river={river.get(row.target.id) ?? null}
 					childCount={row.childCount ?? 0}
@@ -191,7 +188,6 @@
 					sparkline={sparklines.get(row.target.id) ?? null}
 					parentName={row.target.parent_id !== null ? (names.get(row.target.parent_id) ?? null) : null}
 					shadowed={row.shadowed}
-					security={security.get(row.target.id) ?? null}
 					alerts={alertCounts.get(row.target.id)}
 				/>
 			{/if}

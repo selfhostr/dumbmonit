@@ -61,7 +61,6 @@ const CATEGORIES: &[(&str, Category)] = &[
     ("veeam", Category::Backups),
     ("duplicati", Category::Backups),
     ("kopia", Category::Backups),
-    ("netconfig", Category::Backups),
     // Services : sondes, bases, applications.
     ("http", Category::Services),
     ("http_steps", Category::Services),

@@ -4,7 +4,7 @@
  * the width of the list itself (a container query set by `RackList`): narrow,
  * the status mark, the name (over its address and kind, with its alert count
  * and its sub-monitors on the name line) and the age of the last check; then
- * the site and the last 24 h; then the security grade. Hidden cells use the
+ * the site and the last 24 h, wider as the list grows. Hidden cells use the
  * same breakpoints (`SHOW`).
  *
  * The last track is the row's quick actions (a 40 px menu button), on every
@@ -23,14 +23,14 @@ import type { TargetState } from '#lib/format.js';
 const GRID_WITH_SITE =
 	'grid items-center gap-x-3 px-3 sm:px-4 grid-cols-[1.25rem_minmax(0,1fr)_3rem_2.5rem] ' +
 	'@xl:grid-cols-[1.25rem_minmax(0,1fr)_2.5rem_9rem_3rem_2.5rem] ' +
-	'@3xl:grid-cols-[1.25rem_minmax(0,1fr)_2.5rem_11rem_2.75rem_3rem_2.5rem] ' +
-	'@5xl:grid-cols-[1.25rem_minmax(0,1fr)_2.5rem_16rem_2.75rem_3rem_2.5rem]';
+	'@3xl:grid-cols-[1.25rem_minmax(0,1fr)_2.5rem_11rem_3rem_2.5rem] ' +
+	'@5xl:grid-cols-[1.25rem_minmax(0,1fr)_2.5rem_16rem_3rem_2.5rem]';
 
 const GRID_WITHOUT_SITE =
 	'grid items-center gap-x-3 px-3 sm:px-4 grid-cols-[1.25rem_minmax(0,1fr)_3rem_2.5rem] ' +
 	'@xl:grid-cols-[1.25rem_minmax(0,1fr)_9rem_3rem_2.5rem] ' +
-	'@3xl:grid-cols-[1.25rem_minmax(0,1fr)_11rem_2.75rem_3rem_2.5rem] ' +
-	'@5xl:grid-cols-[1.25rem_minmax(0,1fr)_16rem_2.75rem_3rem_2.5rem]';
+	'@3xl:grid-cols-[1.25rem_minmax(0,1fr)_11rem_3rem_2.5rem] ' +
+	'@5xl:grid-cols-[1.25rem_minmax(0,1fr)_16rem_3rem_2.5rem]';
 
 /** The grid of the header line and of every row, with or without the site column. */
 export function gridFor(site: boolean): string {
@@ -49,8 +49,7 @@ export const ROW_INTRINSIC = '[contain-intrinsic-block-size:auto_3.875rem]';
 /** Cell visibility per column, matching `gridFor`. The site cell exists only with the site column. */
 export const SHOW = {
 	site: 'hidden @xl:flex',
-	river: 'hidden @xl:flex',
-	security: 'hidden @3xl:flex'
+	river: 'hidden @xl:flex'
 } as const;
 
 /**

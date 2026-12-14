@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	/**
-	 * Monitors › List — the first tab of /targets (the other tabs are the map, the logs and security).
+	 * Monitors › List — the first tab of /targets (the other tabs are the logs, the inventory and the map).
 	 *
 	 * One sober toolbar, at the size and in the manner of the Alerts list
 	 * (`ListToolbar`): search and Filter on the left; the Compact/Tiles switch,
@@ -106,7 +106,6 @@
 	const decor = new ListDecor(() => targets, () => view);
 	const sparklines = $derived(decor.sparklines);
 	const river = $derived(decor.river);
-	const security = $derived(decor.security);
 	const kindLabels = $derived(decor.kindLabels);
 	/** Option keys per device type: what is not an option of its type is a free tag. */
 	const optionKeys = $derived(decor.optionKeys);
@@ -699,7 +698,6 @@
 		bind:selecting
 		bind:selected
 		onnotify={(message) => (rowToast = { key: ++rowToastKey, message })}
-		onerror={(cause) => (actionError = cause)}
 	/>
 	{#if rowToast}
 		{#key rowToast.key}
@@ -743,7 +741,6 @@
 						reorder={canReorder ? reorder.controls() : null}
 						layout={view}
 						{names}
-						{security}
 						{alertCounts}
 						{selection}
 						{river}

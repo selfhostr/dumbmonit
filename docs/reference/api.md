@@ -579,8 +579,6 @@ response shapes. *read* and *write* are the token scope needed; *none* means no 
 |---|---|---|---|
 | `POST` | `/api/targets/import/kuma` | write | Import monitors from an Uptime Kuma 1.x backup (the JSON file as the body, 4 MiB at most). `?dry_run=true` previews. See [Services](../devices/services.md#coming-from-uptime-kuma). |
 | `POST` | `/api/targets/reorder` | write | Reorder monitors. |
-| `GET` | `/api/targets/{id}/security` | read | Security score, grade and checks of one monitor. |
-| `GET` | `/api/security/summary` | read | Security score of every rated monitor, worst first. |
 | `GET` | `/api/targets/{id}/opnsense/gateways`, `/traffic`, `/health` | read | OPNsense: gateways and WAN addresses; interfaces, firewall and DHCP; system, services, tunnels and firmware. |
 | `GET` | `/api/targets/{id}/truenas/storage`, `/protection`, `/health` | read | TrueNAS: pools, datasets and disks; scrubs and data protection tasks; system, alerts and services. |
 | `GET` | `/api/targets/{id}/ad`, `/ad/findings` | read | Active Directory: domain, controllers, privileged groups and findings; the raw security findings. |

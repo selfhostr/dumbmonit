@@ -53,7 +53,7 @@ pub const LEDGER_HOUR_SECS: i64 = 3600;
 /// équipement, un résumé multi-équipements casserait leur rapprochement. Ils
 /// reçoivent donc un message par équipement, sans attendre la fenêtre. Les
 /// canaux de tickets (voir [`crate::notify::tickets`]) suivent la même règle.
-pub const ONCALL_KINDS: &[&str] = &["pagerduty", "opsgenie", "oncall", "grafana_oncall", "signl4"];
+pub const ONCALL_KINDS: &[&str] = &["pagerduty", "opsgenie", "grafana_oncall", "signl4"];
 
 /// Politique globale, stockée dans `settings` sous `notify_policy`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

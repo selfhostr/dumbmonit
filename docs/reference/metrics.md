@@ -62,13 +62,6 @@ When a monitor is [probed from several locations](../devices/services.md#probing
 | `dumbmonit_probe_locations_failing` | Locations failing in the last decision |
 | `dumbmonit_probe_locations_counted` | Locations counted in the last decision (silent ones are left out) |
 
-## `dumbmonit_security_score`
-
-Every 15 minutes the server computes the [security score](../using/security-score.md)
-of each monitor whose kind has security checks, and writes
-`dumbmonit_security_score` (0–100, absent while nothing can be rated) and
-`dumbmonit_security_checks_failed`, both labelled `target`.
-
 ## Labels
 
 | Label | Set by | Meaning |

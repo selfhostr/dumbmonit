@@ -11,8 +11,6 @@
 	import { auth } from '#lib/stores/auth.svelte.js';
 	import { Button, ClickSpark, Confirm, EmptyState, ErrorNotice, Menu, Panel, Plate, Skeleton, Toggle } from '#lib/ui/index.js';
 	import { kindIcon, normalizeKind, type KindInfo } from './kinds';
-	import { withoutOnCall } from '#lib/components/oncall/gate.js';
-	import { instanceStore } from '#lib/stores/instance.svelte.js';
 	import ChannelForm from './ChannelForm.svelte';
 	import ChannelErrorDetail from './ChannelErrorDetail.svelte';
 	import { m } from '#lib/paraglide/messages.js';
@@ -20,14 +18,11 @@
 
 	let kinds = $state<KindInfo[]>([]);
 	let channels = $state<Channel[]>([]);
-	// The on-call channel kind (and the channels made with it) only shows while on-call schedules are on.
-	const pickKinds = $derived(withoutOnCall(kinds, instanceStore.oncallEnabled));
-	const allChannels = $derived(withoutOnCall(channels, instanceStore.oncallEnabled));
 	let search = $state('');
 	const shownChannels = $derived.by(() => {
 		const term = search.trim().toLowerCase();
-		if (!term) return allChannels;
-		return allChannels.filter((c) => `${c.name} ${kindLabel(c.kind)} ${c.kind}`.toLowerCase().includes(term));
+		if (!term) return channels;
+		return channels.filter((c) => `${c.name} ${kindLabel(c.kind)} ${c.kind}`.toLowerCase().includes(term));
 	});
 	let loading = $state(true);
 	let error = $state<unknown>(null);
@@ -121,7 +116,7 @@
 
 	/** Whether this is the only enabled channel: no alert would reach anyone without it. */
 	function isLastEnabled(channel: Channel): boolean {
-		return channel.enabled && !allChannels.some((c) => c.id !== channel.id && c.enabled);
+		return channel.enabled && !channels.some((c) => c.id !== channel.id && c.enabled);
 	}
 
 	async function toggle(channel: Channel, enabled: boolean) {
@@ -205,7 +200,7 @@
 	{#snippet aside()}
 		{#if !auth.can('notifications.manage')}
 			<Plate tone="ghost" label={auth.readOnlyLabel} />
-		{:else if !loading && !error && form === null && allChannels.length > 0}
+		{:else if !loading && !error && form === null && channels.length > 0}
 			<ClickSpark>
 				<Button variant="primary" size="sm" onclick={() => openForm('new')}>
 					<Plus class="size-4" aria-hidden="true" />
@@ -228,7 +223,7 @@
 					<!-- The key forces a fresh form on every opening: no leftover input. -->
 					{#key formKey}
 						<ChannelForm
-							kinds={pickKinds}
+							kinds={kinds}
 							channel={form === 'new' ? undefined : form}
 							copyOf={copySource ?? undefined}
 							onsaved={afterSave}
@@ -238,7 +233,7 @@
 				</div>
 			{/if}
 
-			{#if allChannels.length === 0}
+			{#if channels.length === 0}
 				{#if !auth.can('notifications.manage')}
 					<EmptyState icon={BellRing} title={m.notifications_channels_empty_title()} description={m.notifications_channels_empty_viewer()} />
 				{:else if form === null}
@@ -258,7 +253,7 @@
 					</EmptyState>
 				{/if}
 			{:else}
-				{#if allChannels.length > 3}
+				{#if channels.length > 3}
 					<label class="relative mb-3 block max-w-sm">
 						<span class="sr-only">{m.w1alerts_channels_search_label()}</span>
 						<Search class="pointer-events-none absolute top-1/2 inset-s-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />

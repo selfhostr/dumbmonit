@@ -2,12 +2,12 @@
 	import { withBase } from '#lib/paths.js';
 	/**
 	 * One monitor as a row of the table on /targets. Every column is the same
-	 * width on every row whether the monitor has a score or a site or not (an
+	 * width on every row whether the monitor has a site or not (an
 	 * empty cell stays empty):
 	 * status (a marked circle, no word), name over its address and kind (the
 	 * quiet second line of an Alerts row: `address · Kind`), site (only when
 	 * the instance has several),
-	 * the last 24 hours as 24 hourly segments, security grade, age of the last
+	 * the last 24 hours as 24 hourly segments, age of the last
 	 * check. The alert count sits on the name line, right after the name, and
 	 * so does the disclosure of a parent's sub-monitors (`nesting.ts`): a bare
 	 * chevron and count, quiet like the bell. Under its parent, a sub-monitor
@@ -15,14 +15,13 @@
 	 * the title and for screen readers.
 	 * `columns.ts` holds the grid shared with the header line, and which
 	 * columns fold when the list is narrow.
-	 * Opened through a stretched link on the name, so the security grade, the
-	 * alert count and the disclosure act on their own.
+	 * Opened through a stretched link on the name, so the alert count and the
+	 * disclosure act on their own.
 	 */
 	import type { Target } from '#lib/api/index.js';
 	import type { TargetState } from '#lib/format.js';
 	import { STATE_LABEL, STATE_TONE, formatAge, formatDateTime } from '#lib/format.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import SecurityBadge from './SecurityBadge.svelte';
 	import SiteBadge from './SiteBadge.svelte';
 	import { StatusMark, Tag } from '#lib/ui/index.js';
 	import RowActions, { type RowActionHandlers } from './RowActions.svelte';
@@ -33,7 +32,6 @@
 	import { ownName } from './nesting';
 	import type { RiverCell } from '#lib/components/enterprise/fleet.js';
 	import type { TargetAlertCounts } from '#lib/alerts-attention.js';
-	import type { SecurityGrade } from '#lib/api/index.js';
 
 	interface Props {
 		target: Target;
@@ -47,8 +45,6 @@
 		/** The parent's name, so a sub-monitor under it shows only its own part. */
 		parentName?: string | null;
 		shadowed?: boolean;
-		/** Security grade, when the score is on and this kind is rated. */
-		security?: { grade: SecurityGrade | null; score: number | null } | null;
 		/** Active alerts of this monitor, after its name; nothing without any. */
 		alerts?: TargetAlertCounts;
 		/** The last 24 hours, one cell per hour, oldest first; grey cells without data. */
@@ -76,7 +72,6 @@
 		depth = 0,
 		parentName = null,
 		shadowed = false,
-		security = null,
 		alerts,
 		river = null,
 		childCount = 0,
@@ -208,12 +203,6 @@
 					<span class={`min-w-0 flex-1 rounded-[1px] ${CELL[cell]} ${cell === 'none' ? 'opacity-70' : ''}`}></span>
 				{/each}
 			</span>
-		</span>
-
-		<span class={`${SHOW.security} items-center justify-center`}>
-			{#if security?.grade}
-				<SecurityBadge quiet grade={security.grade} score={security.score} href={`/targets/${target.id}#security`} class="relative z-[1] !min-w-10 justify-center" />
-			{/if}
 		</span>
 
 		<span class="tnum truncate text-end text-[0.75rem] text-ink-3" title={target.last_probe_at ? formatDateTime(target.last_probe_at) : undefined}>

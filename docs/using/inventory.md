@@ -23,7 +23,7 @@ others.
 | Source | What it gives | How often |
 | --- | --- | --- |
 | Agent | Host name, operating system, kernel, architecture, distribution, and every installed package (`dpkg`, `rpm`, `apk`, or Windows programs and hotfixes). On Linux, also the manufacturer, model, motherboard and BIOS (`/sys/class/dmi/id`) and the disks (`/sys/block`: model, size, SSD or HDD, serial number and firmware revision when readable) | Daily, with the agent's software inventory |
-| Metrics | Logical CPUs and memory of agents and Proxmox nodes, the operating system of each Proxmox guest, the product versions the collectors already report (the same list the [CVE scan](cves.md) uses) | Hourly, read from the metrics database |
+| Metrics | Logical CPUs and memory of agents and Proxmox nodes, the operating system of each Proxmox guest, the product versions the collectors already report | Hourly, read from the metrics database |
 | Collector | **Redfish**: manufacturer, model, serial number, SKU or service tag, BIOS, management controller firmware, processors, memory, drives (model, size, media, serial number, firmware revision). **SNMP**: system description, host name and the ENTITY-MIB chassis, stack and module entries (model, serial number, hardware and firmware revisions) | Daily, or on demand |
 
 The collector pass asks the device a few extra read-only questions once a day.

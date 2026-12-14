@@ -47,7 +47,7 @@ server enforces this on every request, not the interface:
   other folders);
 - the topology map, locations, and status pages whose components are all
   visible to the account;
-- CVEs and Web Push notifications.
+- Web Push notifications.
 
 The following are **refused to restricted accounts**, and to the API tokens of
 those accounts: logs, relays, backup, notification channels, scheduled reports,

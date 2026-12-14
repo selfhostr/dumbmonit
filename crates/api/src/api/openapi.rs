@@ -493,8 +493,6 @@ mod tests {
         ("POST", "/api/targets/{id}/containers/{name}/update"),
         ("DELETE", "/api/targets/{id}/commands/{command_id}"),
         ("POST", "/api/targets/{id}/push/regenerate"),
-        ("POST", "/api/targets/{id}/netconfig/fetch"),
-        ("POST", "/api/targets/{id}/netconfig/host-key/accept"),
         ("PUT", "/api/targets/{id}/agent/sentinel"),
         ("PUT", "/api/targets/{id}/luns/{lun}/consumer"),
         ("DELETE", "/api/targets/{id}/luns/{lun}/consumer"),

@@ -158,7 +158,6 @@ pub async fn reconcile(
             note: None,
             location_id: None,
             credential: None,
-            cve_scan: None,
             multisite: None,
             client_id: None,
         };

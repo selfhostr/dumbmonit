@@ -140,8 +140,6 @@ export type ClientKind =
 	| 'rule'
 	| 'silence'
 	| 'report'
-	| 'schedule'
-	| 'escalation_policy'
 	| 'runbook'
 	| 'remediation_action';
 
@@ -158,8 +156,6 @@ export type ClientAssignments = Partial<
 		| 'rules'
 		| 'silences'
 		| 'reports'
-		| 'oncall_schedules'
-		| 'oncall_policies'
 		| 'runbooks'
 		| 'remediation_actions',
 		Record<string, number>

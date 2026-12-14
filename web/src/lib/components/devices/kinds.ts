@@ -88,7 +88,6 @@ const kindPanelLoaders: Record<string, PanelLoader> = {
 	nginx: () => import('./appliance/AppliancePanel.svelte'),
 	apache: () => import('./appliance/AppliancePanel.svelte'),
 	openvpn: () => import('./appliance/AppliancePanel.svelte'),
-	netconfig: () => import('./netconfig/NetconfigPanel.svelte'),
 	// Renders nothing for an SNMP device that has no switch ports (printer, UPS…).
 	snmp: () => import('./switch/SwitchPanel.svelte')
 };

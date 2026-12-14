@@ -1,10 +1,10 @@
 //! Configuration en fichiers : plan, application, export (voir [`crate::gitops`]).
 //!
 //! Réservé aux administrateurs, session ou jeton d'API `write` : c'est ce que
-//! l'outil en ligne de commande et le fournisseur Terraform présentent. Rien
-//! ici ne rend un secret en clair — l'export ne contient que des références, et
-//! le plan ne nomme que des champs — ce qui permet, contrairement à la
-//! sauvegarde, d'ouvrir ces routes aux jetons.
+//! l'outil en ligne de commande présente. Rien ici ne rend un secret en clair —
+//! l'export ne contient que des références, et le plan ne nomme que des champs
+//! — ce qui permet, contrairement à la sauvegarde, d'ouvrir ces routes aux
+//! jetons.
 //!
 //! Le corps d'un plan ou d'une application porte soit `yaml` (le texte du
 //! fichier, tel qu'on le colle dans l'interface), soit `config` (le même

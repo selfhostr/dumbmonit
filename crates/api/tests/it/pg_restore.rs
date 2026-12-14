@@ -7,8 +7,8 @@
 //! nul dans un texte, que PostgreSQL rejette et que SQLite accepte.
 
 use dumbmonit_server::backup::bundle::{
-    BundleApiToken, BundleLunLink, BundleNetconfigHostKey, BundleNetconfigVersion, BundleNode,
-    BundleTopologyCorrection, BundleTopologyRule, BundleUpgradeNote, target_ref,
+    BundleApiToken, BundleLunLink, BundleNode, BundleTopologyCorrection, BundleTopologyRule,
+    BundleUpgradeNote, target_ref,
 };
 use dumbmonit_server::backup::{ExportOptions, RestoreReport, collect, restore};
 use dumbmonit_server::db;
@@ -75,18 +75,6 @@ fn rule(subnet: &str, parent: &str, author: &str) -> BundleTopologyRule {
     }
 }
 
-fn version(target: &str, fetched_at: &str, profile: &str) -> BundleNetconfigVersion {
-    BundleNetconfigVersion {
-        target: target.into(),
-        fetched_at: fetched_at.into(),
-        last_seen_at: fetched_at.into(),
-        profile: profile.into(),
-        added: 1,
-        removed: 0,
-        content: "hostname sw1\n".into(),
-    }
-}
-
 #[tokio::test]
 async fn pg_une_ligne_refusee_par_section_laisse_restaurer_le_reste() {
     if postgres_url().is_none() {
@@ -126,15 +114,6 @@ async fn pg_une_ligne_refusee_par_section_laisse_restaurer_le_reste() {
         closed_by: closed_by.into(),
     };
     lot.upgrade_notes_closed = vec![note("n2", "bad\0admin"), note("n1", "admin")];
-    let key = |target: &str, host_key: &str| BundleNetconfigHostKey {
-        target: target.into(),
-        host_key: host_key.into(),
-    };
-    lot.netconfig_host_keys = vec![key(&b, "ssh-ed25519 bad\0key"), key(&a, "ssh-ed25519 AAAA")];
-    lot.netconfig_versions = vec![
-        version(&a, "2026-11-01T00:00:00Z", "bad\0profile"),
-        version(&a, "2026-11-02T00:00:00Z", "cisco_ios"),
-    ];
     let token = |name: &str, hash: &str| BundleApiToken {
         name: name.into(),
         prefix: "dmk_test".into(),
@@ -155,8 +134,6 @@ async fn pg_une_ligne_refusee_par_section_laisse_restaurer_le_reste() {
         "topology_rules",
         "lun_links",
         "upgrade_notes_closed",
-        "netconfig_host_keys",
-        "netconfig_versions",
         "api_tokens",
     ] {
         assert_eq!(section(&report, name), (1, 1, 1), "{name} : {report:#?}");
@@ -167,8 +144,6 @@ async fn pg_une_ligne_refusee_par_section_laisse_restaurer_le_reste() {
         "topology_rules",
         "lun_links",
         "upgrade_notes_closed",
-        "netconfig_state",
-        "netconfig_versions",
         "api_tokens",
     ] {
         assert_eq!(count(&pool, table).await, 1, "{table} : la ligne valable est restaurée");

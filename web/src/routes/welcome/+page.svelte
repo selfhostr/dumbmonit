@@ -5,8 +5,8 @@
 	 * Settings → General). It opens on "Your first alert": one thing to watch,
 	 * where the alert goes and a test that proves it, the whole road from a
 	 * fresh instance to a message on the phone. Then name and language, more
-	 * monitors, an agent, the optional modules, and three optional steps
-	 * (single sign-on and teams, on-call, retention).
+	 * monitors, an agent, the optional modules, and two optional steps
+	 * (single sign-on and teams, retention).
 	 *
 	 * One step per page, full screen, no app shell: the step and its counter on
 	 * top, Back / Continue in a footer that stays in view. Enter outside a form
@@ -31,7 +31,6 @@
 	import { browserTimeZone } from '#lib/components/modes/timezones.js';
 	import WizardQuickStart from '#lib/components/wizard/WizardQuickStart.svelte';
 	import WizardMonitors from '#lib/components/wizard/WizardMonitors.svelte';
-	import WizardOnCall from '#lib/components/wizard/WizardOnCall.svelte';
 	import WizardPigeon from '#lib/components/wizard/WizardPigeon.svelte';
 	import WizardModules from '#lib/components/wizard/WizardModules.svelte';
 	import AgentEnroll from '#lib/components/device-form/AgentEnroll.svelte';
@@ -39,7 +38,7 @@
 	import UsersSection from '#lib/components/settings/UsersSection.svelte';
 	import StorageSection from '#lib/components/settings/StorageSection.svelte';
 
-	type StepId = 'start' | 'instance' | 'monitors' | 'agent' | 'modules' | 'sso' | 'oncall' | 'retention';
+	type StepId = 'start' | 'instance' | 'monitors' | 'agent' | 'modules' | 'sso' | 'retention';
 	interface Step {
 		id: StepId;
 		title: () => string;
@@ -58,12 +57,10 @@
 		{ id: 'agent', title: () => m.wizard_agent_title(), text: () => m.wizard_agent_text(), say: () => m.wizard_pigeon_agent(), wide: true },
 		{ id: 'modules', title: () => m.wizard_modules_title(), text: () => m.wizard_modules_text(), say: () => m.wizard_pigeon_modules() },
 		{ id: 'sso', title: () => m.wizard_sso_title(), text: () => m.wizard_sso_text(), say: () => m.wizard_pigeon_sso(), optional: true, wide: true },
-		{ id: 'oncall', title: () => m.wizard_oncall_title(), text: () => m.wizard_oncall_text(), say: () => m.wizard_pigeon_oncall(), optional: true },
 		{ id: 'retention', title: () => m.wizard_retention_title(), text: () => m.wizard_retention_text(), say: () => m.wizard_pigeon_retention(), optional: true, wide: true }
 	];
 
-	// On-call schedules are optional (Settings → System): their step only shows while they are on.
-	const steps = $derived(STEPS.filter((s) => s.id !== 'oncall' || instanceStore.oncallEnabled));
+	const steps = STEPS;
 	// `channel` was the notification step before it joined "Your first alert".
 	const asked = $derived(page.url.searchParams.get('step') === 'channel' ? 'start' : page.url.searchParams.get('step'));
 	const index = $derived(Math.max(0, steps.findIndex((s) => s.id === asked)));
@@ -80,7 +77,7 @@
 	let error = $state<unknown>(null);
 	let heading = $state<HTMLHeadingElement | null>(null);
 	// Optional modules: all off until the server says otherwise.
-	let features = $state<Features>({ wall: false, sla_reports: false, status_pages: false, slo: false, threat_map: false });
+	let features = $state<Features>({ wall: false, sla_reports: false, status_pages: false, slo: false });
 	/** The switches wait for the saved modules: a late answer would undo a switch already flipped. */
 	let featuresRead = $state(false);
 
@@ -239,8 +236,6 @@
 							<SsoSection />
 							<UsersSection />
 						</div>
-					{:else if step.id === 'oncall'}
-						<WizardOnCall {timezone} />
 					{:else if step.id === 'retention'}
 						<StorageSection />
 					{/if}

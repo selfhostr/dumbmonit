@@ -204,7 +204,6 @@ const KIND_ICON: Record<string, typeof LucideIcon> = {
 	qnap: HardDrive,
 	ceph: Database,
 	minio: Archive,
-	netconfig: FileDiff,
 	snmp_oid: Gauge,
 	radius: KeyRound,
 	grpc: Workflow,
@@ -222,7 +221,6 @@ export function kindIcon(kind: string): typeof LucideIcon {
  * kind this build does not know is still found by its own words.
  */
 const KIND_KEYWORDS: Record<string, string> = {
-	netconfig: 'configuration backup config running-config oxidized rancid diff cisco juniper aruba fortigate mikrotik switch router firewall ssh',
 	snmp: 'switch router nas ups printer access point wifi firewall network hardware mikrotik unifi cisco',
 	proxmox: 'pve hypervisor virtual machine vm lxc container cluster virtualization',
 	pbs: 'backup datastore proxmox',

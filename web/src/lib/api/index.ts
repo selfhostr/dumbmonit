@@ -6,7 +6,6 @@
  * `null`) instead of failing the whole page.
  */
 export * from './types';
-export * from './oncall';
 export * from './browser';
 export { onMutation } from './mutations';
 export * from './teams';

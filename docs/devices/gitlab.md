@@ -50,9 +50,7 @@ All metrics are prefixed `dumbmonit_gitlab_`.
 
 The [built-in rules](../alerting/rules.md#self-hosted-forges) that apply:
 GitLab runners all offline, GitLab Sidekiq backlog high, GitLab migrations
-pending, GitLab license expiring, plus Monitor unreachable. A security score
-checks the two-factor and sign-up settings, and pending migrations: see
-[Vendor updates and other checks](../using/security-score.md).
+pending, GitLab license expiring, plus Monitor unreachable.
 
 ## What it does not watch
 

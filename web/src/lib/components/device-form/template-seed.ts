@@ -25,7 +25,6 @@ export function templateSeed(template: MonitorTemplate, defaults: SeedDefaults):
 		multisite: null,
 		interval_secs: template.interval_secs,
 		enabled: true,
-		cve_scan: true,
 		tags: { ...template.tags },
 		credential_kind: '',
 		has_secret: false,

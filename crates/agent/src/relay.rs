@@ -355,13 +355,13 @@ fn refused(error: &PushError) -> bool {
 }
 
 /// Équipement dont le résultat vaut d'être gardé pour le rattrapage : une
-/// mesure ordinaire, pas une identification ni un relevé de configuration.
+/// mesure ordinaire, pas une identification.
 fn keepable(command: &AgentCommand) -> Option<TargetId> {
     if command.kind != dumbmonit_proto::CMD_PROBE {
         return None;
     }
     let job = ProbeJob::from_command(command).ok()?;
-    if job.discover || job.target.kind == dumbmonit_collectors::netconfig::KIND {
+    if job.discover {
         return None;
     }
     Some(job.target.id)
@@ -576,7 +576,7 @@ pub async fn execute(registry: &Registry, command: &AgentCommand) -> ProbeOutcom
                 error: Some(error),
                 samples: Vec::new(),
                 profile_id: None,
-                netconfig: None,
+               
                 inventory: Vec::new(),
             };
         }
@@ -584,30 +584,6 @@ pub async fn execute(registry: &Registry, command: &AgentCommand) -> ProbeOutcom
     let timeout = Duration::from_secs(job.timeout_secs.max(1)).min(MAX_PROBE_TIMEOUT);
     let target = &job.target;
     debug!(id = command.id, target = target.id, kind = target.kind, "relayed probe started");
-
-    // Sauvegarde de configuration : le texte relevé repart vers le serveur,
-    // qui le chiffre et le range ; rien n'en est gardé ici. Le délai est
-    // celui des options de la cible, borné comme toute sonde relayée.
-    if !job.discover && target.kind == dumbmonit_collectors::netconfig::KIND {
-        let fetch = dumbmonit_collectors::netconfig::relay_capture(target);
-        let (error, capture) = match tokio::time::timeout(MAX_PROBE_TIMEOUT, fetch).await {
-            Ok(result) => result,
-            Err(_) => (
-                Some(format!("Timed out after {MAX_PROBE_TIMEOUT:?}")),
-                dumbmonit_proto::NetconfigCapture::default(),
-            ),
-        };
-        let duration_ms = started.elapsed().as_millis() as u64;
-        debug!(id = command.id, target = target.id, duration_ms, "relayed config fetch done");
-        return ProbeOutcome {
-            duration_ms,
-            error,
-            samples: Vec::new(),
-            profile_id: None,
-            netconfig: Some(capture),
-            inventory: Vec::new(),
-        };
-    }
 
     // Fiche d'inventaire (une fois par jour) : rien n'est mesuré, seule la
     // fiche repart, rangée par le serveur comme s'il l'avait lue lui-même.
@@ -624,7 +600,7 @@ pub async fn execute(registry: &Registry, command: &AgentCommand) -> ProbeOutcom
             error,
             samples: Vec::new(),
             profile_id: None,
-            netconfig: None,
+           
             inventory,
         };
     }
@@ -653,7 +629,7 @@ pub async fn execute(registry: &Registry, command: &AgentCommand) -> ProbeOutcom
             debug!(id = command.id, target = target.id, %error, duration_ms, "relayed probe failed")
         }
     }
-    ProbeOutcome { duration_ms, error, samples, profile_id, netconfig: None, inventory: Vec::new() }
+    ProbeOutcome { duration_ms, error, samples, profile_id, inventory: Vec::new() }
 }
 
 #[cfg(test)]

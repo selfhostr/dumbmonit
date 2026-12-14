@@ -3,7 +3,6 @@
  * Every area is re-exported here so existing imports keep working.
  */
 export * from './types/targets.js';
-export * from './types/netconfig.js';
 export * from './types/browser.js';
 export * from './types/alerts.js';
 export * from './types/collectors.js';
@@ -24,15 +23,13 @@ export * from './types/redfish-observability.js';
 export * from './types/directory-security.js';
 export * from './types/updates-websites.js';
 export * from './types/discovery.js';
-export * from './types/logs-cves.js';
+export * from './types/logs.js';
 export * from './types/inventory.js';
 export * from './types/teams-clients.js';
-export * from './types/oncall.js';
 export * from './types/storage-metrics.js';
 export * from './types/remediation-deadlines.js';
 export * from './types/overview.js';
 export type { BackupRun } from './types/settings.js';
-export * from './types/flows.js';
 export * from './types/telegraf.js';
 export * from './types/business.js';
 export * from './types/calculated.js';

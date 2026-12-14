@@ -27,11 +27,6 @@ export interface ChannelField {
 	 * send stored secrets to a new destination.
 	 */
 	destination?: boolean;
-	/**
-	 * Names a list the UI fetches to offer as choices instead of a free value
-	 * (`oncall_policies`: the escalation policies). Absent or empty otherwise.
-	 */
-	lookup?: string;
 }
 
 /** A channel type (Discord, Telegram...) and the fields it expects. */

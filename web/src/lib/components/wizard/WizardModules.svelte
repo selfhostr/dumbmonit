@@ -4,7 +4,7 @@
 	 * switch and one line on what it does. All start off; the page saves them
 	 * on Continue (`PUT /api/settings/features`).
 	 */
-	import { FileText, Globe, Monitor, ShieldAlert, Target } from 'lucide-svelte';
+	import { FileText, Globe, Monitor, Target } from 'lucide-svelte';
 	import type { Features } from '#lib/api/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { Toggle } from '#lib/ui/index.js';
@@ -19,8 +19,7 @@
 		{ key: 'wall', icon: Monitor, name: () => m.wizard_modules_wall(), text: () => m.wizard_modules_wall_text() },
 		{ key: 'sla_reports', icon: FileText, name: () => m.wizard_modules_sla_reports(), text: () => m.wizard_modules_sla_reports_text() },
 		{ key: 'status_pages', icon: Globe, name: () => m.wizard_modules_status_pages(), text: () => m.wizard_modules_status_pages_text() },
-		{ key: 'slo', icon: Target, name: () => m.wizard_modules_slo(), text: () => m.wizard_modules_slo_text() },
-		{ key: 'threat_map', icon: ShieldAlert, name: () => m.wizard_modules_threat_map(), text: () => m.wizard_modules_threat_map_text() }
+		{ key: 'slo', icon: Target, name: () => m.wizard_modules_slo(), text: () => m.wizard_modules_slo_text() }
 	];
 </script>
 

@@ -26,8 +26,6 @@
 		Globe,
 		Tv,
 		BookOpen,
-		ShieldCheck,
-		ShieldAlert,
 		Plus,
 		Radar,
 		CalendarClock,
@@ -116,9 +114,7 @@
 		{ id: 'page:/dashboards', group: 'pages', label: m.dashboards_title(), detail: m.dashboards_palette_detail(), keywords: 'dashboards dashboard board widgets charts grid custom', icon: LayoutDashboard, href: '/dashboards', run: go('/dashboards') },
 		{ id: 'page:/dashboards?start=overview', group: 'pages', label: m.dashboards_from_overview(), detail: m.dashboards_from_overview_detail(), keywords: 'home page overview template customize dashboard', icon: LayoutTemplate, href: '/dashboards?start=overview', run: go('/dashboards?start=overview') },
 		{ id: 'page:/explore', group: 'pages', label: m.explore_title(), detail: m.explore_palette_detail(), keywords: 'metrics explorer promql metricsql query victoriametrics labels', icon: Compass, href: '/explore', run: go('/explore') },
-		{ id: 'page:/targets?tab=security', group: 'pages', label: m.misc_palette_security(), detail: m.misc_palette_security_detail(), keywords: 'security cve vulnerabilities kev nvd osv exploit patch', icon: ShieldAlert, href: '/targets?tab=security', run: go('/targets?tab=security') },
 		{ id: 'page:/targets?tab=inventory', group: 'pages', label: m.inventory_title(), detail: m.inventory_palette_detail(), keywords: 'inventory serial number firmware bios hardware model packages software asset', icon: Boxes, href: '/targets?tab=inventory', run: go('/targets?tab=inventory') },
-		{ id: 'page:/settings#security-score', group: 'pages', label: m.misc_palette_security_score(), detail: m.misc_palette_security_score_detail(), keywords: 'security score grade pingcastle secure score checks audit', icon: ShieldCheck, href: '/settings/monitoring#security-score', run: go('/settings/monitoring#security-score') },
 		{ id: 'page:/status', module: 'status_pages', group: 'pages', label: m.misc_palette_status_pages(), detail: m.misc_palette_status_detail(), keywords: 'public incidents maintenance announcements uptime', icon: Globe, href: '/status', run: go('/status') },
 		{ id: 'page:/status?tab=reports', module: 'sla_reports', group: 'pages', admin: true, label: m.reports_page_title(), detail: m.reports_palette_detail(), keywords: 'reports scheduled email history digest', icon: FileText, href: '/status?tab=reports', run: go('/status?tab=reports') },
 		{ id: 'page:/status?tab=sla', module: 'sla_reports', group: 'pages', admin: true, label: m.reports_sla_page_title(), detail: m.reports_sla_palette_detail(), keywords: 'sla availability uptime report export pdf csv print client', icon: FileText, href: '/status?tab=sla', run: go('/status?tab=sla') },
@@ -156,7 +152,6 @@
 	function settingsSections(): Entry[] {
 		const accounts = auth.available && auth.configured && auth.isAdmin;
 		return searchIndex()
-			.filter((entry) => entry.id !== 'security-score')
 			.filter((entry) => (entry.tab !== 'wall' || featuresStore.on('wall')) && (entry.id !== 'modules' || auth.isAdmin))
 			.filter((entry) => entry.tab !== 'team' || accounts)
 			.filter((entry) => auth.isAdmin || (entry.id !== 'reports' && entry.id !== 'widgets' && entry.id !== 'logs' && entry.id !== 'storage'))

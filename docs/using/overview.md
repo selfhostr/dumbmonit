@@ -60,8 +60,8 @@ last alerts that resolved. Its title opens the [Alerts page](alerts.md).
 ## Coming up and recent events {#coming-up}
 
 **Coming up** is one list, in time order: maintenance windows of the next 14
-days (running ones first), then expiries, late backups, disk forecasts and
-critical vulnerabilities of the next 90 days, and a DumbMonit update last.
+days (running ones first), then expiries, late backups and disk forecasts of
+the next 90 days, and a DumbMonit update last.
 **Recent events** is the log of the last seven days, newest first: alerts
 firing, resolving and acknowledged, maintenance windows starting and ending,
 monitors added.

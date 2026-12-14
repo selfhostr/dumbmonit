@@ -11,9 +11,9 @@
 //!   d'expiration de chaque lot de certificats actif de chaque zone ;
 //! * **le trafic** (`Zone → Analytics → Read`, GraphQL) : requêtes et réponses
 //!   5xx de la dernière heure complète et de l'heure en cours, par zone, et les
-//!   menaces arrêtées par pays d'origine (`countryMap`), toutes zones réunies,
-//!   pour la carte des menaces. Les pays sont lus par une requête à part : si
-//!   le schéma ou l'offre la refuse, seul le relevé des menaces manque ;
+//!   menaces arrêtées par pays d'origine (`countryMap`), toutes zones réunies.
+//!   Les pays sont lus par une requête à part : si le schéma ou l'offre la
+//!   refuse, seul le relevé des menaces manque ;
 //! * **les répartiteurs de charge** (`Account → Load Balancing: Monitors And
 //!   Pools → Read`) : santé de chaque groupe d'origines (« pool »).
 //!
@@ -628,7 +628,7 @@ async fn gather(
                 None => analytics_ok = false,
             }
             // Les pays, à part : un refus ici ne touche ni le trafic ni sa série
-            // `analytics_readable`, la carte des menaces reste simplement vide.
+            // `analytics_readable`, seul le relevé des menaces manque.
             let body = json!({
                 "query": THREATS_QUERY,
                 "variables": {"zones": ids, "since": since, "until": until},

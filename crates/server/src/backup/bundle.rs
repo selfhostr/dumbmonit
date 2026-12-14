@@ -153,10 +153,6 @@ pub struct Bundle {
     /// Réglages des équipes (clé `teams.access` de `settings`).
     #[serde(default)]
     pub teams_settings: Option<Value>,
-    /// Astreintes : plannings, remplacements, politiques, contacts et
-    /// préférences (migrations 0100 à 0102).
-    #[serde(default)]
-    pub oncall: crate::backup::oncall::BundleOncall,
     /// Corrections de la carte de topologie (migration 0072).
     #[serde(default)]
     pub topology_corrections: Vec<BundleTopologyCorrection>,
@@ -177,20 +173,11 @@ pub struct Bundle {
     /// fichier. Le journal des exécutions, lui, ne voyage pas.
     #[serde(default)]
     pub remediation_policies: Vec<BundleRemediationPolicy>,
-    /// Clés d'hôte SSH mémorisées des sauvegardes de configuration réseau
-    /// (migration 0175) : restaurer sans elles referait confiance à la
-    /// première clé venue.
-    #[serde(default)]
-    pub netconfig_host_keys: Vec<BundleNetconfigHostKey>,
-    /// Versions des configurations réseau, en clair dans le lot (lui-même
-    /// chiffré par la phrase de passe). Seulement sur demande à l'export.
-    #[serde(default)]
-    pub netconfig_versions: Vec<BundleNetconfigVersion>,
     /// Réglages d'instance : mode produit, nom, langue, fuseau (migration 0180).
     #[serde(default)]
     pub instance: Option<crate::instance::InstanceSettings>,
-    /// Modules facultatifs activés (mode mural, rapports SLA, pages de statut, SLO,
-    /// carte des menaces). Absent d'un lot ancien : l'instance garde les siens.
+    /// Modules facultatifs activés (mode mural, rapports SLA, pages de statut,
+    /// SLO). Absent d'un lot ancien : l'instance garde les siens.
     #[serde(default)]
     pub features: Option<crate::features::Features>,
     /// Mode MSP : clients, leurs membres et leur marque (migration 0185).
@@ -282,10 +269,6 @@ pub struct Bundle {
     /// personnelles et rôles personnalisés (migrations 0294, 0295 et 0297).
     #[serde(default, skip_serializing_if = "crate::backup::accounts::BundleAccounts::is_empty")]
     pub accounts: crate::backup::accounts::BundleAccounts,
-    /// Récepteur de flux réseau : activation et ports (clé `flows.settings`
-    /// de `settings`). Absent tant qu'il n'a jamais été réglé.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub flows: Option<Value>,
     /// Règles de corrélation d'événements (migration 0420).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub alert_correlations: Vec<crate::backup::correlations::BundleCorrelation>,
@@ -348,15 +331,12 @@ impl Bundle {
             ("agent_sentinels".to_string(), self.agent_sentinels.len()),
             ("locations".to_string(), self.locations.len()),
             ("teams".to_string(), self.teams.len()),
-            ("oncall".to_string(), self.oncall.count()),
             ("topology_corrections".to_string(), self.topology_corrections.len()),
             ("topology_rules".to_string(), self.topology_rules.len()),
             ("network_maps".to_string(), self.network_maps.len()),
             ("runbooks".to_string(), self.runbooks.len()),
             ("remediation_actions".to_string(), self.remediation_actions.len()),
             ("remediation_policies".to_string(), self.remediation_policies.len()),
-            ("netconfig_host_keys".to_string(), self.netconfig_host_keys.len()),
-            ("netconfig_versions".to_string(), self.netconfig_versions.len()),
             ("clients".to_string(), self.clients.len()),
             ("netscan_schedules".to_string(), self.netscan_schedules.len()),
             ("lun_links".to_string(), self.lun_links.len()),
@@ -414,10 +394,6 @@ pub struct BundleTarget {
     pub relay_group: Option<String>,
     pub interval_secs: i64,
     pub enabled: bool,
-    /// Contrôle des failles connues (CVE) de l'équipement (migration 0235).
-    /// Actif dans un lot écrit par un serveur qui ne le connaissait pas.
-    #[serde(default = "default_cve_scan", skip_serializing_if = "is_true")]
-    pub cve_scan: bool,
     #[serde(default)]
     pub tags: BTreeMap<String, String>,
     /// `Credential` en clair : c'est le lot entier qui est chiffré.
@@ -447,14 +423,6 @@ pub struct BundleTarget {
     /// 0009) : redémarrage, mise à jour, réserve aux fenêtres de maintenance.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub container_policies: Vec<BundleContainerPolicy>,
-}
-
-fn default_cve_scan() -> bool {
-    true
-}
-
-fn is_true(value: &bool) -> bool {
-    *value
 }
 
 /// Politique automatique d'un conteneur, par son nom.
@@ -1055,38 +1023,6 @@ pub struct BundleApiToken {
     pub user: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct BundleNetconfigHostKey {
-    pub target: String,
-    /// Empreinte SHA-256 de la clé (`SHA256:…`).
-    pub host_key: String,
-}
-
-/// Une version de configuration réseau.
-///
-/// `Debug` est écrit à la main : le texte contient les secrets de
-/// l'équipement.
-#[derive(Clone, Serialize, Deserialize)]
-pub struct BundleNetconfigVersion {
-    pub target: String,
-    pub fetched_at: String,
-    pub last_seen_at: String,
-    pub profile: String,
-    pub added: i64,
-    pub removed: i64,
-    pub content: String,
-}
-
-impl std::fmt::Debug for BundleNetconfigVersion {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("BundleNetconfigVersion")
-            .field("target", &self.target)
-            .field("fetched_at", &self.fetched_at)
-            .field("bytes", &self.content.len())
-            .finish()
-    }
-}
-
 /// Réglage sentinelle d'un agent. Le canal part en clair dans la charge utile,
 /// que la phrase de passe chiffre tout entière.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1258,7 +1194,6 @@ mod tests {
                 relay_group: None,
                 interval_secs: 60,
                 enabled: true,
-                cve_scan: true,
                 tags: BTreeMap::new(),
                 credential: Some(serde_json::json!({"type": "snmp_v2c", "community": "s3cret"})),
                 group_name: "Rack A".to_string(),

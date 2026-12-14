@@ -384,7 +384,6 @@ client) is ignored at once, before the next balancing pass.
 Results a relay kept during a WAN outage are written only for the monitors it
 still probes when it comes back: the monitors that failed over were probed by
 another relay of the group meanwhile, so their history has no gap.
-Configuration backups go to a group like any other monitor.
 A group with monitors cannot be deleted: move them to a relay or to another
 group first.
 
@@ -432,6 +431,6 @@ A monitor does not have to choose between the server and one relay: it can be pr
   out. Reinstall with the current binary or image.
 - During an outage, the relay probes only what its last schedule listed:
   monitors added meanwhile wait for the server. Probes from several locations
-  and configuration backups are left to the server.
+  are left to the server.
 
 Which ports to open, and which never to expose: see [Network ports](ports.md).

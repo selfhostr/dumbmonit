@@ -142,9 +142,6 @@ pub fn builtin(pool: &Db, config: &crate::config::Config) -> Registry {
         pool: pool.clone(),
         settings: config.browser.clone(),
     })));
-    // Sauvegarde des configurations réseau : le collecteur relit l'état en
-    // base, les relevés tournent en tâche de fond (`netconfig::spawn`).
-    registry.register(Arc::new(crate::netconfig::NetconfigCollector::new(pool.clone())));
     // Collecteur de démonstration : des graphes sans matériel, le temps de
     // configurer un premier équipement réel.
     registry.register(Arc::new(otlp::OtlpCollector));

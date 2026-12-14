@@ -11,9 +11,8 @@
 //!
 //! Avec un compte de machine (`cscli machines add`) à la place de la clé, les
 //! alertes locales des dernières 24 heures sont lues (`GET /v1/alerts`) et
-//! réduites à leur pays (`source.cn`, renseigné par CrowdSec lui-même) : la
-//! carte des menaces de la page Sécurité. Seul le compte par pays est gardé ;
-//! aucune adresse n'est conservée ni publiée.
+//! réduites à leur pays (`source.cn`, renseigné par CrowdSec lui-même). Seul
+//! le compte par pays est gardé ; aucune adresse n'est conservée ni publiée.
 //!
 //! Les pannes que ce module existe pour voir :
 //!
