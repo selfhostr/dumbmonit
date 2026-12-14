@@ -81,7 +81,6 @@ const CATEGORIES: &[(&str, Category)] = &[
     ("mqtt", Category::Services),
     ("push", Category::Services),
     ("provider", Category::Services),
-    ("business", Category::Services),
     ("domain", Category::Services),
     ("mail_blacklist", Category::Services),
     ("postgres", Category::Services),

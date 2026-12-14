@@ -12,7 +12,6 @@ pub mod annotations;
 pub mod auth;
 pub mod backup;
 pub mod browser;
-pub mod business;
 pub mod collectors;
 pub mod config;
 pub mod dashboards;

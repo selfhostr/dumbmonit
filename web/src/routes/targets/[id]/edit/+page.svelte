@@ -3,20 +3,15 @@
 	/**
 	 * Edit a device. Same form as "Add", seeded from the saved target; the kind
 	 * is fixed and shown as a stamp. Credentials start blank and are only sent
-	 * when retyped — the server keeps the saved ones otherwise. A business
-	 * service is edited with its own form (components, aggregation rule), the
-	 * one of Status → Services: the generic form knows nothing of them.
+	 * when retyped — the server keeps the saved ones otherwise.
 	 */
 	import { page } from '$app/state';
 	import { goto } from '#lib/navigation.js';
-	import { withBase } from '#lib/paths.js';
 	import {
 		getTarget,
-		listBusinessServices,
 		listCollectors,
 		listTargets,
 		normalizeCollector,
-		type BusinessService,
 		type CollectorInfo,
 		type Target
 	} from '#lib/api/index.js';
@@ -26,7 +21,6 @@
 	import KindIcon from '#lib/components/KindIcon.svelte';
 	import ManagedNotice from '#lib/components/devices/ManagedNotice.svelte';
 	import AgentSettings from '#lib/components/devices/agent/AgentSettings.svelte';
-	import BusinessForm from '#lib/components/business/BusinessForm.svelte';
 	import { auth } from '#lib/stores/auth.svelte.js';
 
 	const id = $derived(Number(page.params.id));
@@ -34,8 +28,6 @@
 	let target = $state<Target | null>(null);
 	let collectors = $state<CollectorInfo[]>([]);
 	let targets = $state<Target[]>([]);
-	/** Every business service: the one this monitor carries, and the others to keep loops out. */
-	let services = $state<BusinessService[]>([]);
 	let loading = $state(true);
 	let error = $state<unknown>(null);
 
@@ -50,7 +42,6 @@
 				listCollectors(signal).catch(() => [] as CollectorInfo[]),
 				listTargets(signal).catch(() => [] as Target[])
 			]);
-			services = loaded.kind === 'business' ? await listBusinessServices(signal).catch(() => [] as BusinessService[]) : [];
 			target = loaded;
 			collectors = kinds;
 			targets = all;
@@ -74,9 +65,6 @@
 		const kind = target.kind;
 		return collectors.find((c) => c.kind === kind) ?? normalizeCollector({ kind });
 	});
-
-	/** The business service this monitor carries, when it is one. */
-	const business = $derived(target?.kind === 'business' ? (services.find((s) => s.target_id === id) ?? null) : null);
 </script>
 
 <svelte:head><title>{target ? m.deviceform_edit_page_title({ name: target.name }) : m.deviceform_edit_page_title_fallback()}</title></svelte:head>
@@ -101,24 +89,6 @@
 			<Skeleton class="h-5 w-2/3" />
 			<Skeleton class="mt-3 h-3.5 w-full" rows={3} />
 		</div>
-	</div>
-{:else if target.kind === 'business'}
-	<div class="max-w-3xl min-w-0">
-		{#if business}
-			{#key business.id}
-				<BusinessForm
-					service={business}
-					{services}
-					onsaved={() => goto(`/targets/${id}`)}
-					oncancel={() => goto(`/targets/${id}`)}
-				/>
-			{/key}
-		{:else}
-			<p class="text-sm text-ink-2">
-				{m.deviceform_edit_business_missing()}
-				<a href={withBase('/status?tab=services')} class="font-medium text-ink underline decoration-line-strong underline-offset-2 hover:text-signal-ink">{m.deviceform_edit_business_open()}</a>
-			</p>
-		{/if}
 	</div>
 {:else}
 	<div class="grid items-start gap-6 lg:grid-cols-12">

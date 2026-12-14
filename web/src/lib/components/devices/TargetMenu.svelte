@@ -42,11 +42,10 @@
 		return () => controller.abort();
 	});
 	/**
-	 * An agent, what a Docker label manages and a business service (made from its own
-	 * form, with its components) are not made from the add form: no copy of them.
+	 * An agent and what a Docker label manages are not made from the add form: no copy of them.
 	 */
 	const duplicable = $derived(
-		target.kind !== 'agent' && target.kind !== 'agent_service' && target.kind !== 'business' && !target.managed
+		target.kind !== 'agent' && target.kind !== 'agent_service' && !target.managed
 	);
 	let templateDialog = $state<SaveTemplateDialog | null>(null);
 	const silenced = $derived(silences.some((s) => s.active_now && (s.target_id === target.id || s.target_id === null)));
