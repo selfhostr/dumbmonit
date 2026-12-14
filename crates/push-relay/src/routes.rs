@@ -242,12 +242,8 @@ async fn register(
         return plain(StatusCode::BAD_REQUEST, "invalid VAPID public key");
     }
     let vapid = request.vapid.trim_end_matches('=').to_string();
-    let sealed = sealer.seal(&Subscription {
-        token: request.token,
-        vapid,
-        platform: request.platform,
-        app,
-    });
+    let sealed =
+        sealer.seal(&Subscription { token: request.token, vapid, platform: request.platform, app });
     let endpoint = format!("{}/v1/p/{sealed}", relay.public_base);
     (StatusCode::OK, no_store(), axum::Json(json!({ "endpoint": endpoint }))).into_response()
 }

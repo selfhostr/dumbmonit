@@ -312,11 +312,10 @@ impl ApnsHttp {
         if let Some(topic) = message.topic {
             request = request.header("apns-collapse-id", topic);
         }
-        let response =
-            request.json(body).timeout(SEND_TIMEOUT).send().await.map_err(|error| {
-                tracing::warn!("APNs unreachable: {}", error.without_url());
-                (0, SendError::unavailable())
-            })?;
+        let response = request.json(body).timeout(SEND_TIMEOUT).send().await.map_err(|error| {
+            tracing::warn!("APNs unreachable: {}", error.without_url());
+            (0, SendError::unavailable())
+        })?;
         let status = response.status().as_u16();
         if response.status().is_success() {
             return Ok(());
@@ -329,7 +328,10 @@ impl ApnsHttp {
         let detail = response.text().await.unwrap_or_default();
         // Un jeton d'authentification expiré se renouvelle, il ne dit rien du téléphone.
         if status == 403 && detail.contains("ExpiredProviderToken") {
-            return Err((status, SendError::Unavailable { retry_after: Some(1), throttled: false }));
+            return Err((
+                status,
+                SendError::Unavailable { retry_after: Some(1), throttled: false },
+            ));
         }
         Err((status, classify(status, &detail, retry_after.as_deref())))
     }

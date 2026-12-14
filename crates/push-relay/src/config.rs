@@ -78,7 +78,7 @@ const PROVIDER_VARS: [&str; 7] = [
 /// Sans clé APNs, aucune de celles-ci n'a de sens : tout ou rien.
 const APNS_IDS: [&str; 3] = ["APNS_KEY_ID", "APNS_TEAM_ID", "APNS_BUNDLE_ID"];
 
-const APNS_ALL: &str ="APNs needs all of APNS_TEAM_ID, APNS_KEY_ID, APNS_KEY_FILE (or \
+const APNS_ALL: &str = "APNs needs all of APNS_TEAM_ID, APNS_KEY_ID, APNS_KEY_FILE (or \
                         APNS_KEY_PATH) and APNS_BUNDLE_ID (or APNS_TOPIC)";
 
 impl Config {
@@ -495,12 +495,8 @@ team_id = "TEAM123456"
              [apps.fcm]\nservice_account_file = \"/f.json\"\n"
         );
         let instances = instances();
-        let vars = [
-            URL,
-            KEYS,
-            ("RELAY_APPS_FILE", APPS_FILE),
-            ("RELAY_INSTANCES", instances.as_str()),
-        ];
+        let vars =
+            [URL, KEYS, ("RELAY_APPS_FILE", APPS_FILE), ("RELAY_INSTANCES", instances.as_str())];
         let config = config_with(&vars, &file).unwrap();
         assert_eq!(config.apps.len(), 2, "no env app without APNS_*/FCM_* variables");
         assert_eq!(config.plimail.unwrap().app, "mail");

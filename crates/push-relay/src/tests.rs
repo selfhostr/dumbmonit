@@ -424,11 +424,8 @@ async fn une_application_inconnue_est_refusee_a_l_inscription() {
 async fn une_ancienne_adresse_sans_application_va_a_dumbmonit() {
     let fcm = FakeFcm::new(Ok(()));
     let other = FakeFcm::new(Ok(()));
-    let decoy = App {
-        id: "other".into(),
-        fcm: Some(other.clone() as Arc<dyn PushSender>),
-        apns: None,
-    };
+    let decoy =
+        App { id: "other".into(), fcm: Some(other.clone() as Arc<dyn PushSender>), apns: None };
     let app = app_with(vec![dumbmonit(Some(fcm.clone()), None), decoy], Limits::default());
     let server = signing_key(11);
     let legacy = serde_json::from_value::<Subscription>(json!({

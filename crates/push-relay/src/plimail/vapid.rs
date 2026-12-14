@@ -54,8 +54,7 @@ pub fn node_base64url(input: &str) -> Vec<u8> {
 /// Point P-256 non compressé, la seule forme d'`applicationServerKey` qu'un
 /// navigateur accepte (`isP256PublicKey`).
 pub fn is_p256_public_key(key: &str) -> bool {
-    if key.is_empty() || !key.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
-    {
+    if key.is_empty() || !key.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-') {
         return false;
     }
     let raw = node_base64url(key);
