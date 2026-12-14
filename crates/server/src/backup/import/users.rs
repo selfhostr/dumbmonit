@@ -54,45 +54,6 @@ pub(super) async fn restore_users(
             }
         }
 
-        // Même règle pour l'identité SAML, unique par IdP.
-        let mut saml = user.saml_subject.clone().zip(user.saml_issuer.clone());
-        if let Some((subject, issuer)) = &saml {
-            let taken = db::query("SELECT 1 FROM users WHERE saml_subject = ? AND saml_issuer = ?")
-                .bind(subject)
-                .bind(issuer)
-                .fetch_optional(&mut **tx)
-                .await
-                .context("recherche du rattachement SAML")?;
-            if taken.is_some() {
-                report.notes.push(format!(
-                    "Account \"{}\": its SAML identity already belongs to another account here; \
-                     it was restored without the link.",
-                    user.username
-                ));
-                saml = None;
-            }
-        }
-        let (saml_subject, saml_issuer) = saml.unzip();
-
-        // `scim_id` est unique : déjà pris, le compte est restauré sans son
-        // rattachement SCIM, que le fournisseur refera.
-        let mut scim_id = user.scim_id.clone();
-        if let Some(value) = &scim_id {
-            let taken = db::query("SELECT 1 FROM users WHERE scim_id = ?")
-                .bind(value)
-                .fetch_optional(&mut **tx)
-                .await
-                .context("recherche du rattachement SCIM")?;
-            if taken.is_some() {
-                report.notes.push(format!(
-                    "Account \"{}\": its SCIM identity already belongs to another account here; \
-                     it was restored without the link.",
-                    user.username
-                ));
-                scim_id = None;
-            }
-        }
-
         let totp_secret = user
             .totp_secret
             .as_ref()
@@ -124,10 +85,9 @@ pub(super) async fn restore_users(
 
         let row = db::query(
             "INSERT INTO users (username, display_name, role, password_hash, oidc_subject,
-                                oidc_issuer, saml_subject, saml_issuer, disabled, totp_secret,
-                                totp_enabled, scim_id, scim_external_id, scim_email,
-                                disabled_by_scim, email, custom_role_id)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+                                oidc_issuer, disabled, totp_secret, totp_enabled, email,
+                                custom_role_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
         )
         .bind(&user.username)
         .bind(&user.display_name)
@@ -135,15 +95,9 @@ pub(super) async fn restore_users(
         .bind(&user.password_hash)
         .bind(&subject)
         .bind(&user.oidc_issuer)
-        .bind(&saml_subject)
-        .bind(&saml_issuer)
         .bind(i64::from(user.disabled))
         .bind(totp_secret.as_deref())
         .bind(i64::from(user.totp_enabled && totp_secret.is_some()))
-        .bind(&scim_id)
-        .bind(scim_id.as_ref().and(user.scim_external_id.as_ref()))
-        .bind(scim_id.as_ref().and(user.scim_email.as_ref()))
-        .bind(i64::from(user.disabled && user.disabled_by_scim))
         .bind(email)
         .bind(custom_role)
         .fetch_one(&mut **tx)
@@ -327,23 +281,6 @@ pub(super) async fn restore_teams(tx: &mut db::Tx, bundle: &Bundle) -> Result<Se
                 id
             }
         };
-        // Rattachement SCIM : repris seulement sur une équipe qui n'en a pas, et
-        // si aucune autre ne porte déjà cet identifiant.
-        if let Some(scim_id) = &team.scim_id {
-            db::query(
-                "UPDATE teams SET scim_id = ?, scim_external_id = ?, scim_created = ?
-                 WHERE id = ? AND scim_id IS NULL
-                   AND NOT EXISTS (SELECT 1 FROM teams WHERE scim_id = ?)",
-            )
-            .bind(scim_id)
-            .bind(&team.scim_external_id)
-            .bind(i64::from(team.scim_created))
-            .bind(id)
-            .bind(scim_id)
-            .execute(&mut **tx)
-            .await
-            .context("rattachement SCIM de l'équipe")?;
-        }
         db::query("DELETE FROM team_folder_grants WHERE team_id = ?")
             .bind(id)
             .execute(&mut **tx)
@@ -363,7 +300,7 @@ pub(super) async fn restore_teams(tx: &mut db::Tx, bundle: &Bundle) -> Result<Se
         }
         for member in &team.members {
             let source = match member.source.as_str() {
-                "idp" | "scim" => member.source.as_str(),
+                "idp" => member.source.as_str(),
                 _ => "manual",
             };
             let user: Option<i64> =

@@ -254,7 +254,7 @@ fn warnings(bundle: &Bundle, report: &mut RestoreReport) {
     if bundle
         .users
         .iter()
-        .any(|u| u.password_hash.is_none() && u.oidc_subject.is_none() && u.saml_subject.is_none())
+        .any(|u| u.password_hash.is_none() && u.oidc_subject.is_none())
     {
         report.warnings.push(
             "This backup holds no account passwords. Restored accounts cannot sign in until an \

@@ -186,10 +186,6 @@ pub async fn collect(state: &AppState) -> Result<Vec<Finding>> {
             found.push(finding("sign_in", "ldap_unverified", "warning", "LDAP", None));
         }
     }
-    let saml = crate::auth::saml::load(&state.pool).await?;
-    if saml.enabled && is_plain_http(&saml.idp_sso_url) {
-        found.push(finding("sign_in", "saml_http", "warning", "SAML", None));
-    }
 
     // Moniteurs, canaux, journaux.
     for target in crate::db::targets::list(&state.pool, &state.cipher).await? {

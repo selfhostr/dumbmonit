@@ -20,7 +20,7 @@ use crate::auth::session::{SignIn, UserAgent, Via};
 use crate::auth::teams::TeamAccess;
 use crate::auth::users::{self, Role, User};
 use crate::auth::{
-    AuthError, AuthResult, AuthState, audit, cookie, ldap, oidc, password, policy, saml, session,
+    AuthError, AuthResult, AuthState, audit, cookie, ldap, oidc, password, policy, session,
 };
 use crate::state::AppState;
 
@@ -89,14 +89,6 @@ pub struct OidcStatus {
     pub login_url: &'static str,
 }
 
-/// Ce que l'écran de connexion a besoin de savoir de la connexion SAML : le
-/// bouton à montrer. Il mène à `/api/auth/saml/start`.
-#[derive(Debug, Serialize)]
-pub struct SamlStatus {
-    pub enabled: bool,
-    pub label: String,
-}
-
 /// Ce que l'écran de connexion a besoin de savoir de l'annuaire : seulement
 /// s'il est actif, pour le dire à côté du formulaire.
 #[derive(Debug, Serialize)]
@@ -116,7 +108,6 @@ pub struct StatusView {
     user: Option<UserView>,
     oidc: OidcStatus,
     ldap: LdapStatus,
-    saml: SamlStatus,
     /// Au moins une clé d'accès est enregistrée : l'écran de connexion propose
     /// de s'en servir.
     passkeys: bool,
@@ -242,7 +233,6 @@ pub async fn status(
     let user = session.map(|(_, user, _)| UserView::from(user));
     let resolved = oidc::resolve(&state.pool, &state.cipher, &state.config.oidc).await?;
     let directory = ldap::resolve(&state.pool, &state.cipher, &state.config.ldap).await?;
-    let saml_config = saml::load(&state.pool).await?;
     Ok(Json(StatusView {
         configured,
         authenticated: user.is_some(),
@@ -253,7 +243,6 @@ pub async fn status(
             login_url: "/api/auth/oidc/start",
         },
         ldap: LdapStatus { enabled: directory.config.enabled() },
-        saml: SamlStatus { enabled: saml_config.usable(), label: saml_config.label().to_string() },
         passkeys: configured && crate::auth::passkeys::count(&state.pool, None).await? > 0,
         demo: state.config.demo,
         totp_setup_required,

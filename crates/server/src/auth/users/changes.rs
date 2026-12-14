@@ -44,7 +44,7 @@ pub async fn set_role(pool: &Db, id: i64, role: Role) -> Result<()> {
 
 pub async fn set_disabled(pool: &Db, id: i64, disabled: bool) -> Result<()> {
     db::query(
-        "UPDATE users SET disabled = ?, disabled_by_ldap = 0, disabled_by_scim = 0
+        "UPDATE users SET disabled = ?, disabled_by_ldap = 0
          WHERE id = ?",
     )
     .bind(i64::from(disabled))
@@ -132,7 +132,7 @@ pub async fn apply_changes(pool: &Db, id: i64, changes: &AccountChanges<'_>) -> 
     }
     if let Some(disabled) = changes.disabled {
         db::query(
-            "UPDATE users SET disabled = ?, disabled_by_ldap = 0, disabled_by_scim = 0
+            "UPDATE users SET disabled = ?, disabled_by_ldap = 0
              WHERE id = ?",
         )
         .bind(i64::from(disabled))

@@ -201,11 +201,10 @@ async fn every_other_route_is_refused_to_a_wall_display() {
             let reply = app.request(&verb, &uri, body, Some(&lab.wall)).await;
             checked += 1;
             // Sous le garde de session : le refus du mur, et lui seul. Les
-            // autres (SCIM, MCP, Prometheus, OTLP) veulent un jeton : le
+            // autres (MCP, Prometheus, OTLP) veulent un jeton : le
             // cookie n'y ouvre rien.
-            // Éteints par défaut (SCIM, OTLP), ils ne sont même pas montés : 404.
+            // Éteint par défaut (OTLP), il n'est même pas monté : 404.
             let session_guarded = path.starts_with("/api/")
-                && !path.starts_with("/api/scim")
                 && !path.starts_with("/api/otlp")
                 // Réception Telegraf : jeton de réception seulement ; sa
                 // gestion (`tokens`, `hosts`) reste sous la session.

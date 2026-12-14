@@ -32,7 +32,7 @@ fn days_to_secs(days: i64) -> i64 {
 /// requête née ailleurs, pas même une navigation GET depuis un lien tiers.
 /// L'interface est une application monopage — la page elle-même se charge sans
 /// session, et ce sont ses propres appels à `/api` qui portent le cookie — si
-/// bien que rien ne casse, retour d'une connexion OIDC ou SAML compris : la
+/// bien que rien ne casse, retour d'une connexion OIDC compris : la
 /// réponse du fournisseur pose le cookie, l'interface s'en sert ensuite.
 /// `Secure` toujours : le cookie ne part jamais sur un lien `http://`.
 pub fn set(token: &SessionToken) -> HeaderValue {

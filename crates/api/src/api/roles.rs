@@ -177,7 +177,6 @@ mod tests {
             "/security",
             "/remediation/policies",
             "/notify/mail-server",
-            "/scim",
             "/logs",
             "/system",
             "/update",

@@ -385,13 +385,6 @@ async fn teams(pool: &Db) -> Result<Vec<BundleTeam>> {
     let teams = crate::auth::teams::list(pool).await?;
     let mut out = Vec::with_capacity(teams.len());
     for team in teams {
-        let scim: Option<(Option<String>, Option<String>, i64)> =
-            db::query_as("SELECT scim_id, scim_external_id, scim_created FROM teams WHERE id = ?")
-                .bind(team.id)
-                .fetch_optional(pool)
-                .await
-                .context("rattachement SCIM d'une équipe")?;
-        let (scim_id, scim_external_id, scim_created) = scim.unwrap_or_default();
         out.push(BundleTeam {
             name: team.name,
             description: team.description,
@@ -402,9 +395,6 @@ async fn teams(pool: &Db) -> Result<Vec<BundleTeam>> {
                 .map(|m| BundleTeamMember { username: m.username, source: m.source })
                 .collect(),
             grants: team.grants,
-            scim_id,
-            scim_external_id,
-            scim_created: scim_created != 0,
         });
     }
     Ok(out)
@@ -1028,8 +1018,7 @@ fn bundle_postmortem(p: crate::db::status_pages::Postmortem) -> BundlePostmortem
 async fn users(pool: &Db, cipher: &Cipher, options: ExportOptions) -> Result<Vec<BundleUser>> {
     let rows = db::query(
         "SELECT id, username, display_name, role, password_hash, oidc_subject, oidc_issuer,
-                saml_subject, saml_issuer, created_at, disabled, totp_secret, totp_enabled,
-                scim_id, scim_external_id, scim_email, disabled_by_scim, email
+                created_at, disabled, totp_secret, totp_enabled, email
          FROM users ORDER BY id",
     )
     .fetch_all(pool)
@@ -1046,17 +1035,11 @@ async fn users(pool: &Db, cipher: &Cipher, options: ExportOptions) -> Result<Vec
             disabled: row.try_get::<i64, _>("disabled")? != 0,
             oidc_subject: row.try_get("oidc_subject")?,
             oidc_issuer: row.try_get("oidc_issuer")?,
-            saml_subject: row.try_get("saml_subject")?,
-            saml_issuer: row.try_get("saml_issuer")?,
             created_at: row.try_get("created_at")?,
             password_hash: None,
             totp_secret: None,
             totp_enabled: false,
             recovery_codes: Vec::new(),
-            scim_id: row.try_get("scim_id")?,
-            scim_external_id: row.try_get("scim_external_id")?,
-            scim_email: row.try_get("scim_email")?,
-            disabled_by_scim: row.try_get::<i64, _>("disabled_by_scim")? != 0,
             email: row.try_get("email")?,
         };
 

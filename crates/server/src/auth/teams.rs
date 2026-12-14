@@ -1017,7 +1017,7 @@ pub fn group_matches(wanted: &str, actual: &str) -> bool {
 }
 
 /// Synchronise les équipes d'un compte avec les groupes annoncés par son
-/// fournisseur d'identité, à chaque connexion OIDC, LDAP ou SAML.
+/// fournisseur d'identité, à chaque connexion OIDC ou LDAP.
 ///
 /// Seules les équipes qui listent des groupes sont concernées. Un compte y entre
 /// (source `idp`) s'il est dans l'un de leurs groupes, et en sort sinon — sauf
