@@ -265,7 +265,7 @@ async fn seed_channels(pool: &Db) -> Result<Channels> {
         ("Larkspur IT (Teams)", "teams", "{}"),
         ("Night shift (Telegram)", "telegram", r#"{"chat_id":"-1002345678901"}"#),
         ("Gotify (home)", "gotify", r#"{"server_url":"https://gotify.home.arpa"}"#),
-        ("PagerDuty (MSP)", "pagerduty", r#"{"region":"eu","source":"dumbmonit-demo"}"#),
+        ("PagerDuty (on call)", "pagerduty", r#"{"region":"eu","source":"dumbmonit-demo"}"#),
     ] {
         let id: i64 = db::query_scalar(
             "INSERT INTO notification_channels (name, kind, enabled, settings)
