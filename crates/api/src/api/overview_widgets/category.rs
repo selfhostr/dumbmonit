@@ -80,8 +80,6 @@ const CATEGORIES: &[(&str, Category)] = &[
     ("provider", Category::Services),
     ("business", Category::Services),
     ("domain", Category::Services),
-    ("website", Category::Services),
-    ("webchange", Category::Services),
     ("mail_blacklist", Category::Services),
     ("postgres", Category::Services),
     ("mysql", Category::Services),

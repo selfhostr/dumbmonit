@@ -1,9 +1,10 @@
-//! Lecture du texte d'une page surveillée, avec et sans zones. Première ligne :
-//! sélecteurs à lire ; deuxième : sélecteurs à écarter ; le reste : la page.
+//! Lecture du texte d'une page surveillée (sonde HTTP, `alert_on_change`),
+//! avec et sans zones. Première ligne : sélecteurs à lire ; deuxième :
+//! sélecteurs à écarter ; le reste : la page.
 #![no_main]
 
-use dumbmonit_server::webchange::html;
-use dumbmonit_server::webchange::zones::{Selector, Zones};
+use dumbmonit_collectors::page_text;
+use dumbmonit_collectors::page_text::zones::{Selector, Zones};
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|input: &str| {
@@ -16,6 +17,6 @@ fuzz_target!(|input: &str| {
         exclude: Selector::parse_list(exclude).unwrap_or_default(),
         drop_chrome: true,
     };
-    let _ = html::parse_with(page, &zones);
-    let _ = html::parse(input);
+    let _ = page_text::parse_with(page, &zones);
+    let _ = page_text::parse(input);
 });

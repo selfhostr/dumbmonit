@@ -33,7 +33,7 @@ use crate::auth::teams::{Level, TeamAccess};
 use crate::db;
 use crate::netconfig::{self, store};
 use crate::state::AppState;
-use crate::webchange::diff;
+use crate::netconfig::diff;
 
 pub fn routes() -> Router<AppState> {
     Router::new()

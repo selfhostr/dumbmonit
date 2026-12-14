@@ -60,8 +60,6 @@ pub mod vulns;
 pub mod weather;
 pub mod web;
 pub mod web_tls;
-pub mod webchange;
-pub mod website;
 
 // Modules feuilles extraits dans `dumbmonit-core`, gardés à leurs anciens chemins.
 pub use dumbmonit_core::{crypto, stats, untrusted};

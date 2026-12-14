@@ -134,9 +134,7 @@ mod users;
 mod value_maps;
 mod variables;
 mod wall_weather;
-mod webchange;
 mod webpush;
-mod website;
 
 pub use collectors::option_keys as collector_option_keys;
 // Descendus dans le serveur (`dumbmonit_server::web`), qui s'en sert aussi ;
@@ -436,14 +434,10 @@ fn protected_routes(state: &AppState) -> Router<AppState> {
         .merge(template_import::routes())
         // Jetons de réception Telegraf et correspondance des hôtes (`telegraf.rs`).
         .merge(telegraf::routes())
-        // Changements d'un site web : pages, diff et captures (`webchange.rs`).
-        .merge(webchange::routes())
         // Scénarios de navigateur : passage, essai, dernier résultat, capture (`browser.rs`).
         .merge(browser::routes())
         // Sauvegarde des configurations réseau : versions, diff, clé d'hôte (`netconfig.rs`).
         .merge(netconfig::routes())
-        // Santé et référencement d'un site : dernière lecture et changements (`website.rs`).
-        .merge(website::routes())
         // Météo du mode mur : lieu, unité et température du moment (`wall_weather.rs`).
         .merge(wall_weather::routes())
         // Note de sécurité par équipement et vue du parc (`security.rs`).

@@ -489,15 +489,6 @@ impl TargetPayload {
                     .into(),
             ));
         }
-        // La surveillance d'un site garde ses instantanés sur le serveur : un
-        // relais ne sait pas la faire.
-        if via_agent.is_some()
-            && (self.kind == crate::webchange::KIND || self.kind == crate::website::KIND)
-        {
-            return Err(ApiError::BadRequest(
-                "Website checks run on the server itself: they cannot go through a relay.".into(),
-            ));
-        }
         // Le scénario de navigateur passe par le conteneur du serveur.
         if via_agent.is_some() && self.kind == crate::browser::KIND {
             return Err(ApiError::BadRequest(
@@ -1132,7 +1123,7 @@ pub struct TestReport {
 
 /// Types sans sonde active à essayer : données poussées (agent, heartbeat,
 /// OTLP, Telegraf, scripts), calculées (service métier) ou confiées à une tâche
-/// à part (sauvegarde de configuration, exploration de site).
+/// à part (sauvegarde de configuration).
 const UNTESTABLE_KINDS: &[&str] = &[
     "agent",
     crate::collectors::push::KIND,
@@ -1141,7 +1132,6 @@ const UNTESTABLE_KINDS: &[&str] = &[
     crate::collectors::agent::scripts::KIND,
     crate::business::KIND,
     crate::netconfig::KIND,
-    crate::website::KIND,
 ];
 
 /// Identifiant jetable d'un essai depuis le formulaire : négatif et décroissant,

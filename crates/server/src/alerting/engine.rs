@@ -219,9 +219,7 @@ async fn maintenance(pool: &Db, config: &AlertingConfig, now: DateTime<Utc>) -> 
 }
 
 /// Faits que les alertes « événement » annoncent un par un (voir
-/// [`cycle::Occurrence`]). Trois sources : les vérifications de site qui
-/// trouvent des changements, pour la règle livrée
-/// [`crate::webchange::ALERT_RULE`], la dernière exécution en échec d'un
+/// [`cycle::Occurrence`]). Deux sources : la dernière exécution en échec d'un
 /// moniteur en poussée, dont le code et la sortie vont dans le message de la
 /// règle `push_failed`, et les événements du journal Windows remontés par les
 /// agents, pour les règles `windows_event_*`
@@ -229,19 +227,6 @@ async fn maintenance(pool: &Db, config: &AlertingConfig, now: DateTime<Utc>) -> 
 /// pas le cycle : l'alerte se comporte alors comme une alerte d'état ordinaire.
 async fn occurrences(pool: &Db) -> HashMap<(String, i64), cycle::Occurrence> {
     let mut found = HashMap::new();
-    match crate::webchange::store::changed_checks(pool).await {
-        Ok(checks) => {
-            for (target, at, changes, summary) in checks {
-                // Horodatage au format de `db::now` : UTC, sans fuseau.
-                let parsed = chrono::NaiveDateTime::parse_from_str(&at, "%Y-%m-%d %H:%M:%S");
-                let Ok(at) = parsed else { continue };
-                let occurrence =
-                    cycle::Occurrence { at: at.and_utc(), value: changes as f64, detail: summary };
-                found.insert((crate::webchange::ALERT_RULE.to_string(), target), occurrence);
-            }
-        }
-        Err(error) => warn!(?error, "website checks not read for alerting"),
-    }
     match crate::collectors::push::store::failed_last_runs(pool).await {
         Ok(runs) => {
             for run in runs {

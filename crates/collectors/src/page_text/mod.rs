@@ -1,13 +1,15 @@
-//! Texte visible d'une page HTML, son titre et ses liens.
+//! Texte visible d'une page HTML, pour la sonde HTTP (`alert_on_change`).
 //!
 //! Pas d'arbre DOM : un lecteur de balises suffit à ce qu'on compare. On veut
 //! le texte qu'un visiteur lit, un bloc par ligne, débarrassé de ce qu'il ne
-//! voit pas (`script`, `style`, `noscript`, `svg`, `template`), et les `href`
-//! des liens pour parcourir un site. Un HTML mal formé ne fait jamais échouer :
-//! au pire une ligne est coupée ailleurs, ce qui reste stable d'une lecture à
-//! l'autre — et c'est la stabilité qui compte pour détecter un changement.
+//! voit pas (`script`, `style`, `noscript`, `svg`, `template`). Un HTML mal
+//! formé ne fait jamais échouer : au pire une ligne est coupée ailleurs, ce
+//! qui reste stable d'une lecture à l'autre — et c'est la stabilité qui compte
+//! pour détecter un changement.
 
-use super::zones::Zones;
+pub mod zones;
+
+use zones::Zones;
 
 /// Éléments dont le contenu n'est jamais affiché.
 const HIDDEN: &[&str] = &["script", "style", "noscript", "svg", "template", "iframe", "object"];
@@ -78,11 +80,6 @@ pub struct Page {
     pub title: Option<String>,
     /// Texte visible, une ligne par bloc, sans ligne vide.
     pub lines: Vec<String>,
-    /// Valeurs des `href` de `<a>` et `<area>`, entités décodées, dans l'ordre
-    /// du document.
-    pub links: Vec<String>,
-    /// `<base href>`, s'il est déclaré.
-    pub base: Option<String>,
 }
 
 /// Lit une page HTML, toute la page.
@@ -98,9 +95,7 @@ struct Region {
     skip: bool,
 }
 
-/// Lit une page HTML, en ne gardant du texte que les zones voulues. Les liens
-/// sont relevés sur toute la page : le parcours d'un site suit aussi ceux du
-/// menu.
+/// Lit une page HTML, en ne gardant du texte que les zones voulues.
 pub fn parse_with(html: &str, zones: &Zones) -> Page {
     let mut page = Page::default();
     // Deux lectures du texte en un passage : celle des zones à lire, et celle
@@ -217,16 +212,6 @@ pub fn parse_with(html: &str, zones: &Zones) -> Page {
                 rest = after;
                 continue;
             }
-            "a" | "area" => {
-                if let Some(href) = tag.attribute("href") {
-                    page.links.push(decode_entities(href));
-                }
-            }
-            "base" => {
-                if page.base.is_none() {
-                    page.base = tag.attribute("href").map(decode_entities);
-                }
-            }
             "pre" => pre_depth += 1,
             _ => {}
         }
@@ -239,58 +224,6 @@ pub fn parse_with(html: &str, zones: &Zones) -> Page {
 
     page.lines = if found_content { content.finish() } else { all.finish() };
     page
-}
-
-/// Une balise ouvrante, telle que [`elements`] la rend.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Element {
-    /// Nom en minuscules.
-    pub name: String,
-    /// `(nom en minuscules, valeur brute)`, dans l'ordre du document.
-    pub attributes: Vec<(String, String)>,
-}
-
-impl Element {
-    /// Valeur d'un attribut, rognée et entités décodées.
-    pub fn attribute(&self, key: &str) -> Option<String> {
-        self.attributes.iter().find(|(k, _)| k == key).map(|(_, v)| decode_entities(v.trim()))
-    }
-}
-
-/// Les balises ouvrantes d'un document, dans l'ordre : de quoi lire les
-/// métadonnées (`<meta>`, `<link>`, `<html lang>`) ou compter des titres.
-/// Les commentaires sont sautés, et le contenu des éléments jamais affichés
-/// (`script`, `style`…) aussi — leur balise ouvrante, elle, est rendue.
-pub fn elements(html: &str) -> Vec<Element> {
-    let mut found = Vec::new();
-    let mut rest = html;
-    while let Some(open) = rest.find('<') {
-        rest = &rest[open..];
-        if let Some(after) = rest.strip_prefix("<!--") {
-            rest = after.find("-->").map_or("", |end| &after[end + 3..]);
-            continue;
-        }
-        if rest.starts_with("<!") || rest.starts_with("<?") {
-            rest = rest.find('>').map_or("", |end| &rest[end + 1..]);
-            continue;
-        }
-        let Some(tag) = Tag::read(rest) else {
-            rest = &rest[1..];
-            continue;
-        };
-        rest = &rest[tag.len..];
-        if tag.closing {
-            continue;
-        }
-        let skip =
-            (HIDDEN.contains(&tag.name.as_str()) || tag.name == "title") && !tag.self_closing;
-        let name = tag.name.clone();
-        found.push(Element { name: tag.name, attributes: tag.attributes });
-        if skip {
-            rest = raw_content(rest, &name).1;
-        }
-    }
-    found
 }
 
 /// Une balise ouvrante ou fermante, telle que lue.
@@ -384,10 +317,6 @@ impl Tag {
             attributes.push((key, value));
         }
         Some(Self { name, closing, self_closing, attributes, len: i })
-    }
-
-    fn attribute(&self, key: &str) -> Option<&str> {
-        self.attributes.iter().find(|(k, _)| k == key).map(|(_, v)| v.trim())
     }
 }
 
@@ -568,10 +497,10 @@ fn decode_one(entity: &str) -> Option<char> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::webchange::zones::Selector;
+    use super::zones::Selector;
 
     #[test]
-    fn lhabillage_du_site_est_ecarte_mais_ses_liens_restent() {
+    fn lhabillage_du_site_est_ecarte() {
         let html = "<body><header><a href=/>Logo</a><nav><a href=/new>Nouveau</a></nav></header>\
             <main><article><header><h1>Tarifs</h1></header><p>10 CHF</p></article>\
             <aside>Derniers articles</aside></main>\
@@ -579,7 +508,6 @@ mod tests {
         let zones = Zones { drop_chrome: true, ..Zones::everything() };
         let page = parse_with(html, &zones);
         assert_eq!(page.lines, vec!["Tarifs", "10 CHF", "Derniers articles"]);
-        assert_eq!(page.links, vec!["/", "/new"]);
         assert_eq!(parse(html).lines.len(), 7, "sans zones, tout est lu");
     }
 
@@ -623,16 +551,6 @@ mod tests {
             page.lines,
             ["Bienvenue", "Premier paragraphe, sur deux lignes.", "un", "deux gras", "fin &éA",]
         );
-    }
-
-    #[test]
-    fn les_liens_et_la_base_sont_releves_dans_lordre() {
-        let page = parse(
-            r#"<base href="/docs/"><a href="a.html">A</a> <A HREF='/b?x=1&amp;y=2'>B</A>
-               <a name="ancre">sans lien</a><area href=c.html><a href = " d.html ">D</a>"#,
-        );
-        assert_eq!(page.base.as_deref(), Some("/docs/"));
-        assert_eq!(page.links, ["a.html", "/b?x=1&y=2", "c.html", "d.html"]);
     }
 
     #[test]

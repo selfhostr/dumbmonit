@@ -11,6 +11,7 @@ use reqwest::header::{HeaderName, HeaderValue};
 use reqwest::{Method, Url};
 
 use super::check::{Keyword, StatusRanges};
+use super::content::ContentWatch;
 use crate::uptime::tags;
 
 /// Taille maximale du corps rapatrié.
@@ -37,6 +38,8 @@ pub struct Options {
     pub accepted_status: StatusRanges,
     pub keyword: Option<Keyword>,
     pub json: Option<JsonExpectation>,
+    /// Empreinte du texte de la page à publier (`alert_on_change`).
+    pub content: Option<ContentWatch>,
     pub headers: Vec<(HeaderName, HeaderValue)>,
     pub body: Option<String>,
     /// Nombre de redirections suivies. Zéro signifie « ne pas les suivre », ce qui
@@ -71,6 +74,7 @@ impl Options {
             },
             keyword: parse_keyword(target)?,
             json: parse_json_expectation(target)?,
+            content: ContentWatch::from_target(target)?,
             headers: parse_headers(tags::tag(target, "headers"))?,
             body: tags::tag(target, "body").map(str::to_string),
             max_redirects,
@@ -227,6 +231,7 @@ mod tests {
         assert!(!options.accepted_status.accepts(500));
         assert!(options.keyword.is_none());
         assert!(options.json.is_none());
+        assert!(options.content.is_none());
         assert_eq!(options.max_redirects, 10);
         assert!(options.check_certificate, "le certificat est relevé d'office en HTTPS");
         assert_eq!(options.timeout, Duration::from_secs(5));

@@ -11,7 +11,8 @@
 //!    passe **avant** la requête : un certificat périmé fait échouer la requête
 //!    elle-même, et « certificat expiré » est plus utile à lire que « erreur TLS ».
 //! 2. Requête HTTP, chronométrée jusqu'aux en-têtes puis jusqu'à la fin du corps.
-//! 3. Vérifications : statut, mot-clé, valeur JSON.
+//! 3. Vérifications : statut, mot-clé, valeur JSON ; empreinte du texte de la
+//!    page si `alert_on_change` est posé (voir [`content`]).
 //!
 //! Le budget de temps est partagé entre les deux étapes réseau, de sorte que la
 //! sonde rende toujours la main avant le délai global du planificateur — condition
@@ -48,6 +49,9 @@
 //! | `keyword_case_sensitive` | `false` | Respecte la casse. |
 //! | `json_path` | — | Chemin à extraire : `$.etat`, `services[0].sain`. |
 //! | `json_expect` | — | Valeur attendue à ce chemin. |
+//! | `alert_on_change` | `false` | Publie `probe_http_content_fingerprint`, l'empreinte du texte visible. |
+//! | `content_selector` | — | Zone comparée : `main`, `#prix` (sélecteurs simples, séparés par des virgules). |
+//! | `content_ignore` | — | Lignes de texte à ne pas comparer : une expression régulière par ligne. |
 //! | `headers` | — | `Nom: valeur`, séparés par `|` ou par des retours à la ligne. |
 //! | `body` | — | Corps de la requête. |
 //! | `follow_redirects` | `true` | Suit les redirections. |
@@ -65,6 +69,7 @@
 //! a pas sa place.
 
 mod check;
+mod content;
 pub(crate) mod options;
 mod phases;
 mod scenario;
@@ -335,7 +340,8 @@ async fn request(
 
     // Le corps n'est rapatrié que si quelque chose doit y être cherché : sur un
     // simple contrôle de statut, le télécharger serait du trafic pur perte.
-    let needs_body = options.keyword.is_some() || options.json.is_some();
+    let needs_body =
+        options.keyword.is_some() || options.json.is_some() || options.content.is_some();
     if !needs_body {
         publish_phases(report, &phases);
         if let Some(length) = response.content_length() {
@@ -362,6 +368,13 @@ async fn request(
     // à faire la police de l'encodage.
     let text = String::from_utf8_lossy(&body);
     verify_body(report, options, &text, truncated);
+    // Une page d'erreur n'est pas un changement de contenu : l'empreinte n'est
+    // publiée que pour une réponse acceptée, et la série garde sa dernière valeur.
+    if let Some(content) = &options.content
+        && options.accepted_status.accepts(status.as_u16())
+    {
+        report.gauge("http_content_fingerprint", f64::from(content.fingerprint(&text)));
+    }
     Ok(())
 }
 

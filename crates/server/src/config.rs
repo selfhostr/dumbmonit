@@ -169,10 +169,6 @@ pub struct Config {
     /// Les mots de passe des utilisateurs passeraient en clair sur le réseau ;
     /// ce n'est acceptable que pour un annuaire de test.
     pub ldap_allow_plain: bool,
-    /// Bornes des sondes de santé des sites (`website`), pour qu'une liste de
-    /// centaines de sites ne parte jamais d'un bloc. Voir
-    /// [`crate::website::throttle`].
-    pub website: WebsiteLimits,
     /// Conteneur du navigateur des scénarios `browser` (`DUMBMONIT_BROWSER_URL`,
     /// `DUMBMONIT_BROWSER_TOKEN` ou `…_TOKEN_FILE`, `DUMBMONIT_BROWSER_CONCURRENCY`).
     /// Voir [`crate::browser::client`].
@@ -376,51 +372,6 @@ impl Config {
     }
 }
 
-/// Réglages d'instance du collecteur `website`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct WebsiteLimits {
-    /// Sondes de sites en vol au plus, tous sites confondus
-    /// (`DUMBMONIT_WEBSITE_MAX_CONCURRENT`).
-    pub max_concurrent: usize,
-    /// Sondes en vol au plus vers un même domaine
-    /// (`DUMBMONIT_WEBSITE_MAX_PER_HOST`).
-    pub max_per_host: usize,
-    /// Écart minimal entre deux requêtes vers un même domaine
-    /// (`DUMBMONIT_WEBSITE_HOST_SPACING_SECS`) ; l'option `host_spacing_seconds`
-    /// d'un site le remplace pour ce site.
-    pub host_spacing: Duration,
-    /// Période par défaut de la comparaison des métadonnées
-    /// (`DUMBMONIT_WEBSITE_CHANGE_CHECK_MINUTES`) ; l'option
-    /// `change_check_minutes` d'un site la remplace pour ce site.
-    pub change_check: Duration,
-}
-
-impl WebsiteLimits {
-    /// Défauts : dix sites en vol, un seul par domaine, deux secondes entre
-    /// deux requêtes vers un même domaine, métadonnées comparées toutes les six
-    /// heures.
-    fn from_env() -> Result<Self> {
-        use crate::website::options as o;
-        let spacing = env_parsed::<u64>(
-            "DUMBMONIT_WEBSITE_HOST_SPACING_SECS",
-            &o::DEFAULT_HOST_SPACING_SECS.to_string(),
-        )?
-        .min(u64::from(o::MAX_HOST_SPACING_SECS));
-        let minutes = env_parsed::<u64>(
-            "DUMBMONIT_WEBSITE_CHANGE_CHECK_MINUTES",
-            &o::DEFAULT_CHANGE_CHECK_MINUTES.to_string(),
-        )?
-        .min(u64::from(o::MAX_CHANGE_CHECK_MINUTES));
-        Ok(Self {
-            max_concurrent: env_parsed::<usize>("DUMBMONIT_WEBSITE_MAX_CONCURRENT", "10")?
-                .clamp(1, 256),
-            max_per_host: env_parsed::<usize>("DUMBMONIT_WEBSITE_MAX_PER_HOST", "1")?.clamp(1, 16),
-            host_spacing: Duration::from_secs(spacing),
-            change_check: Duration::from_secs(minutes * 60),
-        })
-    }
-}
-
 impl Config {
     pub fn from_env() -> Result<Self> {
         check_https_only()?;
@@ -509,7 +460,6 @@ impl Config {
             ldap: LdapEnv::from_env(),
             saml_hooks: Default::default(),
             ldap_allow_plain: env_flag("DUMBMONIT_LDAP_ALLOW_PLAIN"),
-            website: WebsiteLimits::from_env()?,
             browser: crate::browser::Settings::from_env()?,
             agent_listen,
             agent_public_url,

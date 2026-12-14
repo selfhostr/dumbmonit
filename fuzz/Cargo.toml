@@ -1,9 +1,9 @@
 # Cibles de fuzzing (cargo-fuzz, libFuzzer) des lecteurs qui reçoivent des
-# données venues de l'extérieur : pages et sitemaps surveillés, profils SNMP
+# données venues de l'extérieur : pages surveillées, profils SNMP
 # importés. Hors du workspace principal : cargo-fuzz exige une
 # toolchain nightly que le reste du projet n'utilise pas.
 #
-#   cargo +nightly fuzz run webchange_html -- -max_total_time=60
+#   cargo +nightly fuzz run page_text -- -max_total_time=60
 #
 # En CI, ClusterFuzzLite (`.clusterfuzzlite/`) les lance sur chaque PR.
 
@@ -30,26 +30,18 @@ members = ["."]
 debug = 1
 
 [[bin]]
-name = "webchange_zones"
-path = "fuzz_targets/webchange_zones.rs"
+name = "page_selectors"
+path = "fuzz_targets/page_selectors.rs"
 test = false
 doc = false
 bench = false
 
 [[bin]]
-name = "webchange_html"
-path = "fuzz_targets/webchange_html.rs"
+name = "page_text"
+path = "fuzz_targets/page_text.rs"
 test = false
 doc = false
 bench = false
-
-[[bin]]
-name = "webchange_sitemap"
-path = "fuzz_targets/webchange_sitemap.rs"
-test = false
-doc = false
-bench = false
-
 
 [[bin]]
 name = "snmp_profile"

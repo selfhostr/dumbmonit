@@ -556,7 +556,7 @@ pub(super) fn rules() -> Vec<Rule> {
                 .to_string(),
             operator: Operator::Gt,
             threshold: 0.0,
-            // Un délai court, comme pour `webchange_detected` : il écarte un point isolé
+            // Un délai court, comme pour `netconfig_changed` : il écarte un point isolé
             // sans retarder l'annonce d'un échec réel.
             for_duration: Duration::from_secs(30),
             severity: Severity::Warning,
@@ -574,7 +574,7 @@ pub(super) fn rules() -> Vec<Rule> {
                 .to_string(),
             operator: Operator::Gt,
             threshold: 0.0,
-            // Un délai court, comme pour `webchange_detected` : il écarte un point isolé
+            // Un délai court, comme pour `netconfig_changed` : il écarte un point isolé
             // sans retarder l'annonce d'un échec réel.
             for_duration: Duration::from_secs(30),
             severity: Severity::Warning,
@@ -973,7 +973,7 @@ pub(super) fn rules() -> Vec<Rule> {
         // dans les quinze dernières minutes pour les règles d'événements de
         // cette sévérité. Aucune règle d'événement n'existe par défaut, ces
         // jauges n'existent donc que là où quelqu'un en a créé. Comme pour
-        // `webchange_detected`, l'alerte cite l'événement le plus récent et
+        // `push_failed`, l'alerte cite l'événement le plus récent et
         // reparle au plus toutes les dix minutes tant que d'autres arrivent ;
         // elle se résout quinze minutes après le dernier. Pas de rappel : un
         // événement est un fait, pas une panne en cours.

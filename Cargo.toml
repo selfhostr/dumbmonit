@@ -79,9 +79,9 @@ mime_guess = "2"
 p256 = { version = "0.13", features = ["ecdsa"] }
 rand = "0.10"
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs"] }
-# Surveillance des changements de sites (`webchange`) : expressions d'exclusion
-# saisies par l'utilisateur et plans de site XML. Les deux sont déjà dans le
-# verrou de dépendances (agent et paquets, collecteurs).
+# Expressions saisies par l'utilisateur (règles d'événements, sauvegardes de
+# configuration). Déjà dans le verrou de dépendances (agent et paquets,
+# collecteurs).
 regex = "1"
 # Les racines TLS sont lues dans le magasin système. L'image finale embarque le
 # bundle Mozilla ; le monter en volume suffit alors à faire accepter une autorité

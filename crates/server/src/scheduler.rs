@@ -4,10 +4,6 @@
 //! bornées par un sémaphore. Ce choix — plutôt qu'une tâche permanente par cible —
 //! garde la concurrence maîtrisée : cinq cents équipements ne déclenchent jamais
 //! cinq cents requêtes réseau simultanées.
-//!
-//! Les sites (`website`) passent en plus par leurs propres bornes
-//! ([`crate::website::throttle`]) : plafond général, plafond et écart par
-//! domaine. Ils attendent dans leur tâche, jamais dans la boucle.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -23,7 +19,6 @@ use crate::collectors::relay::{self, EnqueueError, JobResult};
 use crate::db;
 use crate::state::AppState;
 use crate::stats::stats;
-use crate::website::{self, throttle::Throttle};
 
 /// Granularité de la boucle. Plus fin serait inutile : la période minimale
 /// d'interrogation est de dix secondes.
@@ -63,7 +58,6 @@ pub fn spawn(state: AppState) {
 async fn run(state: AppState) -> anyhow::Result<()> {
     let permits = Arc::new(Semaphore::new(state.config.max_concurrent_probes));
     state.multisite().set_permits(permits.clone());
-    let websites = Arc::new(Throttle::new(state.config.website));
     let mut next_run: HashMap<TargetId, Instant> = HashMap::new();
     let mut ticker = interval(TICK);
     ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
@@ -85,9 +79,6 @@ async fn run(state: AppState) -> anyhow::Result<()> {
     info!(
         max_concurrent = state.config.max_concurrent_probes,
         timeout = ?state.config.probe_timeout,
-        website_max_concurrent = websites.limits().max_concurrent,
-        website_max_per_host = websites.limits().max_per_host,
-        website_host_spacing = ?websites.limits().host_spacing,
         "scheduler started"
     );
 
@@ -238,28 +229,6 @@ async fn run(state: AppState) -> anyhow::Result<()> {
                 && target.kind != crate::netconfig::KIND
             {
                 delegate(&state, target, *agent_id, now);
-                continue;
-            }
-
-            if target.kind == website::KIND {
-                // Un site encore en file depuis le tour précédent n'y est pas
-                // remis : il serait sondé deux fois de suite.
-                let Some(claim) = websites.claim(target.id) else {
-                    debug!(target = target.id, "website still queued, round skipped");
-                    continue;
-                };
-                let (domain, spacing) = website::throttle::plan(target);
-                let websites = websites.clone();
-                let permits = permits.clone();
-                let state = state.clone();
-                let target = target.clone();
-                tokio::spawn(async move {
-                    let _pass = websites.admit(claim, &domain, spacing).await;
-                    let Ok(_permit) = permits.acquire_owned().await else {
-                        return; // sémaphore fermé : arrêt du serveur
-                    };
-                    probe_once(state, target).await;
-                });
                 continue;
             }
 
