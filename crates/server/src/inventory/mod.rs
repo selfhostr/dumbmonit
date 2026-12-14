@@ -270,7 +270,7 @@ mod tests {
             error: error.map(str::to_string),
             samples: Vec::new(),
             profile_id: None,
-           
+
             inventory,
         }
     }

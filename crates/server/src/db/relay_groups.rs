@@ -78,12 +78,11 @@ fn row_to_group(row: &db::Row) -> Result<RelayGroup> {
 
 /// Tous les groupes, par nom, avec leurs membres.
 pub async fn list(pool: &Db) -> Result<Vec<RelayGroup>> {
-    let rows = db::query(
-        "SELECT id, name, failover_delay_secs FROM relay_groups ORDER BY name, id",
-    )
-    .fetch_all(pool)
-    .await
-    .context("lecture des groupes de relais")?;
+    let rows =
+        db::query("SELECT id, name, failover_delay_secs FROM relay_groups ORDER BY name, id")
+            .fetch_all(pool)
+            .await
+            .context("lecture des groupes de relais")?;
     let mut groups = rows.iter().map(row_to_group).collect::<Result<Vec<_>>>()?;
     let members =
         db::query("SELECT group_id, agent_id FROM relay_group_members ORDER BY group_id, agent_id")
@@ -120,13 +119,14 @@ pub async fn create(pool: &Db, name: &str, failover_delay_secs: u64) -> Result<i
 
 /// Renomme un groupe et change son délai de bascule. Faux s'il n'existe pas.
 pub async fn update(pool: &Db, id: i64, name: &str, failover_delay_secs: u64) -> Result<bool> {
-    let result = db::query("UPDATE relay_groups SET name = ?, failover_delay_secs = ? WHERE id = ?")
-        .bind(name)
-        .bind(i64::try_from(failover_delay_secs).unwrap_or(i64::MAX))
-        .bind(id)
-        .execute(pool)
-        .await
-        .context("mise à jour du groupe de relais")?;
+    let result =
+        db::query("UPDATE relay_groups SET name = ?, failover_delay_secs = ? WHERE id = ?")
+            .bind(name)
+            .bind(i64::try_from(failover_delay_secs).unwrap_or(i64::MAX))
+            .bind(id)
+            .execute(pool)
+            .await
+            .context("mise à jour du groupe de relais")?;
     Ok(result.rows_affected() > 0)
 }
 

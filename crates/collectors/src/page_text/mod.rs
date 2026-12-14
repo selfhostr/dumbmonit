@@ -496,8 +496,8 @@ fn decode_one(entity: &str) -> Option<char> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::zones::Selector;
+    use super::*;
 
     #[test]
     fn lhabillage_du_site_est_ecarte() {

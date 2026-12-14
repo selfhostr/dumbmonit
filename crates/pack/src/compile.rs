@@ -17,8 +17,8 @@ use crate::manifest::{
 };
 use crate::template::{CredentialField, Template};
 use crate::{
-    MAX_METRICS, MAX_REQUESTS, MAX_ROWS, MAX_RULES, MAX_YAML_BYTES, METRIC_PREFIX, Pack,
-    PackError, SnmpProfile, kind_for, prefix_for,
+    MAX_METRICS, MAX_REQUESTS, MAX_ROWS, MAX_RULES, MAX_YAML_BYTES, METRIC_PREFIX, Pack, PackError,
+    SnmpProfile, kind_for, prefix_for,
 };
 
 /// Options de connexion que tout paquet HTTP reçoit ; un paquet ne peut pas

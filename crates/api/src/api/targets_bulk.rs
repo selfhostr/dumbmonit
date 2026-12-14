@@ -269,12 +269,11 @@ fn validate(ids: &[TargetId], patch: &BulkPatch) -> ApiResult<()> {
 /// Les moniteurs du lot, d'une requête — sans leurs identifiants chiffrés,
 /// dont le lot n'a pas besoin.
 async fn load(state: &AppState, ids: &HashSet<TargetId>) -> ApiResult<HashMap<TargetId, Current>> {
-    let rows = db::query(
-        "SELECT id, kind, interval_secs, tags, group_name, managed_by FROM targets",
-    )
-    .fetch_all(&state.pool)
-    .await
-    .context("lecture des moniteurs du lot")?;
+    let rows =
+        db::query("SELECT id, kind, interval_secs, tags, group_name, managed_by FROM targets")
+            .fetch_all(&state.pool)
+            .await
+            .context("lecture des moniteurs du lot")?;
     let mut channels = db::target_channels::all(&state.pool).await?;
     let mut out = HashMap::with_capacity(ids.len());
     for row in rows {

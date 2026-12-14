@@ -673,7 +673,7 @@ mod tests {
             error: None,
             samples: Vec::new(),
             profile_id: None,
-           
+
             inventory: Vec::new(),
         }));
         assert!(matches!(rx.await, Ok(JobResult::Done(_))));

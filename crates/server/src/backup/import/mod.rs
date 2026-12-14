@@ -239,11 +239,7 @@ fn warnings(bundle: &Bundle, report: &mut RestoreReport) {
                 .to_string(),
         );
     }
-    if bundle
-        .users
-        .iter()
-        .any(|u| u.password_hash.is_none() && u.oidc_subject.is_none())
-    {
+    if bundle.users.iter().any(|u| u.password_hash.is_none() && u.oidc_subject.is_none()) {
         report.warnings.push(
             "This backup holds no account passwords. Restored accounts cannot sign in until an \
              administrator sets a password for them, or until they sign in through SSO."

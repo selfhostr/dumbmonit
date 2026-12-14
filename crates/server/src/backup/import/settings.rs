@@ -518,4 +518,3 @@ pub(super) async fn restore_auth_policy(tx: &mut db::Tx, bundle: &Bundle) -> Res
     });
     Ok(report)
 }
-

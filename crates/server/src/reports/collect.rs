@@ -605,11 +605,8 @@ pub async fn collect_scoped(
         .filter(|target| scope.keeps(target.id, &target.group_name))
         .collect();
     // Rapport restreint à un périmètre : seuls ses moniteurs comptent.
-    let restricted: Option<HashSet<i64>> = if !scope.is_empty() {
-        Some(targets.iter().map(|t| t.id).collect())
-    } else {
-        None
-    };
+    let restricted: Option<HashSet<i64>> =
+        if !scope.is_empty() { Some(targets.iter().map(|t| t.id).collect()) } else { None };
     let refs: Vec<&Target> = targets.iter().collect();
     let devices: Vec<DeviceInfo> = targets
         .iter()

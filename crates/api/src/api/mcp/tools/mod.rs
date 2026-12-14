@@ -23,7 +23,9 @@ use crate::api::alerts::{
     self, AckPayload, ActiveAlertView, EnablePayload, HistoryQuery, SilencePayload,
 };
 use crate::api::metrics::{self, RangeQuery};
-use crate::api::{ApiError, agent_commands, channels, collectors, discovery, status_pages, targets};
+use crate::api::{
+    ApiError, agent_commands, channels, collectors, discovery, status_pages, targets,
+};
 use crate::auth::middleware::{AdminIdentity, CurrentPrincipal, Principal};
 use crate::auth::teams::Level;
 use crate::auth::token::{ApiToken, Scope};

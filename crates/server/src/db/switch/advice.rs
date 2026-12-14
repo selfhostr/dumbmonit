@@ -112,11 +112,7 @@ mod tests {
         assert!(advice.suggest_postgres);
         assert_eq!(
             advice.reasons,
-            [
-                REASON_DATABASE_SIZE,
-                REASON_MONITOR_COUNT,
-                REASON_LOCK_CONTENTION,
-            ]
+            [REASON_DATABASE_SIZE, REASON_MONITOR_COUNT, REASON_LOCK_CONTENTION,]
         );
 
         let on_postgres = Inputs { engine: Engine::Postgres, ..busy };

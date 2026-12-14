@@ -15,7 +15,10 @@
 use dumbmonit_proto::{ProbeError, Target};
 use regex::{Regex, RegexBuilder};
 
-use crate::page_text::{self, zones::{Selector, Zones}};
+use crate::page_text::{
+    self,
+    zones::{Selector, Zones},
+};
 use crate::uptime::tags;
 
 /// Expressions d'exclusion au plus : au-delà, c'est la zone qu'il faut choisir

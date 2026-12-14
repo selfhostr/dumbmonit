@@ -304,11 +304,7 @@ fn dedup_key(url: &str) -> String {
 
 async fn existing_addresses(state: &AppState) -> ApiResult<HashSet<String>> {
     let targets = db::targets::list(&state.pool, &state.cipher).await?;
-    Ok(targets
-        .into_iter()
-        .filter(|t| t.kind == KIND)
-        .map(|t| dedup_key(&t.address))
-        .collect())
+    Ok(targets.into_iter().filter(|t| t.kind == KIND).map(|t| dedup_key(&t.address)).collect())
 }
 
 // ---------------------------------------------------------------- CSV

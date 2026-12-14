@@ -576,7 +576,7 @@ pub async fn execute(registry: &Registry, command: &AgentCommand) -> ProbeOutcom
                 error: Some(error),
                 samples: Vec::new(),
                 profile_id: None,
-               
+
                 inventory: Vec::new(),
             };
         }
@@ -600,7 +600,7 @@ pub async fn execute(registry: &Registry, command: &AgentCommand) -> ProbeOutcom
             error,
             samples: Vec::new(),
             profile_id: None,
-           
+
             inventory,
         };
     }

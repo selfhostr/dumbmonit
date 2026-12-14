@@ -625,10 +625,9 @@ pub async fn download_sla(
         )));
     }
 
-    let mut data =
-        collect::collect_scoped(&state, name, Frequency::Monthly, period, now, &scope)
-            .await
-            .map_err(|error| ApiError::Internal(error.context("collecte du rapport SLA")))?;
+    let mut data = collect::collect_scoped(&state, name, Frequency::Monthly, period, now, &scope)
+        .await
+        .map_err(|error| ApiError::Internal(error.context("collecte du rapport SLA")))?;
     data.apply_objectives(&layout.objectives);
     let options = reports::sla_options(&state, query.page, objective, layout, now).await;
     if format == "json" {

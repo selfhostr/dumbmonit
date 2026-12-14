@@ -971,8 +971,7 @@ async fn deliver(state: &AppState, notices: &[Notice], http: &reqwest::Client) -
     for notice in notices {
         let message = message(notice, public_url.as_deref(), now);
         for config in channels.iter().filter(|config| {
-            config.enabled
-                && !crate::notify::tickets::is_ticket_kind(&config.kind)
+            config.enabled && !crate::notify::tickets::is_ticket_kind(&config.kind)
         }) {
             let report = crate::notify::deliver_stored(store, http, config, &message).await;
             if report.is_success() {

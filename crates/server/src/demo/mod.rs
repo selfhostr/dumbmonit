@@ -180,7 +180,7 @@ fn spawn_relay(state: AppState, agent_id: dumbmonit_proto::TargetId) {
                     error,
                     samples,
                     profile_id: None,
-                   
+
                     inventory: Vec::new(),
                 };
                 if let Some(job) = state.relay().complete(agent_id, command.id) {

@@ -255,10 +255,10 @@ pub async fn deliver(
         let period = schedule::Period::ending_at(now, calendar.frequency);
         let data = collect::collect_period(state, &stored.name, calendar.frequency, period, now)
             .await
-        .map_err(|error| {
-            warn!(%error, "report: data collection failed");
-            "Cannot gather the report data.".to_string()
-        })?;
+            .map_err(|error| {
+                warn!(%error, "report: data collection failed");
+                "Cannot gather the report data.".to_string()
+            })?;
         let rendered = render::render(&data, calendar.tz, preview);
         (data, rendered)
     };

@@ -141,7 +141,7 @@ async fn take_probe(app: &TestApp, token: &str, key: &str) -> (AgentCommand, Pro
                 error: None,
                 samples: Vec::new(),
                 profile_id: None,
-               
+
                 inventory: Vec::new(),
             };
             let (status, body) = as_agent(
@@ -233,7 +233,7 @@ async fn an_http_probe_is_relayed_through_the_agent_and_recorded_on_the_target()
         error: None,
         samples,
         profile_id: None,
-       
+
         inventory: Vec::new(),
     };
     let (status, body) = as_agent(
@@ -301,7 +301,7 @@ async fn a_failed_relayed_probe_lands_in_last_error() {
         error: Some("Monitor unreachable: connection refused".into()),
         samples: Vec::new(),
         profile_id: None,
-       
+
         inventory: Vec::new(),
     };
     let (status, _) = as_agent(
@@ -354,7 +354,7 @@ async fn the_relay_channel_requires_the_token_and_a_known_machine() {
         error: None,
         samples: vec![],
         profile_id: None,
-       
+
         inventory: Vec::new(),
     };
     let (status, _) = as_agent(
@@ -538,7 +538,7 @@ async fn an_uptime_monitor_is_probed_from_several_locations() {
         error: None,
         samples,
         profile_id: None,
-       
+
         inventory: Vec::new(),
     };
     let (status, body) = as_agent(
