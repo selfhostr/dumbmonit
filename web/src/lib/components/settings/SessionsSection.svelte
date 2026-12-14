@@ -47,7 +47,6 @@
 		passkey: () => m.settings_sessions_via_passkey(),
 		ldap: () => 'LDAP',
 		oidc: () => auth.oidc.provider_name || 'SSO',
-		saml: () => auth.saml.label || 'SAML',
 		mobile: () => m.mobile_app_sessions_via()
 	};
 

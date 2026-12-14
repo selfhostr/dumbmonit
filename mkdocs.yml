@@ -255,8 +255,6 @@ nav:
       - Configuration files (GitOps): using/config-files.md
       - LDAP / Active Directory: using/ldap.md
       - Single sign-on (OIDC): using/sso.md
-      - SAML 2.0: using/saml.md
-      - SCIM provisioning: using/scim.md
       - Teams and permissions: using/teams.md
       - Multi-client (MSP): using/msp.md
       - Passkeys: using/passkeys.md

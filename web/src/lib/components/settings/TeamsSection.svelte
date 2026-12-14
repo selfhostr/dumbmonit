@@ -1,8 +1,8 @@
 <script lang="ts">
 	/**
 	 * Settings → Teams: who sees and handles which devices. A team holds
-	 * members (picked by hand, or filled in by an identity-provider group or
-	 * SCIM) and a right per folder of devices. An account in no team follows
+	 * members (picked by hand, or filled in by an identity-provider group)
+	 * and a right per folder of devices. An account in no team follows
 	 * the "accounts without a team" setting. Admins always see everything, and
 	 * the global role is a ceiling: a viewer never goes past read, an operator
 	 * never past manage.
@@ -53,7 +53,7 @@
 
 	function saved() {
 		editing = null;
-		// The server resolves memberships (IdP, SCIM): re-read rather than patch.
+		// The server resolves memberships (IdP): re-read rather than patch.
 		void load();
 	}
 

@@ -23,7 +23,6 @@ import {
 	setupAccount as apiSetupAccount,
 	type LdapStatus,
 	type OidcStatus,
-	type SamlStatus,
 	type AccessInfo,
 	type MspAccess,
 	type HttpsStatus,
@@ -132,8 +131,6 @@ class AuthStore {
 	oidc = $state<OidcStatus>({ enabled: false, provider_name: 'SSO', login_url: '/api/auth/oidc/start' });
 	/** LDAP / Active Directory sign-in through the same form. */
 	ldap = $state<LdapStatus>({ enabled: false });
-	/** SAML sign-in, a button beside the OIDC one. */
-	saml = $state<SamlStatus>({ enabled: false, label: 'SAML' });
 	/** Team rights of the signed-in account (from `/api/auth/me`). */
 	access = $state<AccessInfo | null>(null);
 	/** MSP mode as this account sees it: the clients it may pick (from `/api/auth/me`). */
@@ -276,7 +273,6 @@ class AuthStore {
 			this.user = state.user;
 			this.oidc = state.oidc;
 			this.ldap = state.ldap;
-			this.saml = state.saml;
 			this.passkeys = state.passkeys;
 			this.demo = state.demo;
 			this.https = state.https;

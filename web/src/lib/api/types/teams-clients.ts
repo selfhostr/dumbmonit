@@ -1,9 +1,9 @@
 import type { GrantLevel, Role } from './auth.js';
 
-// --- Teams, SAML, SCIM ---------------------------------------------------------
+// --- Teams ---------------------------------------------------------------------
 
-/** Where a team member comes from: added by hand, by an IdP group, or by SCIM provisioning. */
-export type MemberSource = 'manual' | 'idp' | 'scim';
+/** Where a team member comes from: added by hand or by an IdP group. */
+export type MemberSource = 'manual' | 'idp';
 
 export interface TeamMember {
 	user_id: number;
@@ -165,49 +165,3 @@ export type ClientAssignments = Partial<
 		Record<string, number>
 	>
 >;
-
-/** `GET/PUT /api/auth/saml/config`. The two URLs are read-only. */
-export interface SamlConfig {
-	enabled: boolean;
-	idp_entity_id: string;
-	idp_sso_url: string;
-	/** PEM certificates of the identity provider. */
-	idp_certificates: string[];
-	sp_entity_id: string;
-	allow_idp_initiated: boolean;
-	auto_create: boolean;
-	/** Link an existing account that already signs in another way by the email the IdP sends. Off by default. */
-	trust_email: boolean;
-	button_label: string;
-	attr_email: string;
-	attr_name: string;
-	attr_groups: string;
-	admin_groups: string[];
-	operator_groups: string[];
-	/** Groups whose members become wall displays (unless also in an admin or operator group). */
-	wall_groups: string[];
-	sp_metadata_url: string;
-	acs_url: string;
-}
-
-/** `POST /api/auth/saml/metadata/import`: fills the form, nothing is saved. */
-export interface SamlMetadataImport {
-	idp_entity_id: string;
-	idp_sso_url: string;
-	idp_certificates: string[];
-}
-
-export type ScimDefaultRole = 'viewer' | 'operator' | 'wall';
-
-export interface ScimSettings {
-	enabled: boolean;
-	base_url: string;
-	token_set: boolean;
-	token_created_at: string | null;
-	default_role: ScimDefaultRole;
-}
-
-/** Answer of the token rotation: the bearer token is shown once. */
-export interface ScimTokenReply extends ScimSettings {
-	token: string;
-}

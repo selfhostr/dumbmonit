@@ -65,15 +65,14 @@ on everything.
 
 ## Members
 
-A team gets its members in three ways, which can be mixed:
+A team gets its members in two ways, which can be mixed:
 
 1. **By hand** — add accounts to the team.
 2. **By identity provider groups** — fill the **IdP groups** field, one group
    per line: a group name, an Entra object ID, or an LDAP DN or CN (`NOC`
    matches `cn=NOC,ou=Groups,…`). The membership is recomputed at **every
-   OIDC, LDAP or SAML sign-in**. A member added by hand is never removed by
+   OIDC or LDAP sign-in**. A member added by hand is never removed by
    this synchronisation.
-3. **By [SCIM](scim.md)** — the identity provider pushes the membership.
 
 Permissions on folders are always set by an admin in DumbMonit; the identity
 provider only decides who is in the team.
@@ -82,5 +81,3 @@ provider only decides who is in the team.
 
 Teams, members and folder permissions are part of the
 [backup](../install/backup.md). No secret is stored in clear text there.
-
-See also [SAML](saml.md) and [SCIM](scim.md).

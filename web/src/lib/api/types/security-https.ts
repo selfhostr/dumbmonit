@@ -1,5 +1,5 @@
 import type { GatewayProblem } from './agents.js';
-import type { HttpsStatus, LdapStatus, OidcStatus, Role, SamlStatus, User } from './auth.js';
+import type { HttpsStatus, LdapStatus, OidcStatus, Role, User } from './auth.js';
 
 // --- HTTPS and cleartext report (Settings → Security) -----------------------
 // Mirrors `GET /api/security/https` (crates/api/src/api/https.rs).
@@ -299,7 +299,6 @@ export interface AuthState {
 	user: User | null;
 	oidc: OidcStatus;
 	ldap: LdapStatus;
-	saml: SamlStatus;
 	/** At least one passkey is registered on the instance. */
 	passkeys: boolean;
 	/** Public demo mode (read-only, fictional data). */

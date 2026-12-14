@@ -52,7 +52,7 @@ Items that are sometimes assumed to be missing:
   Uptime Kuma, UptimeRobot, Gatus and Healthchecks.io ([imports](using/imports.md)).
 - [Community packs](packs/index.md) from a [registry](packs/registry.md).
 - [On-call schedules and escalation](alerting/oncall.md), [SLOs](using/slos.md) and
-  SLA reports, public status pages, an MCP server, OIDC, SAML, LDAP and SCIM, all
+  SLA reports, public status pages, an MCP server, OIDC and LDAP, all
   in the MIT edition: there is no paid one.
 
 ## Side by side
@@ -60,7 +60,7 @@ Items that are sometimes assumed to be missing:
 | | What it is best at | Where DumbMonit differs |
 |---|---|---|
 | **Zabbix** | Large, template-driven monitoring: a huge template library, custom items and preprocessing, nested low-level discovery, event correlation (8.0), dashboards, maps, proxy groups, decades of production use. | DumbMonit installs in one container and works with little configuration, and imports [Zabbix templates](integrations/template-import.md) (SNMP and HTTP items, simple triggers). It has no equivalent of Zabbix's template ecosystem, user-written discovery rules, dashboards or event correlation. |
-| **Checkmk** | Agent-based infrastructure monitoring with automatic service discovery, hardware and software inventory and a large plugin catalogue. The free Community edition targets about 100 hosts; PDF/SLA reports, SAML and automated agent rollouts are in the paid editions. | Comparable ground (agents, SNMP, alerting, notification rules). DumbMonit has no paid edition: SLA reports, SAML and agent self-update are included. Checkmk has a much larger plugin catalogue, a hardware/software inventory and proven distributed setups. |
+| **Checkmk** | Agent-based infrastructure monitoring with automatic service discovery, hardware and software inventory and a large plugin catalogue. The free Community edition targets about 100 hosts; PDF/SLA reports and automated agent rollouts are in the paid editions. | Comparable ground (agents, SNMP, alerting, notification rules). DumbMonit has no paid edition: SLA reports and agent self-update are included. Checkmk has a much larger plugin catalogue, a hardware/software inventory and proven distributed setups. |
 | **Netdata** | Per-second metrics and instant dashboards on each machine, anomaly detection on every metric, a very large set of collectors and stock alerts. | DumbMonit checks at an interval, stores history centrally and adds what Netdata does not focus on: alert dependencies, status pages, on-call, SLA reports, hypervisor and NAS integrations. Netdata's agent is GPLv3 with a closed-source UI and paid Cloud tiers; DumbMonit is MIT. |
 | **Prometheus + Grafana** | Maximum flexibility: PromQL, any exporter, any dashboard, Alertmanager routing. | You assemble and maintain several components there. DumbMonit is one container with the UI, rules and notification channels built in, and it can [scrape Prometheus exporters](devices/prometheus.md) itself. Pick Prometheus if you want to write queries and dashboards for everything. |
 | **Uptime Kuma** | Simple uptime checks and status pages, very easy to start, a large community and many notification services. | DumbMonit covers the same checks and [status pages](using/status-pages.md) and adds agents, SNMP, hypervisors, logs, topology and alert logic (dependencies, maintenance, forecasts). If you only need uptime checks, Uptime Kuma is lighter. Its monitors can be [imported](using/imports.md). |
