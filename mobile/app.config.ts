@@ -7,10 +7,16 @@ import type { ExpoConfig } from 'expo/config';
 const googleServices = process.env.GOOGLE_SERVICES_JSON ?? './google-services.json';
 const hasGoogleServices = fs.existsSync(path.resolve(__dirname, googleServices));
 
+// Set by scripts/testflight.sh at each upload; defaults for local runs.
+const version = process.env.DM_VERSION ?? '0.1.0';
+const buildNumber = process.env.DM_BUILD ?? '1';
+// Address of the push relay compiled into the app (no trailing slash).
+const pushRelayUrl = process.env.DM_PUSH_RELAY_URL ?? 'https://push.selfhostr.io';
+
 const config: ExpoConfig = {
   name: 'DumbMonit',
   slug: 'dumbmonit',
-  version: '0.1.0',
+  version,
   scheme: 'dumbmonit',
   icon: './assets/icon.png',
   orientation: 'default',
@@ -18,6 +24,8 @@ const config: ExpoConfig = {
   ios: {
     icon: './assets/icon.png',
     bundleIdentifier: 'io.selfhostr.dumbmonit',
+    buildNumber,
+    ...(process.env.DM_TEAM_ID ? { appleTeamId: process.env.DM_TEAM_ID } : {}),
     supportsTablet: true,
     infoPlist: {
       NSCameraUsageDescription: 'The camera scans the pairing QR code shown by your DumbMonit server.',
@@ -30,6 +38,7 @@ const config: ExpoConfig = {
   },
   android: {
     package: 'io.selfhostr.dumbmonit',
+    versionCode: Number(buildNumber),
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-icon.png',
       backgroundColor: '#6f83a3'
@@ -37,6 +46,7 @@ const config: ExpoConfig = {
     ...(hasGoogleServices ? { googleServicesFile: googleServices } : {}),
     permissions: ['CAMERA', 'USE_BIOMETRIC', 'POST_NOTIFICATIONS']
   },
+  extra: { pushRelayUrl },
   plugins: [
     'expo-router',
     [

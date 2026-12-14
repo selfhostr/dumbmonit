@@ -13,7 +13,7 @@ another push service: they encrypt the message (RFC 8291, `aes128gcm`), sign
 the request (VAPID, RFC 8292) and post it to the endpoint the app registered.
 
 This page is for whoever runs the relay. The official one is
-`https://push.dumbmonit.selfhostr.io`. Running your own makes sense only when
+`https://push.selfhostr.io`. Running your own makes sense only when
 you also build the app with your own Firebase project.
 
 ## How it works

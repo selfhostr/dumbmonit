@@ -51,7 +51,7 @@ A tap opens the alert on the server named by `server_id`; Acknowledge calls `POS
 `app/+native-intent.tsx`.
 
 Push: `src/api/push.ts` `registerDevicePush()` registers the device token on
-`https://push.dumbmonit.selfhostr.io/v1/register` with the server's VAPID key and registers the sealed endpoint
+`https://push.selfhostr.io/v1/register` with the server's VAPID key and registers the sealed endpoint
 it returns through `POST /api/auth/mobile/push` (`{platform, relay_endpoint, p256dh, auth}`). Signing out
 deletes it; Android needs `google-services.json` (or `GOOGLE_SERVICES_JSON`), never committed.
 

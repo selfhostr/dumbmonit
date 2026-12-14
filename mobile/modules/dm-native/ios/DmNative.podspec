@@ -4,7 +4,7 @@ Pod::Spec.new do |s|
   s.summary        = 'DumbMonit native module'
   s.description    = 'Pinned HTTPS, shared Keychain, APNs + Web Push keys, notification actions and widget data for the DumbMonit app.'
   s.author         = 'DumbMonit'
-  s.homepage       = 'https://dumbmonit.selfhostr.io'
+  s.homepage       = 'https://selfhostr.io/dumbmonit/'
   s.license        = 'MIT'
   s.platforms      = { :ios => '16.4' }
   s.swift_version  = '5.9'

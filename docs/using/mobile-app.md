@@ -48,7 +48,7 @@ The app receives alerts as native push notifications. A phone cannot take a brow
   its size and urgency, never the title, the device or the alert;
 - only the phone can decrypt it.
 
-The official relay is `https://push.dumbmonit.selfhostr.io`. You can run your own, for which you
+The official relay is `https://push.selfhostr.io`. You can run your own, for which you
 need to build the app with your own Firebase and Apple credentials: see the
 [push relay](../development/push-relay.md).
 

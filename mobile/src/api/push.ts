@@ -6,12 +6,13 @@
  *     phone's Web Push keys (p256dh + auth, the same for every server);
  *  2. the relay (crates/push-relay, `POST /v1/register`) turns
  *     {token, vapid, platform} into a sealed Web Push endpoint
- *     (`https://push.dumbmonit.selfhostr.io/v1/p/<sealed>`); `vapid` is the
+ *     (`https://push.selfhostr.io/v1/p/<sealed>`); `vapid` is the
  *     server's own VAPID public key, so each server gets its own endpoint;
  *  3. that endpoint is registered on the server for this app session
  *     (`POST /api/auth/mobile/push`, `api::mobile::NativePushPayload`); it
  *     leaves with the session (sign-out, revocation).
  */
+import Constants from 'expo-constants';
 import { registerPush } from 'dm-native';
 import { getPushOverview, sendPushTest } from '#lib/api/webpush.js';
 import type { PushDevice, PushTestReport } from '#lib/api/types.js';
@@ -19,7 +20,8 @@ import { ApiError, request } from './client';
 import { m } from '../i18n/messages';
 import { getActive } from '../session/servers';
 
-export const PUSH_RELAY_URL = 'https://push.dumbmonit.selfhostr.io';
+export const PUSH_RELAY_URL: string =
+  (Constants.expoConfig?.extra?.pushRelayUrl as string | undefined) ?? 'https://push.selfhostr.io';
 
 const MOBILE_PUSH = '/auth/mobile/push';
 
