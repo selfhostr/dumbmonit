@@ -59,9 +59,10 @@ async fn lab_configured<T>(
         sink,
         collectors: registry,
     });
+    let (router, public) = api::routers(state.clone());
     let app = TestApp {
-        router: api::router(state.clone()),
-        public: api::public_router(state.clone()),
+        router,
+        public,
         db: pool,
         _dir: dir,
     };

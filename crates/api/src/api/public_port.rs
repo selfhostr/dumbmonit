@@ -28,9 +28,12 @@ use crate::auth::AuthState;
 use crate::state::AppState;
 
 /// Le routeur de l'écoute publique.
-pub(super) fn router(state: AppState, weather_hub: crate::weather::WeatherHub) -> Router {
+pub(super) fn router(
+    state: AppState,
+    weather_hub: crate::weather::WeatherHub,
+    auth_state: AuthState,
+) -> Router {
     super::install();
-    let auth_state = AuthState::from_env(&state.config);
 
     // Les routes protégées de l'interface, fermées à tout ce qui n'est pas une
     // clé d'appareil. Le garde passe avant celui de la session (`route_layer` :

@@ -41,9 +41,10 @@ async fn setup() -> (TestApp, dumbmonit_server::db::Db, String) {
         collectors: registry,
     });
     let db = pool.db();
+    let (router, public) = dumbmonit_api::api::routers(state);
     let app = TestApp {
-        router: dumbmonit_api::api::router(state.clone()),
-        public: dumbmonit_api::api::public_router(state),
+        router,
+        public,
         db: pool,
         _dir: dir,
     };

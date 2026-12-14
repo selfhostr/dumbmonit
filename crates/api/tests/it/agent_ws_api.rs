@@ -58,9 +58,10 @@ async fn lab_configured(configure: impl FnOnce(&mut dumbmonit_server::config::Co
         sink,
         collectors: registry,
     });
+    let (router, public) = api::routers(state.clone());
     let app = TestApp {
-        router: api::router(state.clone()),
-        public: api::public_router(state.clone()),
+        router,
+        public,
         db: pool,
         _dir: dir,
     };

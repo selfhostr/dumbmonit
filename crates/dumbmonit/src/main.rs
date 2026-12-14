@@ -404,13 +404,15 @@ async fn run(mut config: Config, startup: Startup) -> Result<()> {
     // Écoute publique (8444 par défaut, `DUMBMONIT_PUBLIC_LISTEN=off` la ferme) :
     // même certificat, mais seulement les pages de statut, l'application mobile
     // (clé d'appareil) et la fin de l'appairage ; rien d'administratif.
+    // Un seul état d'authentification pour les deux écoutes (codes d'appairage).
+    let (main_router, public_router) = api::routers(state.clone());
     if let Some(public_bind) = state.config.public_listen.filter(|_| !state.config.demo) {
         let tcp = tokio::net::TcpListener::bind(public_bind)
             .await
             .with_context(|| format!("cannot listen on {public_bind} (DUMBMONIT_PUBLIC_LISTEN)"))?;
         let public = dumbmonit_server::web_tls::listen(state.web_tls().clone(), tcp)
             .context("public port listener")?;
-        let router = api::public_router(state.clone());
+        let router = public_router;
         info!(bind = %public_bind, "public port: status pages and mobile app only");
         tokio::spawn(async move {
             let served = axum::serve(
@@ -430,8 +432,7 @@ async fn run(mut config: Config, startup: Startup) -> Result<()> {
     let state_for_shutdown = state.clone();
     axum::serve(
         listener,
-        api::router(state)
-            .into_make_service_with_connect_info::<dumbmonit_server::web_tls::WebPeer>(),
+        main_router.into_make_service_with_connect_info::<dumbmonit_server::web_tls::WebPeer>(),
     )
     .with_graceful_shutdown(shutdown_signal())
     .await

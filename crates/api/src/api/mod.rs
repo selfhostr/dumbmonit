@@ -502,14 +502,23 @@ fn protected_routes(state: &AppState) -> Router<AppState> {
         ))
 }
 
-/// Le routeur de l'écoute publique (`DUMBMONIT_PUBLIC_LISTEN`) : pages de statut,
-/// application mobile (clé d'appareil) et fin de l'appairage, rien d'autre.
-pub fn public_router(state: AppState) -> Router {
-    public_port::router(state, crate::weather::WeatherHub::official())
-}
-
 pub fn router(state: AppState) -> Router {
     router_with(state, crate::weather::WeatherHub::official())
+}
+
+/// Les deux routeurs de l'interface : celui de l'écoute principale et celui de
+/// l'écoute publique (`DUMBMONIT_PUBLIC_LISTEN` : pages de statut, application
+/// mobile, fin de l'appairage). Ils partagent le même état d'authentification :
+/// un code d'appairage émis par l'interface se consomme sur l'écoute publique.
+pub fn routers(state: AppState) -> (Router, Router) {
+    routers_with(state, crate::weather::WeatherHub::official())
+}
+
+/// Les deux routeurs, avec la météo du mur fournie par l'appelant.
+pub fn routers_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> (Router, Router) {
+    let auth_state = AuthState::from_env(&state.config);
+    let public = public_port::router(state.clone(), weather_hub.clone(), auth_state.clone());
+    (build_router(state, weather_hub, auth_state), public)
 }
 
 /// Pose dans le serveur ce qu'il lit des tables de l'API : les clés d'options
@@ -521,8 +530,16 @@ pub fn install() {
 
 /// Le même routeur, avec la météo du mur fournie par l'appelant (faux Open-Meteo).
 pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> Router {
-    install();
     let auth_state = AuthState::from_env(&state.config);
+    build_router(state, weather_hub, auth_state)
+}
+
+fn build_router(
+    state: AppState,
+    weather_hub: crate::weather::WeatherHub,
+    auth_state: AuthState,
+) -> Router {
+    install();
 
     let protected = protected_routes(&state);
 

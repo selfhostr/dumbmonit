@@ -153,9 +153,10 @@ pub async fn build_with_registry(
 
     let state = AppState::new(Inner { config, pool, cipher, victoria, sink, collectors: registry });
 
+    let (router, public) = api::routers(state);
     TestApp {
-        public: api::public_router(state.clone()),
-        router: api::router(state),
+        router,
+        public,
         db: test_db,
         _dir: dir,
     }

@@ -18,7 +18,7 @@
 //! nombre : un client lent ne retient personne.
 //!
 //! L'écoute publique (`DUMBMONIT_PUBLIC_LISTEN`) réutilise ce même écouteur et
-//! le même certificat, avec une application réduite (voir `api::public_router`).
+//! le même certificat, avec une application réduite (voir `api::routers`).
 
 use std::io;
 use std::net::SocketAddr;
