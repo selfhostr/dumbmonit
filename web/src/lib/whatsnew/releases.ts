@@ -3,7 +3,7 @@
  * window after an update. The full detail stays in CHANGELOG.md and on the
  * GitHub release. Newest first; only the versions listed here can be shown.
  *
- * Before tagging vX.Y.Z, add its entry here (see CONTRIBUTING.md, "Releasing").
+ * Before tagging vX.Y.Z, add its entry here (see .github/CONTRIBUTING.md, "Releasing").
  * Three to five highlights, short, in English.
  */
 export interface Highlight {

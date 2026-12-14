@@ -186,7 +186,7 @@ fn the_channel_transport_comes_from_the_file_or_the_environment() {
 
     let config = Config::merge(from_yaml("transport: websocket\n"), env(&[])).unwrap();
     assert_eq!(config.transport, TransportMode::WebSocket);
-    // La variable prime ; vide (docker-compose.agent.yml), elle laisse le
+    // La variable prime ; vide (deploy/compose/docker-compose.agent.yml), elle laisse le
     // fichier décider.
     let vars = env(&[("DUMBMONIT_AGENT_TRANSPORT", "direct")]);
     let config = Config::merge(from_yaml("transport: websocket\n"), vars).unwrap();

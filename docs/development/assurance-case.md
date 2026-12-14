@@ -5,7 +5,7 @@ threats, the boundaries where trust changes, why the design limits the damage of
 a mistake, how each common class of weakness is countered, and what evidence
 backs each claim. It extends the [security model](security-model.md), which
 lists the same measures more briefly. To report a vulnerability, follow the
-[security policy](https://github.com/selfhostr/dumbmonit/blob/main/SECURITY.md).
+[security policy](https://github.com/selfhostr/dumbmonit/blob/main/.github/SECURITY.md).
 
 File paths below are relative to the repository root.
 
@@ -144,6 +144,6 @@ private key.
   `crates/api/tests/`, unit tests next to the code, and web tests under
   `web/tests/`. Rust line coverage measured with `cargo-llvm-cov` is 91 %.
 - **Regression policy**: a fix comes with a test that fails without it
-  (see the Test policy in `CONTRIBUTING.md`).
+  (see the Test policy in `.github/CONTRIBUTING.md`).
 - **Public record**: security fixes are published as advisories and listed in
   the release notes.

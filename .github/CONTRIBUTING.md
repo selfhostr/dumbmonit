@@ -16,7 +16,7 @@ the `Dockerfile` doubles as a development environment.
 ### Full stack
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+docker compose -f docker-compose.yml -f deploy/compose/docker-compose.dev.yml up -d --build
 # one container (server + embedded VictoriaMetrics) built from the sources, UI on
 # http://localhost:8080; the overlay also publishes the embedded VictoriaMetrics on :8428
 ```
@@ -61,7 +61,7 @@ npm run check      # svelte-check (CI runs this)
 npm run build      # static build into web/build, embedded by rust_embed at cargo build
 ```
 
-The dev server needs the Rust server running (`docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build`) to answer
+The dev server needs the Rust server running (`docker compose -f docker-compose.yml -f deploy/compose/docker-compose.dev.yml up -d --build`) to answer
 API calls. Never run two `vite build`s at once: they share `.svelte-kit/output`.
 
 ## Branches
@@ -265,8 +265,7 @@ For developers:
 The documentation (Markdown under `docs/`, published at
 <https://dumbmonit.selfhostr.io/docs/>) is written in English only; only the
 web UI is translated. Add or edit pages in English, give headings stable
-anchors (other pages and the UI link to them), and check the build with
-`docker run --rm -v "$PWD:/docs" -w /docs python:3-slim sh -c "pip install -q -r docs/requirements.txt && mkdocs build --strict"`.
+anchors (other pages and the UI link to them).
 
 ## Conventions
 
@@ -348,7 +347,7 @@ drop it, delete the draft and the tag (`gh release delete v0.9.0-rc.1
 ## Licence
 
 By contributing you agree that your contribution is licensed under the
-[MIT License](LICENSE), like the rest of the project.
+[MIT License](../LICENSE), like the rest of the project.
 
 ## How this is built
 

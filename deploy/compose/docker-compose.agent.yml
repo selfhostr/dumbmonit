@@ -1,7 +1,7 @@
 # The DumbMonit agent as a container.
 #
 #   DUMBMONIT_AGENT_URL=https://monitor.example.org DUMBMONIT_AGENT_TOKEN=dmon_… \
-#   docker compose -f docker-compose.agent.yml up -d
+#   docker compose -f deploy/compose/docker-compose.agent.yml up -d
 #
 # An ordinary agent is outbound only: nothing to open on this side. A relay
 # (DUMBMONIT_AGENT_RELAY=true, or a relay token) also opens a gateway on port

@@ -1205,13 +1205,13 @@ The agent is also published as a container image, with the same tags as the
 server: `ghcr.io/selfhostr/dumbmonit-agent:latest` (last release), `:edge` (last
 commit on `main`). It is a `FROM scratch` image holding the agent binary and
 the Mozilla CA bundle, configured entirely by environment variables. The
-repository ships a ready-to-use `docker-compose.agent.yml`:
+repository ships a ready-to-use `deploy/compose/docker-compose.agent.yml`:
 
 ```sh
 DUMBMONIT_AGENT_URL=https://monitor.example.org \
 DUMBMONIT_AGENT_TOKEN=dmon_… \
 DUMBMONIT_AGENT_HOSTNAME=docker-host-1 \
-docker compose -f docker-compose.agent.yml up -d
+docker compose -f deploy/compose/docker-compose.agent.yml up -d
 ```
 
 What the container sees, and what to mount:

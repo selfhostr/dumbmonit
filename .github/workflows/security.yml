@@ -2,7 +2,7 @@ name: Security
 
 # Weekly and after every publication of :edge: scans the published server and
 # agent images for known CVEs (Trivy), and every lockfile of the repository
-# (Cargo.lock, fuzz/Cargo.lock, web/package-lock.json, docs/requirements.txt)
+# (Cargo.lock, fuzz/Cargo.lock, web/package-lock.json)
 # against OSV, the database the OpenSSF Scorecard "Vulnerabilities" check
 # reads. Results land in the repository's Security tab. The Scorecard has its
 # own workflow (scorecard.yml).

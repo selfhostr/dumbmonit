@@ -81,11 +81,3 @@ updates:
       interval: monthly
     labels: ["dependencies", "docker"]
 
-  - package-ecosystem: pip
-    directory: /docs
-    schedule:
-      interval: monthly
-    groups:
-      docs-python:
-        update-types: ["minor", "patch"]
-    labels: ["dependencies", "docs"]

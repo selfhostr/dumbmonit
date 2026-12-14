@@ -31,7 +31,7 @@ gh attestation verify dumbmonit-agent-linux-x86_64 -R selfhostr/dumbmonit \
 ```
 
 A successful run prints the workflow identity and the tag. If it fails, do not
-install the file, and [report it](https://github.com/selfhostr/dumbmonit/blob/main/SECURITY.md).
+install the file, and [report it](https://github.com/selfhostr/dumbmonit/blob/main/.github/SECURITY.md).
 
 ## Container images
 

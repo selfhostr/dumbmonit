@@ -64,7 +64,7 @@ the Internet, but it still deserves a source filter. Change it with
   default, as soon as it connects. Its install command opens that port on the
   relay's firewall (firewalld, ufw or the Windows firewall) to the local subnet
   only, and `--uninstall` closes it again. A relay in Docker publishes it
-  through `docker-compose.agent.yml`. The relay reports the address it really
+  through `deploy/compose/docker-compose.agent.yml`. The relay reports the address it really
   listens on, or why it cannot (see
   [Monitor a remote site](remote-site.md#5-install-agents-behind-the-relay)).
 
