@@ -60,8 +60,8 @@ deletes it; Android needs `google-services.json` (or `GOOGLE_SERVICES_JSON`), ne
 Several servers (switcher in the header and in Settings), Overview, Alerts (filter, acknowledge, mute with
 duration and reason), Monitors (search, filter, 1 h / 24 h / 7 d chart), Settings (notifications, optional
 biometric lock on launch and after 5 minutes away, open in browser, log out), offline cache with a "last
-updated" banner, two-pane layout from 768 pt, and 17 languages: web keys come from `web/messages`; the
-app's own keys (`mobile_*`) are in `src/i18n/mobile/<locale>.json` for all 17 locales (English is the fallback
+updated" banner, two-pane layout from 768 pt, and 6 languages: web keys come from `web/messages`; the
+app's own keys (`mobile_*`) are in `src/i18n/mobile/<locale>.json` for all 6 locales (English is the fallback
 for a missing key). `scripts/extract-messages.mjs` keeps only the keys used.
 
 ### Management (Settings, Manage)

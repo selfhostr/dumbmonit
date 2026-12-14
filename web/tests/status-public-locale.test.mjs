@@ -3,12 +3,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { browserSpeaksOurs, fallbackLocale } from '../src/lib/components/status/public-locale.ts';
 
-const locales = ['en', 'de', 'es', 'fr', 'it', 'pt', 'pt-BR', 'ru', 'zh-Hans', 'zh-Hant', 'ar'];
+const locales = ['en', 'de', 'es', 'fr', 'it', 'pt'];
 const base = { stored: null, languages: ['ja-JP', 'ko'], locales, current: 'en', defaultLang: 'fr' };
 
 test('a regional browser tag counts as ours', () => {
 	assert.equal(browserSpeaksOurs(['fr-CA'], locales), true);
-	assert.equal(browserSpeaksOurs(['zh-CN'], locales), true);
+	assert.equal(browserSpeaksOurs(['pt-BR'], locales), true);
 	assert.equal(browserSpeaksOurs(['ja'], locales), false);
 	assert.equal(browserSpeaksOurs([], locales), false);
 });

@@ -2,7 +2,7 @@
  * `m`, the translated texts: what `#lib/paraglide/messages.js` resolves to in
  * the app (see the alias in `vite.config.ts`). The types still come from the
  * generated declarations; only the runtime is replaced, so that the browser
- * loads the messages of the language in use and not the nine.
+ * loads the messages of the language in use and not all six.
  *
  * The module waits (top-level `await`) for the active language before anything
  * that imports it runs, so `m.<key>()` is also fine at module scope.
@@ -24,18 +24,7 @@ const LOADERS: Record<string, () => Promise<unknown>> = {
 	de: () => import('#lib/paraglide/messages/de.js'),
 	es: () => import('#lib/paraglide/messages/es.js'),
 	it: () => import('#lib/paraglide/messages/it.js'),
-	pt: () => import('#lib/paraglide/messages/pt.js'),
-	'pt-BR': () => import('#lib/paraglide/messages/pt-BR.js'),
-	ru: () => import('#lib/paraglide/messages/ru.js'),
-	'zh-Hans': () => import('#lib/paraglide/messages/zh-Hans.js'),
-	'zh-Hant': () => import('#lib/paraglide/messages/zh-Hant.js'),
-	ja: () => import('#lib/paraglide/messages/ja.js'),
-	ko: () => import('#lib/paraglide/messages/ko.js'),
-	nl: () => import('#lib/paraglide/messages/nl.js'),
-	pl: () => import('#lib/paraglide/messages/pl.js'),
-	tr: () => import('#lib/paraglide/messages/tr.js'),
-	ar: () => import('#lib/paraglide/messages/ar.js'),
-	uk: () => import('#lib/paraglide/messages/uk.js')
+	pt: () => import('#lib/paraglide/messages/pt.js')
 };
 
 const tables = new Map<string, LocaleTable>();
@@ -52,7 +41,7 @@ export function hasMessages(locale: string): boolean {
 	return tables.has(locale);
 }
 
-// The browser language, with Chinese told apart by script (see `navigator.ts`).
+// The browser language.
 defineCustomClientStrategy('custom-browser', {
 	getLocale: () => (typeof navigator === 'undefined' ? undefined : localeFromLanguages(navigator.languages ?? [], locales)),
 	setLocale: () => {}

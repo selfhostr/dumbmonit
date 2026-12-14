@@ -8,28 +8,17 @@
  * web/messages/<locale>.json, plus the mobile-only keys of ./mobile/<locale>.json.
  */
 import { format, pickLocale, type Entry, type Inputs } from './format';
-import ar from './generated/ar.json';
 import de from './generated/de.json';
 import en from './generated/en.json';
 import es from './generated/es.json';
 import fr from './generated/fr.json';
 import it from './generated/it.json';
-import ja from './generated/ja.json';
-import ko from './generated/ko.json';
-import nl from './generated/nl.json';
-import pl from './generated/pl.json';
-import ptBR from './generated/pt-BR.json';
 import pt from './generated/pt.json';
-import ru from './generated/ru.json';
-import tr from './generated/tr.json';
-import uk from './generated/uk.json';
-import zhHans from './generated/zh-Hans.json';
-import zhHant from './generated/zh-Hant.json';
 
 type Catalog = Record<string, Entry>;
 
 export const CATALOGS: Record<string, Catalog> = {
-  en, fr, de, es, it, pt, 'pt-BR': ptBR, nl, pl, ru, uk, ar, tr, ja, ko, 'zh-Hans': zhHans, 'zh-Hant': zhHant
+  en, fr, de, es, it, pt
 } as unknown as Record<string, Catalog>;
 
 export const LOCALES = Object.keys(CATALOGS);
