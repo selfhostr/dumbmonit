@@ -2783,7 +2783,8 @@
           "rds_free_storage_bytes"
         ]
       }
-    ]
+    ],
+    "beta": true
   },
   {
     "kind": "azure",
@@ -2992,7 +2993,8 @@
           "azure_resources_unknown"
         ]
       }
-    ]
+    ],
+    "beta": true
   },
   {
     "kind": "browser",
@@ -5637,7 +5639,8 @@
           "entra_mfa_readable"
         ]
       }
-    ]
+    ],
+    "beta": true
   },
   {
     "kind": "forgejo",
@@ -11430,7 +11433,8 @@
           "kafka_consumer_group_lag_total"
         ]
       }
-    ]
+    ],
+    "beta": true
   },
   {
     "kind": "keycloak",
@@ -12993,7 +12997,8 @@
           "m365_signin_failures_1h"
         ]
       }
-    ]
+    ],
+    "beta": true
   },
   {
     "kind": "mail_blacklist",
@@ -13893,7 +13898,8 @@
           "mdaemon_service_response_seconds"
         ]
       }
-    ]
+    ],
+    "beta": true
   },
   {
     "kind": "meraki",
@@ -17717,7 +17723,8 @@
           "nutanix_storage_container_used_percent"
         ]
       }
-    ]
+    ],
+    "beta": true
   },
   {
     "kind": "omada",
@@ -19151,7 +19158,8 @@
           "oracle_dataguard_apply_lag_seconds"
         ]
       }
-    ]
+    ],
+    "beta": true
   },
   {
     "kind": "otlp",
@@ -28378,7 +28386,8 @@
           "securitygateway_counter"
         ]
       }
-    ]
+    ],
+    "beta": true
   },
   {
     "kind": "shelly_plug",

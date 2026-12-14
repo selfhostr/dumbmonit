@@ -30,6 +30,8 @@
 		blink: boolean;
 		stateNow: ReturnType<typeof displayState>;
 		kindLabel: string;
+		/** The integration is in beta (catalogue flag). */
+		beta?: boolean;
 		identity: string;
 		tagChips: ReturnType<typeof tagChip>[];
 		certificate: { tone: Tone; label: string } | null;
@@ -46,6 +48,7 @@
 		blink,
 		stateNow,
 		kindLabel,
+		beta = false,
 		identity,
 		tagChips,
 		certificate,
@@ -63,6 +66,7 @@
 			<span class="inline-flex items-center gap-1.5">
 				<KindIcon kind={target.kind} class="size-4 text-ink-3" />
 				<span class="label-tape">{kindLabel}</span>
+				{#if beta}<Plate tone="advisory" bare label={m.deviceform_picker_beta()} title={m.deviceform_picker_beta_title()} class="shrink-0" />{/if}
 			</span>
 			{#if identity}
 				<span class="text-ink-3" aria-hidden="true">·</span>
