@@ -7243,6 +7243,8 @@
 	"settings_mail_username": "Benutzername",
 	"settings_mail_username_help": "Leer lassen, wenn der Server E-Mails ohne Anmeldung annimmt.",
 	"settings_modules_search_kw": "module funktionen optional aktivieren deaktivieren wand sla status slo bedrohung karte",
+	"settings_modules_mcp_write_text": "Erlaubt über MCP verbundenen KI-Assistenten, mit einem Schreib-Token Dinge anzulegen, zu ändern und zu löschen. Standardmäßig aus.",
+	"settings_modules_mcp_write_title": "MCP-Schreibwerkzeuge",
 	"settings_modules_sla_text": "Geplante Berichte und der monatliche Verfügbarkeitsbericht.",
 	"settings_modules_sla_title": "SLA-Berichte",
 	"settings_modules_slo_text": "Verfügbarkeitsziele und ihr Fehlerbudget.",

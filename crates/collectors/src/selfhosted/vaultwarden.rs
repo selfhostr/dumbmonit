@@ -121,6 +121,7 @@ fn admin_http(options: &Options) -> Result<reqwest::Client, ProbeError> {
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(Duration::from_secs(10))
         .user_agent(concat!("DumbMonit/", env!("CARGO_PKG_VERSION")))
+        .connector_layer(crate::outbound::OutboundGuard)
         .build()
         .map_err(|error| ProbeError::Config(format!("HTTP client unavailable: {error}")))
 }

@@ -144,7 +144,10 @@ impl HttpCollector {
             .redirect(Policy::none())
             .pool_max_idle_per_host(0)
             .dns_resolver(Arc::new(TimedResolver::new(allow_private, Arc::clone(&clock))))
-            .connector_layer(SetupTimer::new(Arc::clone(&clock)));
+            .connector_layer(SetupTimer::new(Arc::clone(&clock)))
+            // Métadonnées de cloud et services internes : toujours refusés, même
+            // avec `allow_private_targets` (le réseau local reste permis).
+            .connector_layer(crate::outbound::OutboundGuard);
         if let Some(proxy) = proxy {
             let proxy = reqwest::Proxy::all(proxy)
                 .map_err(|error| ProbeError::Config(format!("SSH tunnel proxy: {error}")))?;

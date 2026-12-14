@@ -7243,6 +7243,8 @@
 	"settings_mail_username": "Identifiant",
 	"settings_mail_username_help": "Laissez vide si le serveur accepte les e-mails sans connexion.",
 	"settings_modules_search_kw": "modules fonctions facultatif activer désactiver mur sla statut slo",
+	"settings_modules_mcp_write_text": "Permet aux assistants IA connectés en MCP de créer, modifier et supprimer avec un jeton d'écriture. Désactivé par défaut.",
+	"settings_modules_mcp_write_title": "Outils d'écriture MCP",
 	"settings_modules_sla_text": "Rapports planifiés et rapport mensuel de disponibilité.",
 	"settings_modules_sla_title": "Rapports SLA",
 	"settings_modules_slo_text": "Objectifs de disponibilité et leur budget d'erreur.",

@@ -15078,6 +15078,7 @@ components:
         sla_reports: { type: boolean, description: Report schedules and SLA reports. }
         status_pages: { type: boolean, description: Status pages and incidents, public pages included. }
         slo: { type: boolean, description: Service level objectives. }
+        mcp_write: { type: boolean, description: MCP write tools (off by default). }
     FeaturesPatch:
       type: object
       properties:
@@ -15085,6 +15086,7 @@ components:
         sla_reports: { type: boolean }
         status_pages: { type: boolean }
         slo: { type: boolean }
+        mcp_write: { type: boolean }
     InstancePatch:
       type: object
       properties:

@@ -172,9 +172,14 @@ try {
     $arguments = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($InstallArgsB64))
     if ($hostName) { $arguments += " -HostName '$($hostName -replace "'", "''")'" }
     if ($ou) {
-        # La valeur finit dans agent.yaml, écrit sans guillemets par l'installateur.
-        $cleanOu = ($ou -replace '[:#\r\n]', ' ') -replace "'", "''"
-        $arguments += " -Tags @{ ad_ou = '$cleanOu' }"
+        # La valeur finit dans une ligne de commande puis dans agent.yaml : un nom
+        # d'OU est contrôlé par qui peut renommer une OU, donc toute valeur hors
+        # de cette liste est écartée (l'étiquette n'est pas posée) plutôt que nettoyée.
+        if ($ou -match '^[A-Za-z0-9 =,._-]+$') {
+            $arguments += " -Tags @{ ad_ou = '$ou' }"
+        } else {
+            Write-Journal 1004 Warning "The organizational unit name contains characters that are not allowed: the ad_ou tag was not set."
+        }
     }
 
     # ------------------------------------------ binaire partagé dans SYSVOL

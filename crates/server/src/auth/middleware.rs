@@ -351,13 +351,21 @@ pub async fn require_session(
         // Un opérateur restreint par ses équipes peut aussi modifier les
         // équipements des dossiers qu'il gère : le niveau est vérifié juste
         // après, par le garde des équipes.
-        let allowed = user.role.is_admin()
-            || is_self_service(path)
-            || delegated.is_some()
-            || (user.role.can_operate() && is_operator_route(request.method(), path))
-            || (user.role.can_operate()
-                && access.is_scoped()
-                && teams::is_manage_route(request.method(), path));
+        // Une clé d'appareil (application mobile, port public) ne modifie, quel
+        // que soit le rôle, que son propre compte et les gestes d'opérateur
+        // (acquitter, silence, pause…) : le reste exige le navigateur.
+        let allowed = if rate.is_some() {
+            is_self_service(path)
+                || (user.role.can_operate() && is_operator_route(request.method(), path))
+        } else {
+            user.role.is_admin()
+                || is_self_service(path)
+                || delegated.is_some()
+                || (user.role.can_operate() && is_operator_route(request.method(), path))
+                || (user.role.can_operate()
+                    && access.is_scoped()
+                    && teams::is_manage_route(request.method(), path))
+        };
         if !allowed {
             return AuthError::admin_required().into_response();
         }

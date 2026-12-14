@@ -704,7 +704,28 @@ pub fn redact_userinfo(text: &str) -> String {
     )
 }
 
+/// Lever le filtre réseau d'un moniteur est réservé aux administrateurs : ce
+/// réglage ouvre le réseau local comme destination possible.
+fn check_private_targets(
+    who: &crate::auth::middleware::Principal,
+    input: &db::targets::TargetInput,
+    before: Option<&Target>,
+) -> ApiResult<()> {
+    const KEY: &str = "allow_private_targets";
+    let on = |value: Option<&String>| value.is_some_and(|v| v.trim().eq_ignore_ascii_case("true"));
+    if who.is_admin() || !on(input.tags.get(KEY)) {
+        return Ok(());
+    }
+    if before.is_some_and(|b| on(b.tags.get(KEY))) {
+        return Ok(());
+    }
+    Err(ApiError::Forbidden(
+        "Only an administrator can allow private network targets on a monitor.".into(),
+    ))
+}
+
 pub async fn create(
+    Identity(who): Identity,
     TeamAccess(access): TeamAccess,
     State(state): State<AppState>,
     Json(WithChannels { target: payload, channels, relay_group_id }): Json<WithChannels>,
@@ -717,6 +738,7 @@ pub async fn create(
     let multisite = payload.multisite.clone().flatten();
     let note = clean_note(payload.note.as_ref())?;
     let input = payload.validate(&state, None)?;
+    check_private_targets(&who, &input, None)?;
     check_tunnel_secrets(&state, &input.tags).await?;
     check_team_placement(&state, &access, &input).await?;
     super::locations::check_location(&state.pool, location).await?;
@@ -795,6 +817,7 @@ pub async fn update(
     }
     let (mut input, reused_secret) =
         payload.validate_with(&state, Some(id), Some(&before.credential))?;
+    check_private_targets(&who, &input, Some(&before))?;
     check_tunnel_secrets(&state, &input.tags).await?;
     if let Some(location) = new_location {
         super::locations::check_location(&state.pool, location).await?;

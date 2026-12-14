@@ -327,6 +327,7 @@ fn client_trusting(pem: &[u8]) -> Result<reqwest::Client, ProbeError> {
         .connect_timeout(crate::http::CONNECT_TIMEOUT)
         .pool_max_idle_per_host(2)
         .user_agent(concat!("DumbMonit/", env!("CARGO_PKG_VERSION")))
+        .connector_layer(crate::outbound::OutboundGuard)
         .build()
         .map_err(|error| ProbeError::Config(format!("HTTP client unavailable: {error}")))?;
     if let Ok(mut map) = clients.lock() {

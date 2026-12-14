@@ -274,6 +274,7 @@ impl Session {
             .http1_only()
             .redirect(reqwest::redirect::Policy::none())
             .user_agent(concat!("DumbMonit/", env!("CARGO_PKG_VERSION")))
+            .connector_layer(crate::outbound::OutboundGuard)
             .build()
             .map_err(|e| ProbeError::Config(format!("HTTP client unavailable: {e}")))?;
         Ok(Self { http, options, username, password, authenticated: false })

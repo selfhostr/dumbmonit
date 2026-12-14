@@ -56,6 +56,7 @@ async fn setup() -> TestApp {
             sla_reports: true,
             status_pages: true,
             slo: true,
+            mcp_write: false,
         },
     )
     .await

@@ -195,10 +195,12 @@ pub fn rejection_holds(
 }
 
 /// D'où vient une demande d'enrôlement.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EnrolOrigin {
-    /// Un agent, par le réseau : la garde s'applique.
-    Network { source_ip: Option<IpAddr> },
+    /// Un agent, par le réseau : la garde s'applique. `key_fingerprint` :
+    /// empreinte de la clé publique présentée (canal chiffré), à laquelle la
+    /// validation d'un administrateur se lie.
+    Network { source_ip: Option<IpAddr>, key_fingerprint: Option<String> },
     /// Le serveur lui-même (données de démonstration) : rien ne vient du
     /// réseau, il n'y a rien à garder. Jamais pour une requête HTTP.
     Internal,
@@ -207,7 +209,19 @@ pub enum EnrolOrigin {
 impl EnrolOrigin {
     /// Demande reçue d'une adresse.
     pub fn network(source_ip: Option<IpAddr>) -> Self {
-        Self::Network { source_ip }
+        Self::Network { source_ip, key_fingerprint: None }
+    }
+
+    /// Lie la demande à la clé publique (DER) que l'agent présente.
+    pub fn with_public_key(self, public_key: &[u8]) -> Self {
+        use sha2::{Digest, Sha256};
+        match self {
+            Self::Network { source_ip, .. } => Self::Network {
+                source_ip,
+                key_fingerprint: Some(hex::encode(Sha256::digest(public_key))),
+            },
+            internal => internal,
+        }
     }
 }
 
@@ -423,11 +437,14 @@ struct RequestRow {
     status: RequestStatus,
     token_id: Option<i64>,
     decided_at: Option<DateTime<Utc>>,
+    /// Empreinte de la clé publique de la demande (`None` : sans clé liée).
+    key_fingerprint: Option<String>,
 }
 
 async fn request_by_key(pool: &Db, key: &str) -> Result<Option<RequestRow>> {
     let row = db::query(
-        "SELECT id, status, token_id, decided_at FROM agent_enrolment_requests WHERE agent_key = ?",
+        "SELECT id, status, token_id, decided_at, key_fingerprint
+         FROM agent_enrolment_requests WHERE agent_key = ?",
     )
     .bind(key)
     .fetch_optional(pool)
@@ -445,6 +462,7 @@ async fn request_by_key(pool: &Db, key: &str) -> Result<Option<RequestRow>> {
         status,
         token_id: row.try_get("token_id")?,
         decided_at: decided_at.as_deref().and_then(parse_stamp),
+        key_fingerprint: row.try_get("key_fingerprint")?,
     }))
 }
 
@@ -496,19 +514,21 @@ async fn upsert_pending(
     key: &str,
     identity: &AgentIdentity,
     source_ip: Option<String>,
+    key_fingerprint: Option<&str>,
     token_id: i64,
     now: DateTime<Utc>,
 ) -> Result<()> {
     let at = stamp(now);
     db::query(
         "INSERT INTO agent_enrolment_requests
-             (agent_key, hostname, os, source_ip, token_id, status, requested_at, last_seen_at)
-         VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)
+             (agent_key, hostname, os, source_ip, token_id, status, requested_at, last_seen_at,
+              key_fingerprint)
+         VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?)
          ON CONFLICT(agent_key) DO UPDATE SET
              hostname = excluded.hostname, os = excluded.os, source_ip = excluded.source_ip,
              token_id = excluded.token_id, status = 'pending',
              requested_at = excluded.requested_at, last_seen_at = excluded.last_seen_at,
-             decided_at = NULL, decided_by = NULL",
+             decided_at = NULL, decided_by = NULL, key_fingerprint = excluded.key_fingerprint",
     )
     .bind(key)
     .bind(bounded(&identity.hostname, MAX_HOSTNAME_LEN))
@@ -517,6 +537,7 @@ async fn upsert_pending(
     .bind(token_id)
     .bind(&at)
     .bind(&at)
+    .bind(key_fingerprint)
     .execute(pool)
     .await
     .context("recording the pending enrolment")?;
@@ -564,9 +585,11 @@ pub async fn admit(
     origin: &EnrolOrigin,
     now: DateTime<Utc>,
 ) -> Result<Result<Option<i64>, Refusal>> {
-    let source_ip = match origin {
+    let (source_ip, key_fp) = match origin {
         EnrolOrigin::Internal => return Ok(Ok(None)),
-        EnrolOrigin::Network { source_ip } => source_ip.map(|ip| ip.to_string()),
+        EnrolOrigin::Network { source_ip, key_fingerprint } => {
+            (source_ip.map(|ip| ip.to_string()), key_fingerprint.as_deref())
+        }
     };
     let settings = load_settings(pool).await?;
     let Some(token) = token_info(pool, token_id).await? else {
@@ -586,7 +609,25 @@ pub async fn admit(
 
     if let Some(request) = request_by_key(pool, key).await? {
         match request.status {
-            RequestStatus::Approved => return Ok(Ok(Some(request.id))),
+            // La validation vaut pour la clé qui a fait la demande : une autre clé
+            // sous la même identité repasse par une nouvelle demande.
+            RequestStatus::Approved
+                if request.key_fingerprint.is_none()
+                    || request.key_fingerprint.as_deref() == key_fp =>
+            {
+                return Ok(Ok(Some(request.id)));
+            }
+            RequestStatus::Approved => {
+                warn!(hote = identity.hostname, "clé publique différente de celle validée");
+            }
+            // Une autre clé que celle de la demande en attente ne la rafraîchit pas
+            // et ne peut pas la faire approuver à sa place.
+            RequestStatus::Pending
+                if request.key_fingerprint.is_some()
+                    && request.key_fingerprint.as_deref() != key_fp =>
+            {
+                return Ok(Err(Refusal::Pending));
+            }
             RequestStatus::Pending => {
                 touch_pending(pool, request.id, identity, source_ip, token_id, now).await?;
                 return Ok(Err(Refusal::Pending));
@@ -626,7 +667,7 @@ pub async fn admit(
                 warn!(hote = identity.hostname, "enrôlement refusé : trop de machines en attente");
                 return Ok(Err(Refusal::TooManyPending));
             }
-            upsert_pending(pool, key, identity, source_ip, token_id, now).await?;
+            upsert_pending(pool, key, identity, source_ip, key_fp, token_id, now).await?;
             record_event(pool, Some(token_id), &identity.hostname, EventKind::Pending, now).await?;
             info!(hote = identity.hostname, jeton = token_id, "enrôlement en attente");
             Ok(Err(Refusal::Pending))
@@ -1209,6 +1250,38 @@ mod tests {
     async fn admit_now(db: &TestDb, token_id: i64, host: &str) -> Result<Option<i64>, Refusal> {
         let id = identity(host);
         admit(&db.pool, token_id, &id, &id.key(), &net(), Utc::now()).await.expect("garde")
+    }
+
+    #[tokio::test]
+    async fn an_approval_is_bound_to_the_public_key_that_asked() {
+        let db = setup().await;
+        let fleet = token(&db, None, None).await;
+        let id = identity("srv01");
+        let key = id.key();
+        let with = |bytes: &[u8]| {
+            EnrolOrigin::network(Some("192.0.2.10".parse().unwrap())).with_public_key(bytes)
+        };
+        let (mine, other) = (with(b"key-a"), with(b"key-b"));
+
+        let first = admit(&db.pool, fleet, &id, &key, &mine, Utc::now()).await.unwrap();
+        assert_eq!(first, Err(Refusal::Pending));
+        let request = list_pending(&db.pool).await.unwrap()[0].id;
+        // Une autre clé ne fait pas avancer la demande de la première.
+        let stranger = admit(&db.pool, fleet, &id, &key, &other, Utc::now()).await.unwrap();
+        assert_eq!(stranger, Err(Refusal::Pending));
+        assert_eq!(decide(&db.pool, &[request], true, "admin", Utc::now()).await.unwrap(), 1);
+
+        // Validée : seule la clé de la demande entre ; l'autre redemande.
+        let stranger = admit(&db.pool, fleet, &id, &key, &other, Utc::now()).await.unwrap();
+        assert_eq!(stranger, Err(Refusal::Pending));
+        assert_eq!(list_pending(&db.pool).await.unwrap().len(), 1);
+        let db2 = setup().await;
+        let fleet2 = token(&db2, None, None).await;
+        let _ = admit(&db2.pool, fleet2, &id, &key, &mine, Utc::now()).await.unwrap();
+        let request = list_pending(&db2.pool).await.unwrap()[0].id;
+        decide(&db2.pool, &[request], true, "admin", Utc::now()).await.unwrap();
+        let again = admit(&db2.pool, fleet2, &id, &key, &mine, Utc::now()).await.unwrap();
+        assert_eq!(again, Ok(Some(request)));
     }
 
     #[tokio::test]

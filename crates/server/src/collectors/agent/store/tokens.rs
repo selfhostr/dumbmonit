@@ -535,6 +535,21 @@ pub async fn enrolment_allowed(pool: &Db, token_id: i64) -> Result<Result<(), En
     }
 }
 
+/// Réserve atomiquement un enrôlement : le décompte et la limite se jouent dans
+/// la même requête, donc deux enrôlements simultanés ne passent pas ensemble le
+/// dernier usage d'un jeton (`false` : plus d'usage disponible).
+pub(super) async fn try_consume_enrolment(pool: &Db, token_id: i64) -> Result<bool> {
+    let done = db::query(
+        "UPDATE agent_tokens SET uses = uses + 1
+         WHERE id = ? AND (max_uses IS NULL OR uses < max_uses)",
+    )
+    .bind(token_id)
+    .execute(pool)
+    .await
+    .context("counting the enrollment")?;
+    Ok(done.rows_affected() > 0)
+}
+
 /// Décompte un enrôlement servi par ce jeton.
 pub(super) async fn consume_enrolment(pool: &Db, token_id: i64) -> Result<()> {
     db::query("UPDATE agent_tokens SET uses = uses + 1 WHERE id = ?")

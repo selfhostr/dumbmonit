@@ -153,6 +153,12 @@ pub async fn register_with(
         Err(refusal) => return Err(RegisterError::Held(refusal)),
     }
 
+    // L'usage du jeton est pris avant de créer quoi que ce soit, et en une seule
+    // requête : deux enrôlements simultanés ne dépassent pas `max_uses`.
+    if !try_consume_enrolment(pool, token_id).await? {
+        return Err(RegisterError::EnrolmentDenied(EnrolmentDenied::Exhausted));
+    }
+
     // Une cible « agent » a pu être créée à la main dans l'interface avant
     // l'installation : on l'adopte plutôt que de buter sur `UNIQUE (kind, address)`
     // et de laisser la machine dehors.
@@ -201,7 +207,6 @@ pub async fn register_with(
     let secret = token::generate_secret();
     insert_host(pool, target_id, &key, identity, token_id, Some(&secret)).await?;
     apply_token_relay(pool, target_id, token_id).await?;
-    consume_enrolment(pool, token_id).await?;
     super::enrolment::note_enrolled(pool, token_id, &key, &identity.hostname, now).await?;
     Ok(Registration { target_id, created, bound: true, issued_secret: Some(secret) })
 }
