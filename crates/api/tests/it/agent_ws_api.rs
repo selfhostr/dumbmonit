@@ -58,7 +58,7 @@ async fn lab_configured(configure: impl FnOnce(&mut dumbmonit_server::config::Co
         sink,
         collectors: registry,
     });
-    let app = TestApp { router: api::router(state.clone()), db: pool, _dir: dir };
+    let app = TestApp { router: api::router(state.clone()), public: api::public_router(state.clone()), db: pool, _dir: dir };
     app.create_admin().await;
 
     agent_tls::init(&state).await.expect("canal des agents");

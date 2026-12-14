@@ -41,7 +41,12 @@ async fn setup() -> (TestApp, dumbmonit_server::db::Db, String) {
         collectors: registry,
     });
     let db = pool.db();
-    let app = TestApp { router: dumbmonit_api::api::router(state), db: pool, _dir: dir };
+    let app = TestApp {
+        router: dumbmonit_api::api::router(state.clone()),
+        public: dumbmonit_api::api::public_router(state),
+        db: pool,
+        _dir: dir,
+    };
     app.create_admin().await;
     let cookie = app.admin_cookie().await;
     (app, db, cookie)
