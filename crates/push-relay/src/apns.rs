@@ -1,14 +1,15 @@
 //! Remise des messages à Apple Push Notification service (APNs, HTTP/2).
 //!
 //! Comme pour FCM, le message Web Push reste chiffré de bout en bout : le relais
-//! le glisse tel quel, en base64, dans la clé `dm.enc` de la charge utile. Le
-//! texte visible (« New alert ») est générique ; une Notification Service
-//! Extension de l'application (`mutable-content`) déchiffre `dm.enc`
+//! le glisse tel quel dans la charge utile, sous la clé qu'attend l'application
+//! ([`PayloadStyle`]) : `dm.enc` (base64) pour DumbMonit, `p` (base64url) pour
+//! Plimail. Le texte visible est générique ; une Notification Service
+//! Extension de l'application (`mutable-content`) déchiffre le corps
 //! (`aes128gcm`, RFC 8291, avec la clé du téléphone) et remplace ce texte.
 //!
 //! L'authentification est celle par jeton : un JWT ES256 signé avec la clé
 //! `.p8` du compte développeur (identifiant de clé et d'équipe), gardé en cache
-//! une cinquantaine de minutes (Apple refuse un jeton de plus d'une heure, et
+//! une quarantaine de minutes (Apple refuse un jeton de plus d'une heure, et
 //! un renouvellement plus d'une fois par vingt minutes).
 
 use std::path::Path;
@@ -16,37 +17,47 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use async_trait::async_trait;
+use base64::Engine;
+use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use jsonwebtoken::{Algorithm, EncodingKey, Header};
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
 
-use crate::fcm::{DEFAULT_RETRY_AFTER_SECS, Outgoing, PushSender, SendError};
+use crate::apps::PayloadStyle;
+use crate::fcm::{Outgoing, PushSender, SendError, secure_or_loopback};
 
 /// Taille maximale de la charge utile d'une notification APNs.
 pub const APNS_PAYLOAD_MAX: usize = 4096;
-/// Identifiant de l'application iOS, `apns-topic` par défaut.
+/// Identifiant de l'application iOS DumbMonit, `apns-topic` par défaut.
 pub const DEFAULT_TOPIC: &str = "io.selfhostr.dumbmonit";
-const HOST_PRODUCTION: &str = "https://api.push.apple.com";
-const HOST_SANDBOX: &str = "https://api.sandbox.push.apple.com";
-/// Durée de vie du jeton d'authentification en cache.
-const TOKEN_LIFETIME: Duration = Duration::from_secs(50 * 60);
+pub const HOST_PRODUCTION: &str = "https://api.push.apple.com";
+pub const HOST_SANDBOX: &str = "https://api.sandbox.push.apple.com";
+/// Durée de vie du jeton d'authentification en cache (comme Plimail : 40 min).
+const TOKEN_LIFETIME: Duration = Duration::from_secs(40 * 60);
 const SEND_TIMEOUT: Duration = Duration::from_secs(15);
 /// Longueur maximale d'un jeton d'appareil (aujourd'hui 64 caractères hexadécimaux).
 pub const MAX_DEVICE_TOKEN_LEN: usize = 200;
+/// Titre affiché par une notification Plimail si l'extension échoue.
+const PLIMAIL_TITLE: &str = "New mail";
 
-/// Réglages d'APNs, lus dans l'environnement.
-#[derive(Debug, Clone)]
+/// Réglages APNs d'une application.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ApnsSettings {
-    /// `APNS_KEY_PATH` : clé privée `.p8`.
+    /// Clé privée `.p8` (`APNS_KEY_PATH` ou `APNS_KEY_FILE`, `key_file`).
     pub key_path: std::path::PathBuf,
-    /// `APNS_KEY_ID` : identifiant de la clé (10 caractères).
+    /// Identifiant de la clé (10 caractères).
     pub key_id: String,
-    /// `APNS_TEAM_ID` : identifiant d'équipe (10 caractères).
+    /// Identifiant d'équipe (10 caractères).
     pub team_id: String,
-    /// `APNS_SANDBOX` : serveur de développement d'Apple.
+    /// Passerelle de développement par défaut (`APNS_SANDBOX`). Un
+    /// enregistrement Plimail choisit la sienne (`sandbox` à l'inscription).
     pub sandbox: bool,
-    /// `APNS_TOPIC` : identifiant de l'application.
+    /// Identifiant de l'application (`APNS_TOPIC` ou `APNS_BUNDLE_ID`, `topic`).
     pub topic: String,
+    /// Remplace `https://api.push.apple.com` (`APNS_URL`, tests).
+    pub production_url: Option<String>,
+    /// Remplace `https://api.sandbox.push.apple.com` (`APNS_SANDBOX_URL`, tests).
+    pub sandbox_url: Option<String>,
 }
 
 /// Jeton d'appareil plausible : hexadécimal, longueur bornée.
@@ -61,13 +72,21 @@ pub fn claims(team_id: &str, issued_at: u64) -> Value {
     json!({ "iss": team_id, "iat": issued_at })
 }
 
-/// Charge utile envoyée à APNs.
+/// Charge utile envoyée à APNs, selon l'application.
+pub fn payload(style: PayloadStyle, body: &[u8]) -> Value {
+    match style {
+        PayloadStyle::DumbMonit => dumbmonit_payload(&STANDARD.encode(body)),
+        PayloadStyle::Plimail => plimail_payload(body),
+    }
+}
+
+/// Charge utile DumbMonit.
 ///
 /// Le texte d'alerte est générique. `dm.enc` porte le corps Web Push chiffré,
 /// `dm.enc_hdr` les en-têtes dont l'extension a besoin pour le déchiffrer. Si
 /// le tout dépasse 4 Ko, il part sans `enc` : la notification reste affichée
 /// avec son texte générique.
-pub fn payload(body_b64: &str) -> Value {
+pub fn dumbmonit_payload(body_b64: &str) -> Value {
     let build = |dm: Value| {
         json!({
             "aps": {
@@ -82,9 +101,24 @@ pub fn payload(body_b64: &str) -> Value {
     if full.to_string().len() <= APNS_PAYLOAD_MAX { full } else { build(json!({})) }
 }
 
+/// Charge utile Plimail, identique à `apnsPayload` (`providers/apns.ts`) : les
+/// routes Plimail bornent le corps à 3000 octets, ce qui tient dans 4 Ko.
+pub fn plimail_payload(body: &[u8]) -> Value {
+    json!({
+        "aps": { "alert": { "title": PLIMAIL_TITLE }, "mutable-content": 1 },
+        "p": URL_SAFE_NO_PAD.encode(body),
+    })
+}
+
 /// Priorité APNs : 10 remet tout de suite, 5 tient compte de la batterie.
 pub fn priority(urgency: &str) -> &'static str {
     if matches!(urgency, "very-low" | "low") { "5" } else { "10" }
+}
+
+/// `apns-expiration` : une date absolue ; un TTL de 0 donne « 0 », qui veut
+/// dire « maintenant ou jamais », ce que demande `TTL: 0`.
+pub fn expiration(now_secs: u64, ttl_secs: u64) -> String {
+    if ttl_secs == 0 { "0".to_string() } else { (now_secs + ttl_secs).to_string() }
 }
 
 /// Traduit une réponse d'erreur d'APNs (`{"reason": "..."}`).
@@ -99,9 +133,8 @@ pub fn classify(status: u16, body: &str, retry_after: Option<&str>) -> SendError
         .and_then(|value| value.get("reason").and_then(Value::as_str).map(str::to_string))
         .unwrap_or_default();
     let delay = retry_after.and_then(|value| value.trim().parse::<u64>().ok());
-    let unavailable = SendError::Unavailable {
-        retry_after: delay.unwrap_or(DEFAULT_RETRY_AFTER_SECS).clamp(1, 3600),
-    };
+    let throttled = status == 429 || reason == "TooManyRequests";
+    let unavailable = SendError::Unavailable { retry_after: delay, throttled };
     match (status, reason.as_str()) {
         (410, _) | (_, "BadDeviceToken" | "Unregistered" | "DeviceTokenNotForTopic") => {
             SendError::Gone
@@ -122,10 +155,16 @@ struct AuthToken {
     issued: Instant,
 }
 
-/// Client APNs réel.
+/// Client APNs réel, pour une application.
 pub struct ApnsHttp {
     http: reqwest::Client,
-    base: String,
+    /// Client HTTP/2 en clair (« prior knowledge ») pour une passerelle
+    /// `http://` : les faux APNs des tests. Jamais utilisé avec Apple.
+    h2c: Option<reqwest::Client>,
+    style: PayloadStyle,
+    production: String,
+    sandbox: String,
+    default_sandbox: bool,
     topic: String,
     team_id: String,
     key_id: String,
@@ -137,33 +176,67 @@ impl std::fmt::Debug for ApnsHttp {
     // Ni la clé privée ni le jeton d'authentification.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ApnsHttp")
-            .field("base", &self.base)
+            .field("production", &self.production)
+            .field("sandbox", &self.sandbox)
+            .field("default_sandbox", &self.default_sandbox)
             .field("topic", &self.topic)
             .field("team_id", &self.team_id)
             .field("key_id", &self.key_id)
+            .field("style", &self.style)
             .finish_non_exhaustive()
     }
 }
 
 impl ApnsHttp {
-    /// Lit la clé `.p8` (`APNS_KEY_PATH`).
-    pub fn from_settings(http: reqwest::Client, settings: &ApnsSettings) -> Result<Self> {
+    /// Lit la clé `.p8`.
+    pub fn from_settings(
+        http: reqwest::Client,
+        settings: &ApnsSettings,
+        style: PayloadStyle,
+    ) -> Result<Self> {
         let raw = std::fs::read(&settings.key_path).with_context(|| {
             format!("reading the APNs key {}", display_path(&settings.key_path))
         })?;
-        Self::new(http, settings, &raw)
+        Self::new(http, settings, &raw, style)
     }
 
-    fn new(http: reqwest::Client, settings: &ApnsSettings, pem: &[u8]) -> Result<Self> {
+    fn new(
+        http: reqwest::Client,
+        settings: &ApnsSettings,
+        pem: &[u8],
+        style: PayloadStyle,
+    ) -> Result<Self> {
         if settings.key_id.is_empty() || settings.team_id.is_empty() || settings.topic.is_empty() {
             bail!("APNs needs a key id, a team id and a topic");
         }
         let key = EncodingKey::from_ec_pem(pem)
             .context("the APNs key is not a valid EC private key in PEM (.p8)")?;
-        let base = if settings.sandbox { HOST_SANDBOX } else { HOST_PRODUCTION };
+        let production =
+            settings.production_url.as_deref().unwrap_or(HOST_PRODUCTION).trim_end_matches('/');
+        let sandbox = settings.sandbox_url.as_deref().unwrap_or(HOST_SANDBOX).trim_end_matches('/');
+        for base in [production, sandbox] {
+            if !secure_or_loopback(base) {
+                bail!("the APNs gateway {base:?} must be an https:// URL");
+            }
+        }
+        let cleartext = [production, sandbox].iter().any(|base| base.starts_with("http://"));
+        let h2c = if cleartext {
+            let client = reqwest::Client::builder()
+                .http2_prior_knowledge()
+                .connect_timeout(Duration::from_secs(10))
+                .build()
+                .context("building the cleartext HTTP/2 client")?;
+            Some(client)
+        } else {
+            None
+        };
         Ok(Self {
             http,
-            base: base.to_string(),
+            h2c,
+            style,
+            production: production.to_string(),
+            sandbox: sandbox.to_string(),
+            default_sandbox: settings.sandbox,
             topic: settings.topic.clone(),
             team_id: settings.team_id.clone(),
             key_id: settings.key_id.clone(),
@@ -172,7 +245,21 @@ impl ApnsHttp {
         })
     }
 
-    /// Jeton d'authentification en cache, renouvelé après ~50 minutes.
+    /// Passerelle d'un message : celle de l'enregistrement, sinon celle de
+    /// l'application.
+    fn base(&self, message: &Outgoing<'_>) -> &str {
+        let sandbox = message.sandbox.unwrap_or(self.default_sandbox);
+        if sandbox { &self.sandbox } else { &self.production }
+    }
+
+    fn client_for(&self, base: &str) -> &reqwest::Client {
+        match &self.h2c {
+            Some(h2c) if base.starts_with("http://") => h2c,
+            _ => &self.http,
+        }
+    }
+
+    /// Jeton d'authentification en cache, renouvelé après 40 minutes.
     async fn auth_token(&self) -> Result<String, SendError> {
         let mut cached = self.token.lock().await;
         if let Some(token) = cached.as_ref()
@@ -213,23 +300,22 @@ impl ApnsHttp {
             .duration_since(std::time::UNIX_EPOCH)
             .map(|elapsed| elapsed.as_secs())
             .unwrap_or_default();
-        // `apns-expiration` est une date absolue ; 0 voudrait dire « ne pas conserver ».
-        let expiration = now + message.ttl_secs;
-        let response = self
-            .http
-            .post(format!("{}/3/device/{}", self.base, message.token))
+        let base = self.base(message);
+        let mut request = self
+            .client_for(base)
+            .post(format!("{base}/3/device/{}", message.token))
             .bearer_auth(auth)
             .header("apns-topic", &self.topic)
             .header("apns-push-type", "alert")
             .header("apns-priority", priority(message.urgency))
-            .header("apns-expiration", expiration.to_string())
-            .json(body)
-            .timeout(SEND_TIMEOUT)
-            .send()
-            .await
-            .map_err(|error| {
+            .header("apns-expiration", expiration(now, message.ttl_secs));
+        if let Some(topic) = message.topic {
+            request = request.header("apns-collapse-id", topic);
+        }
+        let response =
+            request.json(body).timeout(SEND_TIMEOUT).send().await.map_err(|error| {
                 tracing::warn!("APNs unreachable: {}", error.without_url());
-                (0, SendError::Unavailable { retry_after: DEFAULT_RETRY_AFTER_SECS })
+                (0, SendError::unavailable())
             })?;
         let status = response.status().as_u16();
         if response.status().is_success() {
@@ -243,7 +329,7 @@ impl ApnsHttp {
         let detail = response.text().await.unwrap_or_default();
         // Un jeton d'authentification expiré se renouvelle, il ne dit rien du téléphone.
         if status == 403 && detail.contains("ExpiredProviderToken") {
-            return Err((status, SendError::Unavailable { retry_after: 1 }));
+            return Err((status, SendError::Unavailable { retry_after: Some(1), throttled: false }));
         }
         Err((status, classify(status, &detail, retry_after.as_deref())))
     }
@@ -256,7 +342,7 @@ fn display_path(path: &Path) -> String {
 #[async_trait]
 impl PushSender for ApnsHttp {
     async fn send(&self, message: &Outgoing<'_>) -> Result<(), SendError> {
-        let body = payload(message.body_b64);
+        let body = payload(self.style, message.body);
         let auth = self.auth_token().await?;
         match self.post(&auth, message, &body).await {
             Ok(()) => Ok(()),
@@ -290,7 +376,7 @@ mod tests {
 
     #[test]
     fn la_charge_utile_porte_le_texte_generique_et_le_corps_chiffre() {
-        let value = payload("AAEC");
+        let value = payload(PayloadStyle::DumbMonit, &[0, 1, 2]);
         assert_eq!(value["aps"]["alert"]["title"], "DumbMonit");
         assert_eq!(value["aps"]["alert"]["body"], "New alert");
         assert_eq!(value["aps"]["mutable-content"], 1);
@@ -299,27 +385,40 @@ mod tests {
         assert_eq!(value["dm"]["enc_hdr"]["Content-Encoding"], "aes128gcm");
     }
 
+    /// Même charge que `apnsPayload` de Plimail (apns.test.ts).
+    #[test]
+    fn la_charge_plimail_porte_p_en_base64url() {
+        let value = payload(PayloadStyle::Plimail, &[0xfb, 0xff, 0x01]);
+        let aps = json!({ "alert": { "title": "New mail" }, "mutable-content": 1 });
+        assert_eq!(value, json!({ "aps": aps, "p": "-_8B" }));
+        // Le plus gros corps accepté par les routes Plimail tient dans 4 Ko (size.test.ts).
+        let largest = payload(PayloadStyle::Plimail, &[0xab; 3000]);
+        assert!(largest.to_string().len() <= APNS_PAYLOAD_MAX);
+    }
+
     #[test]
     fn une_charge_trop_grande_part_sans_le_corps_chiffre() {
         // Un corps Web Push de 4096 octets fait ~5460 caractères en base64.
         let big = "A".repeat(5460);
-        let value = payload(&big);
+        let value = dumbmonit_payload(&big);
         assert!(value["dm"].get("enc").is_none());
         assert_eq!(value["aps"]["alert"]["body"], "New alert");
         assert!(value.to_string().len() <= APNS_PAYLOAD_MAX);
         // Un corps qui tient garde son `enc` et reste sous la limite.
         let ok = "A".repeat(3000);
-        let value = payload(&ok);
+        let value = dumbmonit_payload(&ok);
         assert_eq!(value["dm"]["enc"], ok.as_str());
         assert!(value.to_string().len() <= APNS_PAYLOAD_MAX);
     }
 
     #[test]
-    fn la_priorite_suit_l_urgence() {
+    fn la_priorite_suit_l_urgence_et_un_ttl_nul_expire_tout_de_suite() {
         assert_eq!(priority("high"), "10");
         assert_eq!(priority("normal"), "10");
         assert_eq!(priority("low"), "5");
         assert_eq!(priority("very-low"), "5");
+        assert_eq!(expiration(1_800_000_000, 3600), "1800003600");
+        assert_eq!(expiration(1_800_000_000, 0), "0");
     }
 
     #[test]
@@ -342,10 +441,13 @@ mod tests {
     #[test]
     fn quota_et_pannes_donnent_un_delai_le_reste_est_un_refus() {
         let busy = r#"{"reason":"TooManyRequests"}"#;
-        assert_eq!(classify(429, busy, Some("30")), SendError::Unavailable { retry_after: 30 });
+        assert_eq!(
+            classify(429, busy, Some("30")),
+            SendError::Unavailable { retry_after: Some(30), throttled: true }
+        );
         assert_eq!(
             classify(503, r#"{"reason":"ServiceUnavailable"}"#, None),
-            SendError::Unavailable { retry_after: DEFAULT_RETRY_AFTER_SECS }
+            SendError::unavailable()
         );
         assert_eq!(classify(413, r#"{"reason":"PayloadTooLarge"}"#, None), SendError::Rejected);
         assert_eq!(classify(400, r#"{"reason":"BadTopic"}"#, None), SendError::Rejected);
@@ -360,18 +462,24 @@ mod tests {
         assert!(!valid_device_token(&"a".repeat(MAX_DEVICE_TOKEN_LEN + 1)));
     }
 
-    #[test]
-    fn une_cle_invalide_ou_des_reglages_vides_sont_refuses() {
-        let settings = ApnsSettings {
+    fn settings() -> ApnsSettings {
+        ApnsSettings {
             key_path: "unused.p8".into(),
             key_id: "KEYID12345".into(),
             team_id: "TEAMID1234".into(),
             sandbox: true,
             topic: DEFAULT_TOPIC.into(),
-        };
+            production_url: None,
+            sandbox_url: None,
+        }
+    }
+
+    #[test]
+    fn une_cle_invalide_ou_des_reglages_vides_sont_refuses() {
         let http = reqwest::Client::new();
-        assert!(ApnsHttp::new(http.clone(), &settings, b"not a key").is_err());
-        let empty = ApnsSettings { team_id: String::new(), ..settings };
-        assert!(ApnsHttp::new(http, &empty, b"not a key").is_err());
+        let style = PayloadStyle::DumbMonit;
+        assert!(ApnsHttp::new(http.clone(), &settings(), b"not a key", style).is_err());
+        let empty = ApnsSettings { team_id: String::new(), ..settings() };
+        assert!(ApnsHttp::new(http, &empty, b"not a key", style).is_err());
     }
 }
