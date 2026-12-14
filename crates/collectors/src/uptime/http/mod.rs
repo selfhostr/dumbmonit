@@ -700,6 +700,42 @@ mod tests {
         assert_eq!(info.labels.get("reason").map(String::as_str), Some("connect"));
     }
 
+    /// L'empreinte du texte n'est publiée qu'avec `alert_on_change`, et jamais
+    /// pour une réponse refusée : une page d'erreur n'est pas un nouveau contenu.
+    #[tokio::test]
+    async fn lempreinte_du_contenu_suit_loption_et_le_statut() {
+        use axum::http::StatusCode as Code;
+        use axum::routing::get;
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let router = axum::Router::new()
+            .route("/page", get(|| async { "<main><p>Prix : 10 CHF</p></main>" }))
+            .route("/erreur", get(|| async { (Code::SERVICE_UNAVAILABLE, "<p>Maintenance</p>") }));
+        tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+
+        let empreinte = |samples: &[Sample]| {
+            samples.iter().find(|s| s.metric == "probe_http_content_fingerprint").map(|s| s.value)
+        };
+        let sonde = |chemin: &str, tags: &[(&str, &str)]| {
+            let mut tags = tags.to_vec();
+            tags.push(("allow_private_targets", "true"));
+            cible("http", &format!("http://127.0.0.1:{port}{chemin}"), &tags)
+        };
+        let collector = HttpCollector::new();
+
+        let sans = collector.probe(&sonde("/page", &[])).await.unwrap();
+        assert!(empreinte(&sans).is_none(), "sans l'option, rien n'est publié");
+
+        let avec = collector.probe(&sonde("/page", &[("alert_on_change", "true")])).await.unwrap();
+        let valeur = empreinte(&avec).expect("empreinte publiée");
+        assert!(valeur.fract() == 0.0 && (0.0..=f64::from(u32::MAX)).contains(&valeur));
+
+        let erreur =
+            collector.probe(&sonde("/erreur", &[("alert_on_change", "true")])).await.unwrap();
+        assert!(empreinte(&erreur).is_none(), "une réponse refusée ne publie pas d'empreinte");
+    }
+
     /// Faux service sur la boucle locale : une page JSON, une redirection vers
     /// elle, une redirection vers un autre port de la boucle locale, et une
     /// boucle de redirections.
