@@ -273,11 +273,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 		response =
 			method === 'GET' && body === undefined
 				? // The same read asked again while it is in flight costs no new request.
-					await shareFlight(
-						`${url}\n${headers['x-dumbmonit-client'] ?? ''}`,
-						(shared) => settle(url, { method, signal: shared, headers }),
-						signal
-					)
+					await shareFlight(url, (shared) => settle(url, { method, signal: shared, headers }), signal)
 				: await settle(url, {
 						method,
 						signal,

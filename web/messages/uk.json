@@ -826,12 +826,8 @@
 	"auth_login_sso_disabled_title": "Цей обліковий запис вимкнено.",
 	"auth_login_sso_exchange_detail": "Зазвичай неправильний секрет клієнта або URI перенаправлення. Перевірте налаштування єдиного входу.",
 	"auth_login_sso_exchange_title": "Провайдер відхилив код входу.",
-	"auth_login_sso_expired_detail": "Перевірте правильність часу на сервері DumbMonit і в постачальника ідентифікації та повторіть спробу.",
-	"auth_login_sso_expired_title": "Термін дії цієї відповіді на вхід минув.",
 	"auth_login_sso_internal_detail": "Подробиці перевірте в журналах сервера.",
 	"auth_login_sso_internal_title": "Щось пішло не так на сервері.",
-	"auth_login_sso_invalid_response_detail": "Перевірте сертифікат підпису, ідентифікатори об’єктів і URL-адреси в налаштуваннях SAML. Журнали сервера вказують точну причину.",
-	"auth_login_sso_invalid_response_title": "Не вдалося перевірити відповідь постачальника ідентифікаційної інформації.",
 	"auth_login_sso_invalid_token_detail": "Перевірте URL-адресу видавця та ідентифікатор клієнта в налаштуваннях єдиного входу.",
 	"auth_login_sso_invalid_token_title": "Не вдалося перевірити маркер ідентифікації.",
 	"auth_login_sso_no_account_detail": "Попросіть адміністратора створити користувача з вашим іменем користувача чи електронною поштою або ввімкнути автоматичні облікові записи.",
@@ -840,12 +836,8 @@
 	"auth_login_sso_not_configured_title": "Єдиний вхід не налаштовано.",
 	"auth_login_sso_provider_unreachable_detail": "Переконайтеся, що він запущений і доступний із сервера DumbMonit, а потім повторіть спробу.",
 	"auth_login_sso_provider_unreachable_title": "Постачальник ідентифікаційної інформації не відповів.",
-	"auth_login_sso_replay_detail": "Почніть знову з цієї сторінки.",
-	"auth_login_sso_replay_title": "Цю відповідь на вхід уже використано.",
 	"auth_login_sso_state_detail": "Почніть знову з цієї сторінки. Спроби дійсні протягом десяти хвилин.",
 	"auth_login_sso_state_title": "Термін дії цієї спроби входу минув.",
-	"auth_login_sso_unsolicited_detail": "Вхід із порталу постачальника ідентифікаційної інформації вимкнено. Скористайтеся кнопкою на цій сторінці.",
-	"auth_login_sso_unsolicited_title": "Вхід повинен починатися з DumbMonit.",
 	"auth_login_start_again": "Почніть знову.",
 	"auth_login_step_intro": "Введіть шестизначний код із програми автентифікації або один із кодів відновлення.",
 	"auth_login_step_title": "Ще один крок.",
@@ -1435,7 +1427,6 @@
 	"database_password": "Ваш пароль",
 	"database_password_help": "Введіть пароль для підтвердження.",
 	"database_read_error": "Не вдалося прочитати стан бази даних",
-	"database_reason_ha": "цього потребує висока доступність",
 	"database_reason_lock_contention": "записи постійно чекають одне на одного",
 	"database_reason_monitors": "моніторів дуже багато",
 	"database_reason_separator": ", ",
@@ -1711,10 +1702,6 @@
 	"deviceform_form_address_port": "Додайте :port, щоб використовувати порт, відмінний від {port}.",
 	"deviceform_form_address_required": "Введіть адресу, щоб дістатися до нього.",
 	"deviceform_form_cancel": "Скасувати",
-	"deviceform_form_client_default": "Типове значення для цього перегляду",
-	"deviceform_form_client_help": "Клієнт, якому належить цей пристрій. Це бачать лише його члени.",
-	"deviceform_form_client_help_edit": "Переміщення пристрою до іншого клієнта забирає пристрої, які залежать від нього.",
-	"deviceform_form_client_label": "Клієнт",
 	"deviceform_form_cve_help": "Зіставте програмне забезпечення цього монітора з відомими вразливими місцями. Якщо вимкнено, він не потрапляє в результати CVE; вони повертаються, коли ви знову вмикаєте його.",
 	"deviceform_form_cve_label": "Перевірка CVE",
 	"deviceform_form_enabled_help": "Призупинений монітор не перевіряється та не викликає сповіщень.",
@@ -5915,149 +5902,6 @@
 	"monitor_steps_title": "Останній запуск",
 	"monitor_steps_untitled": "Крок {number}",
 	"monitors_tabs_label": "Види монітора",
-	"msp_assign_label": "Клієнт",
-	"msp_assign_shared": "Кожен клієнт",
-	"msp_nav_clients": "Клієнти",
-	"msp_overview_critical": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "Критичних: {count}",
-				"countPlural=few": "Критичних: {count}",
-				"countPlural=many": "Критичних: {count}",
-				"countPlural=other": "Критичних: {count}"
-			}
-		}
-	],
-	"msp_overview_description_admin": "Кожен клієнт з першого погляду. Відкрийте один, щоб побачити лише його пристрої, сповіщення та сторінки.",
-	"msp_overview_description_member": "Клієнти, на яких ви працюєте, і звіт про їх доступність за минулий місяць.",
-	"msp_overview_empty_body": "Створіть клієнтів у налаштуваннях, а потім надайте кожному свої пристрої та учасників.",
-	"msp_overview_empty_title": "Ще немає клієнта",
-	"msp_overview_load_error": "Не вдалося завантажити клієнтів.",
-	"msp_overview_none_body": "Попросіть свого адміністратора MSP додати ваш обліковий запис до клієнта.",
-	"msp_overview_none_title": "Ви не належите жодному клієнту",
-	"msp_overview_off_action": "Відкрити налаштування клієнта",
-	"msp_overview_off_body": "Увімкніть це в налаштуваннях, щоб розділити пристрої, сповіщення та звіти кожного клієнта.",
-	"msp_overview_off_title": "Багатоклієнтський режим вимкнено",
-	"msp_overview_open": "Відкрити",
-	"msp_overview_paused": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "Призупинено: {count}",
-				"countPlural=few": "Призупинено: {count}",
-				"countPlural=many": "Призупинено: {count}",
-				"countPlural=other": "Призупинено: {count}"
-			}
-		}
-	],
-	"msp_overview_quota_label": "Використана цільова квота",
-	"msp_overview_report": "Минулий місяць (PDF)",
-	"msp_overview_report_error": "Не вдалося створити звіт.",
-	"msp_overview_report_title": "Завантажте звіт про доступність за останній місяць",
-	"msp_overview_state_critical": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "Пристроїв у критичному стані: {count}",
-				"countPlural=few": "Пристроїв у критичному стані: {count}",
-				"countPlural=many": "Пристроїв у критичному стані: {count}",
-				"countPlural=other": "Пристроїв у критичному стані: {count}"
-			}
-		}
-	],
-	"msp_overview_state_empty": "Ще немає пристрою",
-	"msp_overview_state_ok": "Все ясно",
-	"msp_overview_state_warning": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "Пристроїв зі сповіщеннями: {count}",
-				"countPlural=few": "Пристроїв зі сповіщеннями: {count}",
-				"countPlural=many": "Пристроїв зі сповіщеннями: {count}",
-				"countPlural=other": "Пристроїв зі сповіщеннями: {count}"
-			}
-		}
-	],
-	"msp_overview_targets": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} пристрій",
-				"countPlural=few": "{count} пристрої",
-				"countPlural=many": "{count} пристроїв",
-				"countPlural=other": "{count} пристроїв"
-			}
-		}
-	],
-	"msp_overview_targets_quota": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "Пристроїв: {count} із {quota}",
-				"countPlural=few": "Пристроїв: {count} із {quota}",
-				"countPlural=many": "Пристроїв: {count} із {quota}",
-				"countPlural=other": "Пристроїв: {count} із {quota}"
-			}
-		}
-	],
-	"msp_overview_title": "Клієнти",
-	"msp_overview_warning": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "Попереджень: {count}",
-				"countPlural=few": "Попереджень: {count}",
-				"countPlural=many": "Попереджень: {count}",
-				"countPlural=other": "Попереджень: {count}"
-			}
-		}
-	],
-	"msp_switcher_all": "Всі клієнти",
-	"msp_switcher_label": "Показаний клієнт",
-	"msp_switcher_title": "Показати сторінки для одного клієнта",
 	"netmap_add_label": "Додати пристрій",
 	"netmap_add_many": "Додати ще {count}",
 	"netmap_add_none": "Жоден пристрій не підходить.",
@@ -6944,11 +6788,6 @@
 	"reports_layout_title_placeholder": "Звіт про наявність",
 	"reports_logo_auto": "Автоматично: клієнтська, інакше сторінка статусу",
 	"reports_logo_auto_help": "З обраним клієнтом, його логотип; інакше логотип сторінки статусу, обраної вище.",
-	"reports_logo_client": "Логотип клієнта",
-	"reports_logo_client_add": "Додайте один на сторінці клієнтів",
-	"reports_logo_client_assigned": "Логотип клієнта, якому присвоєно цей звіт.",
-	"reports_logo_client_missing": "{name} ще не має логотипу.",
-	"reports_logo_client_pick": "Виберіть клієнта звіту, щоб використовувати його логотип.",
 	"reports_logo_custom": "Логотип, завантажений для звітів",
 	"reports_logo_custom_alt": "Логотип завантажено для звітів",
 	"reports_logo_custom_missing": "Логотип ще не завантажено.",
@@ -7060,9 +6899,6 @@
 	"reports_scope_none_selected": "Монітор не вибрано: відзначте принаймні один.",
 	"reports_scope_none_shown_aria": "Очистіть показані монітори",
 	"reports_scope_some_selected": "{count} моніторів {total}",
-	"reports_sla_client": "Клієнт",
-	"reports_sla_client_all": "Всі клієнти",
-	"reports_sla_client_help": "Лише монітори цього клієнта з його назвою та логотипом.",
 	"reports_sla_csv": "CSV",
 	"reports_sla_layout_title": "Макет",
 	"reports_sla_monitors_title": "Об’єкти моніторингу",
@@ -7234,7 +7070,6 @@
 	"security_page_description": "На ваших моніторах виявлено відомі вразливості програмного забезпечення.",
 	"security_page_score_link": "Параметри оцінки безпеки",
 	"security_page_title": "Безпека",
-	"security_view_all_clients": "Всі клієнти",
 	"security_view_all_folders": "Усі папки",
 	"security_view_card_cves": "Показати CVE {name}",
 	"security_view_card_machines": "Показати машини, на які впливає {cve}",
@@ -7244,7 +7079,6 @@
 	"security_view_details_show": "Показати деталі",
 	"security_view_expand_all": "Розгорнути все",
 	"security_view_external": "Відкрийте {cve} у базі даних уразливостей",
-	"security_view_filter_client": "Клієнт",
 	"security_view_filter_fix": "Доступне виправлення",
 	"security_view_filter_folder": "Папка",
 	"security_view_filter_ignored": "Ігнорується",
@@ -7257,7 +7091,6 @@
 	"security_view_ignored_only": "Лише ігнорується",
 	"security_view_machines_count": "Машини: {count}",
 	"security_view_more": "+{count} більше",
-	"security_view_no_client": "Немає клієнта",
 	"security_view_no_folder": "Немає папки",
 	"security_view_pivot_cve": "від CVE",
 	"security_view_pivot_label": "Групувати за",
@@ -7467,7 +7300,6 @@
 	"settings_agents_ad_validity_never_warning": "Зберігайте сценарій як пароль; анулюйте маркер у Налаштуваннях › Агенти, коли всі сервери запущено.",
 	"settings_agents_ad_waiting": "Очікування першого сервера",
 	"settings_agents_add_elsewhere": "Машини додаються зі списку монітора, де для вас створюється команда встановлення.",
-	"settings_agents_client_badge": "Клієнт: {name}",
 	"settings_agents_copy_command": "Копіювати команду",
 	"settings_agents_create_error": "Не вдалося створити маркер",
 	"settings_agents_created_at": "Створено {when}",
@@ -7866,116 +7698,6 @@
 	"settings_backup_without_key": "Без ключа",
 	"settings_backup_write_error": "Не вдалося записати резервну копію",
 	"settings_block_connection": "Підключення",
-	"settings_clients_add": "Додати клієнта",
-	"settings_clients_contacts": "Контакти",
-	"settings_clients_contacts_help": "Адреси електронної пошти, які отримують щомісячний звіт про доступність, по одній на рядок.",
-	"settings_clients_create": "Створіть клієнт",
-	"settings_clients_delete_confirm": "Видалити цього клієнта",
-	"settings_clients_delete_error": "Не вдалося видалити клієнта.",
-	"settings_clients_description": "Багатоклієнтський режим (MSP): тримайте пристрої, сповіщення, сторінки та звіти кожного клієнта окремо.",
-	"settings_clients_description_label": "Опис",
-	"settings_clients_edit_title": "Редагувати {name}",
-	"settings_clients_empty_body": "Додайте клієнта, а потім перемістіть до нього його пристрої.",
-	"settings_clients_empty_title": "Ще немає клієнта",
-	"settings_clients_err_name": "Введіть ім'я клієнта.",
-	"settings_clients_err_quota": "Введіть ціле число або залиште пустим, щоб не було обмежень.",
-	"settings_clients_idp_groups": "Групи постачальників ідентифікаційних даних",
-	"settings_clients_idp_groups_help": "Члени цих груп SSO (OIDC, LDAP, SAML) приєднуються до клієнта під час входу. Виділіть комами.",
-	"settings_clients_load_error": "Не вдалося завантажити клієнтів.",
-	"settings_clients_logo": "Логотип",
-	"settings_clients_logo_alt": "Логотип {name}",
-	"settings_clients_logo_error": "Не вдалося зберегти логотип.",
-	"settings_clients_logo_remove": "Видалити",
-	"settings_clients_logo_replace": "Замінити логотип",
-	"settings_clients_logo_too_big": "Цей файл перевищує 256 КБ.",
-	"settings_clients_logo_upload": "Завантажте логотип",
-	"settings_clients_members": "Члени",
-	"settings_clients_members_help": "Учасники бачать лише цього клієнта в межах своєї ролі та команд. Адміністратори бачать кожного клієнта.",
-	"settings_clients_mode": "Багатоклієнтський режим",
-	"settings_clients_name": "Назва",
-	"settings_clients_new_title": "Новий клієнт",
-	"settings_clients_objective": "Цільова доступність (%)",
-	"settings_clients_objective_help": "Необов'язково. Кожен пристрій позначено, відповідає чи ні.",
-	"settings_clients_quota": "Квота пристрою",
-	"settings_clients_quota_help": "Більшість пристроїв, які можуть бути у клієнта, включаючи агентів.",
-	"settings_clients_quota_none": "Без обмежень",
-	"settings_clients_report_failing": "Помилка місячного звіту",
-	"settings_clients_report_last": "Останній надісланий звіт: {month}.",
-	"settings_clients_report_legend": "Щомісячний звіт про наявність",
-	"settings_clients_report_on": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "Щомісячний звіт; одержувачів: {count}",
-				"countPlural=few": "Щомісячний звіт; одержувачів: {count}",
-				"countPlural=many": "Щомісячний звіт; одержувачів: {count}",
-				"countPlural=other": "Щомісячний звіт; одержувачів: {count}"
-			}
-		}
-	],
-	"settings_clients_report_toggle": "Надішліть електронною поштою до контактів",
-	"settings_clients_save": "Зберегти",
-	"settings_clients_save_error": "Не вдалося зберегти.",
-	"settings_clients_search_kw": "Логотип квоти ізоляції клієнтів клієнта клієнта msp",
-	"settings_clients_targets": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} пристрій",
-				"countPlural=few": "{count} пристрої",
-				"countPlural=many": "{count} пристроїв",
-				"countPlural=other": "{count} пристроїв"
-			}
-		}
-	],
-	"settings_clients_targets_quota": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "Пристроїв: {count} із {quota}",
-				"countPlural=few": "Пристроїв: {count} із {quota}",
-				"countPlural=many": "Пристроїв: {count} із {quota}",
-				"countPlural=other": "Пристроїв: {count} із {quota}"
-			}
-		}
-	],
-	"settings_clients_timezone": "Часовий пояс",
-	"settings_clients_title": "Клієнти",
-	"settings_clients_unassigned": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "Облікових записів без клієнта, які нічого не бачать: {count}:",
-				"countPlural=few": "Облікових записів без клієнта, які нічого не бачать: {count}:",
-				"countPlural=many": "Облікових записів без клієнта, які нічого не бачать: {count}:",
-				"countPlural=other": "Облікових записів без клієнта, які нічого не бачать: {count}:"
-			}
-		}
-	],
 	"settings_config_action_create": "Створити",
 	"settings_config_action_delete": "Видалити",
 	"settings_config_action_update": "Оновлення",
@@ -8044,7 +7766,6 @@
 	"settings_https_finding_local_backup": "Локальні резервні копії ({subject}) зберігають базу даних і secret.key поруч: зберігайте цю папку так само приватною, як /data.",
 	"settings_https_finding_log_plain": "{subject}: журнали відправляються без TLS.",
 	"settings_https_finding_oidc_http": "Доступ до постачальника OpenID Connect здійснюється через простий HTTP.",
-	"settings_https_finding_saml_http": "Сторінка входу SAML використовує звичайний HTTP.",
 	"settings_https_finding_self_signed": "Сертифікат самопідписаний: браузери попереджають, і лише відбиток пальця підтверджує, що це цей сервер.",
 	"settings_https_finding_smtp_plain": "{subject}: SMTP без TLS, повідомлення та пароль передаються чистими.",
 	"settings_https_finding_snmp_community": "{subject}: SNMP v1/v2c повідомляє своїй спільноті. Віддавайте перевагу SNMP v3 із конфіденційністю (authPriv).",
@@ -8689,88 +8410,6 @@
 	"settings_reports_read_more": "Докладніше",
 	"settings_reports_setup": "Налаштувати звіт",
 	"settings_reports_title": "Звіти",
-	"settings_saml_acs_url": "URL-адреса твердження споживача (ACS).",
-	"settings_saml_admin_groups": "Групи адміністраторів",
-	"settings_saml_attr_email": "Атрибут електронної пошти",
-	"settings_saml_attr_groups": "Атрибут груп",
-	"settings_saml_attr_name": "Атрибут відображуваного імені",
-	"settings_saml_auto_create": "Створюйте облікові записи під час першого входу",
-	"settings_saml_auto_create_help": "Вимкнено: лише облікові записи, які вже існують, можуть входити через SAML.",
-	"settings_saml_button_label": "Етикетка кнопки",
-	"settings_saml_button_label_help": "Відображається як «Продовжити з…» на сторінці входу.",
-	"settings_saml_certificates": "Сертифікати підпису (PEM)",
-	"settings_saml_certificates_help": "Один або кілька сертифікатів; зберігайте обидва, поки постачальник змінює свій ключ.",
-	"settings_saml_copy_acs": "Копіювати URL ACS",
-	"settings_saml_copy_entity": "Копіювати ідентифікатор суб'єкта",
-	"settings_saml_copy_metadata": "Копіювати URL-адресу метаданих",
-	"settings_saml_description": "Дозвольте людям входити за допомогою постачальника ідентифікаційної інформації, який підтримує SAML 2.0 (Entra ID, Okta, ADFS, Keycloak…).",
-	"settings_saml_enable": "Увімкнути вхід SAML",
-	"settings_saml_enable_help": "Додає кнопку на сторінку входу.",
-	"settings_saml_err_certificate": "Додайте принаймні один сертифікат PEM (-----BEGIN CERTIFICATE-----).",
-	"settings_saml_err_entity": "Введіть ідентифікатор організації постачальника.",
-	"settings_saml_err_sso_url": "Введіть URL-адресу для входу постачальника (https://…).",
-	"settings_saml_groups_help": "Розділені комами. Члени групи адміністраторів стають адміністраторами; інші - глядачі.",
-	"settings_saml_idp_entity": "Ідентифікатор організації постачальника",
-	"settings_saml_idp_heading": "Ваш постачальник ідентифікаційної інформації",
-	"settings_saml_idp_initiated": "Дозволити вхід із постачальника",
-	"settings_saml_idp_initiated_help": "Менш захищений від підроблених запитів; вмикайте його, лише якщо ваші користувачі починають роботу з порталу провайдера.",
-	"settings_saml_idp_sso_url": "URL-адреса входу постачальника",
-	"settings_saml_import_button": "Читання метаданих",
-	"settings_saml_import_error": "Не вдалося прочитати метадані",
-	"settings_saml_import_file": "Завантажте файл XML",
-	"settings_saml_import_help": "Вставте XML метаданих постачальника або завантажте його файл: поля нижче заповнено, нічого не буде збережено, доки ви не натиснете «Зберегти».",
-	"settings_saml_import_label": "Метадані постачальника (XML)",
-	"settings_saml_imported": "Заповнені поля",
-	"settings_saml_load_error": "Не вдалося завантажити налаштування SAML",
-	"settings_saml_metadata_url": "URL-адреса метаданих постачальника послуг",
-	"settings_saml_more": "Більше опцій",
-	"settings_saml_off": "SAML вимкнено",
-	"settings_saml_on": "SAML на",
-	"settings_saml_operator_groups": "Групи операторів",
-	"settings_saml_save": "Зберегти налаштування SAML",
-	"settings_saml_save_error": "Не вдалося зберегти налаштування SAML",
-	"settings_saml_saved": "Збережено",
-	"settings_saml_search_kw": "saml sso single sign-on entra okta adfs keycloak сертифікат метаданих",
-	"settings_saml_sp_entity": "Ідентифікатор організації",
-	"settings_saml_sp_entity_edit": "Наш ідентифікатор організації",
-	"settings_saml_sp_entity_edit_help": "Залиште значення за замовчуванням, якщо ваш постачальник не очікує іншого.",
-	"settings_saml_sp_heading": "Передайте їх своєму провайдеру",
-	"settings_saml_sp_help": "Більшість постачальників приймають URL метаданих; інакше введіть ідентифікатор об’єкта та URL-адресу ACS вручну.",
-	"settings_saml_title": "Вхід SAML",
-	"settings_saml_trust_email": "Довіряти атрибуту e-mail",
-	"settings_saml_trust_email_help": "Також пов'язувати обліковий запис, який уже входить за паролем або через каталог, якщо його ім'я користувача збігається з e-mail від постачальника ідентичності. Залиште вимкненим, якщо користувачі можуть там змінювати свій e-mail.",
-	"settings_saml_wall_groups": "Настінні групи дисплеїв",
-	"settings_saml_wall_groups_help": "Розділені комами. Члени жодної групи адміністратора чи оператора стають настінними дисплеями: вони бачать лише настінний режим.",
-	"settings_scim_action_error": "Не вдалося змінити SCIM",
-	"settings_scim_base_url": "Базова URL-адреса SCIM",
-	"settings_scim_base_url_help": "Введіть його у своєму провайдері як URL-адресу орендаря або конектора з наведеним нижче маркером як секретом.",
-	"settings_scim_copy_token": "Копіювати маркер",
-	"settings_scim_copy_url": "Копіювати URL-адресу SCIM",
-	"settings_scim_default_role": "Роль підготовлених облікових записів",
-	"settings_scim_default_role_help": "Адміністратори ніколи не створюються таким чином.",
-	"settings_scim_description": "Дозвольте вашому постачальнику ідентифікаційної інформації створювати, оновлювати та вимикати облікові записи та заповнювати членство в команді самостійно.",
-	"settings_scim_enable": "Увімкнути SCIM",
-	"settings_scim_enable_help": "Вимкнено: кінцева точка нічого не відповідає, навіть якщо є дійсний маркер.",
-	"settings_scim_generate": "Створити маркер",
-	"settings_scim_load_error": "Не вдалося завантажити налаштування SCIM",
-	"settings_scim_off": "SCIM вимкнено",
-	"settings_scim_on": "SCIM увімкнено",
-	"settings_scim_revoke": "Відкликати",
-	"settings_scim_revoke_confirm": "Зупинити ініціалізацію?",
-	"settings_scim_role_operator": "Оператор",
-	"settings_scim_role_viewer": "Переглядач",
-	"settings_scim_rotate": "Створіть новий маркер",
-	"settings_scim_rotate_confirm": "Замінити поточний маркер?",
-	"settings_scim_save": "Зберегти налаштування SCIM",
-	"settings_scim_saved": "Збережено",
-	"settings_scim_search_kw": "синхронізація постачальника ідентифікаційних даних маркерів користувачів scim",
-	"settings_scim_title": "Підготовка SCIM",
-	"settings_scim_token": "Токен на пред'явника",
-	"settings_scim_token_created": "Створено {date}. Значення більше не відображається.",
-	"settings_scim_token_help": "Створіть маркер, щоб дозволити вашому постачальнику автентифікуватися. Показується один раз.",
-	"settings_scim_token_none": "Жетона немає",
-	"settings_scim_token_once": "Скопіюйте цей маркер зараз. Його більше не буде показано.",
-	"settings_scim_token_set": "Токен активний",
 	"settings_search_kw_about": "Оновлення версії бази даних здоров’я victoriametrics",
 	"settings_search_kw_agents": "Реле встановлення маркера агента",
 	"settings_search_kw_appearance": "тема мови темно світло ніч день",
@@ -9052,7 +8691,6 @@
 	"settings_teams_source_idp": "Група IdP",
 	"settings_teams_source_managed": "Керується постачальником посвідчень; видалити його там.",
 	"settings_teams_source_manual": "Інструкція",
-	"settings_teams_source_scim": "SCIM",
 	"settings_teams_title": "Команди",
 	"settings_teams_unassigned_all": "Все",
 	"settings_teams_unassigned_help": "Адміністратори завжди все бачать. Після приєднання облікового запису до команди застосовуються лише папки його команд.",
@@ -10674,7 +10312,6 @@
 	"w2ops_about_cfg_data_dir": "Каталог даних",
 	"w2ops_about_cfg_db_pool_size": "Підключення до бази даних",
 	"w2ops_about_cfg_demo": "Демо режим",
-	"w2ops_about_cfg_high_availability": "Висока доступність",
 	"w2ops_about_cfg_log_filter": "Рівень журналу",
 	"w2ops_about_cfg_max_concurrent_probes": "Одночасні перевірки (макс.)",
 	"w2ops_about_cfg_metrics_public": "Публічна метрика",
@@ -10747,12 +10384,6 @@
 	"w2ops_audit_action_channel_created": "Канал сповіщень створено",
 	"w2ops_audit_action_channel_deleted": "Канал сповіщень видалено",
 	"w2ops_audit_action_channel_updated": "Канал сповіщень змінено",
-	"w2ops_audit_action_client_assigned": "Предмети, призначені клієнту",
-	"w2ops_audit_action_client_created": "Клієнт створено",
-	"w2ops_audit_action_client_deleted": "Клієнт видалено",
-	"w2ops_audit_action_client_logo": "Змінено логотип клієнта",
-	"w2ops_audit_action_client_settings": "Налаштування клієнта змінено",
-	"w2ops_audit_action_client_updated": "Клієнт змінено",
 	"w2ops_audit_action_config_applied": "Файли конфігурації застосовано",
 	"w2ops_audit_action_config_released": "Елементи, звільнені з конфігураційних файлів",
 	"w2ops_audit_action_dashboard_created": "Панель створено",
@@ -10813,29 +10444,12 @@
 	"w2ops_audit_action_runbook_created": "Runbook створено",
 	"w2ops_audit_action_runbook_deleted": "Runbook видалено",
 	"w2ops_audit_action_runbook_updated": "Runbook змінено",
-	"w2ops_audit_action_scim_disabled": "Надання SCIM вимкнено",
-	"w2ops_audit_action_scim_enabled": "Надання SCIM увімкнено",
-	"w2ops_audit_action_scim_group_created": "Команда створена SCIM",
-	"w2ops_audit_action_scim_group_deleted": "Команду видалено SCIM",
-	"w2ops_audit_action_scim_group_linked": "Команда, пов’язана SCIM",
-	"w2ops_audit_action_scim_group_unlinked": "Команда від’єднана SCIM",
-	"w2ops_audit_action_scim_group_updated": "Команда змінена SCIM",
-	"w2ops_audit_action_scim_settings_updated": "Налаштування SCIM змінено",
-	"w2ops_audit_action_scim_token_created": "Створено маркер SCIM",
-	"w2ops_audit_action_scim_token_revoked": "Маркер SCIM відкликано",
-	"w2ops_audit_action_scim_user_created": "Користувач, створений SCIM",
-	"w2ops_audit_action_scim_user_deleted": "Користувач видалений SCIM",
-	"w2ops_audit_action_scim_user_disabled": "Користувача вимкнено SCIM",
-	"w2ops_audit_action_scim_user_enabled": "Користувач увімкнено SCIM",
-	"w2ops_audit_action_scim_user_linked": "Користувач, пов’язаний SCIM",
-	"w2ops_audit_action_scim_user_updated": "Користувача змінено SCIM",
 	"w2ops_audit_action_server_restart": "Запитано перезапуск сервера",
 	"w2ops_audit_action_settings_backup": "Розклад резервного копіювання змінено",
 	"w2ops_audit_action_settings_ldap": "Налаштування LDAP змінено",
 	"w2ops_audit_action_settings_ldap_cleared": "Налаштування LDAP видалено",
 	"w2ops_audit_action_settings_oidc": "Змінено параметри єдиного входу (OIDC).",
 	"w2ops_audit_action_settings_oidc_cleared": "Налаштування єдиного входу (OIDC) видалено",
-	"w2ops_audit_action_settings_saml": "Налаштування SAML змінено",
 	"w2ops_audit_action_setup_failed": "Спробу встановлення відхилено",
 	"w2ops_audit_action_storage_settings": "Налаштування зберігання змінено",
 	"w2ops_audit_action_targets_bulk_update": "Масово редаговані монітори",

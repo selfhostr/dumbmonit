@@ -256,7 +256,6 @@ nav:
       - LDAP / Active Directory: using/ldap.md
       - Single sign-on (OIDC): using/sso.md
       - Teams and permissions: using/teams.md
-      - Multi-client (MSP): using/msp.md
       - Passkeys: using/passkeys.md
       - Push notifications (PWA): using/push-notifications.md
       - Mobile app: using/mobile-app.md

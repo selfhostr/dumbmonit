@@ -814,12 +814,8 @@
 	"auth_login_sso_disabled_title": "Esta conta está desativada.",
 	"auth_login_sso_exchange_detail": "Normalmente é um client secret ou um redirect URI errado. Verifique as definições do início de sessão único.",
 	"auth_login_sso_exchange_title": "O fornecedor recusou o código de início de sessão.",
-	"auth_login_sso_expired_detail": "Verifique se os relógios do DumbMonit e do fornecedor de identidade estão certos e tente novamente.",
-	"auth_login_sso_expired_title": "Esta resposta de início de sessão expirou.",
 	"auth_login_sso_internal_detail": "Consulte os registos do servidor para mais detalhes.",
 	"auth_login_sso_internal_title": "Algo correu mal no servidor.",
-	"auth_login_sso_invalid_response_detail": "Verifique o certificado de assinatura, os IDs de entidade e os URLs nas definições SAML. Os registos do servidor indicam o motivo exato.",
-	"auth_login_sso_invalid_response_title": "Não foi possível verificar a resposta do fornecedor de identidade.",
 	"auth_login_sso_invalid_token_detail": "Verifique o URL do emissor e o client id nas definições do início de sessão único.",
 	"auth_login_sso_invalid_token_title": "Não foi possível verificar o token de identidade.",
 	"auth_login_sso_no_account_detail": "Peça a um administrador que crie um utilizador com o seu nome de utilizador ou e-mail, ou que ative as contas automáticas.",
@@ -828,12 +824,8 @@
 	"auth_login_sso_not_configured_title": "O início de sessão único não está configurado.",
 	"auth_login_sso_provider_unreachable_detail": "Verifique se está a funcionar e acessível a partir do servidor DumbMonit e tente de novo.",
 	"auth_login_sso_provider_unreachable_title": "O fornecedor de identidade não respondeu.",
-	"auth_login_sso_replay_detail": "Recomece a partir desta página.",
-	"auth_login_sso_replay_title": "Esta resposta de início de sessão já foi utilizada.",
 	"auth_login_sso_state_detail": "Recomece a partir desta página. As tentativas são válidas durante dez minutos.",
 	"auth_login_sso_state_title": "Esta tentativa de início de sessão expirou.",
-	"auth_login_sso_unsolicited_detail": "O início de sessão a partir do portal do fornecedor de identidade está desativado. Utilize o botão desta página.",
-	"auth_login_sso_unsolicited_title": "O início de sessão tem de começar no DumbMonit.",
 	"auth_login_start_again": "Recomeçar.",
 	"auth_login_step_intro": "Indique o código de seis dígitos da sua aplicação de autenticação, ou um dos seus códigos de recuperação.",
 	"auth_login_step_title": "Mais um passo.",
@@ -1399,7 +1391,6 @@
 	"database_password": "A sua palavra-passe",
 	"database_password_help": "Introduza a sua palavra-passe para confirmar.",
 	"database_read_error": "Não foi possível ler o estado da base de dados",
-	"database_reason_ha": "a alta disponibilidade exige",
 	"database_reason_lock_contention": "as escritas ficam à espera umas das outras",
 	"database_reason_monitors": "há muitos monitores",
 	"database_reason_separator": ", ",
@@ -1675,10 +1666,6 @@
 	"deviceform_form_address_port": "Acrescente :porta para usar uma porta diferente de {port}.",
 	"deviceform_form_address_required": "Indique o endereço para o alcançar.",
 	"deviceform_form_cancel": "Cancelar",
-	"deviceform_form_client_default": "Predefinido desta vista",
-	"deviceform_form_client_help": "O cliente a que este equipamento pertence. Só os seus membros o veem.",
-	"deviceform_form_client_help_edit": "Mover um equipamento para outro cliente leva consigo os equipamentos que dependem dele.",
-	"deviceform_form_client_label": "Cliente",
 	"deviceform_form_cve_help": "Compara o software deste monitor com as vulnerabilidades conhecidas. Desativado, deixa de aparecer nos resultados de CVE; voltam ao reativar.",
 	"deviceform_form_cve_label": "Verificação de CVE",
 	"deviceform_form_enabled_help": "Um monitor em pausa não é verificado e não gera alertas.",
@@ -5833,135 +5820,6 @@
 	"monitor_steps_title": "Última execução",
 	"monitor_steps_untitled": "Passo {number}",
 	"monitors_tabs_label": "Vistas dos monitores",
-	"msp_assign_label": "Cliente",
-	"msp_assign_shared": "Todos os clientes",
-	"msp_nav_clients": "Clientes",
-	"msp_overview_critical": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} crítico",
-				"countPlural=other": "{count} críticos"
-			}
-		}
-	],
-	"msp_overview_description_admin": "Todos os clientes num relance. Abra um para ver apenas os seus equipamentos, alertas e páginas.",
-	"msp_overview_description_member": "Os clientes para quem trabalha e o relatório de disponibilidade do mês passado.",
-	"msp_overview_empty_body": "Crie clientes nas Definições e atribua a cada um os seus equipamentos e membros.",
-	"msp_overview_empty_title": "Ainda sem clientes",
-	"msp_overview_load_error": "Não foi possível carregar os clientes.",
-	"msp_overview_none_body": "Peça ao seu administrador MSP que adicione a sua conta a um cliente.",
-	"msp_overview_none_title": "Não pertence a nenhum cliente",
-	"msp_overview_off_action": "Abrir definições de clientes",
-	"msp_overview_off_body": "Ligue-o nas Definições para separar os equipamentos, alertas e relatórios de cada cliente.",
-	"msp_overview_off_title": "O modo multicliente está desligado",
-	"msp_overview_open": "Abrir",
-	"msp_overview_paused": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} em pausa",
-				"countPlural=other": "{count} em pausa"
-			}
-		}
-	],
-	"msp_overview_quota_label": "Quota de equipamentos usada",
-	"msp_overview_report": "Mês passado (PDF)",
-	"msp_overview_report_error": "Não foi possível gerar o relatório.",
-	"msp_overview_report_title": "Transferir o relatório de disponibilidade do mês passado",
-	"msp_overview_state_critical": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} equipamento em estado crítico",
-				"countPlural=other": "{count} equipamentos em estado crítico"
-			}
-		}
-	],
-	"msp_overview_state_empty": "Ainda sem equipamentos",
-	"msp_overview_state_ok": "Tudo bem",
-	"msp_overview_state_warning": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} equipamento em alerta",
-				"countPlural=other": "{count} equipamentos em alerta"
-			}
-		}
-	],
-	"msp_overview_targets": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} equipamento",
-				"countPlural=other": "{count} equipamentos"
-			}
-		}
-	],
-	"msp_overview_targets_quota": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} de {quota} equipamentos",
-				"countPlural=other": "{count} de {quota} equipamentos"
-			}
-		}
-	],
-	"msp_overview_title": "Clientes",
-	"msp_overview_warning": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} aviso",
-				"countPlural=other": "{count} avisos"
-			}
-		}
-	],
-	"msp_switcher_all": "Todos os clientes",
-	"msp_switcher_label": "Cliente apresentado",
-	"msp_switcher_title": "Mostrar as páginas de um cliente",
 	"netmap_add_label": "Adicionar um equipamento",
 	"netmap_add_many": "Adicionar mais {count}",
 	"netmap_add_none": "Nenhum equipamento corresponde.",
@@ -6820,11 +6678,6 @@
 	"reports_layout_title_placeholder": "Availability report",
 	"reports_logo_auto": "Automático: o do cliente, senão o da página de estado",
 	"reports_logo_auto_help": "Com um cliente escolhido, o seu logótipo; caso contrário, o da página de estado escolhida acima.",
-	"reports_logo_client": "O logótipo do cliente",
-	"reports_logo_client_add": "Adicionar um na página Clientes",
-	"reports_logo_client_assigned": "O logótipo do cliente a que este relatório está atribuído.",
-	"reports_logo_client_missing": "{name} ainda não tem logótipo.",
-	"reports_logo_client_pick": "Escolha o cliente do relatório para usar o seu logótipo.",
 	"reports_logo_custom": "Um logótipo carregado para os relatórios",
 	"reports_logo_custom_alt": "Logótipo carregado para os relatórios",
 	"reports_logo_custom_missing": "Ainda não foi carregado nenhum logótipo.",
@@ -6936,9 +6789,6 @@
 	"reports_scope_none_selected": "Nenhum monitor selecionado: marque pelo menos um.",
 	"reports_scope_none_shown_aria": "Desmarcar os monitores mostrados",
 	"reports_scope_some_selected": "{count} de {total} monitores",
-	"reports_sla_client": "Cliente",
-	"reports_sla_client_all": "Todos os clientes",
-	"reports_sla_client_help": "Só os monitores desse cliente, com o nome e o logótipo.",
 	"reports_sla_csv": "CSV",
 	"reports_sla_layout_title": "Paginação",
 	"reports_sla_monitors_title": "Monitores",
@@ -7102,7 +6952,6 @@
 	"security_page_description": "Vulnerabilidades conhecidas do software encontrado nos seus monitores.",
 	"security_page_score_link": "Definições da pontuação de segurança",
 	"security_page_title": "Segurança",
-	"security_view_all_clients": "Todos os clientes",
 	"security_view_all_folders": "Todas as pastas",
 	"security_view_card_cves": "Mostrar as CVE de {name}",
 	"security_view_card_machines": "Mostrar as máquinas afetadas por {cve}",
@@ -7112,7 +6961,6 @@
 	"security_view_details_show": "Mostrar detalhes",
 	"security_view_expand_all": "Expandir tudo",
 	"security_view_external": "Abrir {cve} na base de vulnerabilidades",
-	"security_view_filter_client": "Cliente",
 	"security_view_filter_fix": "Correção disponível",
 	"security_view_filter_folder": "Pasta",
 	"security_view_filter_ignored": "Ignoradas",
@@ -7125,7 +6973,6 @@
 	"security_view_ignored_only": "Só ignoradas",
 	"security_view_machines_count": "Máquinas: {count}",
 	"security_view_more": "+{count} mais",
-	"security_view_no_client": "Sem cliente",
 	"security_view_no_folder": "Sem pasta",
 	"security_view_pivot_cve": "Por CVE",
 	"security_view_pivot_label": "Agrupar por",
@@ -7333,7 +7180,6 @@
 	"settings_agents_ad_validity_never_warning": "Guarde o script como uma palavra-passe; revogue o token em Definições › Agentes quando todos os servidores estiverem registados.",
 	"settings_agents_ad_waiting": "A aguardar o primeiro servidor",
 	"settings_agents_add_elsewhere": "As máquinas são adicionadas a partir da lista de monitorizações, onde o comando de instalação é preparado para si.",
-	"settings_agents_client_badge": "Cliente: {name}",
 	"settings_agents_copy_command": "Copiar comando",
 	"settings_agents_create_error": "Não foi possível criar o token",
 	"settings_agents_created_at": "Criado {when}",
@@ -7728,108 +7574,6 @@
 	"settings_backup_without_key": "Sem a chave",
 	"settings_backup_write_error": "Não foi possível escrever a cópia de segurança",
 	"settings_block_connection": "Ligação",
-	"settings_clients_add": "Adicionar um cliente",
-	"settings_clients_contacts": "Contactos",
-	"settings_clients_contacts_help": "Endereços que recebem o relatório mensal de disponibilidade, um por linha.",
-	"settings_clients_create": "Criar o cliente",
-	"settings_clients_delete_confirm": "Eliminar este cliente",
-	"settings_clients_delete_error": "Não foi possível eliminar o cliente.",
-	"settings_clients_description": "Modo multicliente (MSP): separe os equipamentos, alertas, páginas e relatórios de cada cliente.",
-	"settings_clients_description_label": "Descrição",
-	"settings_clients_edit_title": "Editar {name}",
-	"settings_clients_empty_body": "Adicione um cliente e mova para ele os seus equipamentos.",
-	"settings_clients_empty_title": "Ainda sem clientes",
-	"settings_clients_err_name": "Introduza um nome de cliente.",
-	"settings_clients_err_quota": "Introduza um número inteiro ou deixe vazio para não limitar.",
-	"settings_clients_idp_groups": "Grupos do fornecedor de identidade",
-	"settings_clients_idp_groups_help": "Os membros destes grupos SSO (OIDC, LDAP, SAML) juntam-se ao cliente ao iniciar sessão. Separe com vírgulas.",
-	"settings_clients_load_error": "Não foi possível carregar os clientes.",
-	"settings_clients_logo": "Logótipo",
-	"settings_clients_logo_alt": "Logótipo de {name}",
-	"settings_clients_logo_error": "Não foi possível guardar o logótipo.",
-	"settings_clients_logo_remove": "Remover",
-	"settings_clients_logo_replace": "Substituir o logótipo",
-	"settings_clients_logo_too_big": "Este ficheiro excede 256 KiB.",
-	"settings_clients_logo_upload": "Carregar um logótipo",
-	"settings_clients_members": "Membros",
-	"settings_clients_members_help": "Os membros só veem este cliente, dentro da função e das equipas. Os administradores veem todos.",
-	"settings_clients_mode": "Modo multicliente",
-	"settings_clients_name": "Nome",
-	"settings_clients_new_title": "Novo cliente",
-	"settings_clients_objective": "Objetivo de disponibilidade (%)",
-	"settings_clients_objective_help": "Opcional. Cada equipamento é marcado como cumprido ou não.",
-	"settings_clients_quota": "Quota de equipamentos",
-	"settings_clients_quota_help": "Número máximo de equipamentos do cliente, agentes incluídos.",
-	"settings_clients_quota_none": "Sem limite",
-	"settings_clients_report_failing": "Relatório mensal com falha",
-	"settings_clients_report_last": "Último relatório enviado: {month}.",
-	"settings_clients_report_legend": "Relatório mensal de disponibilidade",
-	"settings_clients_report_on": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "Relatório mensal para {count} contacto",
-				"countPlural=other": "Relatório mensal para {count} contactos"
-			}
-		}
-	],
-	"settings_clients_report_toggle": "Enviá-lo aos contactos",
-	"settings_clients_save": "Guardar",
-	"settings_clients_save_error": "Não foi possível guardar.",
-	"settings_clients_search_kw": "msp inquilino cliente isolamento quota logótipo",
-	"settings_clients_targets": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} equipamento",
-				"countPlural=other": "{count} equipamentos"
-			}
-		}
-	],
-	"settings_clients_targets_quota": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} de {quota} equipamentos",
-				"countPlural=other": "{count} de {quota} equipamentos"
-			}
-		}
-	],
-	"settings_clients_timezone": "Fuso horário",
-	"settings_clients_title": "Clientes",
-	"settings_clients_unassigned": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} conta sem cliente não vê nada:",
-				"countPlural=other": "{count} contas sem cliente não veem nada:"
-			}
-		}
-	],
 	"settings_config_action_create": "Criar",
 	"settings_config_action_delete": "Eliminar",
 	"settings_config_action_update": "Alterar",
@@ -7898,7 +7642,6 @@
 	"settings_https_finding_local_backup": "As cópias locais ({subject}) guardam a base de dados e secret.key lado a lado: proteja essa pasta como /data.",
 	"settings_https_finding_log_plain": "{subject}: os registos são enviados sem TLS.",
 	"settings_https_finding_oidc_http": "O fornecedor OpenID Connect é contactado em HTTP em claro.",
-	"settings_https_finding_saml_http": "A página de início de sessão SAML está em HTTP em claro.",
 	"settings_https_finding_self_signed": "O certificado é autoassinado: os navegadores avisam e só a impressão digital prova que é este servidor.",
 	"settings_https_finding_smtp_plain": "{subject}: SMTP sem TLS, as mensagens e a palavra-passe circulam em claro.",
 	"settings_https_finding_snmp_community": "{subject}: SNMP v1/v2c envia a community em claro. Prefira SNMP v3 com cifragem (authPriv).",
@@ -8527,88 +8270,6 @@
 	"settings_reports_read_more": "Saiba mais",
 	"settings_reports_setup": "Configurar um relatório",
 	"settings_reports_title": "Relatórios",
-	"settings_saml_acs_url": "URL do serviço de consumo de asserções (ACS)",
-	"settings_saml_admin_groups": "Grupos de administradores",
-	"settings_saml_attr_email": "Atributo de e-mail",
-	"settings_saml_attr_groups": "Atributo de grupos",
-	"settings_saml_attr_name": "Atributo do nome apresentado",
-	"settings_saml_auto_create": "Criar contas no primeiro início de sessão",
-	"settings_saml_auto_create_help": "Desativado: só as contas já existentes podem iniciar sessão por SAML.",
-	"settings_saml_button_label": "Texto do botão",
-	"settings_saml_button_label_help": "Mostrado como «Continuar com …» na página de início de sessão.",
-	"settings_saml_certificates": "Certificados de assinatura (PEM)",
-	"settings_saml_certificates_help": "Um ou vários certificados; mantenha ambos enquanto o fornecedor muda de chave.",
-	"settings_saml_copy_acs": "Copiar URL ACS",
-	"settings_saml_copy_entity": "Copiar entity ID",
-	"settings_saml_copy_metadata": "Copiar URL de metadados",
-	"settings_saml_description": "Permita iniciar sessão com um fornecedor de identidade SAML 2.0 (Entra ID, Okta, ADFS, Keycloak…).",
-	"settings_saml_enable": "Ativar o início de sessão SAML",
-	"settings_saml_enable_help": "Adiciona um botão à página de início de sessão.",
-	"settings_saml_err_certificate": "Adicione pelo menos um certificado PEM (-----BEGIN CERTIFICATE-----).",
-	"settings_saml_err_entity": "Introduza o entity ID do fornecedor.",
-	"settings_saml_err_sso_url": "Introduza o URL de início de sessão do fornecedor (https://…).",
-	"settings_saml_groups_help": "Separados por vírgulas. Os membros de um grupo de administradores tornam-se administradores; os restantes são leitores.",
-	"settings_saml_idp_entity": "Entity ID do fornecedor",
-	"settings_saml_idp_heading": "O seu fornecedor de identidade",
-	"settings_saml_idp_initiated": "Permitir o início de sessão iniciado a partir do fornecedor",
-	"settings_saml_idp_initiated_help": "Menos seguro contra pedidos forjados; ative apenas se os utilizadores começarem no portal do fornecedor.",
-	"settings_saml_idp_sso_url": "URL de início de sessão do fornecedor",
-	"settings_saml_import_button": "Ler metadados",
-	"settings_saml_import_error": "Não foi possível ler os metadados",
-	"settings_saml_import_file": "Carregar um ficheiro XML",
-	"settings_saml_import_help": "Cole o XML de metadados do fornecedor ou carregue o ficheiro: os campos abaixo são preenchidos e nada é guardado até premir Guardar.",
-	"settings_saml_import_label": "Metadados do fornecedor (XML)",
-	"settings_saml_imported": "Campos preenchidos",
-	"settings_saml_load_error": "Não foi possível carregar as definições SAML",
-	"settings_saml_metadata_url": "URL de metadados do fornecedor de serviço",
-	"settings_saml_more": "Mais opções",
-	"settings_saml_off": "SAML inativo",
-	"settings_saml_on": "SAML ativo",
-	"settings_saml_operator_groups": "Grupos de operadores",
-	"settings_saml_save": "Guardar definições SAML",
-	"settings_saml_save_error": "Não foi possível guardar as definições SAML",
-	"settings_saml_saved": "Guardado",
-	"settings_saml_search_kw": "saml sso início único entra okta adfs keycloak metadados certificado",
-	"settings_saml_sp_entity": "Entity ID",
-	"settings_saml_sp_entity_edit": "O nosso entity ID",
-	"settings_saml_sp_entity_edit_help": "Mantenha o valor predefinido, a não ser que o fornecedor já espere outro.",
-	"settings_saml_sp_heading": "Para o seu fornecedor",
-	"settings_saml_sp_help": "A maioria dos fornecedores aceita o URL de metadados; caso contrário, introduza o entity ID e o URL ACS à mão.",
-	"settings_saml_title": "Início de sessão SAML",
-	"settings_saml_trust_email": "Confiar no atributo de e-mail",
-	"settings_saml_trust_email_help": "Associar também uma conta que já inicia sessão com palavra-passe ou pelo diretório quando o nome de utilizador corresponde ao e-mail enviado pelo fornecedor de identidade. Deixe desligado se os utilizadores puderem alterar aí o seu e-mail.",
-	"settings_saml_wall_groups": "Grupos de ecrãs de parede",
-	"settings_saml_wall_groups_help": "Separados por vírgulas. Os membros de nenhum grupo de administradores ou operadores tornam-se ecrãs de parede: só veem o modo parede.",
-	"settings_scim_action_error": "A alteração SCIM falhou",
-	"settings_scim_base_url": "URL base SCIM",
-	"settings_scim_base_url_help": "Introduza-o no fornecedor como URL do inquilino ou do conector, com o token abaixo como segredo.",
-	"settings_scim_copy_token": "Copiar token",
-	"settings_scim_copy_url": "Copiar URL SCIM",
-	"settings_scim_default_role": "Papel das contas aprovisionadas",
-	"settings_scim_default_role_help": "Os administradores nunca são criados assim.",
-	"settings_scim_description": "Deixe o seu fornecedor de identidade criar, atualizar e desativar contas e preencher as equipas sozinho.",
-	"settings_scim_enable": "Ativar SCIM",
-	"settings_scim_enable_help": "Desativado: o endpoint não responde, mesmo com um token válido.",
-	"settings_scim_generate": "Gerar token",
-	"settings_scim_load_error": "Não foi possível carregar as definições SCIM",
-	"settings_scim_off": "SCIM inativo",
-	"settings_scim_on": "SCIM ativo",
-	"settings_scim_revoke": "Revogar",
-	"settings_scim_revoke_confirm": "Parar o aprovisionamento?",
-	"settings_scim_role_operator": "Operador",
-	"settings_scim_role_viewer": "Leitor",
-	"settings_scim_rotate": "Gerar um novo token",
-	"settings_scim_rotate_confirm": "Substituir o token atual?",
-	"settings_scim_save": "Guardar definições SCIM",
-	"settings_scim_saved": "Guardado",
-	"settings_scim_search_kw": "scim aprovisionamento utilizadores token fornecedor identidade sincronização",
-	"settings_scim_title": "Aprovisionamento SCIM",
-	"settings_scim_token": "Token de acesso",
-	"settings_scim_token_created": "Criado em {date}. O valor já não é mostrado.",
-	"settings_scim_token_help": "Gere um token para o fornecedor se autenticar. É mostrado uma só vez.",
-	"settings_scim_token_none": "Sem token",
-	"settings_scim_token_once": "Copie este token agora. Não voltará a ser mostrado.",
-	"settings_scim_token_set": "Token ativo",
 	"settings_search_kw_about": "versão atualização estado base de dados victoriametrics",
 	"settings_search_kw_agents": "agente token registo instalar relé",
 	"settings_search_kw_appearance": "idioma língua tema escuro claro noite dia aparência",
@@ -8882,7 +8543,6 @@
 	"settings_teams_source_idp": "Grupo IdP",
 	"settings_teams_source_managed": "Gerido pelo fornecedor de identidade; remova-o aí.",
 	"settings_teams_source_manual": "Manual",
-	"settings_teams_source_scim": "SCIM",
 	"settings_teams_title": "Equipas",
 	"settings_teams_unassigned_all": "Tudo",
 	"settings_teams_unassigned_help": "Os administradores veem sempre tudo. Quando uma conta entra numa equipa, só contam as pastas das suas equipas.",
@@ -10488,7 +10148,6 @@
 	"w2ops_about_cfg_data_dir": "Diretório de dados",
 	"w2ops_about_cfg_db_pool_size": "Ligações à base de dados",
 	"w2ops_about_cfg_demo": "Modo de demonstração",
-	"w2ops_about_cfg_high_availability": "Alta disponibilidade",
 	"w2ops_about_cfg_log_filter": "Nível de registo",
 	"w2ops_about_cfg_max_concurrent_probes": "Sondagens simultâneas (máx.)",
 	"w2ops_about_cfg_metrics_public": "Métricas públicas",
@@ -10561,12 +10220,6 @@
 	"w2ops_audit_action_channel_created": "Canal de notificação criado",
 	"w2ops_audit_action_channel_deleted": "Canal de notificação eliminado",
 	"w2ops_audit_action_channel_updated": "Canal de notificação alterado",
-	"w2ops_audit_action_client_assigned": "Itens atribuídos a um cliente",
-	"w2ops_audit_action_client_created": "Cliente criado",
-	"w2ops_audit_action_client_deleted": "Cliente eliminado",
-	"w2ops_audit_action_client_logo": "Logótipo do cliente alterado",
-	"w2ops_audit_action_client_settings": "Definições dos clientes alteradas",
-	"w2ops_audit_action_client_updated": "Cliente alterado",
 	"w2ops_audit_action_config_applied": "Ficheiros de configuração aplicados",
 	"w2ops_audit_action_config_released": "Itens libertados dos ficheiros de configuração",
 	"w2ops_audit_action_dashboard_created": "Painel criado",
@@ -10627,29 +10280,12 @@
 	"w2ops_audit_action_runbook_created": "Procedimento criado",
 	"w2ops_audit_action_runbook_deleted": "Procedimento eliminado",
 	"w2ops_audit_action_runbook_updated": "Procedimento alterado",
-	"w2ops_audit_action_scim_disabled": "Aprovisionamento SCIM desativado",
-	"w2ops_audit_action_scim_enabled": "Aprovisionamento SCIM ativado",
-	"w2ops_audit_action_scim_group_created": "Equipa criada por SCIM",
-	"w2ops_audit_action_scim_group_deleted": "Equipa eliminada por SCIM",
-	"w2ops_audit_action_scim_group_linked": "Equipa associada por SCIM",
-	"w2ops_audit_action_scim_group_unlinked": "Equipa desassociada por SCIM",
-	"w2ops_audit_action_scim_group_updated": "Equipa alterada por SCIM",
-	"w2ops_audit_action_scim_settings_updated": "Definições de SCIM alteradas",
-	"w2ops_audit_action_scim_token_created": "Token SCIM criado",
-	"w2ops_audit_action_scim_token_revoked": "Token SCIM revogado",
-	"w2ops_audit_action_scim_user_created": "Utilizador criado por SCIM",
-	"w2ops_audit_action_scim_user_deleted": "Utilizador eliminado por SCIM",
-	"w2ops_audit_action_scim_user_disabled": "Utilizador desativado por SCIM",
-	"w2ops_audit_action_scim_user_enabled": "Utilizador ativado por SCIM",
-	"w2ops_audit_action_scim_user_linked": "Utilizador associado por SCIM",
-	"w2ops_audit_action_scim_user_updated": "Utilizador alterado por SCIM",
 	"w2ops_audit_action_server_restart": "Reinício do servidor pedido",
 	"w2ops_audit_action_settings_backup": "Agendamento de cópias alterado",
 	"w2ops_audit_action_settings_ldap": "Definições de LDAP alteradas",
 	"w2ops_audit_action_settings_ldap_cleared": "Definições de LDAP apagadas",
 	"w2ops_audit_action_settings_oidc": "Definições de SSO (OIDC) alteradas",
 	"w2ops_audit_action_settings_oidc_cleared": "Definições de SSO (OIDC) apagadas",
-	"w2ops_audit_action_settings_saml": "Definições de SAML alteradas",
 	"w2ops_audit_action_setup_failed": "Configuração inicial recusada",
 	"w2ops_audit_action_storage_settings": "Definições de armazenamento alteradas",
 	"w2ops_audit_action_targets_bulk_update": "Monitores editados em massa",

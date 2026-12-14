@@ -144,8 +144,8 @@ values after `label="`. `Ctrl+Space` lists suggestions, `Ctrl+Enter` runs the qu
 The result is a chart and a table of the latest value of each series. Queries go
 through DumbMonit's own query proxy, never straight to VictoriaMetrics.
 
-Everyone who is signed in can use the explorer; for an account limited by teams or
-clients, the series are filtered to the monitors it can see.
+Everyone who is signed in can use the explorer; for an account limited by teams,
+the series are filtered to the monitors it can see.
 
 ## API
 

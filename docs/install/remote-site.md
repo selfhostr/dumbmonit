@@ -376,10 +376,9 @@ monitor's page says which relay probes it right now.
 What a relay receives does not change: only the monitors the group gave it,
 with their credentials, in its probe jobs and in the schedule it keeps for
 outages. A relay can be in one group only, must connect to the server directly
-(never through another relay's gateway: there is no relay behind a relay), and
-must belong to the same client as the group and its monitors in MSP mode. An
-assignment that no longer holds (relay taken out of the group, moved to another
-client) is ignored at once, before the next balancing pass.
+(never through another relay's gateway: there is no relay behind a relay). An
+assignment that no longer holds (relay taken out of the group) is ignored at
+once, before the next balancing pass.
 
 Results a relay kept during a WAN outage are written only for the monitors it
 still probes when it comes back: the monitors that failed over were probed by

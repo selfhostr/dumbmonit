@@ -30,6 +30,11 @@ All notable changes to this project are documented here. The format follows
 - **Push relay with APNs.** The push relay now delivers to iOS through Apple Push Notification
   service as well as to Android through FCM; messages stay end-to-end encrypted.
 
+### Removed
+
+- SCIM provisioning, SAML sign-in (OIDC, LDAP, passkeys and TOTP stay), the multi-client (MSP)
+  mode and the standby server (`DUMBMONIT_HA_*`, `dumbmonit ha`). Migration 0650 drops their data.
+
 ## 0.24.0 — 2026-12-03
 
 ### Added

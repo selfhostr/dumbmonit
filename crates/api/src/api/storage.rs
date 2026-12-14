@@ -234,8 +234,8 @@ pub async fn search(
     Query(params): Query<SearchQuery>,
 ) -> ApiResult<Json<LogSearchResult>> {
     admin(&principal)?;
-    // Mode MSP, vue limitée à un client : les lignes de ses équipements
-    // seulement (agents, syslog, traps). Les journaux de DumbMonit lui-même
+    // Compte restreint : les lignes de ses équipements seulement (agents,
+    // syslog, traps). Les journaux de DumbMonit lui-même
     // n'ont pas d'équipement et n'en font donc pas partie.
     let restricted = access.visible_targets(&state.pool).await?;
     if let Some(visible) = &restricted

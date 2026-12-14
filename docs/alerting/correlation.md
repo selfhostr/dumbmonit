@@ -95,7 +95,6 @@ not only a symptom.
 - A cause that is only *building up* (pending) already holds its symptoms back,
   which is usually what you want while *Monitor unreachable* confirms. If the
   cause never fires, the symptoms are released as soon as it clears.
-- With clients (MSP mode), a cause and its symptoms belong to the same client.
 
 A symptom that was already announced before its cause appeared stays
 announced; correlation stops its reminders and escalations from then on.

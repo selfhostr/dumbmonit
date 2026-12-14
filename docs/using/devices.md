@@ -137,8 +137,7 @@ which open the form for the community), and the monitor types that fit the site
 filled in with the site's relay agent, its location and its usual folder, and you
 can still change them in the form. **No site** is a normal choice: the monitor is then
 not tied to a place on the map. Without any location the page is the plain
-list of types. In MSP mode only the current client's sites are offered. The
-setup wizard's *Add your first monitors* step offers the same choice.
+list of types. The setup wizard's *Add your first monitors* step offers the same choice.
 
 See [Add your first monitor](../install/first-device.md) for the form and the
 [monitor types](../devices/index.md) for what each type needs. When editing, the

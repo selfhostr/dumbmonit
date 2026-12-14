@@ -93,7 +93,7 @@ The page is a dense gallery of short cards, with a counter strip on top
   header per severity.
 - **By machine** shows each machine **once**, with its worst severity, how many
   CVEs it has, and how many can be fixed. Cards are grouped under one header per
-  folder (per client in MSP mode).
+  folder.
 
 Headers fold and unfold (**Collapse all** / **Expand all**), and **Show details**
 on a card lists its individual findings: package, installed and fixed
@@ -101,8 +101,7 @@ versions, the reason for the verdict, and the ignore button.
 
 Click a **CVE** to see the machines that have it, or a **machine** to see its
 CVEs; the focus shows as a chip you can remove. The quick filters are severity,
-state (open by default: vulnerable or to check), ignored, folder, client (MSP
-mode), **Exploited**, **Fix available**, and a search box (CVE ID, package,
+state (open by default: vulnerable or to check), ignored, folder, **Exploited**, **Fix available**, and a search box (CVE ID, package,
 machine name). The pivot, filters and focus are kept in the address of the page,
 so a view can be bookmarked or shared.
 

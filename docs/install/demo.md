@@ -19,11 +19,11 @@ to put a showcase on your own site.
   server with `403` and `{"error": "This is a read-only demo…", "demo": true}`.
   Signing in and out are the only writes allowed. The interface shows the
   message where the click happened.
-- **Two fictional clients.** At startup the database is created fresh and
+- **Two fictional sites.** At startup the database is created fresh and
   seeded with a homelab under `*.home.arpa` — Proxmox VE, a Synology NAS with
   an iSCSI LUN, Proxmox Backup Server, TrueNAS, OPNsense, UniFi, Kopia, a
   Redfish server with a failing part, an SNMP switch, HTTP, TLS, DNS and ping
-  checks, a Linux agent running Docker — and, in MSP mode, a small architecture
+  checks, a Linux agent running Docker — and a small architecture
   office in Geneva: a Windows domain controller with its agent, Veeam Backup &
   Replication, an Omada network, Microsoft 365 and Entra ID, polled through a
   relay agent placed in the office. The monitors are answered by fake
