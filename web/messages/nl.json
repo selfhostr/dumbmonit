@@ -1521,7 +1521,6 @@
 	"deviceform_cat_media": "Media en domotica",
 	"deviceform_cat_network": "Netwerk en firewalls",
 	"deviceform_cat_observability": "Metrics en logs",
-	"deviceform_cat_packs": "Community-packs",
 	"deviceform_cat_security": "Beveiliging en identiteit",
 	"deviceform_cat_storage": "Opslag en back-ups",
 	"deviceform_cat_virtualization": "Virtualisatie en containers",
@@ -1810,12 +1809,6 @@
 	"deviceform_options_rows_empty": "Nog niets toegevoegd.",
 	"deviceform_options_rows_invalid": "Deze waarde is niet geldig.",
 	"deviceform_options_rows_remove": "Deze regel verwijderen",
-	"deviceform_packs_registry_open": "Communitypakketten",
-	"deviceform_packs_registry_summary": "Apparaattypes gedeeld door de community.",
-	"deviceform_packs_registry_title": "Communitypakketten",
-	"deviceform_packs_template_open": "Zabbix- of snmp_exporter-sjabloon",
-	"deviceform_packs_template_summary": "Zet een sjabloonbestand om in een apparaattype.",
-	"deviceform_packs_template_title": "Zabbix- of snmp_exporter-sjabloon",
 	"deviceform_picker_beta": "Bèta",
 	"deviceform_picker_beta_note": "Integratie in bèta: wordt nog getest op echte installaties.",
 	"deviceform_picker_beta_title": "Bèta: wordt nog getest op echte installaties",
@@ -1833,10 +1826,6 @@
 	"deviceform_picker_import_websites_summary": "Een lijst met websites, één per rij, uit een CSV-bestand.",
 	"deviceform_picker_no_match": "Niets hier komt overeen met “{query}”.",
 	"deviceform_picker_no_match_filters": "Niets komt overeen met deze filters.",
-	"deviceform_picker_pack": "Pack",
-	"deviceform_picker_pack_learn": "Hoe packs werken",
-	"deviceform_picker_pack_note": "Community-packs voegen monitortypen toe vanuit één YAML-bestand, zonder code en zonder nieuwe release. Installeer ze via Instellingen.",
-	"deviceform_picker_pack_title": "Toegevoegd door een integratiepack",
 	"deviceform_picker_scan_last": "Laatste scan",
 	"deviceform_picker_scan_open": "Resultaten openen",
 	"deviceform_picker_scan_start": "Scan starten",
@@ -7142,7 +7131,6 @@
 	"settings.section.appearance": "Weergave",
 	"settings.section.assistant": "API & assistenten",
 	"settings.section.backup": "Back-up",
-	"settings.section.packs": "Integratiepacks",
 	"settings.section.security": "Account & beveiliging",
 	"settings.section.sso": "Single sign-on",
 	"settings.section.users": "Gebruikers",
@@ -7710,7 +7698,6 @@
 	"settings_backup_section_netconfig_host_keys": "Onthouden SSH-hostsleutels van configuratieback-ups, zodat geen apparaat opnieuw wordt vertrouwd.",
 	"settings_backup_section_netconfig_versions": "Versies van netwerkconfiguraties, alleen als je ze opneemt: ze bevatten apparaatgeheimen.",
 	"settings_backup_section_netscan_schedules": "Geplande netwerkscans, met de apparaten die je als bekend of genegeerd hebt gemarkeerd.",
-	"settings_backup_section_packs": "Integratiepacks, zodat monitors van een packtype weer worden geprobeerd.",
 	"settings_backup_section_push_monitors": "Heartbeat-tokens, zodat de URL's die je cronjobs aanroepen gelijk blijven.",
 	"settings_backup_section_rule_overrides": "Drempels en uitsluitingen per monitor.",
 	"settings_backup_section_rules": "Alertregels, ingebouwde inbegrepen wanneer je ze hebt gewijzigd.",
@@ -8154,156 +8141,6 @@
 	"settings_oncall_text": "Voor teams die om de beurt alerts afhandelen 's nachts en in het weekend. Als dit aan staat, krijgt Alerts een tabblad On-call met roosters, wie nu on-call is en escalaties naar wie on-call is. Als het uit staat, blijven de roosters die je al hebt gemaakt bewaard maar inactief.",
 	"settings_oncall_title": "On-callroosters",
 	"settings_oncall_toggle": "On-callroosters gebruiken",
-	"settings_packs_add_device": "Een {label} toevoegen",
-	"settings_packs_admin_only_description": "Een pack bepaalt wat deze server aan je monitors vraagt.",
-	"settings_packs_admin_only_title": "Alleen een beheerder kan integratiepacks beheren.",
-	"settings_packs_admins_only": "Alleen beheerders",
-	"settings_packs_change_error": "Kan dit pack niet wijzigen",
-	"settings_packs_choose": "pack.yaml kiezen",
-	"settings_packs_description": "Monitortypen geschreven in YAML: wat een monitor te vragen, welke getallen te bewaren, wanneer een alert te geven. Een installeren voegt het toe aan de monitors die je kunt bewaken.",
-	"settings_packs_disable_pack": "{label} uitschakelen",
-	"settings_packs_disabled": "Uitgeschakeld",
-	"settings_packs_docs": "Packdocumentatie",
-	"settings_packs_empty_description": "Plak hieronder een pack.yaml, of upload er een. Packs die je installeert verschijnen onder Community-packs wanneer je een monitor toevoegt.",
-	"settings_packs_empty_title": "Nog geen pack geïnstalleerd.",
-	"settings_packs_enable_pack": "{label} inschakelen",
-	"settings_packs_enabled": "Ingeschakeld",
-	"settings_packs_file_too_big": "Dit bestand is groter dan 1 MB: een pack.yaml is een paar kilobytes.",
-	"settings_packs_file_unreadable": "Dit bestand kon niet als tekst worden gelezen.",
-	"settings_packs_hint_conflict": "Twee monitortypen kunnen geen naam delen: wijzig de id van het pack.",
-	"settings_packs_hint_enable": "Installeer een gecorrigeerde versie van dit pack en schakel het daarna opnieuw in.",
-	"settings_packs_hint_uninstall": "Uitschakelen behoudt die monitors en hun geschiedenis; verwijderen vereist dat ze weg zijn.",
-	"settings_packs_install_button": "Het pack installeren",
-	"settings_packs_install_error": "Kan dit pack niet installeren",
-	"settings_packs_install_heading": "Een pack installeren",
-	"settings_packs_installed": "geïnstalleerd {when}",
-	"settings_packs_installed_heading": "Geïnstalleerde packs",
-	"settings_packs_installed_notes": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "Geïnstalleerd, met {count} opmerking van de controle",
-				"countPlural=other": "Geïnstalleerd, met {count} opmerkingen van de controle"
-			}
-		}
-	],
-	"settings_packs_invalid": "Ongeldig — inactief",
-	"settings_packs_list_error": "Kan de integratiepacks niet opsommen",
-	"settings_packs_loaded": "{name} geladen",
-	"settings_packs_n_devices": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} monitor",
-				"countPlural=other": "{count} monitors"
-			}
-		}
-	],
-	"settings_packs_n_metrics": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} metric",
-				"countPlural=other": "{count} metrics"
-			}
-		}
-	],
-	"settings_packs_n_rules": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} alertregel",
-				"countPlural=other": "{count} alertregels"
-			}
-		}
-	],
-	"settings_packs_n_snmp": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} SNMP-profiel",
-				"countPlural=other": "{count} SNMP-profielen"
-			}
-		}
-	],
-	"settings_packs_note": "Opmerking",
-	"settings_packs_outcome_created": "Geïnstalleerd",
-	"settings_packs_outcome_unchanged": "Al geïnstalleerd — niets gewijzigd",
-	"settings_packs_outcome_updated": "Bijgewerkt",
-	"settings_packs_registry_doc": "Zelf een register hosten",
-	"settings_packs_registry_empty": "Dit register bevat geen pakketten.",
-	"settings_packs_registry_error": "Het register kon niet worden geladen.",
-	"settings_packs_registry_incompatible": "Niet beschikbaar",
-	"settings_packs_registry_install": "Installeren",
-	"settings_packs_registry_install_error": "Dit pakket kon niet worden geïnstalleerd.",
-	"settings_packs_registry_installed": "Geïnstalleerd",
-	"settings_packs_registry_intro": "Blader door integratiepakketten van een vertrouwd register. Er wordt niets opgehaald zolang er geen adres is ingesteld.",
-	"settings_packs_registry_meta": "{author} · {license} · v{version}",
-	"settings_packs_registry_no_match": "Geen pakket komt overeen met deze zoekopdracht.",
-	"settings_packs_registry_off_hint": "Het communityregister staat standaard uit: er wordt niets opgehaald tot u een adres kiest. Het officiële register toont pakketten die de community deelt.",
-	"settings_packs_registry_other_address": "Stel een ander adres in bij Instellingen",
-	"settings_packs_registry_refresh": "Vernieuwen",
-	"settings_packs_registry_save": "Opslaan",
-	"settings_packs_registry_search": "Pakketten zoeken",
-	"settings_packs_registry_title": "Communityregister",
-	"settings_packs_registry_update": "Bijwerken naar {version}",
-	"settings_packs_registry_url_label": "Registeradres (index.json)",
-	"settings_packs_registry_use_official": "Officieel register gebruiken",
-	"settings_packs_restart": "Herstart DumbMonit om zijn SNMP-profielen te gebruiken: ze worden gelezen wanneer de server start. Al het andere in het pack werkt al.",
-	"settings_packs_rules_added": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} alertregel toegevoegd",
-				"countPlural=other": "{count} alertregels toegevoegd"
-			}
-		}
-	],
-	"settings_packs_title": "Integratiepacks",
-	"settings_packs_uninstall": "Verwijderen",
-	"settings_packs_uninstall_confirm": "Definitief verwijderen?",
-	"settings_packs_upload_label": "Een bestand uploaden",
-	"settings_packs_val_headline": "Dit pack kan niet worden geïnstalleerd.",
-	"settings_packs_val_link": "Packformaat",
-	"settings_packs_val_link_tail": "legt elk veld uit.",
-	"settings_packs_val_note": "Er is niets opgeslagen. Corrigeer deze punten in de YAML en installeer daarna opnieuw.",
-	"settings_packs_yaml_label": "Pack-YAML",
 	"settings_passkeys_add": "Een passkey toevoegen",
 	"settings_passkeys_added": "Toegevoegd {date}",
 	"settings_passkeys_cancel": "Annuleren",
@@ -8617,7 +8454,6 @@
 	"settings_search_kw_instance": "instance name language time zone wizard setup instantie naam taal tijdzone wizard installatie",
 	"settings_search_kw_locations": "world map sites places coordinates openstreetmap tiles wereldkaart locaties plaatsen coördinaten tegels",
 	"settings_search_kw_notifications": "channels discord email ntfy telegram quiet hours status page kanalen e-mail stille uren statuspagina",
-	"settings_search_kw_packs": "integration pack yaml community template import integratie integratiepakket gemeenschap sjabloon importeren zabbix snmp_exporter",
 	"settings_search_kw_policy": "policy batching digest rate limit escalation flapping reminder public address action links beleid samenvatting limiet escalatie herinnering openbaar adres",
 	"settings_search_kw_push": "push phone browser notifications telefoon meldingen",
 	"settings_search_kw_security": "password two-factor 2fa totp sign out session wachtwoord tweestaps afmelden sessie",
@@ -8922,50 +8758,6 @@
 	"settings_telegraf_unmatched_line": "Geweigerde regels: {count}, laatst {date}",
 	"settings_telegraf_url": "Ontvangst-URL",
 	"settings_telegraf_url_help": "Gebruik deze als URL van outputs.influxdb_v2 of outputs.influxdb, of voeg /write toe voor outputs.http.",
-	"settings_tplimport_applied": "{label} is geïnstalleerd als pakket {id}.",
-	"settings_tplimport_apply_button": "Pakket installeren",
-	"settings_tplimport_apply_error": "Het pakket kon niet worden geïnstalleerd",
-	"settings_tplimport_choose": "Bestand kiezen",
-	"settings_tplimport_errors_hint": "Pas het sjabloon of de pakket-id aan en bekijk opnieuw.",
-	"settings_tplimport_errors_title": "Dit pakket kan nog niet worden geïnstalleerd",
-	"settings_tplimport_exists": "Werkt het geïnstalleerde pakket bij",
-	"settings_tplimport_file_help": "Om een LibreNMS-definitie te importeren, selecteert u het OS-bestand en het discoverybestand samen (Ctrl- of Shift-klik).",
-	"settings_tplimport_file_label": "Sjabloonbestand",
-	"settings_tplimport_file_too_big": "Dit bestand is groter dan 2 MiB.",
-	"settings_tplimport_file_unreadable": "Dit bestand kon niet worden gelezen.",
-	"settings_tplimport_filter_all": "Alles",
-	"settings_tplimport_filter_converted": "Omgezet ({count})",
-	"settings_tplimport_filter_ignored": "Genegeerd ({count})",
-	"settings_tplimport_filter_partial": "Deels omgezet ({count})",
-	"settings_tplimport_format_generator": "snmp_exporter generator.yml",
-	"settings_tplimport_format_librenms": "LibreNMS-definitie",
-	"settings_tplimport_format_snmp": "snmp_exporter snmp.yml",
-	"settings_tplimport_format_zabbix_xml": "Zabbix XML",
-	"settings_tplimport_format_zabbix_yaml": "Zabbix YAML",
-	"settings_tplimport_id_help": "Optioneel. Kleine letters, cijfers en streepjes; leeg wordt het uit de sjabloonnaam gehaald.",
-	"settings_tplimport_id_label": "Pakket-id",
-	"settings_tplimport_intro": "Zet een Zabbix-sjabloonexport (YAML of XML), een generator.yml of snmp.yml van snmp_exporter, of een LibreNMS-definitie (OS en discovery) om naar een pack. SNMP-items, HTTP-agentitems en eenvoudige triggers worden omgezet; al het andere staat in de lijst met de reden.",
-	"settings_tplimport_label_help": "Optioneel. Getoond in de lijst met monitortypen.",
-	"settings_tplimport_label_label": "Naam",
-	"settings_tplimport_loaded": "{name} geladen",
-	"settings_tplimport_loaded_many": "{count} bestanden geladen",
-	"settings_tplimport_outcome_converted": "Omgezet",
-	"settings_tplimport_outcome_ignored": "Genegeerd",
-	"settings_tplimport_outcome_partial": "Deels omgezet",
-	"settings_tplimport_preview_button": "Omzetting bekijken",
-	"settings_tplimport_preview_error": "Het bestand kon niet worden omgezet",
-	"settings_tplimport_report_empty": "Niets in dit deel van het rapport.",
-	"settings_tplimport_report_heading": "Omzettingsrapport",
-	"settings_tplimport_rights": "Importeer alleen bestanden die u mag gebruiken. Ze worden op deze server omgezet en nooit gedeeld.",
-	"settings_tplimport_stat_metrics": "Metingen",
-	"settings_tplimport_stat_profiles": "SNMP-profielen",
-	"settings_tplimport_stat_rules": "Waarschuwingsregels",
-	"settings_tplimport_stat_sources": "HTTP-verzoeken",
-	"settings_tplimport_sysoid_help": "Optioneel, gescheiden door komma's. Zonder prefix kiest u het SNMP-profiel op elk apparaat.",
-	"settings_tplimport_sysoid_label": "sysObjectID-prefixen",
-	"settings_tplimport_title": "Een sjabloon importeren",
-	"settings_tplimport_update_button": "Pakket bijwerken",
-	"settings_tplimport_yaml_title": "Pakket-YAML",
 	"settings_trapusers_action_error": "De wijziging is geweigerd",
 	"settings_trapusers_add": "SNMPv3-gebruiker toevoegen",
 	"settings_trapusers_auth_no_priv": "Alleen geauthenticeerd",
@@ -9142,13 +8934,7 @@
 	"settings_valuemaps_delete_confirm": "Verwijderen?",
 	"settings_valuemaps_description": "Woorden voor de codes van een meting (1 = OK, 2 = gedegradeerd), op apparaatpagina's getoond in plaats van het getal.",
 	"settings_valuemaps_edit": "Bewerken",
-	"settings_valuemaps_empty": "Nog geen waardetabellen. Maak er een of importeer die van een Zabbix-sjabloon.",
-	"settings_valuemaps_import": "Importeren uit Zabbix",
-	"settings_valuemaps_import_too_big": "Dit bestand is groter dan 2 MiB.",
-	"settings_valuemaps_imported": "Geïmporteerd: {names}",
-	"settings_valuemaps_imported_existing": "Al aanwezig, ongewijzigd gelaten: {names}",
-	"settings_valuemaps_imported_none": "Geen nieuwe waardetabellen in deze export.",
-	"settings_valuemaps_imported_skipped": "Niet overgenomen bereiken, patronen en standaardwaarden: {count}",
+	"settings_valuemaps_empty": "Nog geen waardetabellen. Maak er een.",
 	"settings_valuemaps_load_error": "De waardetabellen konden niet worden geladen",
 	"settings_valuemaps_meaning": "Betekenis",
 	"settings_valuemaps_metrics": "Metingen",
@@ -9156,7 +8942,7 @@
 	"settings_valuemaps_name": "Naam",
 	"settings_valuemaps_remove_value": "Waarde {value} verwijderen",
 	"settings_valuemaps_save": "Opslaan",
-	"settings_valuemaps_search_kw": "waardetabel koppeling status code zabbix valuemap",
+	"settings_valuemaps_search_kw": "waardetabel koppeling status code valuemap",
 	"settings_valuemaps_title": "Waardetabellen",
 	"settings_valuemaps_tone": "Toon",
 	"settings_valuemaps_tone_critical": "Waarschuwing",
@@ -9172,7 +8958,7 @@
 	"settings_variables_delete": "Verwijderen",
 	"settings_variables_delete_confirm": "Verwijderen?",
 	"settings_variables_delete_used_confirm": "Nog in gebruik: toch verwijderen?",
-	"settings_variables_description": "Waarden die je één keer invult en via hun verwijzing gebruikt in instellingen van monitors en pakketten.",
+	"settings_variables_description": "Waarden die je één keer invult en via hun verwijzing gebruikt in instellingen van monitors.",
 	"settings_variables_description_label": "Beschrijving",
 	"settings_variables_edit": "Bewerken",
 	"settings_variables_empty": "Nog geen variabelen.",
@@ -10605,12 +10391,6 @@
 	"w2ops_audit_action_network_map_updated": "Netwerkkaart gewijzigd",
 	"w2ops_audit_action_notify_mail_server": "Instellingen van de mailserver gewijzigd",
 	"w2ops_audit_action_notify_mail_server_test": "Test van de mailserver verzonden",
-	"w2ops_audit_action_pack_disabled": "Integratiepack uitgeschakeld",
-	"w2ops_audit_action_pack_enabled": "Integratiepack ingeschakeld",
-	"w2ops_audit_action_pack_installed": "Integratiepack geïnstalleerd",
-	"w2ops_audit_action_pack_registry_installed": "Integratiepakket geïnstalleerd vanuit het register",
-	"w2ops_audit_action_pack_registry_settings": "Adres van het pakketregister gewijzigd",
-	"w2ops_audit_action_pack_uninstalled": "Integratiepack verwijderd",
 	"w2ops_audit_action_passkey_added": "Passkey toegevoegd",
 	"w2ops_audit_action_passkey_failed": "Aanmelden met passkey mislukt",
 	"w2ops_audit_action_passkey_removed": "Passkey verwijderd",
@@ -10660,7 +10440,6 @@
 	"w2ops_audit_action_telegraf_hosts_updated": "Telegraf-hostkoppelingen gewijzigd",
 	"w2ops_audit_action_telegraf_token_created": "Telegraf-token aangemaakt",
 	"w2ops_audit_action_telegraf_token_revoked": "Telegraf-token ingetrokken",
-	"w2ops_audit_action_template_imported": "Sjabloon geïmporteerd",
 	"w2ops_audit_action_token_created": "API-token aangemaakt",
 	"w2ops_audit_action_token_revoked": "API-token ingetrokken",
 	"w2ops_audit_action_totp_disabled": "Tweestapsverificatie uitgeschakeld",
@@ -10677,7 +10456,6 @@
 	"w2ops_audit_action_user_updated": "Gebruiker bijgewerkt",
 	"w2ops_audit_action_value_map_created": "Waardetabel aangemaakt",
 	"w2ops_audit_action_value_map_deleted": "Waardetabel verwijderd",
-	"w2ops_audit_action_value_map_imported": "Waardetabellen geïmporteerd uit Zabbix",
 	"w2ops_audit_action_value_map_updated": "Waardetabel gewijzigd",
 	"w2ops_audit_action_variable_created": "Variabele aangemaakt",
 	"w2ops_audit_action_variable_deleted": "Variabele verwijderd",
@@ -11265,7 +11043,7 @@
 	"w5monitors_templates_rename_save": "De naam opslaan",
 	"w5monitors_templates_summary": "{kind}, elke {interval}",
 	"w5monitors_templates_title": "Vanuit een sjabloon",
-	"w5monitors_templates_unknown_kind": "Onbekend type {kind}: installeer zijn pack om dit sjabloon te gebruiken.",
+	"w5monitors_templates_unknown_kind": "Onbekend type {kind}: deze server kent het niet, dus dit sjabloon is niet bruikbaar.",
 	"w6accounts_audit_invitation_accepted": "Uitnodiging geaccepteerd",
 	"w6accounts_audit_invitation_created": "Uitnodiging aangemaakt",
 	"w6accounts_audit_invitation_invalid_link": "Onbruikbare uitnodigingslink geprobeerd",

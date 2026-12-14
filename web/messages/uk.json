@@ -1557,7 +1557,6 @@
 	"deviceform_cat_media": "ЗМІ та дім",
 	"deviceform_cat_network": "Мережа та брандмауери",
 	"deviceform_cat_observability": "Метрики та журнали",
-	"deviceform_cat_packs": "Пакети спільноти",
 	"deviceform_cat_security": "Безпека та ідентифікація",
 	"deviceform_cat_storage": "Зберігання та резервне копіювання",
 	"deviceform_cat_virtualization": "Віртуалізація та контейнери",
@@ -1846,12 +1845,6 @@
 	"deviceform_options_rows_empty": "Ще нічого не додано.",
 	"deviceform_options_rows_invalid": "Це значення недійсне.",
 	"deviceform_options_rows_remove": "Вилучіть цей рядок",
-	"deviceform_packs_registry_open": "Пакети спільноти",
-	"deviceform_packs_registry_summary": "Типи пристроїв, якими ділиться спільнота.",
-	"deviceform_packs_registry_title": "Пакети спільноти",
-	"deviceform_packs_template_open": "Шаблон Zabbix або snmp_exporter",
-	"deviceform_packs_template_summary": "Перетворіть файл шаблону на тип пристрою.",
-	"deviceform_packs_template_title": "Шаблон Zabbix або snmp_exporter",
 	"deviceform_picker_beta": "Бета",
 	"deviceform_picker_beta_note": "Інтеграція в бета-версії: все ще тестується на реальних інсталяціях.",
 	"deviceform_picker_beta_title": "Бета: все ще тестується на реальних інсталяціях",
@@ -1869,10 +1862,6 @@
 	"deviceform_picker_import_websites_summary": "Список веб-сайтів, по одному в рядку, із файлу CSV.",
 	"deviceform_picker_no_match": "Тут нічого не відповідає «{query}».",
 	"deviceform_picker_no_match_filters": "Ніщо не відповідає цим фільтрам.",
-	"deviceform_picker_pack": "Уп",
-	"deviceform_picker_pack_learn": "Як працюють пакети",
-	"deviceform_picker_pack_note": "Пакети спільноти додають типи моніторів з одного файлу YAML без коду та нових випусків. Встановіть їх у налаштуваннях.",
-	"deviceform_picker_pack_title": "Додано пакетом інтеграції",
 	"deviceform_picker_scan_last": "Останнє сканування",
 	"deviceform_picker_scan_open": "Відкрити результати",
 	"deviceform_picker_scan_start": "Почати сканування",
@@ -7274,7 +7263,6 @@
 	"settings.section.appearance": "Зовнішній вигляд",
 	"settings.section.assistant": "API та помічники",
 	"settings.section.backup": "Резервне копіювання",
-	"settings.section.packs": "Пакети інтеграції",
 	"settings.section.security": "Обліковий запис і безпека",
 	"settings.section.sso": "Єдиний вхід",
 	"settings.section.users": "Користувачі",
@@ -7848,7 +7836,6 @@
 	"settings_backup_section_netconfig_host_keys": "Запам’ятовуються ключі хосту SSH для резервних копій конфігурації, тому жоден пристрій не є надійним заново.",
 	"settings_backup_section_netconfig_versions": "Версії конфігурації мережі, лише якщо ви їх включите: вони зберігають секрети пристрою.",
 	"settings_backup_section_netscan_schedules": "Заплановані сканування мережі з пристроями, які ви позначили як відомі або проігноровані.",
-	"settings_backup_section_packs": "Пакети інтеграції, тому монітори типу pack перевіряються повторно.",
 	"settings_backup_section_push_monitors": "Токени Heartbeat, тому URL-адреси, які викликають ваші завдання cron, залишаються незмінними.",
 	"settings_backup_section_rule_overrides": "Порогові значення та виключення для кожного монітора.",
 	"settings_backup_section_rules": "Правила сповіщень, вбудовані включені, коли ви їх змінили.",
@@ -8300,168 +8287,6 @@
 	"settings_oncall_text": "Для команд, які по черзі обробляють сповіщення вночі та у вихідні. Якщо ввімкнути сповіщення, з’явиться вкладка «Дзвінки» з розкладами, хто зараз на дзвінку та ескалація тому, хто на дзвінку. Якщо вимкнено, створені вами розклади зберігаються, але неактивні.",
 	"settings_oncall_title": "Графіки чергування",
 	"settings_oncall_toggle": "Використовуйте графіки чергування",
-	"settings_packs_add_device": "Додайте {label}",
-	"settings_packs_admin_only_description": "Пакет визначає, що цей сервер запитує ваші монітори.",
-	"settings_packs_admin_only_title": "Тільки адміністратор може керувати пакетами інтеграції.",
-	"settings_packs_admins_only": "Лише для адміністраторів",
-	"settings_packs_change_error": "Не вдалося змінити цей пакет",
-	"settings_packs_choose": "Виберіть pack.yaml",
-	"settings_packs_description": "Типи моніторів, написані на YAML: що запитати у монітора, які номери зберігати, коли сповіщати. Встановлення одного з них додає його до моніторів, які ви можете дивитися.",
-	"settings_packs_disable_pack": "Вимкнути {label}",
-	"settings_packs_disabled": "Вимкнено",
-	"settings_packs_docs": "Пакет документації",
-	"settings_packs_empty_description": "Вставте pack.yaml нижче або завантажте його. Пакети, які ви встановлюєте, відображаються під пакетами спільноти, коли ви додаєте монітор.",
-	"settings_packs_empty_title": "Пакет ще не встановлено.",
-	"settings_packs_enable_pack": "Увімкнути {label}",
-	"settings_packs_enabled": "Увімкнено",
-	"settings_packs_file_too_big": "Розмір цього файлу перевищує 1 МБ: pack.yaml становить кілька кілобайтів.",
-	"settings_packs_file_unreadable": "Цей файл не можна прочитати як текст.",
-	"settings_packs_hint_conflict": "Два типи моніторів не можуть мати спільну назву: змініть ідентифікатор набору.",
-	"settings_packs_hint_enable": "Установіть виправлену версію цього пакета, а потім увімкніть його знову.",
-	"settings_packs_hint_uninstall": "Вимкнення зберігає ці монітори та їх історію; видалення потребує їх зникнення.",
-	"settings_packs_install_button": "Встановити пакет",
-	"settings_packs_install_error": "Не вдалося встановити цей пакет",
-	"settings_packs_install_heading": "Встановити пакет",
-	"settings_packs_installed": "встановлено {when}",
-	"settings_packs_installed_heading": "Встановлені пакети",
-	"settings_packs_installed_notes": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "Встановлено; зауважень перевірки: {count}",
-				"countPlural=few": "Встановлено; зауважень перевірки: {count}",
-				"countPlural=many": "Встановлено; зауважень перевірки: {count}",
-				"countPlural=other": "Встановлено; зауважень перевірки: {count}"
-			}
-		}
-	],
-	"settings_packs_invalid": "Invalid — неактивний",
-	"settings_packs_list_error": "Не вдалося перелічити пакети інтеграції",
-	"settings_packs_loaded": "Завантажено {name}",
-	"settings_packs_n_devices": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} об’єкт моніторингу",
-				"countPlural=few": "{count} об’єкти моніторингу",
-				"countPlural=many": "{count} об’єктів моніторингу",
-				"countPlural=other": "{count} об’єктів моніторингу"
-			}
-		}
-	],
-	"settings_packs_n_metrics": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} метрика",
-				"countPlural=few": "{count} метрики",
-				"countPlural=many": "{count} метрик",
-				"countPlural=other": "{count} метрик"
-			}
-		}
-	],
-	"settings_packs_n_rules": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} правило сповіщень",
-				"countPlural=few": "{count} правила сповіщень",
-				"countPlural=many": "{count} правил сповіщень",
-				"countPlural=other": "{count} правил сповіщень"
-			}
-		}
-	],
-	"settings_packs_n_snmp": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} профіль SNMP",
-				"countPlural=few": "{count} профілі SNMP",
-				"countPlural=many": "{count} профілів SNMP",
-				"countPlural=other": "{count} профілів SNMP"
-			}
-		}
-	],
-	"settings_packs_note": "Примітка",
-	"settings_packs_outcome_created": "Встановлено",
-	"settings_packs_outcome_unchanged": "Вже встановлено — нічого не змінилося",
-	"settings_packs_outcome_updated": "Оновлено",
-	"settings_packs_registry_doc": "Як розмістити реєстр",
-	"settings_packs_registry_empty": "У цьому реєстрі немає жодного пакета.",
-	"settings_packs_registry_error": "Не вдалося завантажити реєстр.",
-	"settings_packs_registry_incompatible": "Недоступно",
-	"settings_packs_registry_install": "Встановити",
-	"settings_packs_registry_install_error": "Не вдалося встановити цей пакет.",
-	"settings_packs_registry_installed": "Встановлено",
-	"settings_packs_registry_intro": "Переглядайте пакети інтеграції, опубліковані реєстром, якому ви довіряєте. Нічого не завантажується, доки ви не вкажете адресу.",
-	"settings_packs_registry_meta": "{author} · {license} · v{version}",
-	"settings_packs_registry_no_match": "Жоден пакет не відповідає цьому пошуку.",
-	"settings_packs_registry_off_hint": "Реєстр спільноти за замовчуванням вимкнено: нічого не завантажується, доки ви не виберете адресу. Офіційний реєстр містить пакети, якими ділиться спільнота.",
-	"settings_packs_registry_other_address": "Вказати іншу адресу в налаштуваннях",
-	"settings_packs_registry_refresh": "Оновити",
-	"settings_packs_registry_save": "Зберегти",
-	"settings_packs_registry_search": "Пошук пакетів",
-	"settings_packs_registry_title": "Реєстр спільноти",
-	"settings_packs_registry_update": "Оновити до {version}",
-	"settings_packs_registry_url_label": "Адреса реєстру (index.json)",
-	"settings_packs_registry_use_official": "Використовувати офіційний реєстр",
-	"settings_packs_restart": "Перезапустіть DumbMonit, щоб використовувати його профілі SNMP: вони зчитуються під час запуску сервера. Все інше в пакеті вже працює.",
-	"settings_packs_rules_added": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "Додано правил сповіщень: {count}",
-				"countPlural=few": "Додано правил сповіщень: {count}",
-				"countPlural=many": "Додано правил сповіщень: {count}",
-				"countPlural=other": "Додано правил сповіщень: {count}"
-			}
-		}
-	],
-	"settings_packs_title": "Пакети інтеграції",
-	"settings_packs_uninstall": "Видалити",
-	"settings_packs_uninstall_confirm": "Видалити назавжди?",
-	"settings_packs_upload_label": "Завантажте файл",
-	"settings_packs_val_headline": "Цей пакет неможливо встановити.",
-	"settings_packs_val_link": "Формат упаковки",
-	"settings_packs_val_link_tail": "пояснює кожне поле.",
-	"settings_packs_val_note": "Нічого не збережено. Виправте ці моменти в YAML, а потім встановіть знову.",
-	"settings_packs_yaml_label": "Пакет YAML",
 	"settings_passkeys_add": "Додати ключ доступу",
 	"settings_passkeys_added": "Додано {date}",
 	"settings_passkeys_cancel": "Скасувати",
@@ -8779,7 +8604,6 @@
 	"settings_search_kw_instance": "ім'я екземпляра мова майстер налаштування часового поясу",
 	"settings_search_kw_locations": "карта світу сайти розміщує координати плитки openstreetmap",
 	"settings_search_kw_notifications": "канали Discord електронною поштою ntfy телеграма сторінка статусу тихих годин",
-	"settings_search_kw_packs": "Спільнота yaml пакета інтеграції",
 	"settings_search_kw_policy": "Політика пакетування дайджест швидкість обмеження ескалація махає нагадування посилання на дії для публічної адреси",
 	"settings_search_kw_push": "push-сповіщення браузера телефону",
 	"settings_search_kw_security": "пароль двофакторний 2fa totp сеанс виходу",
@@ -9092,50 +8916,6 @@
 	"settings_telegraf_unmatched_line": "Відхилено рядків: {count}, востаннє {date}",
 	"settings_telegraf_url": "URL приймання",
 	"settings_telegraf_url_help": "Використовуйте його як URL для outputs.influxdb_v2 або outputs.influxdb, або додайте /write для outputs.http.",
-	"settings_tplimport_applied": "{label} встановлено як пакет {id}.",
-	"settings_tplimport_apply_button": "Встановити пакет",
-	"settings_tplimport_apply_error": "Не вдалося встановити пакет",
-	"settings_tplimport_choose": "Вибрати файл",
-	"settings_tplimport_errors_hint": "Змініть шаблон або ідентифікатор пакета й повторіть попередній перегляд.",
-	"settings_tplimport_errors_title": "Цей пакет поки що неможливо встановити",
-	"settings_tplimport_exists": "Оновлює встановлений пакет",
-	"settings_tplimport_file_help": "Щоб імпортувати визначення LibreNMS, виберіть разом його файл ОС і файл виявлення (Ctrl або Shift + клацання).",
-	"settings_tplimport_file_label": "Файл шаблону",
-	"settings_tplimport_file_too_big": "Цей файл більший за 2 МіБ.",
-	"settings_tplimport_file_unreadable": "Не вдалося прочитати цей файл.",
-	"settings_tplimport_filter_all": "Усі",
-	"settings_tplimport_filter_converted": "Перетворено ({count})",
-	"settings_tplimport_filter_ignored": "Проігноровано ({count})",
-	"settings_tplimport_filter_partial": "Перетворено частково ({count})",
-	"settings_tplimport_format_generator": "snmp_exporter generator.yml",
-	"settings_tplimport_format_librenms": "Визначення LibreNMS",
-	"settings_tplimport_format_snmp": "snmp_exporter snmp.yml",
-	"settings_tplimport_format_zabbix_xml": "Zabbix XML",
-	"settings_tplimport_format_zabbix_yaml": "Zabbix YAML",
-	"settings_tplimport_id_help": "Необов’язково. Малі літери, цифри та дефіси; якщо порожньо, береться з назви шаблону.",
-	"settings_tplimport_id_label": "Ідентифікатор пакета",
-	"settings_tplimport_intro": "Перетворіть експорт шаблону Zabbix (YAML або XML), generator.yml чи snmp.yml із snmp_exporter або визначення ОС і виявлення LibreNMS на пакет. Елементи SNMP, елементи HTTP-агента та прості тригери перетворюються; решта наводиться з указанням причини.",
-	"settings_tplimport_label_help": "Необов’язково. Показується в списку типів моніторів.",
-	"settings_tplimport_label_label": "Назва",
-	"settings_tplimport_loaded": "Завантажено {name}",
-	"settings_tplimport_loaded_many": "Завантажено файлів: {count}",
-	"settings_tplimport_outcome_converted": "Перетворено",
-	"settings_tplimport_outcome_ignored": "Проігноровано",
-	"settings_tplimport_outcome_partial": "Перетворено частково",
-	"settings_tplimport_preview_button": "Переглянути перетворення",
-	"settings_tplimport_preview_error": "Не вдалося перетворити файл",
-	"settings_tplimport_report_empty": "У цій частині звіту нічого немає.",
-	"settings_tplimport_report_heading": "Звіт про перетворення",
-	"settings_tplimport_rights": "Імпортуйте лише файли, які ви маєте право використовувати. Вони перетворюються на цьому сервері й нікому не передаються.",
-	"settings_tplimport_stat_metrics": "Метрики",
-	"settings_tplimport_stat_profiles": "Профілі SNMP",
-	"settings_tplimport_stat_rules": "Правила сповіщень",
-	"settings_tplimport_stat_sources": "HTTP-запити",
-	"settings_tplimport_sysoid_help": "Необов’язково, через кому. Без нього виберіть профіль SNMP на кожному пристрої.",
-	"settings_tplimport_sysoid_label": "Префікси sysObjectID",
-	"settings_tplimport_title": "Імпорт шаблону",
-	"settings_tplimport_update_button": "Оновити пакет",
-	"settings_tplimport_yaml_title": "YAML пакета",
 	"settings_trapusers_action_error": "Зміну відхилено",
 	"settings_trapusers_add": "Додати користувача SNMPv3",
 	"settings_trapusers_auth_no_priv": "Лише автентифікація",
@@ -9316,13 +9096,7 @@
 	"settings_valuemaps_delete_confirm": "Видалити?",
 	"settings_valuemaps_description": "Слова для кодів метрики (1 = OK, 2 = погіршено), які показуються на сторінках пристроїв замість числа.",
 	"settings_valuemaps_edit": "Змінити",
-	"settings_valuemaps_empty": "Таблиць значень ще немає. Створіть таблицю або імпортуйте їх із шаблону Zabbix.",
-	"settings_valuemaps_import": "Імпорт із Zabbix",
-	"settings_valuemaps_import_too_big": "Файл більший за 2 МіБ.",
-	"settings_valuemaps_imported": "Імпортовано: {names}",
-	"settings_valuemaps_imported_existing": "Уже є, залишено без змін: {names}",
-	"settings_valuemaps_imported_none": "У цьому експорті немає нових таблиць значень.",
-	"settings_valuemaps_imported_skipped": "Не перенесено діапазонів, шаблонів і типових значень: {count}",
+	"settings_valuemaps_empty": "Таблиць значень ще немає. Створіть таблицю.",
 	"settings_valuemaps_load_error": "Не вдалося завантажити таблиці значень",
 	"settings_valuemaps_meaning": "Значення слова",
 	"settings_valuemaps_metrics": "Метрики",
@@ -9330,7 +9104,7 @@
 	"settings_valuemaps_name": "Назва",
 	"settings_valuemaps_remove_value": "Прибрати значення {value}",
 	"settings_valuemaps_save": "Зберегти",
-	"settings_valuemaps_search_kw": "таблиця значень відповідність стан код zabbix valuemap",
+	"settings_valuemaps_search_kw": "таблиця значень відповідність стан код valuemap",
 	"settings_valuemaps_title": "Таблиці значень",
 	"settings_valuemaps_tone": "Тон",
 	"settings_valuemaps_tone_critical": "Тривога",
@@ -9346,7 +9120,7 @@
 	"settings_variables_delete": "Видалити",
 	"settings_variables_delete_confirm": "Видалити?",
 	"settings_variables_delete_used_confirm": "Ще використовується: усе одно видалити?",
-	"settings_variables_description": "Значення, які задають один раз і вказують за посиланням у налаштуваннях моніторів і пакетів.",
+	"settings_variables_description": "Значення, які задають один раз і вказують за посиланням у налаштуваннях моніторів.",
 	"settings_variables_description_label": "Опис",
 	"settings_variables_edit": "Змінити",
 	"settings_variables_empty": "Змінних ще немає.",
@@ -10791,12 +10565,6 @@
 	"w2ops_audit_action_network_map_updated": "Мережеву карту змінено",
 	"w2ops_audit_action_notify_mail_server": "Налаштування поштового сервера змінено",
 	"w2ops_audit_action_notify_mail_server_test": "Надіслано перевірку поштового сервера",
-	"w2ops_audit_action_pack_disabled": "Пакет інтеграції вимкнено",
-	"w2ops_audit_action_pack_enabled": "Пакет інтеграції ввімкнено",
-	"w2ops_audit_action_pack_installed": "Пакет інтеграції встановлено",
-	"w2ops_audit_action_pack_registry_installed": "Пакет інтеграції встановлено з реєстру",
-	"w2ops_audit_action_pack_registry_settings": "Адресу реєстру пакетів змінено",
-	"w2ops_audit_action_pack_uninstalled": "Пакет інтеграції видалено",
 	"w2ops_audit_action_passkey_added": "Ключ доступу додано",
 	"w2ops_audit_action_passkey_failed": "Не вдалося ввійти за допомогою пароля",
 	"w2ops_audit_action_passkey_removed": "Ключ доступу видалено",
@@ -10846,7 +10614,6 @@
 	"w2ops_audit_action_telegraf_hosts_updated": "Відповідності хостів Telegraf змінено",
 	"w2ops_audit_action_telegraf_token_created": "Токен Telegraf створено",
 	"w2ops_audit_action_telegraf_token_revoked": "Токен Telegraf відкликано",
-	"w2ops_audit_action_template_imported": "Шаблон імпортовано",
 	"w2ops_audit_action_token_created": "Створено маркер API",
 	"w2ops_audit_action_token_revoked": "Маркер API відкликано",
 	"w2ops_audit_action_totp_disabled": "Двофакторний вимкнено",
@@ -10863,7 +10630,6 @@
 	"w2ops_audit_action_user_updated": "Користувач оновлений",
 	"w2ops_audit_action_value_map_created": "Таблицю значень створено",
 	"w2ops_audit_action_value_map_deleted": "Таблицю значень видалено",
-	"w2ops_audit_action_value_map_imported": "Таблиці значень імпортовано із Zabbix",
 	"w2ops_audit_action_value_map_updated": "Таблицю значень змінено",
 	"w2ops_audit_action_variable_created": "Змінну створено",
 	"w2ops_audit_action_variable_deleted": "Змінну видалено",
@@ -11487,7 +11253,7 @@
 	"w5monitors_templates_rename_save": "Збережіть назву",
 	"w5monitors_templates_summary": "{kind}, кожен {interval}",
 	"w5monitors_templates_title": "За шаблоном",
-	"w5monitors_templates_unknown_kind": "Невідомий тип {kind}: установіть його пакет, щоб використовувати цей шаблон.",
+	"w5monitors_templates_unknown_kind": "Невідомий тип {kind}: цей сервер його не знає, тому шаблон не можна використати.",
 	"w6accounts_audit_invitation_accepted": "Запрошення прийнято",
 	"w6accounts_audit_invitation_created": "Запрошення створено",
 	"w6accounts_audit_invitation_invalid_link": "Непридатне посилання для запрошення",

@@ -46,8 +46,8 @@ const HOST_RANK: Record<string, number> = {
 	pfsense: 1,
 	fortigate: 1,
 	sophos: 1,
-	'pack.paloalto': 1,
-	'pack.sonicwall': 1,
+	paloalto: 1,
+	sonicwall: 1,
 	mikrotik: 1,
 	snmp: 2,
 	ping: 3

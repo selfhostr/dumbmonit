@@ -1521,7 +1521,6 @@
 	"deviceform_cat_media": "Multimedia y hogar",
 	"deviceform_cat_network": "Red y cortafuegos",
 	"deviceform_cat_observability": "Métricas y registros",
-	"deviceform_cat_packs": "Packs de la comunidad",
 	"deviceform_cat_security": "Seguridad e identidad",
 	"deviceform_cat_storage": "Almacenamiento y copias de seguridad",
 	"deviceform_cat_virtualization": "Virtualización y contenedores",
@@ -1810,12 +1809,6 @@
 	"deviceform_options_rows_empty": "Aún no se ha añadido nada.",
 	"deviceform_options_rows_invalid": "Este valor no es válido.",
 	"deviceform_options_rows_remove": "Quitar esta línea",
-	"deviceform_packs_registry_open": "Paquetes de la comunidad",
-	"deviceform_packs_registry_summary": "Tipos de dispositivo compartidos por la comunidad.",
-	"deviceform_packs_registry_title": "Paquetes de la comunidad",
-	"deviceform_packs_template_open": "Plantilla de Zabbix o snmp_exporter",
-	"deviceform_packs_template_summary": "Convierte un archivo de plantilla en un tipo de dispositivo.",
-	"deviceform_packs_template_title": "Plantilla de Zabbix o snmp_exporter",
 	"deviceform_picker_beta": "Beta",
 	"deviceform_picker_beta_note": "Integración en beta: aún en pruebas en instalaciones reales.",
 	"deviceform_picker_beta_title": "Beta: aún en pruebas en instalaciones reales",
@@ -1833,10 +1826,6 @@
 	"deviceform_picker_import_websites_summary": "Una lista de sitios web, uno por fila, desde un archivo CSV.",
 	"deviceform_picker_no_match": "Nada coincide con «{query}».",
 	"deviceform_picker_no_match_filters": "Nada coincide con estos filtros.",
-	"deviceform_picker_pack": "Pack",
-	"deviceform_picker_pack_learn": "Cómo funcionan los packs",
-	"deviceform_picker_pack_note": "Los packs de la comunidad añaden tipos de monitor desde un único archivo YAML, sin código ni nueva versión. Instálalos en Ajustes.",
-	"deviceform_picker_pack_title": "Añadido por un pack de integración",
 	"deviceform_picker_scan_last": "Último escaneo",
 	"deviceform_picker_scan_open": "Abrir resultados",
 	"deviceform_picker_scan_start": "Iniciar escaneo",
@@ -7142,7 +7131,6 @@
 	"settings.section.appearance": "Apariencia",
 	"settings.section.assistant": "API y asistentes",
 	"settings.section.backup": "Copia de seguridad",
-	"settings.section.packs": "Paquetes de integración",
 	"settings.section.security": "Cuenta y seguridad",
 	"settings.section.sso": "Inicio de sesión único",
 	"settings.section.users": "Usuarios",
@@ -7710,7 +7698,6 @@
 	"settings_backup_section_netconfig_host_keys": "Claves de host SSH recordadas de las copias de configuración, para que no se vuelva a confiar a ciegas en ningún equipo.",
 	"settings_backup_section_netconfig_versions": "Versiones de las configuraciones de red, solo si las incluye: contienen secretos de los equipos.",
 	"settings_backup_section_netscan_schedules": "Escaneos de red programados, con los dispositivos que marcó como conocidos o ignorados.",
-	"settings_backup_section_packs": "Paquetes de integración, para que los monitores de un tipo de paquete se vuelvan a sondear.",
 	"settings_backup_section_push_monitors": "Tokens de latido, para que las URL que llaman tus tareas cron no cambien.",
 	"settings_backup_section_rule_overrides": "Umbrales y exclusiones por monitor.",
 	"settings_backup_section_rules": "Reglas de alerta, incluidas las integradas si las modificaste.",
@@ -8154,156 +8141,6 @@
 	"settings_oncall_text": "Para equipos que se turnan para atender las alertas por la noche y los fines de semana. Activado, Alertas muestra una pestaña Guardia con los planes, quién está de guardia ahora y las escalaciones a la persona de guardia. Desactivado, los planes ya creados se conservan pero quedan inactivos.",
 	"settings_oncall_title": "Planes de guardia",
 	"settings_oncall_toggle": "Usar planes de guardia",
-	"settings_packs_add_device": "Añadir: {label}",
-	"settings_packs_admin_only_description": "Un paquete decide qué pregunta este servidor a tus monitores.",
-	"settings_packs_admin_only_title": "Solo un administrador puede gestionar los paquetes de integración.",
-	"settings_packs_admins_only": "Solo administradores",
-	"settings_packs_change_error": "No se pudo modificar este paquete",
-	"settings_packs_choose": "Elegir pack.yaml",
-	"settings_packs_description": "Tipos de monitor escritos en YAML: qué preguntar a un monitor, qué cifras conservar y cuándo alertar. Instalar uno lo añade a los monitores que puedes vigilar.",
-	"settings_packs_disable_pack": "Desactivar {label}",
-	"settings_packs_disabled": "Desactivado",
-	"settings_packs_docs": "Documentación de los paquetes",
-	"settings_packs_empty_description": "Pega un pack.yaml abajo o sube uno. Los paquetes que instales aparecen en Paquetes de la comunidad al añadir un monitor.",
-	"settings_packs_empty_title": "Aún no hay ningún paquete instalado.",
-	"settings_packs_enable_pack": "Activar {label}",
-	"settings_packs_enabled": "Activado",
-	"settings_packs_file_too_big": "Este archivo supera 1 MB: un pack.yaml ocupa unos pocos kilobytes.",
-	"settings_packs_file_unreadable": "No se pudo leer este archivo como texto.",
-	"settings_packs_hint_conflict": "Dos tipos de monitor no pueden compartir nombre: cambia el id del paquete.",
-	"settings_packs_hint_enable": "Instala una versión corregida de este paquete y vuelve a activarlo.",
-	"settings_packs_hint_uninstall": "Desactivar conserva esos monitores y su historial; desinstalar exige eliminarlos.",
-	"settings_packs_install_button": "Instalar el paquete",
-	"settings_packs_install_error": "No se pudo instalar este paquete",
-	"settings_packs_install_heading": "Instalar un paquete",
-	"settings_packs_installed": "instalado {when}",
-	"settings_packs_installed_heading": "Paquetes instalados",
-	"settings_packs_installed_notes": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "Instalado, con {count} nota del verificador",
-				"countPlural=other": "Instalado, con {count} notas del verificador"
-			}
-		}
-	],
-	"settings_packs_invalid": "No válido — inactivo",
-	"settings_packs_list_error": "No se pudieron listar los paquetes de integración",
-	"settings_packs_loaded": "{name} cargado",
-	"settings_packs_n_devices": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} monitor",
-				"countPlural=other": "{count} monitores"
-			}
-		}
-	],
-	"settings_packs_n_metrics": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} métrica",
-				"countPlural=other": "{count} métricas"
-			}
-		}
-	],
-	"settings_packs_n_rules": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} regla de alerta",
-				"countPlural=other": "{count} reglas de alerta"
-			}
-		}
-	],
-	"settings_packs_n_snmp": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} perfil SNMP",
-				"countPlural=other": "{count} perfiles SNMP"
-			}
-		}
-	],
-	"settings_packs_note": "Nota",
-	"settings_packs_outcome_created": "Instalado",
-	"settings_packs_outcome_unchanged": "Ya instalado: no ha cambiado nada",
-	"settings_packs_outcome_updated": "Actualizado",
-	"settings_packs_registry_doc": "Cómo alojar un registro",
-	"settings_packs_registry_empty": "Este registro no lista ningún paquete.",
-	"settings_packs_registry_error": "No se pudo cargar el registro.",
-	"settings_packs_registry_incompatible": "No disponible",
-	"settings_packs_registry_install": "Instalar",
-	"settings_packs_registry_install_error": "No se pudo instalar este paquete.",
-	"settings_packs_registry_installed": "Instalado",
-	"settings_packs_registry_intro": "Explore los paquetes de integración de un registro de confianza. No se descarga nada hasta que indique una dirección.",
-	"settings_packs_registry_meta": "{author} · {license} · v{version}",
-	"settings_packs_registry_no_match": "Ningún paquete coincide con esta búsqueda.",
-	"settings_packs_registry_off_hint": "El registro de la comunidad está desactivado por defecto: no se descarga nada hasta que elijas una dirección. El registro oficial lista los paquetes compartidos por la comunidad.",
-	"settings_packs_registry_other_address": "Definir otra dirección en Ajustes",
-	"settings_packs_registry_refresh": "Actualizar",
-	"settings_packs_registry_save": "Guardar",
-	"settings_packs_registry_search": "Buscar paquetes",
-	"settings_packs_registry_title": "Registro comunitario",
-	"settings_packs_registry_update": "Actualizar a {version}",
-	"settings_packs_registry_url_label": "Dirección del registro (index.json)",
-	"settings_packs_registry_use_official": "Usar el registro oficial",
-	"settings_packs_restart": "Reinicia DumbMonit para usar sus perfiles SNMP: se leen al iniciar el servidor. Todo lo demás del paquete ya funciona.",
-	"settings_packs_rules_added": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} regla de alerta añadida",
-				"countPlural=other": "{count} reglas de alerta añadidas"
-			}
-		}
-	],
-	"settings_packs_title": "Paquetes de integración",
-	"settings_packs_uninstall": "Desinstalar",
-	"settings_packs_uninstall_confirm": "¿Desinstalar definitivamente?",
-	"settings_packs_upload_label": "Subir un archivo",
-	"settings_packs_val_headline": "Este paquete no se puede instalar.",
-	"settings_packs_val_link": "Formato de los paquetes",
-	"settings_packs_val_link_tail": "explica cada campo.",
-	"settings_packs_val_note": "No se guardó nada. Corrige estos puntos en el YAML y vuelve a instalar.",
-	"settings_packs_yaml_label": "YAML del paquete",
 	"settings_passkeys_add": "Añadir una clave de acceso",
 	"settings_passkeys_added": "Añadida el {date}",
 	"settings_passkeys_cancel": "Cancelar",
@@ -8617,7 +8454,6 @@
 	"settings_search_kw_instance": "instancia nombre idioma zona horaria asistente configuración",
 	"settings_search_kw_locations": "mapa mundial sedes lugares coordenadas openstreetmap teselas",
 	"settings_search_kw_notifications": "canales discord correo ntfy telegram horas de silencio página de estado",
-	"settings_search_kw_packs": "integración paquete yaml comunidad zabbix snmp_exporter",
 	"settings_search_kw_policy": "política agrupación resumen límite escalado oscilación recordatorio dirección pública enlaces de acción",
 	"settings_search_kw_push": "push teléfono navegador notificaciones",
 	"settings_search_kw_security": "contraseña doble factor 2fa totp cerrar sesión seguridad",
@@ -8922,50 +8758,6 @@
 	"settings_telegraf_unmatched_line": "Líneas rechazadas: {count}, última vez {date}",
 	"settings_telegraf_url": "URL de recepción",
 	"settings_telegraf_url_help": "Úsala como URL de outputs.influxdb_v2 u outputs.influxdb, o añade /write para outputs.http.",
-	"settings_tplimport_applied": "{label} está instalado como el paquete {id}.",
-	"settings_tplimport_apply_button": "Instalar el paquete",
-	"settings_tplimport_apply_error": "No se pudo instalar el paquete",
-	"settings_tplimport_choose": "Elegir un archivo",
-	"settings_tplimport_errors_hint": "Cambie la plantilla o el identificador del paquete y vuelva a previsualizar.",
-	"settings_tplimport_errors_title": "Este paquete aún no se puede instalar",
-	"settings_tplimport_exists": "Actualiza el paquete instalado",
-	"settings_tplimport_file_help": "Para importar una definición de LibreNMS, seleccione juntos su archivo de OS y su archivo de descubrimiento (clic con Ctrl o Mayús).",
-	"settings_tplimport_file_label": "Archivo de plantilla",
-	"settings_tplimport_file_too_big": "Este archivo supera los 2 MiB.",
-	"settings_tplimport_file_unreadable": "No se pudo leer este archivo.",
-	"settings_tplimport_filter_all": "Todo",
-	"settings_tplimport_filter_converted": "Convertidos ({count})",
-	"settings_tplimport_filter_ignored": "Ignorados ({count})",
-	"settings_tplimport_filter_partial": "Convertidos en parte ({count})",
-	"settings_tplimport_format_generator": "snmp_exporter generator.yml",
-	"settings_tplimport_format_librenms": "Definición de LibreNMS",
-	"settings_tplimport_format_snmp": "snmp_exporter snmp.yml",
-	"settings_tplimport_format_zabbix_xml": "Zabbix XML",
-	"settings_tplimport_format_zabbix_yaml": "Zabbix YAML",
-	"settings_tplimport_id_help": "Opcional. Minúsculas, dígitos y guiones; se toma del nombre de la plantilla si está vacío.",
-	"settings_tplimport_id_label": "Identificador del paquete",
-	"settings_tplimport_intro": "Convierta una exportación de plantilla de Zabbix (YAML o XML), un generator.yml o snmp.yml de snmp_exporter, o una definición de LibreNMS (OS y descubrimiento) en un paquete. Los ítems SNMP, los ítems de agente HTTP y los disparadores simples se convierten; todo lo demás se lista con su motivo.",
-	"settings_tplimport_label_help": "Opcional. Se muestra en la lista de tipos de monitor.",
-	"settings_tplimport_label_label": "Nombre",
-	"settings_tplimport_loaded": "{name} cargado",
-	"settings_tplimport_loaded_many": "{count} archivos cargados",
-	"settings_tplimport_outcome_converted": "Convertido",
-	"settings_tplimport_outcome_ignored": "Ignorado",
-	"settings_tplimport_outcome_partial": "Convertido en parte",
-	"settings_tplimport_preview_button": "Previsualizar la conversión",
-	"settings_tplimport_preview_error": "No se pudo convertir el archivo",
-	"settings_tplimport_report_empty": "Nada en esta parte del informe.",
-	"settings_tplimport_report_heading": "Informe de conversión",
-	"settings_tplimport_rights": "Importe solo archivos que tenga derecho a usar. Se convierten en este servidor y nunca se comparten.",
-	"settings_tplimport_stat_metrics": "Métricas",
-	"settings_tplimport_stat_profiles": "Perfiles SNMP",
-	"settings_tplimport_stat_rules": "Reglas de alerta",
-	"settings_tplimport_stat_sources": "Peticiones HTTP",
-	"settings_tplimport_sysoid_help": "Opcional, separados por comas. Sin ninguno, elija el perfil SNMP en cada equipo.",
-	"settings_tplimport_sysoid_label": "Prefijos de sysObjectID",
-	"settings_tplimport_title": "Importar una plantilla",
-	"settings_tplimport_update_button": "Actualizar el paquete",
-	"settings_tplimport_yaml_title": "YAML del paquete",
 	"settings_trapusers_action_error": "Se rechazó el cambio",
 	"settings_trapusers_add": "Añadir un usuario SNMPv3",
 	"settings_trapusers_auth_no_priv": "Solo autenticado",
@@ -9142,13 +8934,7 @@
 	"settings_valuemaps_delete_confirm": "¿Eliminarla?",
 	"settings_valuemaps_description": "Palabras para los códigos de una métrica (1 = OK, 2 = degradado), mostradas en las páginas de dispositivos en lugar del número.",
 	"settings_valuemaps_edit": "Editar",
-	"settings_valuemaps_empty": "Aún no hay tablas de valores. Cree una o importe las de una plantilla de Zabbix.",
-	"settings_valuemaps_import": "Importar desde Zabbix",
-	"settings_valuemaps_import_too_big": "Este archivo supera los 2 MiB.",
-	"settings_valuemaps_imported": "Importadas: {names}",
-	"settings_valuemaps_imported_existing": "Ya existentes, se dejan como están: {names}",
-	"settings_valuemaps_imported_none": "No hay tablas de valores nuevas en esta exportación.",
-	"settings_valuemaps_imported_skipped": "Rangos, patrones y valores por defecto no importados: {count}",
+	"settings_valuemaps_empty": "Aún no hay tablas de valores. Cree una.",
 	"settings_valuemaps_load_error": "No se pudieron cargar las tablas de valores",
 	"settings_valuemaps_meaning": "Significado",
 	"settings_valuemaps_metrics": "Métricas",
@@ -9156,7 +8942,7 @@
 	"settings_valuemaps_name": "Nombre",
 	"settings_valuemaps_remove_value": "Quitar el valor {value}",
 	"settings_valuemaps_save": "Guardar",
-	"settings_valuemaps_search_kw": "tabla valores correspondencia estado código zabbix valuemap",
+	"settings_valuemaps_search_kw": "tabla valores correspondencia estado código valuemap",
 	"settings_valuemaps_title": "Tablas de valores",
 	"settings_valuemaps_tone": "Tono",
 	"settings_valuemaps_tone_critical": "Alerta",
@@ -9172,7 +8958,7 @@
 	"settings_variables_delete": "Eliminar",
 	"settings_variables_delete_confirm": "¿Eliminarla?",
 	"settings_variables_delete_used_confirm": "Aún citada: ¿eliminar de todos modos?",
-	"settings_variables_description": "Valores escritos una vez y citados por su referencia en los ajustes de monitores y paquetes.",
+	"settings_variables_description": "Valores escritos una vez y citados por su referencia en los ajustes de monitores.",
 	"settings_variables_description_label": "Descripción",
 	"settings_variables_edit": "Editar",
 	"settings_variables_empty": "Aún no hay variables.",
@@ -10605,12 +10391,6 @@
 	"w2ops_audit_action_network_map_updated": "Mapa de red modificado",
 	"w2ops_audit_action_notify_mail_server": "Ajustes del servidor de correo cambiados",
 	"w2ops_audit_action_notify_mail_server_test": "Prueba del servidor de correo enviada",
-	"w2ops_audit_action_pack_disabled": "Paquete de integración desactivado",
-	"w2ops_audit_action_pack_enabled": "Paquete de integración activado",
-	"w2ops_audit_action_pack_installed": "Paquete de integración instalado",
-	"w2ops_audit_action_pack_registry_installed": "Paquete de integración instalado desde el registro",
-	"w2ops_audit_action_pack_registry_settings": "Dirección del registro de paquetes modificada",
-	"w2ops_audit_action_pack_uninstalled": "Paquete de integración desinstalado",
 	"w2ops_audit_action_passkey_added": "Clave de acceso añadida",
 	"w2ops_audit_action_passkey_failed": "Falló el inicio de sesión con clave de acceso",
 	"w2ops_audit_action_passkey_removed": "Clave de acceso eliminada",
@@ -10660,7 +10440,6 @@
 	"w2ops_audit_action_telegraf_hosts_updated": "Correspondencias de hosts de Telegraf modificadas",
 	"w2ops_audit_action_telegraf_token_created": "Token de Telegraf creado",
 	"w2ops_audit_action_telegraf_token_revoked": "Token de Telegraf revocado",
-	"w2ops_audit_action_template_imported": "Plantilla importada",
 	"w2ops_audit_action_token_created": "Token de API creado",
 	"w2ops_audit_action_token_revoked": "Token de API revocado",
 	"w2ops_audit_action_totp_disabled": "Doble factor desactivado",
@@ -10677,7 +10456,6 @@
 	"w2ops_audit_action_user_updated": "Usuario actualizado",
 	"w2ops_audit_action_value_map_created": "Tabla de valores creada",
 	"w2ops_audit_action_value_map_deleted": "Tabla de valores eliminada",
-	"w2ops_audit_action_value_map_imported": "Tablas de valores importadas de Zabbix",
 	"w2ops_audit_action_value_map_updated": "Tabla de valores modificada",
 	"w2ops_audit_action_variable_created": "Variable creada",
 	"w2ops_audit_action_variable_deleted": "Variable eliminada",
@@ -11265,7 +11043,7 @@
 	"w5monitors_templates_rename_save": "Guardar el nombre",
 	"w5monitors_templates_summary": "{kind}, cada {interval}",
 	"w5monitors_templates_title": "A partir de una plantilla",
-	"w5monitors_templates_unknown_kind": "Tipo desconocido {kind}: instala su paquete para usar esta plantilla.",
+	"w5monitors_templates_unknown_kind": "Tipo desconocido {kind}: este servidor no lo conoce, la plantilla no se puede usar.",
 	"w6accounts_audit_invitation_accepted": "Invitación aceptada",
 	"w6accounts_audit_invitation_created": "Invitación creada",
 	"w6accounts_audit_invitation_invalid_link": "Intento con un enlace de invitación inservible",

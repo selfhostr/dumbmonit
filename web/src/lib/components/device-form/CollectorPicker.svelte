@@ -11,12 +11,12 @@
 	 * Arrow keys move between choices, Space/Enter select.
 	 */
 	import { onMount } from 'svelte';
-	import { Check, Package, Radar, Search, Upload, X } from 'lucide-svelte';
+	import { Check, Radar, Search, Upload, X } from 'lucide-svelte';
 	import { listDiscoveryJobs } from '#lib/api/discovery.js';
 	import type { DiscoveryJobSummary } from '#lib/api/types.js';
 	import { formatRelative } from '#lib/format.js';
 	import type { CollectorInfo } from '#lib/api/index.js';
-	import { DocLink, Plate } from '#lib/ui/index.js';
+	import { Plate } from '#lib/ui/index.js';
 	import KindIcon from '#lib/components/KindIcon.svelte';
 	import { passesFilters } from './categories';
 	import { CATEGORY_ICON, categoryTitle, groupCollectors, matchesQuery, type ImportChoice, type KindChoice } from './kinds';
@@ -203,21 +203,12 @@
 		{/if}
 	</div>
 
-	<ul class="grid gap-1 text-[0.8125rem] leading-snug text-ink-2">
-		{#if hasBeta}
-			<li class="flex items-start gap-2">
-				<Plate tone="advisory" bare label={m.deviceform_picker_beta()} class="mt-px shrink-0" />
-				<span>{m.deviceform_picker_beta_note()}</span>
-			</li>
-		{/if}
-		<li class="flex items-start gap-2">
-			<Plate tone="info" bare label={m.deviceform_picker_pack()} class="mt-px shrink-0" />
-			<span class="grid">
-				{m.deviceform_picker_pack_note()}
-				<DocLink page="packs/" label={m.deviceform_picker_pack_learn()} />
-			</span>
-		</li>
-	</ul>
+	{#if hasBeta}
+		<p class="flex items-start gap-2 text-[0.8125rem] leading-snug text-ink-2">
+			<Plate tone="advisory" bare label={m.deviceform_picker_beta()} class="mt-px shrink-0" />
+			<span>{m.deviceform_picker_beta_note()}</span>
+		</p>
+	{/if}
 
 	{#if flat.length === 0 && !showImports}
 		<div class="rounded-[var(--radius-card)] border border-dashed border-line px-4 py-6 text-center">
@@ -295,12 +286,6 @@
 						<span class="flex items-center gap-2">
 							<span class="min-w-0 truncate text-[0.9375rem] leading-tight font-semibold text-ink" title={choice.label}>{choice.label}</span>
 							{#if choice.beta}<Plate tone="advisory" bare label={m.deviceform_picker_beta()} title={m.deviceform_picker_beta_title()} class="ms-auto shrink-0" />{/if}
-							{#if choice.pack}
-								<span class={`${choice.beta ? '' : 'ms-auto '}inline-flex shrink-0 items-center text-info-ink`} title={m.deviceform_picker_pack_title()}>
-									<Package class="size-4" aria-hidden="true" />
-									<span class="sr-only">{m.deviceform_picker_pack()}</span>
-								</span>
-							{/if}
 						</span>
 						{#if choice.summary}
 							<span class="mt-1 line-clamp-2 text-[0.8125rem] leading-snug text-ink-2">{choice.summary}</span>

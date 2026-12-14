@@ -3,21 +3,18 @@
 	 * Settings → Value maps: words for the codes a metric reports (`1` → OK,
 	 * `2` → Degraded), with a tone. A map applies to the metric families it
 	 * lists: device pages then show the word and its colour instead of the
-	 * number; the series and the alert rules keep the code. Maps can be read
-	 * from a Zabbix template export (its `valuemaps`), the way the template
-	 * import already reads them. Administrators only: the caller decides.
+	 * number; the series and the alert rules keep the code. Administrators
+	 * only: the caller decides.
 	 */
-	import { FileUp, Pencil, Plus, Trash2 } from 'lucide-svelte';
+	import { Pencil, Plus, Trash2 } from 'lucide-svelte';
 	import {
 		createValueMap,
 		deleteValueMap,
-		importZabbixValueMaps,
 		listValueMaps,
 		updateValueMap,
 		type ValueMap,
 		type ValueMapPayload,
-		type ValueMapTone,
-		type ZabbixValueMapImport
+		type ValueMapTone
 	} from '#lib/api/index.js';
 	import { Button, Confirm, ErrorNotice, Field, Panel, Plate, Skeleton, type Tone } from '#lib/ui/index.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -29,7 +26,6 @@
 	}
 
 	const TONES: ValueMapTone[] = ['neutral', 'ok', 'warning', 'critical'];
-	const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 
 	let maps = $state<ValueMap[]>([]);
 	let loading = $state(true);
@@ -42,10 +38,6 @@
 	let rows = $state<Row[]>([]);
 	let metrics = $state('');
 	let saving = $state(false);
-
-	let importing = $state(false);
-	let imported = $state<ZabbixValueMapImport | null>(null);
-	let fileInput = $state<HTMLInputElement | null>(null);
 
 	async function load(signal?: AbortSignal) {
 		loading = true;
@@ -146,28 +138,6 @@
 			return false;
 		}
 	}
-
-	async function importFile(event: Event) {
-		const input = event.currentTarget as HTMLInputElement;
-		const file = input.files?.[0];
-		input.value = '';
-		if (!file) return;
-		actionError = null;
-		imported = null;
-		if (file.size > MAX_IMPORT_BYTES) {
-			actionError = new Error(m.settings_valuemaps_import_too_big());
-			return;
-		}
-		importing = true;
-		try {
-			imported = await importZabbixValueMaps(await file.text());
-			await load();
-		} catch (cause) {
-			actionError = cause;
-		} finally {
-			importing = false;
-		}
-	}
 </script>
 
 <Panel id="value-maps" title={m.settings_valuemaps_title()} description={m.settings_valuemaps_description()}>
@@ -212,22 +182,6 @@
 						</li>
 					{/each}
 				</ul>
-			{/if}
-
-			{#if imported}
-				<div class="rise-in grid gap-1 rounded-[var(--radius-card)] border border-line bg-surface-2 p-3 text-sm" role="status">
-					<p class="text-ink">
-						{imported.created.length > 0
-							? m.settings_valuemaps_imported({ names: imported.created.join(', ') })
-							: m.settings_valuemaps_imported_none()}
-					</p>
-					{#if imported.existing.length > 0}
-						<p class="text-ink-2">{m.settings_valuemaps_imported_existing({ names: imported.existing.join(', ') })}</p>
-					{/if}
-					{#if imported.skipped_mappings > 0}
-						<p class="text-ink-2">{m.settings_valuemaps_imported_skipped({ count: imported.skipped_mappings })}</p>
-					{/if}
-				</div>
 			{/if}
 
 			{#if formOpen}
@@ -284,19 +238,6 @@
 						<Plus class="size-4" aria-hidden="true" />
 						{m.settings_valuemaps_add()}
 					</Button>
-					<Button variant="ghost" loading={importing} onclick={() => fileInput?.click()}>
-						<FileUp class="size-4" aria-hidden="true" />
-						{m.settings_valuemaps_import()}
-					</Button>
-					<input
-						bind:this={fileInput}
-						type="file"
-						accept=".yaml,.yml,.xml,application/xml,text/yaml"
-						class="sr-only"
-						tabindex="-1"
-						aria-hidden="true"
-						onchange={importFile}
-					/>
 				</div>
 			{/if}
 		</div>

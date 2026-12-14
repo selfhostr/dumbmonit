@@ -4,7 +4,7 @@ import { ADMIN, expect, expectNoHorizontalOverflow, test } from './fixtures';
 /**
  * Journeys of the newer features, run after `journeys.spec.ts` on the same
  * instance (file names are ordered): the browser scenario editor, the Telegraf
- * ingestion tokens, the template import and the right-to-left interface.
+ * ingestion tokens and the right-to-left interface.
  * Each one is independent of the others; only the signed-in administrator is shared.
  */
 test.describe.configure({ mode: 'serial' });
@@ -127,81 +127,7 @@ test('2. Telegraf: create an ingestion token, see it once, revoke it', async ({ 
 	await expectNoHorizontalOverflow(page);
 });
 
-const LIBRENMS_OS = `os: acmeos
-text: 'Acme Power Unit'
-type: power
-group: acme
-over:
-  - { graph: device_current, text: Current }
-discovery:
-  - sysObjectId:
-      - .1.3.6.1.4.1.99999.1.
-  - sysDescr:
-      - Acme PU
-`;
-
-const LIBRENMS_DISCOVERY = `mib: ACME-MIB
-modules:
-  os:
-    hardware: ACME-MIB::acmeModel.0
-  sensors:
-    temperature:
-      data:
-        - oid: acmeTempTable
-          value: acmeTempValue
-          num_oid: '.1.3.6.1.4.1.99999.2.1.3.{{ $index }}'
-          descr: 'Probe {{ $acmeTempName }}'
-          index: '{{ $index }}'
-          divisor: 10
-          high_limit: 60
-        - oid: acmeAmbient.0
-          num_oid: '.1.3.6.1.4.1.99999.3.1.0'
-          descr: Ambient
-    fanspeed:
-      data:
-        - oid: acmeFan
-          descr: Fan
-  mempools:
-    data:
-      - percent_used: .1.3.6.1.4.1.99999.5.1.0
-        descr: Memory
-        warn_percent: 85
-`;
-
-test('3. template import: preview a LibreNMS OS and discovery pair, then install', async ({ page }) => {
-	await page.goto('/settings/monitoring');
-	await page.getByRole('button', { name: 'Import a template', expanded: false }).click();
-	await expectNoHorizontalOverflow(page);
-
-	await page.locator('#tplimport-file').setInputFiles([
-		{ name: 'acmeos.yaml', mimeType: 'text/yaml', buffer: Buffer.from(LIBRENMS_OS) },
-		{ name: 'acme-discovery.yaml', mimeType: 'text/yaml', buffer: Buffer.from(LIBRENMS_DISCOVERY) }
-	]);
-	await page.getByRole('button', { name: 'Preview conversion' }).click();
-
-	const result = page.locator('section[aria-labelledby="tplimport-result"]');
-	await expect(result).toBeVisible();
-	await expect(result.getByText('acme-power-unit', { exact: true })).toBeVisible();
-	// What was taken, what was approximated, what was ignored.
-	await expect(result.getByRole('radio', { name: /^Converted \([1-9]\d*\)$/ })).toBeAttached();
-	await expect(result.getByRole('radio', { name: /^Partly converted \([1-9]\d*\)$/ })).toBeAttached();
-	await expect(result.getByRole('radio', { name: /^Ignored \([1-9]\d*\)$/ })).toBeAttached();
-	await expectNoHorizontalOverflow(page);
-
-	// Ignored is the filter shown first: the fan has no numeric OID.
-	await expect(result.getByText('numeric OID').first()).toBeVisible();
-	await result.locator('label').filter({ hasText: /Partly converted \(/ }).click();
-	await expect(result.getByText('label template').first()).toBeVisible();
-	await result.locator('label').filter({ hasText: /^\s*Converted \(/ }).click();
-	await expect(result.getByText('mempool: Memory')).toBeVisible();
-	await expectNoHorizontalOverflow(page);
-
-	await result.getByRole('button', { name: 'Install pack' }).click();
-	await expect(result.getByText('is installed as the pack acme-power-unit.')).toBeVisible();
-	await expectNoHorizontalOverflow(page);
-});
-
-test('4. Arabic switches the page to right to left and back', async ({ page }) => {
+test('3. Arabic switches the page to right to left and back', async ({ page }) => {
 	await page.goto('/settings/account');
 	const html = page.locator('html');
 	await expect(html).toHaveAttribute('dir', 'ltr');

@@ -121,7 +121,6 @@
 		agent_tokens: m.settings_backup_section_agent_tokens,
 		api_tokens: m.settings_backup_section_api_tokens,
 		push_monitors: m.settings_backup_section_push_monitors,
-		packs: m.settings_backup_section_packs,
 		netconfig_host_keys: m.settings_backup_section_netconfig_host_keys,
 		netconfig_versions: m.settings_backup_section_netconfig_versions,
 		netscan_schedules: m.settings_backup_section_netscan_schedules,

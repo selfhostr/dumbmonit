@@ -1,5 +1,5 @@
 /**
- * Global variables (`{$SNMP_COMMUNITY}`) cited in monitor and pack settings,
+ * Global variables (`{$SNMP_COMMUNITY}`) cited in monitor settings,
  * and reusable value maps (`1` → "OK") that put words on metric codes.
  * The value of a secret variable never comes back from the server.
  */
@@ -65,13 +65,6 @@ export interface ValueMap {
 
 export type ValueMapPayload = Omit<ValueMap, 'id' | 'updated_at'>;
 
-export interface ZabbixValueMapImport {
-	created: string[];
-	existing: string[];
-	empty: string[];
-	skipped_mappings: number;
-}
-
 export function listValueMaps(signal?: AbortSignal): Promise<ValueMap[]> {
 	return request<ValueMap[]>('/value-maps', { signal });
 }
@@ -86,9 +79,4 @@ export function updateValueMap(id: number, payload: ValueMapPayload): Promise<Va
 
 export function deleteValueMap(id: number): Promise<void> {
 	return request<void>(`/value-maps/${id}`, { method: 'DELETE' });
-}
-
-/** Creates one value map per value map of a Zabbix export (YAML or XML). */
-export function importZabbixValueMaps(text: string): Promise<ZabbixValueMapImport> {
-	return request<ZabbixValueMapImport>('/value-maps/import-zabbix', { method: 'POST', body: { text } });
 }

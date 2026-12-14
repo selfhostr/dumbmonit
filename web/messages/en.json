@@ -1521,7 +1521,6 @@
 	"deviceform_cat_media": "Media and home",
 	"deviceform_cat_network": "Network and firewalls",
 	"deviceform_cat_observability": "Metrics and logs",
-	"deviceform_cat_packs": "Community packs",
 	"deviceform_cat_security": "Security and identity",
 	"deviceform_cat_storage": "Storage and backups",
 	"deviceform_cat_virtualization": "Virtualization and containers",
@@ -1810,12 +1809,6 @@
 	"deviceform_options_rows_empty": "Nothing added yet.",
 	"deviceform_options_rows_invalid": "This value is not valid.",
 	"deviceform_options_rows_remove": "Remove this line",
-	"deviceform_packs_registry_open": "Community packs",
-	"deviceform_packs_registry_summary": "Device types shared by the community.",
-	"deviceform_packs_registry_title": "Community packs",
-	"deviceform_packs_template_open": "Zabbix or snmp_exporter template",
-	"deviceform_packs_template_summary": "Turn a template file into a device type.",
-	"deviceform_packs_template_title": "Zabbix or snmp_exporter template",
 	"deviceform_picker_beta": "Beta",
 	"deviceform_picker_beta_note": "Integration in beta: still being tested on real installations.",
 	"deviceform_picker_beta_title": "Beta: still being tested on real installations",
@@ -1833,10 +1826,6 @@
 	"deviceform_picker_import_websites_summary": "A list of websites, one per row, from a CSV file.",
 	"deviceform_picker_no_match": "Nothing here matches “{query}”.",
 	"deviceform_picker_no_match_filters": "Nothing matches these filters.",
-	"deviceform_picker_pack": "Pack",
-	"deviceform_picker_pack_learn": "How packs work",
-	"deviceform_picker_pack_note": "Community packs add monitor types from a single YAML file, with no code and no new release. Install them in Settings.",
-	"deviceform_picker_pack_title": "Added by an integration pack",
 	"deviceform_picker_scan_last": "Last scan",
 	"deviceform_picker_scan_open": "Open results",
 	"deviceform_picker_scan_start": "Start a scan",
@@ -7142,7 +7131,6 @@
 	"settings.section.appearance": "Appearance",
 	"settings.section.assistant": "API & assistants",
 	"settings.section.backup": "Backup",
-	"settings.section.packs": "Integration packs",
 	"settings.section.security": "Account & security",
 	"settings.section.sso": "Single sign-on",
 	"settings.section.users": "Users",
@@ -7710,7 +7698,6 @@
 	"settings_backup_section_netconfig_host_keys": "Remembered SSH host keys of configuration backups, so no device is trusted anew.",
 	"settings_backup_section_netconfig_versions": "Network configuration versions, only when you include them: they hold device secrets.",
 	"settings_backup_section_netscan_schedules": "Scheduled network scans, with the devices you marked as known or ignored.",
-	"settings_backup_section_packs": "Integration packs, so monitors of a pack type are probed again.",
 	"settings_backup_section_push_monitors": "Heartbeat tokens, so the URLs your cron jobs call stay the same.",
 	"settings_backup_section_rule_overrides": "Per-monitor thresholds and exclusions.",
 	"settings_backup_section_rules": "Alert rules, built-in ones included when you changed them.",
@@ -8154,156 +8141,6 @@
 	"settings_oncall_text": "For teams that take turns handling alerts at night and on weekends. Turned on, Alerts gets an On-call tab with schedules, who is on call now and escalations to whoever is on call. Turned off, the schedules you already made are kept but inactive.",
 	"settings_oncall_title": "On-call schedules",
 	"settings_oncall_toggle": "Use on-call schedules",
-	"settings_packs_add_device": "Add a {label}",
-	"settings_packs_admin_only_description": "A pack decides what this server asks your monitors.",
-	"settings_packs_admin_only_title": "Only an administrator can manage integration packs.",
-	"settings_packs_admins_only": "Administrators only",
-	"settings_packs_change_error": "Could not change this pack",
-	"settings_packs_choose": "Choose pack.yaml",
-	"settings_packs_description": "Monitor types written in YAML: what to ask a monitor, which numbers to keep, when to alert. Installing one adds it to the monitors you can watch.",
-	"settings_packs_disable_pack": "Disable {label}",
-	"settings_packs_disabled": "Disabled",
-	"settings_packs_docs": "Pack documentation",
-	"settings_packs_empty_description": "Paste a pack.yaml below, or upload one. Packs you install appear under Community packs when you add a monitor.",
-	"settings_packs_empty_title": "No pack installed yet.",
-	"settings_packs_enable_pack": "Enable {label}",
-	"settings_packs_enabled": "Enabled",
-	"settings_packs_file_too_big": "This file is larger than 1 MB: a pack.yaml is a few kilobytes.",
-	"settings_packs_file_unreadable": "This file could not be read as text.",
-	"settings_packs_hint_conflict": "Two monitor types cannot share a name: change the pack’s id.",
-	"settings_packs_hint_enable": "Install a corrected version of this pack, then enable it again.",
-	"settings_packs_hint_uninstall": "Disabling keeps those monitors and their history; uninstalling needs them gone.",
-	"settings_packs_install_button": "Install the pack",
-	"settings_packs_install_error": "Could not install this pack",
-	"settings_packs_install_heading": "Install a pack",
-	"settings_packs_installed": "installed {when}",
-	"settings_packs_installed_heading": "Installed packs",
-	"settings_packs_installed_notes": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "Installed, with {count} note from the checker",
-				"countPlural=other": "Installed, with {count} notes from the checker"
-			}
-		}
-	],
-	"settings_packs_invalid": "Invalid — inactive",
-	"settings_packs_list_error": "Could not list the integration packs",
-	"settings_packs_loaded": "Loaded {name}",
-	"settings_packs_n_devices": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} monitor",
-				"countPlural=other": "{count} monitors"
-			}
-		}
-	],
-	"settings_packs_n_metrics": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} metric",
-				"countPlural=other": "{count} metrics"
-			}
-		}
-	],
-	"settings_packs_n_rules": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} alert rule",
-				"countPlural=other": "{count} alert rules"
-			}
-		}
-	],
-	"settings_packs_n_snmp": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} SNMP profile",
-				"countPlural=other": "{count} SNMP profiles"
-			}
-		}
-	],
-	"settings_packs_note": "Note",
-	"settings_packs_outcome_created": "Installed",
-	"settings_packs_outcome_unchanged": "Already installed — nothing changed",
-	"settings_packs_outcome_updated": "Updated",
-	"settings_packs_registry_doc": "How to host a registry",
-	"settings_packs_registry_empty": "This registry lists no pack.",
-	"settings_packs_registry_error": "The registry could not be loaded.",
-	"settings_packs_registry_incompatible": "Not available",
-	"settings_packs_registry_install": "Install",
-	"settings_packs_registry_install_error": "This pack could not be installed.",
-	"settings_packs_registry_installed": "Installed",
-	"settings_packs_registry_intro": "Browse integration packs published by a registry you trust. Nothing is fetched until you set an address.",
-	"settings_packs_registry_meta": "{author} · {license} · v{version}",
-	"settings_packs_registry_no_match": "No pack matches this search.",
-	"settings_packs_registry_off_hint": "The community registry is off by default: nothing is fetched until you choose an address. The official registry lists packs shared by the community.",
-	"settings_packs_registry_other_address": "Set another address in Settings",
-	"settings_packs_registry_refresh": "Refresh",
-	"settings_packs_registry_save": "Save",
-	"settings_packs_registry_search": "Search packs",
-	"settings_packs_registry_title": "Community registry",
-	"settings_packs_registry_update": "Update to {version}",
-	"settings_packs_registry_url_label": "Registry address (index.json)",
-	"settings_packs_registry_use_official": "Use the official registry",
-	"settings_packs_restart": "Restart DumbMonit to use its SNMP profiles: they are read when the server starts. Everything else in the pack works already.",
-	"settings_packs_rules_added": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} alert rule added",
-				"countPlural=other": "{count} alert rules added"
-			}
-		}
-	],
-	"settings_packs_title": "Integration packs",
-	"settings_packs_uninstall": "Uninstall",
-	"settings_packs_uninstall_confirm": "Uninstall for good?",
-	"settings_packs_upload_label": "Upload a file",
-	"settings_packs_val_headline": "This pack cannot be installed.",
-	"settings_packs_val_link": "Pack format",
-	"settings_packs_val_link_tail": "explains each field.",
-	"settings_packs_val_note": "Nothing was saved. Fix these points in the YAML, then install again.",
-	"settings_packs_yaml_label": "Pack YAML",
 	"settings_passkeys_add": "Add a passkey",
 	"settings_passkeys_added": "Added {date}",
 	"settings_passkeys_cancel": "Cancel",
@@ -8617,7 +8454,6 @@
 	"settings_search_kw_instance": "instance name language time zone wizard setup",
 	"settings_search_kw_locations": "world map sites places coordinates openstreetmap tiles",
 	"settings_search_kw_notifications": "channels discord email ntfy telegram quiet hours status page",
-	"settings_search_kw_packs": "integration pack yaml community zabbix snmp_exporter template import",
 	"settings_search_kw_policy": "policy batching digest rate limit escalation flapping reminder public address action links",
 	"settings_search_kw_push": "push phone browser notifications",
 	"settings_search_kw_security": "password two-factor 2fa totp sign out session",
@@ -8922,50 +8758,6 @@
 	"settings_telegraf_unmatched_line": "Lines refused: {count}, last {date}",
 	"settings_telegraf_url": "Ingestion URL",
 	"settings_telegraf_url_help": "Use it as the URL of outputs.influxdb_v2 or outputs.influxdb, or add /write for outputs.http.",
-	"settings_tplimport_applied": "{label} is installed as the pack {id}.",
-	"settings_tplimport_apply_button": "Install pack",
-	"settings_tplimport_apply_error": "The pack could not be installed",
-	"settings_tplimport_choose": "Choose a file",
-	"settings_tplimport_errors_hint": "Change the template or the pack id, then preview again.",
-	"settings_tplimport_errors_title": "This pack cannot be installed yet",
-	"settings_tplimport_exists": "Updates the installed pack",
-	"settings_tplimport_file_help": "To import a LibreNMS definition, select its OS file and its discovery file together (Ctrl or Shift click).",
-	"settings_tplimport_file_label": "Template file",
-	"settings_tplimport_file_too_big": "This file is larger than 2 MiB.",
-	"settings_tplimport_file_unreadable": "This file could not be read.",
-	"settings_tplimport_filter_all": "All",
-	"settings_tplimport_filter_converted": "Converted ({count})",
-	"settings_tplimport_filter_ignored": "Ignored ({count})",
-	"settings_tplimport_filter_partial": "Partly converted ({count})",
-	"settings_tplimport_format_generator": "snmp_exporter generator.yml",
-	"settings_tplimport_format_librenms": "LibreNMS definition",
-	"settings_tplimport_format_snmp": "snmp_exporter snmp.yml",
-	"settings_tplimport_format_zabbix_xml": "Zabbix XML",
-	"settings_tplimport_format_zabbix_yaml": "Zabbix YAML",
-	"settings_tplimport_id_help": "Optional. Lowercase letters, digits and dashes; taken from the template name when empty.",
-	"settings_tplimport_id_label": "Pack id",
-	"settings_tplimport_intro": "Convert a Zabbix template export (YAML or XML), a snmp_exporter generator.yml or snmp.yml, or a LibreNMS OS and discovery definition into a pack. SNMP items, HTTP agent items and simple triggers are converted; everything else is listed with the reason.",
-	"settings_tplimport_label_help": "Optional. Shown in the list of monitor types.",
-	"settings_tplimport_label_label": "Name",
-	"settings_tplimport_loaded": "{name} loaded",
-	"settings_tplimport_loaded_many": "{count} files loaded",
-	"settings_tplimport_outcome_converted": "Converted",
-	"settings_tplimport_outcome_ignored": "Ignored",
-	"settings_tplimport_outcome_partial": "Partly converted",
-	"settings_tplimport_preview_button": "Preview conversion",
-	"settings_tplimport_preview_error": "The file could not be converted",
-	"settings_tplimport_report_empty": "Nothing in this part of the report.",
-	"settings_tplimport_report_heading": "Conversion report",
-	"settings_tplimport_rights": "Import only files you have the right to use. They are converted on this server and never shared.",
-	"settings_tplimport_stat_metrics": "Metrics",
-	"settings_tplimport_stat_profiles": "SNMP profiles",
-	"settings_tplimport_stat_rules": "Alert rules",
-	"settings_tplimport_stat_sources": "HTTP requests",
-	"settings_tplimport_sysoid_help": "Optional, separated by commas. Without one, pick the SNMP profile on each device.",
-	"settings_tplimport_sysoid_label": "sysObjectID prefixes",
-	"settings_tplimport_title": "Import a template",
-	"settings_tplimport_update_button": "Update pack",
-	"settings_tplimport_yaml_title": "Pack YAML",
 	"settings_trapusers_action_error": "The change was refused",
 	"settings_trapusers_add": "Add an SNMPv3 user",
 	"settings_trapusers_auth_no_priv": "Authenticated only",
@@ -9142,13 +8934,7 @@
 	"settings_valuemaps_delete_confirm": "Delete it?",
 	"settings_valuemaps_description": "Words for the codes a metric reports (1 = OK, 2 = Degraded), shown on device pages instead of the number.",
 	"settings_valuemaps_edit": "Edit",
-	"settings_valuemaps_empty": "No value map yet. Create one, or import those of a Zabbix template.",
-	"settings_valuemaps_import": "Import from Zabbix",
-	"settings_valuemaps_import_too_big": "This file is larger than 2 MiB.",
-	"settings_valuemaps_imported": "Imported: {names}",
-	"settings_valuemaps_imported_existing": "Already here, left as they are: {names}",
-	"settings_valuemaps_imported_none": "No new value map in this export.",
-	"settings_valuemaps_imported_skipped": "Ranges, patterns and default values not taken: {count}",
+	"settings_valuemaps_empty": "No value map yet. Create one.",
 	"settings_valuemaps_load_error": "The value maps could not be loaded",
 	"settings_valuemaps_meaning": "Meaning",
 	"settings_valuemaps_metrics": "Metrics",
@@ -9156,7 +8942,7 @@
 	"settings_valuemaps_name": "Name",
 	"settings_valuemaps_remove_value": "Remove value {value}",
 	"settings_valuemaps_save": "Save",
-	"settings_valuemaps_search_kw": "value map mapping state code zabbix valuemap",
+	"settings_valuemaps_search_kw": "value map mapping state code valuemap",
 	"settings_valuemaps_title": "Value maps",
 	"settings_valuemaps_tone": "Tone",
 	"settings_valuemaps_tone_critical": "Warning",
@@ -9172,7 +8958,7 @@
 	"settings_variables_delete": "Delete",
 	"settings_variables_delete_confirm": "Delete it?",
 	"settings_variables_delete_used_confirm": "Still cited: delete anyway?",
-	"settings_variables_description": "Values written once and cited by their reference in monitor and pack settings.",
+	"settings_variables_description": "Values written once and cited by their reference in monitor settings.",
 	"settings_variables_description_label": "Description",
 	"settings_variables_edit": "Edit",
 	"settings_variables_empty": "No variable yet.",
@@ -10605,12 +10391,6 @@
 	"w2ops_audit_action_network_map_updated": "Network map updated",
 	"w2ops_audit_action_notify_mail_server": "Mail server settings changed",
 	"w2ops_audit_action_notify_mail_server_test": "Mail server test sent",
-	"w2ops_audit_action_pack_disabled": "Integration pack disabled",
-	"w2ops_audit_action_pack_enabled": "Integration pack enabled",
-	"w2ops_audit_action_pack_installed": "Integration pack installed",
-	"w2ops_audit_action_pack_registry_installed": "Integration pack installed from the registry",
-	"w2ops_audit_action_pack_registry_settings": "Pack registry address changed",
-	"w2ops_audit_action_pack_uninstalled": "Integration pack uninstalled",
 	"w2ops_audit_action_passkey_added": "Passkey added",
 	"w2ops_audit_action_passkey_failed": "Passkey sign-in failed",
 	"w2ops_audit_action_passkey_removed": "Passkey removed",
@@ -10660,7 +10440,6 @@
 	"w2ops_audit_action_telegraf_hosts_updated": "Telegraf host mappings changed",
 	"w2ops_audit_action_telegraf_token_created": "Telegraf token created",
 	"w2ops_audit_action_telegraf_token_revoked": "Telegraf token revoked",
-	"w2ops_audit_action_template_imported": "Template imported",
 	"w2ops_audit_action_token_created": "API token created",
 	"w2ops_audit_action_token_revoked": "API token revoked",
 	"w2ops_audit_action_totp_disabled": "Two-factor disabled",
@@ -10677,7 +10456,6 @@
 	"w2ops_audit_action_user_updated": "User updated",
 	"w2ops_audit_action_value_map_created": "Value map created",
 	"w2ops_audit_action_value_map_deleted": "Value map deleted",
-	"w2ops_audit_action_value_map_imported": "Value maps imported from Zabbix",
 	"w2ops_audit_action_value_map_updated": "Value map updated",
 	"w2ops_audit_action_variable_created": "Variable created",
 	"w2ops_audit_action_variable_deleted": "Variable deleted",
@@ -11265,7 +11043,7 @@
 	"w5monitors_templates_rename_save": "Save the name",
 	"w5monitors_templates_summary": "{kind}, every {interval}",
 	"w5monitors_templates_title": "From a template",
-	"w5monitors_templates_unknown_kind": "Unknown type {kind}: install its pack to use this template.",
+	"w5monitors_templates_unknown_kind": "Unknown type {kind}: this server does not know it, so the template cannot be used.",
 	"w6accounts_audit_invitation_accepted": "Invitation accepted",
 	"w6accounts_audit_invitation_created": "Invitation created",
 	"w6accounts_audit_invitation_invalid_link": "Unusable invitation link tried",

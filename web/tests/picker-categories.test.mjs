@@ -11,11 +11,11 @@ import {
 	rankInCategory
 } from '../src/lib/components/device-form/categories.ts';
 
-const choice = (o = {}) => ({ category: 'network', beta: false, pack: false, noLogin: false, ...o });
+const choice = (o = {}) => ({ category: 'network', beta: false, noLogin: false, ...o });
 
 test('every kind of the catalogue snapshot has a category, except the ones made for tests', () => {
 	const snapshot = JSON.parse(readFileSync(new URL('../../crates/api/tests/fixtures/collectors_catalog.json', import.meta.url), 'utf8'));
-	const unplaced = snapshot.map((k) => k.kind).filter((kind) => !Object.values(CATEGORY_KINDS).flat().includes(kind) && !kind.startsWith('pack.'));
+	const unplaced = snapshot.map((k) => k.kind).filter((kind) => !Object.values(CATEGORY_KINDS).flat().includes(kind));
 	assert.deepEqual(unplaced.sort(), ['agent_service', 'dummy', 'zz-inconnu']);
 });
 
@@ -25,9 +25,10 @@ test('a kind sits in one category only, and every category is listed', () => {
 	for (const category of Object.keys(CATEGORY_KINDS)) assert.ok(CATEGORY_IDS.includes(category), category);
 });
 
-test('packs and unknown kinds', () => {
-	assert.equal(categoryOf('pack.printer'), 'packs');
+test('unknown kinds and the YAML-declared ones', () => {
 	assert.equal(categoryOf('brand_new'), 'apps');
+	assert.equal(categoryOf('meraki'), 'network');
+	assert.equal(categoryOf('shelly_plug'), 'media');
 	assert.equal(categoryOf('agent:relay'), 'machines');
 	assert.ok(rankInCategory('snmp') < rankInCategory('proxmox') + 1000);
 	assert.ok(rankInCategory('agent') < rankInCategory('agent:relay'));
@@ -51,5 +52,4 @@ test('filters: categories are alternatives, facets all have to hold', () => {
 	assert.equal(passesFilters(choice(), none, new Set(['beta'])), false);
 	assert.equal(passesFilters(beta, none, new Set(['beta', 'nologin'])), false);
 	assert.equal(passesFilters(choice({ beta: true, noLogin: true }), new Set(['network']), new Set(['beta', 'nologin'])), true);
-	assert.equal(passesFilters(choice({ pack: true, category: 'packs' }), none, new Set(['pack'])), true);
 });

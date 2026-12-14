@@ -1541,7 +1541,6 @@
 	"deviceform_cat_media": "Медиа и дом",
 	"deviceform_cat_network": "Сеть и межсетевые экраны",
 	"deviceform_cat_observability": "Метрики и журналы",
-	"deviceform_cat_packs": "Пакеты сообщества",
 	"deviceform_cat_security": "Безопасность и учётные записи",
 	"deviceform_cat_storage": "Хранилища и резервные копии",
 	"deviceform_cat_virtualization": "Виртуализация и контейнеры",
@@ -1830,12 +1829,6 @@
 	"deviceform_options_rows_empty": "Пока ничего не добавлено.",
 	"deviceform_options_rows_invalid": "Недопустимое значение.",
 	"deviceform_options_rows_remove": "Удалить эту строку",
-	"deviceform_packs_registry_open": "Пакеты сообщества",
-	"deviceform_packs_registry_summary": "Типы устройств, которыми делится сообщество.",
-	"deviceform_packs_registry_title": "Пакеты сообщества",
-	"deviceform_packs_template_open": "Шаблон Zabbix или snmp_exporter",
-	"deviceform_packs_template_summary": "Преобразует файл шаблона в тип устройства.",
-	"deviceform_packs_template_title": "Шаблон Zabbix или snmp_exporter",
 	"deviceform_picker_beta": "Бета",
 	"deviceform_picker_beta_note": "Интеграция в бете: ещё тестируется на реальных установках.",
 	"deviceform_picker_beta_title": "Бета: ещё тестируется на реальных установках",
@@ -1853,10 +1846,6 @@
 	"deviceform_picker_import_websites_summary": "Список сайтов, по одному в строке, из файла CSV.",
 	"deviceform_picker_no_match": "По запросу «{query}» ничего не найдено.",
 	"deviceform_picker_no_match_filters": "Ничего не подходит под эти фильтры.",
-	"deviceform_picker_pack": "Пакет",
-	"deviceform_picker_pack_learn": "Как работают пакеты",
-	"deviceform_picker_pack_note": "Пакеты сообщества добавляют типы мониторов из одного YAML-файла, без кода и без нового релиза. Устанавливайте их в настройках.",
-	"deviceform_picker_pack_title": "Добавлено пакетом интеграций",
 	"deviceform_picker_scan_last": "Последнее сканирование",
 	"deviceform_picker_scan_open": "Открыть результаты",
 	"deviceform_picker_scan_start": "Начать сканирование",
@@ -7258,7 +7247,6 @@
 	"settings.section.appearance": "Внешний вид",
 	"settings.section.assistant": "API и ассистенты",
 	"settings.section.backup": "Резервное копирование",
-	"settings.section.packs": "Пакеты интеграций",
 	"settings.section.security": "Учётная запись и безопасность",
 	"settings.section.sso": "Единый вход",
 	"settings.section.users": "Пользователи",
@@ -7832,7 +7820,6 @@
 	"settings_backup_section_netconfig_host_keys": "Запомненные SSH-ключи хостов для резервных копий конфигураций, чтобы ни одному устройству снова не доверять вслепую.",
 	"settings_backup_section_netconfig_versions": "Версии сетевых конфигураций, только если вы их включите: они содержат секреты устройств.",
 	"settings_backup_section_netscan_schedules": "Запланированные сканирования сети с устройствами, которые вы пометили как известные или игнорируемые.",
-	"settings_backup_section_packs": "Пакеты интеграций, чтобы мониторы этого типа снова опрашивались.",
 	"settings_backup_section_push_monitors": "Токены heartbeat, чтобы URL, к которым обращаются ваши задачи cron, не менялись.",
 	"settings_backup_section_rule_overrides": "Пороги и исключения для отдельных мониторов.",
 	"settings_backup_section_rules": "Правила оповещений, включая встроенные, если вы их изменили.",
@@ -8284,168 +8271,6 @@
 	"settings_oncall_text": "Для команд, которые по очереди обрабатывают оповещения по ночам и в выходные. Если включено, на странице «Оповещения» появляется вкладка «Дежурства» с графиками, текущим дежурным и эскалациями на дежурного. Если выключено, уже созданные графики сохраняются, но не действуют.",
 	"settings_oncall_title": "Графики дежурств",
 	"settings_oncall_toggle": "Использовать графики дежурств",
-	"settings_packs_add_device": "Добавить: {label}",
-	"settings_packs_admin_only_description": "Пакет определяет, что этот сервер запрашивает у ваших мониторов.",
-	"settings_packs_admin_only_title": "Управлять пакетами интеграций может только администратор.",
-	"settings_packs_admins_only": "Только для администраторов",
-	"settings_packs_change_error": "Не удалось изменить этот пакет",
-	"settings_packs_choose": "Выбрать pack.yaml",
-	"settings_packs_description": "Типы мониторов, описанные в YAML: что запрашивать у монитора, какие значения хранить, когда оповещать. Установленный пакет добавляется к тому, что можно наблюдать.",
-	"settings_packs_disable_pack": "Отключить {label}",
-	"settings_packs_disabled": "Отключён",
-	"settings_packs_docs": "Документация по пакетам",
-	"settings_packs_empty_description": "Вставьте pack.yaml ниже или загрузите файл. Установленные пакеты появляются в разделе «Пакеты сообщества» при добавлении монитора.",
-	"settings_packs_empty_title": "Пока не установлено ни одного пакета.",
-	"settings_packs_enable_pack": "Включить {label}",
-	"settings_packs_enabled": "Включён",
-	"settings_packs_file_too_big": "Файл больше 1 МБ: pack.yaml занимает несколько килобайт.",
-	"settings_packs_file_unreadable": "Не удалось прочитать файл как текст.",
-	"settings_packs_hint_conflict": "Два типа мониторов не могут иметь одно имя: измените id пакета.",
-	"settings_packs_hint_enable": "Установите исправленную версию этого пакета и включите его снова.",
-	"settings_packs_hint_uninstall": "Отключение сохраняет эти мониторы и их историю; для удаления пакета их нужно убрать.",
-	"settings_packs_install_button": "Установить пакет",
-	"settings_packs_install_error": "Не удалось установить этот пакет",
-	"settings_packs_install_heading": "Установить пакет",
-	"settings_packs_installed": "установлено {when}",
-	"settings_packs_installed_heading": "Установленные пакеты",
-	"settings_packs_installed_notes": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "Установлено, замечаний проверки: {count}",
-				"countPlural=few": "Установлено, замечаний проверки: {count}",
-				"countPlural=many": "Установлено, замечаний проверки: {count}",
-				"countPlural=other": "Установлено, замечаний проверки: {count}"
-			}
-		}
-	],
-	"settings_packs_invalid": "Недопустим — неактивен",
-	"settings_packs_list_error": "Не удалось получить список пакетов интеграций",
-	"settings_packs_loaded": "Загружено: {name}",
-	"settings_packs_n_devices": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} монитор",
-				"countPlural=few": "{count} монитора",
-				"countPlural=many": "{count} мониторов",
-				"countPlural=other": "{count} монитора"
-			}
-		}
-	],
-	"settings_packs_n_metrics": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} метрика",
-				"countPlural=few": "{count} метрики",
-				"countPlural=many": "{count} метрик",
-				"countPlural=other": "{count} метрики"
-			}
-		}
-	],
-	"settings_packs_n_rules": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} правило оповещения",
-				"countPlural=few": "{count} правила оповещений",
-				"countPlural=many": "{count} правил оповещений",
-				"countPlural=other": "{count} правила оповещений"
-			}
-		}
-	],
-	"settings_packs_n_snmp": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} профиль SNMP",
-				"countPlural=few": "{count} профиля SNMP",
-				"countPlural=many": "{count} профилей SNMP",
-				"countPlural=other": "{count} профиля SNMP"
-			}
-		}
-	],
-	"settings_packs_note": "Заметка",
-	"settings_packs_outcome_created": "Установлено",
-	"settings_packs_outcome_unchanged": "Уже установлено — ничего не изменилось",
-	"settings_packs_outcome_updated": "Обновлено",
-	"settings_packs_registry_doc": "Как разместить реестр",
-	"settings_packs_registry_empty": "В этом реестре нет пакетов.",
-	"settings_packs_registry_error": "Не удалось загрузить реестр.",
-	"settings_packs_registry_incompatible": "Недоступен",
-	"settings_packs_registry_install": "Установить",
-	"settings_packs_registry_install_error": "Не удалось установить этот пакет.",
-	"settings_packs_registry_installed": "Установлен",
-	"settings_packs_registry_intro": "Просматривайте пакеты интеграции из доверенного реестра. Пока адрес не задан, ничего не загружается.",
-	"settings_packs_registry_meta": "{author} · {license} · v{version}",
-	"settings_packs_registry_no_match": "Нет пакетов, подходящих под этот запрос.",
-	"settings_packs_registry_off_hint": "Реестр сообщества по умолчанию выключен: ничего не загружается, пока вы не укажете адрес. Официальный реестр содержит пакеты, которыми делится сообщество.",
-	"settings_packs_registry_other_address": "Указать другой адрес в настройках",
-	"settings_packs_registry_refresh": "Обновить",
-	"settings_packs_registry_save": "Сохранить",
-	"settings_packs_registry_search": "Поиск пакетов",
-	"settings_packs_registry_title": "Реестр сообщества",
-	"settings_packs_registry_update": "Обновить до {version}",
-	"settings_packs_registry_url_label": "Адрес реестра (index.json)",
-	"settings_packs_registry_use_official": "Использовать официальный реестр",
-	"settings_packs_restart": "Перезапустите DumbMonit, чтобы использовать его профили SNMP: они читаются при запуске сервера. Всё остальное в пакете уже работает.",
-	"settings_packs_rules_added": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "добавлено правил оповещений: {count}",
-				"countPlural=few": "добавлено правил оповещений: {count}",
-				"countPlural=many": "добавлено правил оповещений: {count}",
-				"countPlural=other": "добавлено правил оповещений: {count}"
-			}
-		}
-	],
-	"settings_packs_title": "Пакеты интеграций",
-	"settings_packs_uninstall": "Удалить",
-	"settings_packs_uninstall_confirm": "Удалить навсегда?",
-	"settings_packs_upload_label": "Загрузить файл",
-	"settings_packs_val_headline": "Этот пакет невозможно установить.",
-	"settings_packs_val_link": "Формат пакета",
-	"settings_packs_val_link_tail": "описывает каждое поле.",
-	"settings_packs_val_note": "Ничего не сохранено. Исправьте эти пункты в YAML и установите снова.",
-	"settings_packs_yaml_label": "YAML пакета",
 	"settings_passkeys_add": "Добавить ключ доступа",
 	"settings_passkeys_added": "Добавлен {date}",
 	"settings_passkeys_cancel": "Отмена",
@@ -8763,7 +8588,6 @@
 	"settings_search_kw_instance": "экземпляр имя язык часовой пояс мастер настройка",
 	"settings_search_kw_locations": "карта мира площадки места координаты openstreetmap тайлы",
 	"settings_search_kw_notifications": "каналы discord почта ntfy telegram тихие часы страница статуса",
-	"settings_search_kw_packs": "интеграция пакет yaml сообщество zabbix snmp_exporter",
 	"settings_search_kw_policy": "политика группировка сводка лимит эскалация флаппинг напоминание публичный адрес ссылки действий",
 	"settings_search_kw_push": "push телефон браузер уведомления",
 	"settings_search_kw_security": "пароль двухфакторная 2fa totp выход сеанс безопасность",
@@ -9076,50 +8900,6 @@
 	"settings_telegraf_unmatched_line": "Отклонено строк: {count}, последний раз {date}",
 	"settings_telegraf_url": "URL приёма",
 	"settings_telegraf_url_help": "Укажите его как URL для outputs.influxdb_v2 или outputs.influxdb либо добавьте /write для outputs.http.",
-	"settings_tplimport_applied": "{label} установлен как пакет {id}.",
-	"settings_tplimport_apply_button": "Установить пакет",
-	"settings_tplimport_apply_error": "Не удалось установить пакет",
-	"settings_tplimport_choose": "Выбрать файл",
-	"settings_tplimport_errors_hint": "Измените шаблон или идентификатор пакета и снова запустите просмотр.",
-	"settings_tplimport_errors_title": "Этот пакет пока нельзя установить",
-	"settings_tplimport_exists": "Обновит установленный пакет",
-	"settings_tplimport_file_help": "Чтобы импортировать определение LibreNMS, выберите вместе файл OS и файл обнаружения (щелчок с Ctrl или Shift).",
-	"settings_tplimport_file_label": "Файл шаблона",
-	"settings_tplimport_file_too_big": "Файл больше 2 МиБ.",
-	"settings_tplimport_file_unreadable": "Не удалось прочитать этот файл.",
-	"settings_tplimport_filter_all": "Все",
-	"settings_tplimport_filter_converted": "Преобразовано ({count})",
-	"settings_tplimport_filter_ignored": "Пропущено ({count})",
-	"settings_tplimport_filter_partial": "Частично преобразовано ({count})",
-	"settings_tplimport_format_generator": "snmp_exporter generator.yml",
-	"settings_tplimport_format_librenms": "Определение LibreNMS",
-	"settings_tplimport_format_snmp": "snmp_exporter snmp.yml",
-	"settings_tplimport_format_zabbix_xml": "Zabbix XML",
-	"settings_tplimport_format_zabbix_yaml": "Zabbix YAML",
-	"settings_tplimport_id_help": "Необязательно. Строчные буквы, цифры и дефисы; если пусто, берётся из имени шаблона.",
-	"settings_tplimport_id_label": "Идентификатор пакета",
-	"settings_tplimport_intro": "Преобразуйте экспорт шаблона Zabbix (YAML или XML), generator.yml или snmp.yml из snmp_exporter либо определение LibreNMS (OS и обнаружение) в пакет. Элементы SNMP, элементы HTTP-агента и простые триггеры преобразуются; всё остальное перечислено с причиной.",
-	"settings_tplimport_label_help": "Необязательно. Показывается в списке типов мониторов.",
-	"settings_tplimport_label_label": "Название",
-	"settings_tplimport_loaded": "{name} загружен",
-	"settings_tplimport_loaded_many": "Загружено файлов: {count}",
-	"settings_tplimport_outcome_converted": "Преобразовано",
-	"settings_tplimport_outcome_ignored": "Пропущено",
-	"settings_tplimport_outcome_partial": "Частично преобразовано",
-	"settings_tplimport_preview_button": "Просмотреть преобразование",
-	"settings_tplimport_preview_error": "Не удалось преобразовать файл",
-	"settings_tplimport_report_empty": "В этой части отчёта ничего нет.",
-	"settings_tplimport_report_heading": "Отчёт о преобразовании",
-	"settings_tplimport_rights": "Импортируйте только файлы, на использование которых у вас есть права. Они преобразуются на этом сервере и никуда не передаются.",
-	"settings_tplimport_stat_metrics": "Метрики",
-	"settings_tplimport_stat_profiles": "SNMP-профили",
-	"settings_tplimport_stat_rules": "Правила оповещений",
-	"settings_tplimport_stat_sources": "HTTP-запросы",
-	"settings_tplimport_sysoid_help": "Необязательно, через запятую. Без префикса выберите SNMP-профиль на каждом устройстве.",
-	"settings_tplimport_sysoid_label": "Префиксы sysObjectID",
-	"settings_tplimport_title": "Импорт шаблона",
-	"settings_tplimport_update_button": "Обновить пакет",
-	"settings_tplimport_yaml_title": "YAML пакета",
 	"settings_trapusers_action_error": "Изменение отклонено",
 	"settings_trapusers_add": "Добавить пользователя SNMPv3",
 	"settings_trapusers_auth_no_priv": "Только аутентификация",
@@ -9300,13 +9080,7 @@
 	"settings_valuemaps_delete_confirm": "Удалить?",
 	"settings_valuemaps_description": "Слова для кодов метрики (1 = OK, 2 = ухудшение), показываемые на страницах устройств вместо числа.",
 	"settings_valuemaps_edit": "Изменить",
-	"settings_valuemaps_empty": "Таблиц значений пока нет. Создайте таблицу или импортируйте их из шаблона Zabbix.",
-	"settings_valuemaps_import": "Импорт из Zabbix",
-	"settings_valuemaps_import_too_big": "Файл больше 2 МиБ.",
-	"settings_valuemaps_imported": "Импортировано: {names}",
-	"settings_valuemaps_imported_existing": "Уже есть, оставлены без изменений: {names}",
-	"settings_valuemaps_imported_none": "В этом экспорте нет новых таблиц значений.",
-	"settings_valuemaps_imported_skipped": "Не перенесено диапазонов, шаблонов и значений по умолчанию: {count}",
+	"settings_valuemaps_empty": "Таблиц значений пока нет. Создайте таблицу.",
 	"settings_valuemaps_load_error": "Не удалось загрузить таблицы значений",
 	"settings_valuemaps_meaning": "Смысл",
 	"settings_valuemaps_metrics": "Метрики",
@@ -9314,7 +9088,7 @@
 	"settings_valuemaps_name": "Название",
 	"settings_valuemaps_remove_value": "Убрать значение {value}",
 	"settings_valuemaps_save": "Сохранить",
-	"settings_valuemaps_search_kw": "таблица значений соответствие состояние код zabbix valuemap",
+	"settings_valuemaps_search_kw": "таблица значений соответствие состояние код valuemap",
 	"settings_valuemaps_title": "Таблицы значений",
 	"settings_valuemaps_tone": "Тон",
 	"settings_valuemaps_tone_critical": "Тревога",
@@ -9330,7 +9104,7 @@
 	"settings_variables_delete": "Удалить",
 	"settings_variables_delete_confirm": "Удалить?",
 	"settings_variables_delete_used_confirm": "Ещё используется: всё равно удалить?",
-	"settings_variables_description": "Значения, заданные один раз и указываемые по ссылке в настройках мониторов и пакетов.",
+	"settings_variables_description": "Значения, заданные один раз и указываемые по ссылке в настройках мониторов.",
 	"settings_variables_description_label": "Описание",
 	"settings_variables_edit": "Изменить",
 	"settings_variables_empty": "Переменных пока нет.",
@@ -10775,12 +10549,6 @@
 	"w2ops_audit_action_network_map_updated": "Сетевая карта изменена",
 	"w2ops_audit_action_notify_mail_server": "Настройки почтового сервера изменены",
 	"w2ops_audit_action_notify_mail_server_test": "Тест почтового сервера отправлен",
-	"w2ops_audit_action_pack_disabled": "Пакет интеграции отключён",
-	"w2ops_audit_action_pack_enabled": "Пакет интеграции включён",
-	"w2ops_audit_action_pack_installed": "Пакет интеграции установлен",
-	"w2ops_audit_action_pack_registry_installed": "Пакет интеграции установлен из реестра",
-	"w2ops_audit_action_pack_registry_settings": "Изменён адрес реестра пакетов",
-	"w2ops_audit_action_pack_uninstalled": "Пакет интеграции удалён",
 	"w2ops_audit_action_passkey_added": "Ключ доступа добавлен",
 	"w2ops_audit_action_passkey_failed": "Неудачный вход по ключу доступа",
 	"w2ops_audit_action_passkey_removed": "Ключ доступа удалён",
@@ -10830,7 +10598,6 @@
 	"w2ops_audit_action_telegraf_hosts_updated": "Сопоставление хостов Telegraf изменено",
 	"w2ops_audit_action_telegraf_token_created": "Токен Telegraf создан",
 	"w2ops_audit_action_telegraf_token_revoked": "Токен Telegraf отозван",
-	"w2ops_audit_action_template_imported": "Шаблон импортирован",
 	"w2ops_audit_action_token_created": "Токен API создан",
 	"w2ops_audit_action_token_revoked": "Токен API отозван",
 	"w2ops_audit_action_totp_disabled": "2FA отключена",
@@ -10847,7 +10614,6 @@
 	"w2ops_audit_action_user_updated": "Пользователь обновлён",
 	"w2ops_audit_action_value_map_created": "Таблица значений создана",
 	"w2ops_audit_action_value_map_deleted": "Таблица значений удалена",
-	"w2ops_audit_action_value_map_imported": "Таблицы значений импортированы из Zabbix",
 	"w2ops_audit_action_value_map_updated": "Таблица значений изменена",
 	"w2ops_audit_action_variable_created": "Переменная создана",
 	"w2ops_audit_action_variable_deleted": "Переменная удалена",
@@ -11471,7 +11237,7 @@
 	"w5monitors_templates_rename_save": "Сохранить имя",
 	"w5monitors_templates_summary": "{kind}, каждые {interval}",
 	"w5monitors_templates_title": "По шаблону",
-	"w5monitors_templates_unknown_kind": "Неизвестный тип {kind}: установите его пакет, чтобы использовать этот шаблон.",
+	"w5monitors_templates_unknown_kind": "Неизвестный тип {kind}: этот сервер его не знает, поэтому шаблон использовать нельзя.",
 	"w6accounts_audit_invitation_accepted": "Приглашение принято",
 	"w6accounts_audit_invitation_created": "Приглашение создано",
 	"w6accounts_audit_invitation_invalid_link": "Попытка использовать негодную ссылку приглашения",

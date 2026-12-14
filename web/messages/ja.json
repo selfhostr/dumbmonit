@@ -1503,7 +1503,6 @@
 	"deviceform_cat_media": "メディアとホーム",
 	"deviceform_cat_network": "ネットワークとファイアウォール",
 	"deviceform_cat_observability": "メトリクスとログ",
-	"deviceform_cat_packs": "コミュニティパック",
 	"deviceform_cat_security": "セキュリティとID",
 	"deviceform_cat_storage": "ストレージとバックアップ",
 	"deviceform_cat_virtualization": "仮想化とコンテナー",
@@ -1792,12 +1791,6 @@
 	"deviceform_options_rows_empty": "まだ何も追加されていません。",
 	"deviceform_options_rows_invalid": "この値は無効です。",
 	"deviceform_options_rows_remove": "この行を削除",
-	"deviceform_packs_registry_open": "コミュニティパック",
-	"deviceform_packs_registry_summary": "コミュニティが共有しているデバイスタイプ。",
-	"deviceform_packs_registry_title": "コミュニティパック",
-	"deviceform_packs_template_open": "Zabbix または snmp_exporter のテンプレート",
-	"deviceform_packs_template_summary": "テンプレートファイルをデバイスタイプに変換します。",
-	"deviceform_packs_template_title": "Zabbix または snmp_exporter のテンプレート",
 	"deviceform_picker_beta": "ベータ",
 	"deviceform_picker_beta_note": "ベータ版の連携：実際の環境でまだテスト中です。",
 	"deviceform_picker_beta_title": "ベータ：実際の環境でまだテスト中",
@@ -1815,10 +1808,6 @@
 	"deviceform_picker_import_websites_summary": "CSVファイルのウェブサイト一覧（1行に1サイト）。",
 	"deviceform_picker_no_match": "「{query}」に一致するものはありません。",
 	"deviceform_picker_no_match_filters": "これらのフィルターに一致するものはありません。",
-	"deviceform_picker_pack": "パック",
-	"deviceform_picker_pack_learn": "パックの仕組み",
-	"deviceform_picker_pack_note": "コミュニティパックは、コードも新しいリリースも不要で、1つのYAMLファイルからモニタータイプを追加します。インストールは設定から行います。",
-	"deviceform_picker_pack_title": "連携パックによって追加",
 	"deviceform_picker_scan_last": "前回のスキャン",
 	"deviceform_picker_scan_open": "結果を開く",
 	"deviceform_picker_scan_start": "スキャンを開始",
@@ -7076,7 +7065,6 @@
 	"settings.section.appearance": "外観",
 	"settings.section.assistant": "APIとアシスタント",
 	"settings.section.backup": "バックアップ",
-	"settings.section.packs": "連携パック",
 	"settings.section.security": "アカウントとセキュリティ",
 	"settings.section.sso": "シングルサインオン",
 	"settings.section.users": "ユーザー",
@@ -7641,7 +7629,6 @@
 	"settings_backup_section_netconfig_host_keys": "設定バックアップで記憶されたSSHホストキー。デバイスを改めて信頼する必要がなくなります。",
 	"settings_backup_section_netconfig_versions": "ネットワーク設定のバージョン。含める場合のみ。デバイスのシークレットが含まれます。",
 	"settings_backup_section_netscan_schedules": "スケジュールされたネットワークスキャンと、既知または無視としてマークしたデバイス。",
-	"settings_backup_section_packs": "連携パック。パックタイプのモニターが再びプローブされるようにします。",
 	"settings_backup_section_push_monitors": "ハートビートのトークン。cronジョブが呼び出すURLが変わらないようにします。",
 	"settings_backup_section_rule_overrides": "モニターごとのしきい値と除外。",
 	"settings_backup_section_rules": "アラートルール。変更した場合は標準ルールも含みます。",
@@ -8081,150 +8068,6 @@
 	"settings_oncall_text": "夜間や週末にアラート対応を交代で行うチーム向けです。オンにすると、アラートに、スケジュール、現在のオンコール担当、オンコール担当者へのエスカレーションを備えたオンコールタブが加わります。オフにすると、作成済みのスケジュールは保持されますが、無効になります。",
 	"settings_oncall_title": "オンコールスケジュール",
 	"settings_oncall_toggle": "オンコールスケジュールを使う",
-	"settings_packs_add_device": "{label}を追加",
-	"settings_packs_admin_only_description": "パックは、このサーバーがモニターに何を問い合わせるかを決めます。",
-	"settings_packs_admin_only_title": "連携パックを管理できるのは管理者のみです。",
-	"settings_packs_admins_only": "管理者のみ",
-	"settings_packs_change_error": "このパックを変更できませんでした",
-	"settings_packs_choose": "pack.yamlを選択",
-	"settings_packs_description": "YAMLで記述されたモニタータイプ：モニターに何を問い合わせるか、どの数値を保持するか、いつアラートを出すか。インストールすると、監視できるモニターに追加されます。",
-	"settings_packs_disable_pack": "{label}を無効にする",
-	"settings_packs_disabled": "無効",
-	"settings_packs_docs": "パックのドキュメント",
-	"settings_packs_empty_description": "下にpack.yamlを貼り付けるか、アップロードしてください。インストールしたパックは、モニターを追加するときに、コミュニティパックの下に表示されます。",
-	"settings_packs_empty_title": "インストール済みのパックはまだありません。",
-	"settings_packs_enable_pack": "{label}を有効にする",
-	"settings_packs_enabled": "有効",
-	"settings_packs_file_too_big": "このファイルは1 MBを超えています。pack.yamlは数キロバイト程度です。",
-	"settings_packs_file_unreadable": "このファイルをテキストとして読み取れませんでした。",
-	"settings_packs_hint_conflict": "2つのモニタータイプが同じ名前を持つことはできません。パックのidを変更してください。",
-	"settings_packs_hint_enable": "このパックの修正版をインストールしてから、もう一度有効にしてください。",
-	"settings_packs_hint_uninstall": "無効にしても、それらのモニターと履歴は残ります。アンインストールするには、それらを削除しておく必要があります。",
-	"settings_packs_install_button": "パックをインストール",
-	"settings_packs_install_error": "このパックをインストールできませんでした",
-	"settings_packs_install_heading": "パックをインストール",
-	"settings_packs_installed": "{when}にインストール",
-	"settings_packs_installed_heading": "インストール済みのパック",
-	"settings_packs_installed_notes": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "インストール済み（チェッカーからの注記{count}件）"
-			}
-		}
-	],
-	"settings_packs_invalid": "無効 — 非アクティブ",
-	"settings_packs_list_error": "連携パックの一覧を取得できませんでした",
-	"settings_packs_loaded": "{name}を読み込みました",
-	"settings_packs_n_devices": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "モニター{count}件"
-			}
-		}
-	],
-	"settings_packs_n_metrics": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "メトリクス{count}件"
-			}
-		}
-	],
-	"settings_packs_n_rules": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "アラートルール{count}件"
-			}
-		}
-	],
-	"settings_packs_n_snmp": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "SNMPプロファイル{count}件"
-			}
-		}
-	],
-	"settings_packs_note": "注記",
-	"settings_packs_outcome_created": "インストールしました",
-	"settings_packs_outcome_unchanged": "すでにインストール済み — 変更なし",
-	"settings_packs_outcome_updated": "更新しました",
-	"settings_packs_registry_doc": "レジストリのホスト方法",
-	"settings_packs_registry_empty": "このレジストリにはパッケージがありません。",
-	"settings_packs_registry_error": "レジストリを読み込めませんでした。",
-	"settings_packs_registry_incompatible": "利用不可",
-	"settings_packs_registry_install": "インストール",
-	"settings_packs_registry_install_error": "このパッケージをインストールできませんでした。",
-	"settings_packs_registry_installed": "インストール済み",
-	"settings_packs_registry_intro": "信頼できるレジストリが公開する連携パッケージを閲覧できます。アドレスを設定するまで何も取得しません。",
-	"settings_packs_registry_meta": "{author} · {license} · v{version}",
-	"settings_packs_registry_no_match": "この検索に一致するパックはありません。",
-	"settings_packs_registry_off_hint": "コミュニティレジストリは既定でオフです。アドレスを選ぶまで何も取得しません。公式レジストリには、コミュニティが共有するパックが並びます。",
-	"settings_packs_registry_other_address": "設定で別のアドレスを指定",
-	"settings_packs_registry_refresh": "更新",
-	"settings_packs_registry_save": "保存",
-	"settings_packs_registry_search": "パックを検索",
-	"settings_packs_registry_title": "コミュニティレジストリ",
-	"settings_packs_registry_update": "{version} に更新",
-	"settings_packs_registry_url_label": "レジストリのアドレス (index.json)",
-	"settings_packs_registry_use_official": "公式レジストリを使う",
-	"settings_packs_restart": "SNMPプロファイルを使うには、DumbMonitを再起動してください。プロファイルはサーバーの起動時に読み込まれます。パックのそれ以外の部分は、すでに動作します。",
-	"settings_packs_rules_added": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "アラートルール{count}件を追加しました"
-			}
-		}
-	],
-	"settings_packs_title": "連携パック",
-	"settings_packs_uninstall": "アンインストール",
-	"settings_packs_uninstall_confirm": "完全にアンインストールしますか？",
-	"settings_packs_upload_label": "ファイルをアップロード",
-	"settings_packs_val_headline": "このパックはインストールできません。",
-	"settings_packs_val_link": "パックの形式",
-	"settings_packs_val_link_tail": "で、各項目を説明しています。",
-	"settings_packs_val_note": "何も保存されていません。YAMLのこれらの点を修正してから、もう一度インストールしてください。",
-	"settings_packs_yaml_label": "パックのYAML",
 	"settings_passkeys_add": "パスキーを追加",
 	"settings_passkeys_added": "{date}に追加",
 	"settings_passkeys_cancel": "キャンセル",
@@ -8536,7 +8379,6 @@
 	"settings_search_kw_instance": "instance name language time zone wizard setup インスタンス 名前 言語 タイムゾーン ウィザード",
 	"settings_search_kw_locations": "world map sites places coordinates openstreetmap tiles 世界地図 拠点 場所 座標",
 	"settings_search_kw_notifications": "channels discord email ntfy telegram quiet hours status page チャンネル メール 静音 ステータスページ 通知",
-	"settings_search_kw_packs": "integration pack yaml community template import 連携パック コミュニティ テンプレート インポート zabbix snmp_exporter",
 	"settings_search_kw_policy": "policy batching digest rate limit escalation flapping reminder public address action links ポリシー ダイジェスト エスカレーション リマインダー 公開URL",
 	"settings_search_kw_push": "push phone browser notifications プッシュ 通知 スマートフォン ブラウザー",
 	"settings_search_kw_security": "password two-factor 2fa totp sign out session パスワード 二要素認証 ログアウト セッション",
@@ -8837,50 +8679,6 @@
 	"settings_telegraf_unmatched_line": "拒否された行: {count}、最終 {date}",
 	"settings_telegraf_url": "受信 URL",
 	"settings_telegraf_url_help": "outputs.influxdb_v2 または outputs.influxdb の URL として使うか、outputs.http には /write を付けてください。",
-	"settings_tplimport_applied": "{label} はパック {id} としてインストールされました。",
-	"settings_tplimport_apply_button": "パックをインストール",
-	"settings_tplimport_apply_error": "パックをインストールできませんでした",
-	"settings_tplimport_choose": "ファイルを選択",
-	"settings_tplimport_errors_hint": "テンプレートまたはパック ID を変更して、もう一度プレビューしてください。",
-	"settings_tplimport_errors_title": "このパックはまだインストールできません",
-	"settings_tplimport_exists": "インストール済みのパックを更新します",
-	"settings_tplimport_file_help": "LibreNMS 定義をインポートするには、OS ファイルとディスカバリファイルを一緒に選択します (Ctrl または Shift を押しながらクリック)。",
-	"settings_tplimport_file_label": "テンプレートファイル",
-	"settings_tplimport_file_too_big": "このファイルは 2 MiB を超えています。",
-	"settings_tplimport_file_unreadable": "このファイルを読み込めませんでした。",
-	"settings_tplimport_filter_all": "すべて",
-	"settings_tplimport_filter_converted": "変換済み（{count}）",
-	"settings_tplimport_filter_ignored": "無視（{count}）",
-	"settings_tplimport_filter_partial": "一部変換（{count}）",
-	"settings_tplimport_format_generator": "snmp_exporter generator.yml",
-	"settings_tplimport_format_librenms": "LibreNMS 定義",
-	"settings_tplimport_format_snmp": "snmp_exporter snmp.yml",
-	"settings_tplimport_format_zabbix_xml": "Zabbix XML",
-	"settings_tplimport_format_zabbix_yaml": "Zabbix YAML",
-	"settings_tplimport_id_help": "任意。小文字、数字、ハイフン。空の場合はテンプレート名から作成します。",
-	"settings_tplimport_id_label": "パック ID",
-	"settings_tplimport_intro": "Zabbix テンプレートのエクスポート (YAML または XML)、snmp_exporter の generator.yml または snmp.yml、あるいは LibreNMS の定義 (OS とディスカバリ) をパックに変換します。SNMP アイテム、HTTP エージェントアイテム、単純なトリガーは変換され、それ以外は理由とともに一覧表示されます。",
-	"settings_tplimport_label_help": "任意。モニタータイプの一覧に表示されます。",
-	"settings_tplimport_label_label": "名前",
-	"settings_tplimport_loaded": "{name} を読み込みました",
-	"settings_tplimport_loaded_many": "{count} 個のファイルを読み込みました",
-	"settings_tplimport_outcome_converted": "変換済み",
-	"settings_tplimport_outcome_ignored": "無視",
-	"settings_tplimport_outcome_partial": "一部変換",
-	"settings_tplimport_preview_button": "変換をプレビュー",
-	"settings_tplimport_preview_error": "ファイルを変換できませんでした",
-	"settings_tplimport_report_empty": "レポートのこの部分には何もありません。",
-	"settings_tplimport_report_heading": "変換レポート",
-	"settings_tplimport_rights": "使用する権利のあるファイルだけをインポートしてください。このサーバー上で変換され、共有されることはありません。",
-	"settings_tplimport_stat_metrics": "メトリクス",
-	"settings_tplimport_stat_profiles": "SNMP プロファイル",
-	"settings_tplimport_stat_rules": "アラートルール",
-	"settings_tplimport_stat_sources": "HTTP リクエスト",
-	"settings_tplimport_sysoid_help": "任意、カンマ区切り。指定しない場合は各デバイスで SNMP プロファイルを選択してください。",
-	"settings_tplimport_sysoid_label": "sysObjectID プレフィックス",
-	"settings_tplimport_title": "テンプレートをインポート",
-	"settings_tplimport_update_button": "パックを更新",
-	"settings_tplimport_yaml_title": "パックの YAML",
 	"settings_trapusers_action_error": "変更は拒否されました",
 	"settings_trapusers_add": "SNMPv3 ユーザーを追加",
 	"settings_trapusers_auth_no_priv": "認証のみ",
@@ -9055,13 +8853,7 @@
 	"settings_valuemaps_delete_confirm": "削除しますか？",
 	"settings_valuemaps_description": "メトリクスのコード（1 = OK、2 = 劣化）に付ける言葉で、デバイスページで数値の代わりに表示されます。",
 	"settings_valuemaps_edit": "編集",
-	"settings_valuemaps_empty": "値マップはまだありません。作成するか、Zabbix テンプレートからインポートしてください。",
-	"settings_valuemaps_import": "Zabbix からインポート",
-	"settings_valuemaps_import_too_big": "このファイルは 2 MiB を超えています。",
-	"settings_valuemaps_imported": "インポート済み：{names}",
-	"settings_valuemaps_imported_existing": "既に存在するため変更しません：{names}",
-	"settings_valuemaps_imported_none": "このエクスポートに新しい値マップはありません。",
-	"settings_valuemaps_imported_skipped": "取り込まなかった範囲・パターン・既定値：{count}",
+	"settings_valuemaps_empty": "値マップはまだありません。作成してください。",
 	"settings_valuemaps_load_error": "値マップを読み込めませんでした",
 	"settings_valuemaps_meaning": "意味",
 	"settings_valuemaps_metrics": "メトリクス",
@@ -9069,7 +8861,7 @@
 	"settings_valuemaps_name": "名前",
 	"settings_valuemaps_remove_value": "値 {value} を削除",
 	"settings_valuemaps_save": "保存",
-	"settings_valuemaps_search_kw": "値マップ 対応 状態 コード zabbix valuemap",
+	"settings_valuemaps_search_kw": "値マップ 対応 状態 コード valuemap",
 	"settings_valuemaps_title": "値マップ",
 	"settings_valuemaps_tone": "トーン",
 	"settings_valuemaps_tone_critical": "警告",
@@ -9085,7 +8877,7 @@
 	"settings_variables_delete": "削除",
 	"settings_variables_delete_confirm": "削除しますか？",
 	"settings_variables_delete_used_confirm": "まだ参照されています。削除しますか？",
-	"settings_variables_description": "一度だけ入力し、モニターやパックの設定で参照として使う値です。",
+	"settings_variables_description": "一度だけ入力し、モニターの設定で参照として使う値です。",
 	"settings_variables_description_label": "説明",
 	"settings_variables_edit": "編集",
 	"settings_variables_empty": "変数はまだありません。",
@@ -10512,12 +10304,6 @@
 	"w2ops_audit_action_network_map_updated": "ネットワークマップを変更",
 	"w2ops_audit_action_notify_mail_server": "メールサーバー設定を変更",
 	"w2ops_audit_action_notify_mail_server_test": "メールサーバーのテストを送信",
-	"w2ops_audit_action_pack_disabled": "連携パックを無効化",
-	"w2ops_audit_action_pack_enabled": "連携パックを有効化",
-	"w2ops_audit_action_pack_installed": "連携パックをインストール",
-	"w2ops_audit_action_pack_registry_installed": "レジストリから連携パッケージをインストールしました",
-	"w2ops_audit_action_pack_registry_settings": "パッケージレジストリのアドレスを変更しました",
-	"w2ops_audit_action_pack_uninstalled": "連携パックをアンインストール",
 	"w2ops_audit_action_passkey_added": "パスキーを追加",
 	"w2ops_audit_action_passkey_failed": "パスキーでのログインに失敗",
 	"w2ops_audit_action_passkey_removed": "パスキーを削除",
@@ -10567,7 +10353,6 @@
 	"w2ops_audit_action_telegraf_hosts_updated": "Telegraf ホストの対応付けを変更",
 	"w2ops_audit_action_telegraf_token_created": "Telegraf トークンを作成",
 	"w2ops_audit_action_telegraf_token_revoked": "Telegraf トークンを取り消し",
-	"w2ops_audit_action_template_imported": "テンプレートをインポートしました",
 	"w2ops_audit_action_token_created": "APIトークンを作成",
 	"w2ops_audit_action_token_revoked": "APIトークンを失効",
 	"w2ops_audit_action_totp_disabled": "二要素認証を無効化",
@@ -10584,7 +10369,6 @@
 	"w2ops_audit_action_user_updated": "ユーザーを更新",
 	"w2ops_audit_action_value_map_created": "値マップを作成",
 	"w2ops_audit_action_value_map_deleted": "値マップを削除",
-	"w2ops_audit_action_value_map_imported": "Zabbix から値マップをインポート",
 	"w2ops_audit_action_value_map_updated": "値マップを更新",
 	"w2ops_audit_action_variable_created": "変数を作成",
 	"w2ops_audit_action_variable_deleted": "変数を削除",
@@ -11154,7 +10938,7 @@
 	"w5monitors_templates_rename_save": "名前を保存",
 	"w5monitors_templates_summary": "{kind}、{interval}ごと",
 	"w5monitors_templates_title": "テンプレートから",
-	"w5monitors_templates_unknown_kind": "不明なタイプ{kind}：このテンプレートを使うには、そのパックをインストールしてください。",
+	"w5monitors_templates_unknown_kind": "不明なタイプ{kind}：このサーバーはこのタイプを知らないため、このテンプレートは使えません。",
 	"w6accounts_audit_invitation_accepted": "招待を承諾",
 	"w6accounts_audit_invitation_created": "招待を作成",
 	"w6accounts_audit_invitation_invalid_link": "使用できない招待リンクが試行されました",

@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * Settings → Variables: values written once and cited as `{$NAME}` in any
-	 * monitor or pack setting (address, options, credentials). The server puts
+	 * monitor setting (address, options, credentials). The server puts
 	 * the value in when it probes, so changing a variable changes every monitor
 	 * that cites it. A secret variable is never shown again and only lands in
 	 * credentials and secret-named options. Administrators only: the caller

@@ -1503,7 +1503,6 @@
 	"deviceform_cat_media": "媒體與家庭",
 	"deviceform_cat_network": "網路與防火牆",
 	"deviceform_cat_observability": "指標與日誌",
-	"deviceform_cat_packs": "社群套件",
 	"deviceform_cat_security": "安全性與身分識別",
 	"deviceform_cat_storage": "儲存與備份",
 	"deviceform_cat_virtualization": "虛擬化與容器",
@@ -1792,12 +1791,6 @@
 	"deviceform_options_rows_empty": "尚未新增任何項目。",
 	"deviceform_options_rows_invalid": "此值無效。",
 	"deviceform_options_rows_remove": "移除此行",
-	"deviceform_packs_registry_open": "社群套件",
-	"deviceform_packs_registry_summary": "社群共享的裝置類型。",
-	"deviceform_packs_registry_title": "社群套件",
-	"deviceform_packs_template_open": "Zabbix 或 snmp_exporter 範本",
-	"deviceform_packs_template_summary": "將範本檔案轉換為裝置類型。",
-	"deviceform_packs_template_title": "Zabbix 或 snmp_exporter 範本",
 	"deviceform_picker_beta": "Beta",
 	"deviceform_picker_beta_note": "整合處於 beta 階段：仍在實際安裝環境中測試。",
 	"deviceform_picker_beta_title": "Beta：仍在實際安裝環境中測試",
@@ -1815,10 +1808,6 @@
 	"deviceform_picker_import_websites_summary": "網站清單，每列一個，來自 CSV 檔案。",
 	"deviceform_picker_no_match": "找不到符合「{query}」的項目。",
 	"deviceform_picker_no_match_filters": "沒有符合這些篩選條件的項目。",
-	"deviceform_picker_pack": "套件",
-	"deviceform_picker_pack_learn": "套件的運作方式",
-	"deviceform_picker_pack_note": "社群套件可用單一 YAML 檔案新增監控項目類型，無需程式碼，也不必等待新版本。請在「設定」中安裝。",
-	"deviceform_picker_pack_title": "由整合套件新增",
 	"deviceform_picker_scan_last": "上次掃描",
 	"deviceform_picker_scan_open": "開啟結果",
 	"deviceform_picker_scan_start": "開始掃描",
@@ -7076,7 +7065,6 @@
 	"settings.section.appearance": "外觀",
 	"settings.section.assistant": "API 與助理",
 	"settings.section.backup": "備份",
-	"settings.section.packs": "整合套件",
 	"settings.section.security": "帳號與安全性",
 	"settings.section.sso": "單一登入",
 	"settings.section.users": "使用者",
@@ -7641,7 +7629,6 @@
 	"settings_backup_section_netconfig_host_keys": "設定備份所記住的 SSH 主機金鑰，因此不會重新信任任何裝置。",
 	"settings_backup_section_netconfig_versions": "網路設定版本，僅在您選擇包含時才會備份：其中含有裝置密鑰。",
 	"settings_backup_section_netscan_schedules": "排程的網路掃描，以及您標記為已知或忽略的裝置。",
-	"settings_backup_section_packs": "整合套件，讓該套件類型的監控項目能再次被探測。",
 	"settings_backup_section_push_monitors": "心跳權杖，讓您的 cron 工作所呼叫的 URL 保持不變。",
 	"settings_backup_section_rule_overrides": "各監控項目的閾值與排除項目。",
 	"settings_backup_section_rules": "警示規則；若您修改過內建規則，也一併包含。",
@@ -8081,150 +8068,6 @@
 	"settings_oncall_text": "適用於夜間與週末輪流處理警示的團隊。開啟後，「警示」會多出「待命」分頁，內含排班表、目前待命人員，以及升級通知給待命人員的機制。關閉時，已建立的排班表會保留，但不生效。",
 	"settings_oncall_title": "待命排班表",
 	"settings_oncall_toggle": "使用待命排班表",
-	"settings_packs_add_device": "新增{label}",
-	"settings_packs_admin_only_description": "套件決定此伺服器向您的監控項目詢問什麼。",
-	"settings_packs_admin_only_title": "只有管理員可以管理整合套件。",
-	"settings_packs_admins_only": "僅限管理員",
-	"settings_packs_change_error": "無法變更此套件",
-	"settings_packs_choose": "選擇 pack.yaml",
-	"settings_packs_description": "以 YAML 撰寫的監控類型：要向監控項目詢問什麼、保留哪些數值、何時發出警示。安裝後會加入您可監看的監控項目類型。",
-	"settings_packs_disable_pack": "停用 {label}",
-	"settings_packs_disabled": "已停用",
-	"settings_packs_docs": "套件文件",
-	"settings_packs_empty_description": "在下方貼上 pack.yaml，或上傳檔案。安裝的套件會在您新增監控項目時顯示於「社群套件」下。",
-	"settings_packs_empty_title": "尚未安裝任何套件。",
-	"settings_packs_enable_pack": "啟用 {label}",
-	"settings_packs_enabled": "已啟用",
-	"settings_packs_file_too_big": "此檔案超過 1 MB：pack.yaml 通常只有幾 KB。",
-	"settings_packs_file_unreadable": "無法將此檔案讀取為文字。",
-	"settings_packs_hint_conflict": "兩個監控類型不可同名：請更改套件的 id。",
-	"settings_packs_hint_enable": "請安裝此套件的修正版本，然後重新啟用。",
-	"settings_packs_hint_uninstall": "停用會保留這些監控項目及其歷史紀錄；解除安裝則需要先移除它們。",
-	"settings_packs_install_button": "安裝套件",
-	"settings_packs_install_error": "無法安裝此套件",
-	"settings_packs_install_heading": "安裝套件",
-	"settings_packs_installed": "安裝於 {when}",
-	"settings_packs_installed_heading": "已安裝的套件",
-	"settings_packs_installed_notes": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "已安裝，檢查程式附帶 {count} 則備註"
-			}
-		}
-	],
-	"settings_packs_invalid": "無效 — 未啟用",
-	"settings_packs_list_error": "無法列出整合套件",
-	"settings_packs_loaded": "已載入 {name}",
-	"settings_packs_n_devices": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "{count} 個監控項目"
-			}
-		}
-	],
-	"settings_packs_n_metrics": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "{count} 個指標"
-			}
-		}
-	],
-	"settings_packs_n_rules": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "{count} 條警示規則"
-			}
-		}
-	],
-	"settings_packs_n_snmp": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "{count} 個 SNMP 設定檔"
-			}
-		}
-	],
-	"settings_packs_note": "備註",
-	"settings_packs_outcome_created": "已安裝",
-	"settings_packs_outcome_unchanged": "已安裝 — 未作任何變更",
-	"settings_packs_outcome_updated": "已更新",
-	"settings_packs_registry_doc": "如何架設登錄庫",
-	"settings_packs_registry_empty": "此登錄庫沒有列出任何套件。",
-	"settings_packs_registry_error": "無法載入登錄庫。",
-	"settings_packs_registry_incompatible": "無法使用",
-	"settings_packs_registry_install": "安裝",
-	"settings_packs_registry_install_error": "無法安裝此套件。",
-	"settings_packs_registry_installed": "已安裝",
-	"settings_packs_registry_intro": "瀏覽由您信任的登錄庫所發布的整合套件。在您設定位址之前，不會擷取任何內容。",
-	"settings_packs_registry_meta": "{author} · {license} · v{version}",
-	"settings_packs_registry_no_match": "沒有符合此搜尋的套件。",
-	"settings_packs_registry_off_hint": "社群登錄庫預設為關閉：在您選擇位址之前，不會擷取任何內容。官方登錄庫列出社群共享的套件。",
-	"settings_packs_registry_other_address": "在設定中指定其他位址",
-	"settings_packs_registry_refresh": "重新整理",
-	"settings_packs_registry_save": "儲存",
-	"settings_packs_registry_search": "搜尋套件",
-	"settings_packs_registry_title": "社群登錄庫",
-	"settings_packs_registry_update": "更新至 {version}",
-	"settings_packs_registry_url_label": "登錄庫位址（index.json）",
-	"settings_packs_registry_use_official": "使用官方登錄庫",
-	"settings_packs_restart": "請重新啟動 DumbMonit 以使用其 SNMP 設定檔：這些設定檔在伺服器啟動時讀取。套件的其他部分已可使用。",
-	"settings_packs_rules_added": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "已新增 {count} 條警示規則"
-			}
-		}
-	],
-	"settings_packs_title": "整合套件",
-	"settings_packs_uninstall": "解除安裝",
-	"settings_packs_uninstall_confirm": "確定永久解除安裝？",
-	"settings_packs_upload_label": "上傳檔案",
-	"settings_packs_val_headline": "無法安裝此套件。",
-	"settings_packs_val_link": "套件格式",
-	"settings_packs_val_link_tail": "說明各個欄位。",
-	"settings_packs_val_note": "未儲存任何內容。請修正 YAML 中的這些問題，然後重新安裝。",
-	"settings_packs_yaml_label": "套件 YAML",
 	"settings_passkeys_add": "新增通行金鑰",
 	"settings_passkeys_added": "新增於 {date}",
 	"settings_passkeys_cancel": "取消",
@@ -8536,7 +8379,6 @@
 	"settings_search_kw_instance": "執行個體名稱 語言 時區 精靈 設定",
 	"settings_search_kw_locations": "世界地圖 站點 地點 座標 openstreetmap 圖磚",
 	"settings_search_kw_notifications": "通道 discord 電子郵件 ntfy telegram 勿擾時段 狀態頁面",
-	"settings_search_kw_packs": "整合套件 yaml 社群 zabbix snmp_exporter 範本 匯入",
 	"settings_search_kw_policy": "原則 批次 摘要 速率限制 升級 抖動 提醒 公開位址 動作連結",
 	"settings_search_kw_push": "推播 手機 瀏覽器 通知",
 	"settings_search_kw_security": "密碼 雙重驗證 2fa totp 登出 工作階段",
@@ -8837,50 +8679,6 @@
 	"settings_telegraf_unmatched_line": "已拒絕的行數：{count}，最後一次於 {date}",
 	"settings_telegraf_url": "接收網址",
 	"settings_telegraf_url_help": "將其作為 outputs.influxdb_v2 或 outputs.influxdb 的網址，若使用 outputs.http 則在後面加上 /write。",
-	"settings_tplimport_applied": "{label} 已安裝為套件 {id}。",
-	"settings_tplimport_apply_button": "安裝套件",
-	"settings_tplimport_apply_error": "無法安裝此套件",
-	"settings_tplimport_choose": "選擇檔案",
-	"settings_tplimport_errors_hint": "請修改範本或套件 ID，然後重新預覽。",
-	"settings_tplimport_errors_title": "此套件目前無法安裝",
-	"settings_tplimport_exists": "將更新已安裝的套件",
-	"settings_tplimport_file_help": "若要匯入 LibreNMS 定義，請同時選取其 OS 檔案與探索檔案（按住 Ctrl 或 Shift 點選）。",
-	"settings_tplimport_file_label": "範本檔案",
-	"settings_tplimport_file_too_big": "此檔案大於 2 MiB。",
-	"settings_tplimport_file_unreadable": "無法讀取此檔案。",
-	"settings_tplimport_filter_all": "全部",
-	"settings_tplimport_filter_converted": "已轉換（{count}）",
-	"settings_tplimport_filter_ignored": "已忽略（{count}）",
-	"settings_tplimport_filter_partial": "部分轉換（{count}）",
-	"settings_tplimport_format_generator": "snmp_exporter generator.yml",
-	"settings_tplimport_format_librenms": "LibreNMS 定義",
-	"settings_tplimport_format_snmp": "snmp_exporter snmp.yml",
-	"settings_tplimport_format_zabbix_xml": "Zabbix XML",
-	"settings_tplimport_format_zabbix_yaml": "Zabbix YAML",
-	"settings_tplimport_id_help": "選填。小寫字母、數字與連字號；留空時取自範本名稱。",
-	"settings_tplimport_id_label": "套件 ID",
-	"settings_tplimport_intro": "將 Zabbix 範本匯出檔（YAML 或 XML）、snmp_exporter 的 generator.yml 或 snmp.yml，或 LibreNMS 的 OS 與探索定義轉換為套件。SNMP 項目、HTTP 代理項目與簡單的觸發器會被轉換；其餘項目會連同原因一併列出。",
-	"settings_tplimport_label_help": "選填。顯示在監控項目類型清單中。",
-	"settings_tplimport_label_label": "名稱",
-	"settings_tplimport_loaded": "已載入 {name}",
-	"settings_tplimport_loaded_many": "已載入 {count} 個檔案",
-	"settings_tplimport_outcome_converted": "已轉換",
-	"settings_tplimport_outcome_ignored": "已忽略",
-	"settings_tplimport_outcome_partial": "部分轉換",
-	"settings_tplimport_preview_button": "預覽轉換",
-	"settings_tplimport_preview_error": "無法轉換此檔案",
-	"settings_tplimport_report_empty": "報告的這個部分沒有內容。",
-	"settings_tplimport_report_heading": "轉換報告",
-	"settings_tplimport_rights": "請只匯入您有權使用的檔案。檔案會在此伺服器上轉換，絕不會對外分享。",
-	"settings_tplimport_stat_metrics": "指標",
-	"settings_tplimport_stat_profiles": "SNMP 設定檔",
-	"settings_tplimport_stat_rules": "警示規則",
-	"settings_tplimport_stat_sources": "HTTP 請求",
-	"settings_tplimport_sysoid_help": "選填，以逗號分隔。若未填寫，請在每個裝置上選擇 SNMP 設定檔。",
-	"settings_tplimport_sysoid_label": "sysObjectID 前綴",
-	"settings_tplimport_title": "匯入範本",
-	"settings_tplimport_update_button": "更新套件",
-	"settings_tplimport_yaml_title": "套件 YAML",
 	"settings_trapusers_action_error": "變更遭拒",
 	"settings_trapusers_add": "新增 SNMPv3 使用者",
 	"settings_trapusers_auth_no_priv": "僅驗證",
@@ -9055,13 +8853,7 @@
 	"settings_valuemaps_delete_confirm": "確定刪除？",
 	"settings_valuemaps_description": "為指標代碼賦予文字（1 = 正常，2 = 降級），在裝置頁面中取代數字顯示。",
 	"settings_valuemaps_edit": "編輯",
-	"settings_valuemaps_empty": "尚無值對應。可新增，或從 Zabbix 範本匯入。",
-	"settings_valuemaps_import": "從 Zabbix 匯入",
-	"settings_valuemaps_import_too_big": "此檔案超過 2 MiB。",
-	"settings_valuemaps_imported": "已匯入：{names}",
-	"settings_valuemaps_imported_existing": "已存在，維持不變：{names}",
-	"settings_valuemaps_imported_none": "此匯出中沒有新的值對應。",
-	"settings_valuemaps_imported_skipped": "未匯入的區間、模式與預設值：{count}",
+	"settings_valuemaps_empty": "尚無值對應。可新增一個。",
 	"settings_valuemaps_load_error": "無法載入值對應",
 	"settings_valuemaps_meaning": "含義",
 	"settings_valuemaps_metrics": "指標",
@@ -9069,7 +8861,7 @@
 	"settings_valuemaps_name": "名稱",
 	"settings_valuemaps_remove_value": "移除值 {value}",
 	"settings_valuemaps_save": "儲存",
-	"settings_valuemaps_search_kw": "值對應 對照 狀態 代碼 zabbix valuemap",
+	"settings_valuemaps_search_kw": "值對應 對照 狀態 代碼 valuemap",
 	"settings_valuemaps_title": "值對應",
 	"settings_valuemaps_tone": "色調",
 	"settings_valuemaps_tone_critical": "警告",
@@ -9085,7 +8877,7 @@
 	"settings_variables_delete": "刪除",
 	"settings_variables_delete_confirm": "確定刪除？",
 	"settings_variables_delete_used_confirm": "仍被引用：仍要刪除？",
-	"settings_variables_description": "只需填寫一次的值，在監控項目與套件設定中透過引用使用。",
+	"settings_variables_description": "只需填寫一次的值，在監控項目設定中透過引用使用。",
 	"settings_variables_description_label": "描述",
 	"settings_variables_edit": "編輯",
 	"settings_variables_empty": "尚無變數。",
@@ -10512,12 +10304,6 @@
 	"w2ops_audit_action_network_map_updated": "網路圖已修改",
 	"w2ops_audit_action_notify_mail_server": "已變更郵件伺服器設定",
 	"w2ops_audit_action_notify_mail_server_test": "已傳送郵件伺服器測試",
-	"w2ops_audit_action_pack_disabled": "已停用整合套件",
-	"w2ops_audit_action_pack_enabled": "已啟用整合套件",
-	"w2ops_audit_action_pack_installed": "已安裝整合套件",
-	"w2ops_audit_action_pack_registry_installed": "已從登錄庫安裝整合套件",
-	"w2ops_audit_action_pack_registry_settings": "已變更套件登錄庫位址",
-	"w2ops_audit_action_pack_uninstalled": "已解除安裝整合套件",
 	"w2ops_audit_action_passkey_added": "已新增通行金鑰",
 	"w2ops_audit_action_passkey_failed": "通行金鑰登入失敗",
 	"w2ops_audit_action_passkey_removed": "已移除通行金鑰",
@@ -10567,7 +10353,6 @@
 	"w2ops_audit_action_telegraf_hosts_updated": "已變更 Telegraf 主機對應",
 	"w2ops_audit_action_telegraf_token_created": "已建立 Telegraf 權杖",
 	"w2ops_audit_action_telegraf_token_revoked": "已撤銷 Telegraf 權杖",
-	"w2ops_audit_action_template_imported": "已匯入範本",
 	"w2ops_audit_action_token_created": "已建立 API 權杖",
 	"w2ops_audit_action_token_revoked": "已撤銷 API 權杖",
 	"w2ops_audit_action_totp_disabled": "已停用雙重驗證",
@@ -10584,7 +10369,6 @@
 	"w2ops_audit_action_user_updated": "已更新使用者",
 	"w2ops_audit_action_value_map_created": "值對應已建立",
 	"w2ops_audit_action_value_map_deleted": "值對應已刪除",
-	"w2ops_audit_action_value_map_imported": "已從 Zabbix 匯入值對應",
 	"w2ops_audit_action_value_map_updated": "值對應已更新",
 	"w2ops_audit_action_variable_created": "變數已建立",
 	"w2ops_audit_action_variable_deleted": "變數已刪除",
@@ -11154,7 +10938,7 @@
 	"w5monitors_templates_rename_save": "儲存名稱",
 	"w5monitors_templates_summary": "{kind}，每 {interval}",
 	"w5monitors_templates_title": "從範本新增",
-	"w5monitors_templates_unknown_kind": "未知的類型 {kind}：請安裝其套件才能使用此範本。",
+	"w5monitors_templates_unknown_kind": "未知的類型 {kind}：此伺服器不認得此類型，無法使用此範本。",
 	"w6accounts_audit_invitation_accepted": "已接受邀請",
 	"w6accounts_audit_invitation_created": "已建立邀請",
 	"w6accounts_audit_invitation_invalid_link": "嘗試使用無法使用的邀請連結",

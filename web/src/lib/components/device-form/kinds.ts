@@ -63,7 +63,6 @@ import {
 	Route,
 	Split,
 	CalendarClock,
-	Puzzle,
 	BrickWallFire,
 	BrickWallShield,
 	CloudBackup,
@@ -85,7 +84,6 @@ import {
 	GlobeLock
 } from 'lucide-svelte';
 import type { CollectorInfo } from '#lib/api/index.js';
-import { isPackKind } from '#lib/api/packs.js';
 import { CATEGORY_IDS, categoryOf, needsLogin, rankInCategory, type CategoryId, type Filterable } from './categories';
 import { AGENT_SERVICE_KIND } from '#lib/components/devices/agent/services.js';
 
@@ -139,6 +137,13 @@ const KIND_ICON: Record<string, typeof LucideIcon> = {
 	prowlarr: Waypoints,
 	qbittorrent: Cloud,
 	frigate: Radio,
+	unifiprotect: Radio,
+	shelly_plug: Plug,
+	speedtest_tracker: Gauge,
+	node_exporter: Cpu,
+	meraki: Router,
+	paloalto: BrickWallShield,
+	sonicwall: BrickWallShield,
 	keycloak: ShieldCheck,
 	authentik: ShieldCheck,
 	vaultwarden: Archive,
@@ -211,7 +216,7 @@ const KIND_ICON: Record<string, typeof LucideIcon> = {
 };
 
 export function kindIcon(kind: string): typeof LucideIcon {
-	return KIND_ICON[kind] ?? (isPackKind(kind) ? Puzzle : Server);
+	return KIND_ICON[kind] ?? Server;
 }
 
 /**
@@ -261,6 +266,13 @@ const KIND_KEYWORDS: Record<string, string> = {
 	mikrotik: 'router routeros routerboard chr switch crs hap wireless firewall network',
 	unifi: 'ubiquiti wifi access point ap switch gateway udm dream machine cloud key controller network',
 	homeassistant: 'home assistant hass smart home zigbee z-wave iot automation battery sensors',
+	shelly_plug: 'smart plug relay power energy watt consumption iot shelly plus pro gen3',
+	unifiprotect: 'cameras nvr video surveillance cctv ubiquiti unvr cloud key protect recording',
+	speedtest_tracker: 'internet speed bandwidth download upload ping jitter isp ookla self-hosted app',
+	node_exporter: 'linux host prometheus exporter cpu memory disk filesystem load server',
+	meraki: 'cisco cloud dashboard switch access point wifi firewall sd-wan uplink license',
+	paloalto: 'firewall pan-os palo alto networks ngfw ha vpn gateway license',
+	sonicwall: 'firewall sonicos gateway vpn interfaces'
 	hyperv: 'microsoft hyper-v hyperv windows server hypervisor virtual machine vm checkpoint snapshot replica replication integration services winrm wmi',
 	vsphere: 'vmware esxi vcenter hypervisor virtual machine vm datastore',
 	xcpng: 'xcp-ng xcpng xen xenserver citrix hypervisor xapi xen orchestra pool virtual machine vm storage repository sr',
@@ -504,8 +516,7 @@ export const CATEGORY_ICON: Record<CategoryId, typeof LucideIcon> = {
 	security: ShieldCheck,
 	cloud: Cloud,
 	apps: LayoutGrid,
-	media: Tv,
-	packs: Puzzle
+	media: Tv
 };
 
 /** Translated title of a category. */
@@ -537,8 +548,6 @@ export function categoryTitle(id: CategoryId): string {
 			return m.deviceform_cat_apps();
 		case 'media':
 			return m.deviceform_cat_media();
-		case 'packs':
-			return m.deviceform_cat_packs();
 	}
 }
 
@@ -552,11 +561,10 @@ function kindChoice(c: CollectorInfo): KindChoice {
 		summary: c.summary,
 		icon: kindIcon(c.kind),
 		category,
-		pack: isPackKind(c.kind),
 		beta: c.beta === true,
 		noLogin: !needsLogin(c.credential_types),
 		haystack: fold(
-			[c.label, c.kind, c.summary, c.examples.join(' '), KIND_KEYWORDS[c.kind] ?? (isPackKind(c.kind) ? 'pack community' : ''), categoryTitle(category), c.beta ? 'beta' : ''].join(' ')
+			[c.label, c.kind, c.summary, c.examples.join(' '), KIND_KEYWORDS[c.kind] ?? '', categoryTitle(category), c.beta ? 'beta' : ''].join(' ')
 		)
 	};
 }
@@ -566,8 +574,7 @@ function kindChoice(c: CollectorInfo): KindChoice {
  * order so the picker reads the same on every instance. The agent is one
  * choice, with the relay and the Active Directory rollout beside it: what it
  * reports (Docker, disks, backups…) is found by search, then detected once it
- * runs. A kind this build does not know lands in "Other", untouched; kinds
- * added by integration packs are in "Community packs", by label.
+ * runs. A kind this build does not know lands in "Other", untouched.
  */
 export function groupCollectors(collectors: CollectorInfo[]): KindGroup[] {
 	const agent = collectors.find((c) => c.kind === AGENT_KIND);
@@ -598,7 +605,6 @@ export function groupCollectors(collectors: CollectorInfo[]): KindGroup[] {
 				summary: f.summary,
 				icon: f.icon,
 				category: 'machines',
-				pack: false,
 				beta: false,
 				noLogin: true,
 				haystack: fold([f.label, f.summary, f.keywords, 'agent', machines].join(' '))

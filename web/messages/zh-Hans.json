@@ -1490,7 +1490,6 @@
 	"deviceform_cat_media": "媒体和家居",
 	"deviceform_cat_network": "网络和防火墙",
 	"deviceform_cat_observability": "指标和日志",
-	"deviceform_cat_packs": "社区包",
 	"deviceform_cat_security": "安全和身份",
 	"deviceform_cat_storage": "存储和备份",
 	"deviceform_cat_virtualization": "虚拟化和容器",
@@ -1779,12 +1778,6 @@
 	"deviceform_options_rows_empty": "尚未添加任何内容。",
 	"deviceform_options_rows_invalid": "此值无效。",
 	"deviceform_options_rows_remove": "删除此行",
-	"deviceform_packs_registry_open": "社区包",
-	"deviceform_packs_registry_summary": "社区共享的设备类型。",
-	"deviceform_packs_registry_title": "社区包",
-	"deviceform_packs_template_open": "Zabbix 或 snmp_exporter 模板",
-	"deviceform_packs_template_summary": "将模板文件转换为设备类型。",
-	"deviceform_packs_template_title": "Zabbix 或 snmp_exporter 模板",
 	"deviceform_picker_beta": "测试版",
 	"deviceform_picker_beta_note": "测试版集成：仍在真实安装中测试。",
 	"deviceform_picker_beta_title": "测试版：仍在真实安装中测试",
@@ -1802,10 +1795,6 @@
 	"deviceform_picker_import_websites_summary": "来自 CSV 文件的网站列表，每行一个。",
 	"deviceform_picker_no_match": "没有与“{query}”匹配的内容。",
 	"deviceform_picker_no_match_filters": "没有符合这些筛选条件的项目。",
-	"deviceform_picker_pack": "扩展包",
-	"deviceform_picker_pack_learn": "包如何工作",
-	"deviceform_picker_pack_note": "社区包通过单个 YAML 文件添加监控类型，无需代码，也无需新版本。请在设置中安装。",
-	"deviceform_picker_pack_title": "由集成扩展包添加",
 	"deviceform_picker_scan_last": "上次扫描",
 	"deviceform_picker_scan_open": "打开结果",
 	"deviceform_picker_scan_start": "开始扫描",
@@ -7070,7 +7059,6 @@
 	"settings.section.appearance": "外观",
 	"settings.section.assistant": "API 和助手",
 	"settings.section.backup": "备份",
-	"settings.section.packs": "集成包",
 	"settings.section.security": "账户和安全",
 	"settings.section.sso": "单点登录",
 	"settings.section.users": "用户",
@@ -7635,7 +7623,6 @@
 	"settings_backup_section_netconfig_host_keys": "配置备份记住的 SSH 主机密钥，避免再次盲目信任任何设备。",
 	"settings_backup_section_netconfig_versions": "网络配置版本，仅在你选择包含时导出：其中含有设备机密。",
 	"settings_backup_section_netscan_schedules": "计划的网络扫描，以及您标记为已知或已忽略的设备。",
-	"settings_backup_section_packs": "集成包，使该包类型的监控项重新被探测。",
 	"settings_backup_section_push_monitors": "心跳令牌，使定时任务调用的 URL 保持不变。",
 	"settings_backup_section_rule_overrides": "每个监控项的阈值和排除项。",
 	"settings_backup_section_rules": "告警规则，若修改过内置规则也包含在内。",
@@ -8079,150 +8066,6 @@
 	"settings_oncall_text": "适用于夜间和周末轮流处理告警的团队。开启后，“告警”页面会出现“值班”标签页，包含排班表、当前值班人员以及向值班人员的升级。关闭后，已创建的排班会保留，但不再生效。",
 	"settings_oncall_title": "值班排班",
 	"settings_oncall_toggle": "使用值班排班",
-	"settings_packs_add_device": "添加 {label}",
-	"settings_packs_admin_only_description": "集成包决定此服务器向你的监控项询问什么。",
-	"settings_packs_admin_only_title": "只有管理员才能管理集成包。",
-	"settings_packs_admins_only": "仅限管理员",
-	"settings_packs_change_error": "无法更改此集成包",
-	"settings_packs_choose": "选择 pack.yaml",
-	"settings_packs_description": "用 YAML 编写的监控项类型：向监控项询问什么、保留哪些数值、何时告警。安装后会将其加入可监控的监控项中。",
-	"settings_packs_disable_pack": "停用 {label}",
-	"settings_packs_disabled": "已停用",
-	"settings_packs_docs": "集成包文档",
-	"settings_packs_empty_description": "在下方粘贴 pack.yaml 或上传文件。安装的集成包会在添加监控项时显示在“社区集成包”下。",
-	"settings_packs_empty_title": "尚未安装任何集成包。",
-	"settings_packs_enable_pack": "启用 {label}",
-	"settings_packs_enabled": "已启用",
-	"settings_packs_file_too_big": "该文件超过 1 MB：pack.yaml 通常只有几 KB。",
-	"settings_packs_file_unreadable": "无法将此文件作为文本读取。",
-	"settings_packs_hint_conflict": "两种监控项类型不能同名：请更改集成包的 id。",
-	"settings_packs_hint_enable": "请安装此集成包的修正版本，然后重新启用。",
-	"settings_packs_hint_uninstall": "停用会保留这些监控项及其历史；卸载则要求先删除它们。",
-	"settings_packs_install_button": "安装集成包",
-	"settings_packs_install_error": "无法安装此集成包",
-	"settings_packs_install_heading": "安装集成包",
-	"settings_packs_installed": "安装于 {when}",
-	"settings_packs_installed_heading": "已安装的集成包",
-	"settings_packs_installed_notes": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "已安装，检查器给出 {count} 条提示"
-			}
-		}
-	],
-	"settings_packs_invalid": "无效——未激活",
-	"settings_packs_list_error": "无法列出集成包",
-	"settings_packs_loaded": "已加载 {name}",
-	"settings_packs_n_devices": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "{count} 个监控项"
-			}
-		}
-	],
-	"settings_packs_n_metrics": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "{count} 项指标"
-			}
-		}
-	],
-	"settings_packs_n_rules": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "{count} 条告警规则"
-			}
-		}
-	],
-	"settings_packs_n_snmp": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "{count} 个 SNMP 配置文件"
-			}
-		}
-	],
-	"settings_packs_note": "提示",
-	"settings_packs_outcome_created": "已安装",
-	"settings_packs_outcome_unchanged": "已安装——无任何更改",
-	"settings_packs_outcome_updated": "已更新",
-	"settings_packs_registry_doc": "如何托管注册表",
-	"settings_packs_registry_empty": "此注册表没有列出任何包。",
-	"settings_packs_registry_error": "无法加载注册表。",
-	"settings_packs_registry_incompatible": "不可用",
-	"settings_packs_registry_install": "安装",
-	"settings_packs_registry_install_error": "无法安装此包。",
-	"settings_packs_registry_installed": "已安装",
-	"settings_packs_registry_intro": "浏览可信注册表发布的集成包。设置地址之前不会获取任何内容。",
-	"settings_packs_registry_meta": "{author} · {license} · v{version}",
-	"settings_packs_registry_no_match": "没有与此搜索匹配的包。",
-	"settings_packs_registry_off_hint": "社区注册表默认关闭：在你选择地址之前不会获取任何内容。官方注册表列出社区共享的包。",
-	"settings_packs_registry_other_address": "在设置中指定其他地址",
-	"settings_packs_registry_refresh": "刷新",
-	"settings_packs_registry_save": "保存",
-	"settings_packs_registry_search": "搜索包",
-	"settings_packs_registry_title": "社区注册表",
-	"settings_packs_registry_update": "更新到 {version}",
-	"settings_packs_registry_url_label": "注册表地址 (index.json)",
-	"settings_packs_registry_use_official": "使用官方注册表",
-	"settings_packs_restart": "请重启 DumbMonit 以使用其 SNMP 配置文件：它们在服务器启动时读取。集成包的其余部分已可使用。",
-	"settings_packs_rules_added": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "已添加 {count} 条告警规则"
-			}
-		}
-	],
-	"settings_packs_title": "集成包",
-	"settings_packs_uninstall": "卸载",
-	"settings_packs_uninstall_confirm": "永久卸载？",
-	"settings_packs_upload_label": "上传文件",
-	"settings_packs_val_headline": "无法安装此集成包。",
-	"settings_packs_val_link": "集成包格式",
-	"settings_packs_val_link_tail": "详细说明了每个字段。",
-	"settings_packs_val_note": "未保存任何内容。请修正 YAML 中的这些问题，然后重新安装。",
-	"settings_packs_yaml_label": "集成包 YAML",
 	"settings_passkeys_add": "添加通行密钥",
 	"settings_passkeys_added": "添加于 {date}",
 	"settings_passkeys_cancel": "取消",
@@ -8534,7 +8377,6 @@
 	"settings_search_kw_instance": "实例 名称 语言 时区 向导 设置",
 	"settings_search_kw_locations": "世界地图 站点 地点 坐标 openstreetmap 瓦片",
 	"settings_search_kw_notifications": "渠道 discord 邮件 ntfy telegram 免打扰 状态页",
-	"settings_search_kw_packs": "集成 包 yaml 社区 zabbix snmp_exporter",
 	"settings_search_kw_policy": "策略 合并 摘要 限速 升级 抖动 提醒 公开地址 操作链接",
 	"settings_search_kw_push": "推送 手机 浏览器 通知",
 	"settings_search_kw_security": "密码 双因素 2fa totp 退出 会话 安全",
@@ -8838,50 +8680,6 @@
 	"settings_telegraf_unmatched_line": "被拒绝的行：{count}，最近一次 {date}",
 	"settings_telegraf_url": "接收 URL",
 	"settings_telegraf_url_help": "将其用作 outputs.influxdb_v2 或 outputs.influxdb 的 URL，或为 outputs.http 加上 /write。",
-	"settings_tplimport_applied": "{label} 已安装为扩展包 {id}。",
-	"settings_tplimport_apply_button": "安装扩展包",
-	"settings_tplimport_apply_error": "无法安装扩展包",
-	"settings_tplimport_choose": "选择文件",
-	"settings_tplimport_errors_hint": "请修改模板或扩展包 ID，然后重新预览。",
-	"settings_tplimport_errors_title": "此扩展包暂时无法安装",
-	"settings_tplimport_exists": "将更新已安装的扩展包",
-	"settings_tplimport_file_help": "要导入 LibreNMS 定义，请同时选择其 OS 文件和发现文件（按住 Ctrl 或 Shift 点击）。",
-	"settings_tplimport_file_label": "模板文件",
-	"settings_tplimport_file_too_big": "此文件超过 2 MiB。",
-	"settings_tplimport_file_unreadable": "无法读取此文件。",
-	"settings_tplimport_filter_all": "全部",
-	"settings_tplimport_filter_converted": "已转换（{count}）",
-	"settings_tplimport_filter_ignored": "已忽略（{count}）",
-	"settings_tplimport_filter_partial": "部分转换（{count}）",
-	"settings_tplimport_format_generator": "snmp_exporter generator.yml",
-	"settings_tplimport_format_librenms": "LibreNMS 定义",
-	"settings_tplimport_format_snmp": "snmp_exporter snmp.yml",
-	"settings_tplimport_format_zabbix_xml": "Zabbix XML",
-	"settings_tplimport_format_zabbix_yaml": "Zabbix YAML",
-	"settings_tplimport_id_help": "可选。小写字母、数字和连字符；留空时取自模板名称。",
-	"settings_tplimport_id_label": "扩展包 ID",
-	"settings_tplimport_intro": "将 Zabbix 模板导出（YAML 或 XML）、snmp_exporter 的 generator.yml 或 snmp.yml，或 LibreNMS 定义（OS 和发现）转换为包。SNMP 项、HTTP 代理项和简单触发器会被转换；其余内容连同原因一并列出。",
-	"settings_tplimport_label_help": "可选。显示在监控类型列表中。",
-	"settings_tplimport_label_label": "名称",
-	"settings_tplimport_loaded": "已加载 {name}",
-	"settings_tplimport_loaded_many": "已加载 {count} 个文件",
-	"settings_tplimport_outcome_converted": "已转换",
-	"settings_tplimport_outcome_ignored": "已忽略",
-	"settings_tplimport_outcome_partial": "部分转换",
-	"settings_tplimport_preview_button": "预览转换",
-	"settings_tplimport_preview_error": "无法转换此文件",
-	"settings_tplimport_report_empty": "报告的这一部分没有内容。",
-	"settings_tplimport_report_heading": "转换报告",
-	"settings_tplimport_rights": "请只导入您有权使用的文件。文件在本服务器上转换，绝不会被共享。",
-	"settings_tplimport_stat_metrics": "指标",
-	"settings_tplimport_stat_profiles": "SNMP 配置文件",
-	"settings_tplimport_stat_rules": "告警规则",
-	"settings_tplimport_stat_sources": "HTTP 请求",
-	"settings_tplimport_sysoid_help": "可选，用逗号分隔。若不填写，请在每台设备上选择 SNMP 配置文件。",
-	"settings_tplimport_sysoid_label": "sysObjectID 前缀",
-	"settings_tplimport_title": "导入模板",
-	"settings_tplimport_update_button": "更新扩展包",
-	"settings_tplimport_yaml_title": "扩展包 YAML",
 	"settings_trapusers_action_error": "更改被拒绝",
 	"settings_trapusers_add": "添加 SNMPv3 用户",
 	"settings_trapusers_auth_no_priv": "仅认证",
@@ -9056,13 +8854,7 @@
 	"settings_valuemaps_delete_confirm": "确定删除？",
 	"settings_valuemaps_description": "为指标代码赋予文字（1 = 正常，2 = 降级），在设备页面中代替数字显示。",
 	"settings_valuemaps_edit": "编辑",
-	"settings_valuemaps_empty": "暂无值映射。可新建，或从 Zabbix 模板导入。",
-	"settings_valuemaps_import": "从 Zabbix 导入",
-	"settings_valuemaps_import_too_big": "此文件超过 2 MiB。",
-	"settings_valuemaps_imported": "已导入：{names}",
-	"settings_valuemaps_imported_existing": "已存在，保持不变：{names}",
-	"settings_valuemaps_imported_none": "此导出中没有新的值映射。",
-	"settings_valuemaps_imported_skipped": "未导入的区间、模式和默认值：{count}",
+	"settings_valuemaps_empty": "暂无值映射。可新建一个。",
 	"settings_valuemaps_load_error": "无法加载值映射",
 	"settings_valuemaps_meaning": "含义",
 	"settings_valuemaps_metrics": "指标",
@@ -9070,7 +8862,7 @@
 	"settings_valuemaps_name": "名称",
 	"settings_valuemaps_remove_value": "移除值 {value}",
 	"settings_valuemaps_save": "保存",
-	"settings_valuemaps_search_kw": "值映射 对应 状态 代码 zabbix valuemap",
+	"settings_valuemaps_search_kw": "值映射 对应 状态 代码 valuemap",
 	"settings_valuemaps_title": "值映射",
 	"settings_valuemaps_tone": "色调",
 	"settings_valuemaps_tone_critical": "警告",
@@ -9086,7 +8878,7 @@
 	"settings_variables_delete": "删除",
 	"settings_variables_delete_confirm": "确定删除？",
 	"settings_variables_delete_used_confirm": "仍被引用：仍要删除？",
-	"settings_variables_description": "只需填写一次的值，在监控项和扩展包设置中通过引用使用。",
+	"settings_variables_description": "只需填写一次的值，在监控项设置中通过引用使用。",
 	"settings_variables_description_label": "描述",
 	"settings_variables_edit": "编辑",
 	"settings_variables_empty": "暂无变量。",
@@ -10513,12 +10305,6 @@
 	"w2ops_audit_action_network_map_updated": "网络图已修改",
 	"w2ops_audit_action_notify_mail_server": "邮件服务器设置已更改",
 	"w2ops_audit_action_notify_mail_server_test": "邮件服务器测试已发送",
-	"w2ops_audit_action_pack_disabled": "集成包已禁用",
-	"w2ops_audit_action_pack_enabled": "集成包已启用",
-	"w2ops_audit_action_pack_installed": "集成包已安装",
-	"w2ops_audit_action_pack_registry_installed": "已从注册表安装集成包",
-	"w2ops_audit_action_pack_registry_settings": "已更改包注册表地址",
-	"w2ops_audit_action_pack_uninstalled": "集成包已卸载",
 	"w2ops_audit_action_passkey_added": "已添加通行密钥",
 	"w2ops_audit_action_passkey_failed": "通行密钥登录失败",
 	"w2ops_audit_action_passkey_removed": "已删除通行密钥",
@@ -10568,7 +10354,6 @@
 	"w2ops_audit_action_telegraf_hosts_updated": "已更改 Telegraf 主机映射",
 	"w2ops_audit_action_telegraf_token_created": "已创建 Telegraf 令牌",
 	"w2ops_audit_action_telegraf_token_revoked": "已撤销 Telegraf 令牌",
-	"w2ops_audit_action_template_imported": "已导入模板",
 	"w2ops_audit_action_token_created": "已创建 API 令牌",
 	"w2ops_audit_action_token_revoked": "已吊销 API 令牌",
 	"w2ops_audit_action_totp_disabled": "双重身份验证已停用",
@@ -10585,7 +10370,6 @@
 	"w2ops_audit_action_user_updated": "已更新用户",
 	"w2ops_audit_action_value_map_created": "值映射已创建",
 	"w2ops_audit_action_value_map_deleted": "值映射已删除",
-	"w2ops_audit_action_value_map_imported": "已从 Zabbix 导入值映射",
 	"w2ops_audit_action_value_map_updated": "值映射已更新",
 	"w2ops_audit_action_variable_created": "变量已创建",
 	"w2ops_audit_action_variable_deleted": "变量已删除",
@@ -11155,7 +10939,7 @@
 	"w5monitors_templates_rename_save": "保存名称",
 	"w5monitors_templates_summary": "{kind}，每 {interval}",
 	"w5monitors_templates_title": "从模板添加",
-	"w5monitors_templates_unknown_kind": "未知类型 {kind}：安装其扩展包后才能使用此模板。",
+	"w5monitors_templates_unknown_kind": "未知类型 {kind}：此服务器不认识该类型，无法使用此模板。",
 	"w6accounts_audit_invitation_accepted": "邀请已接受",
 	"w6accounts_audit_invitation_created": "邀请已创建",
 	"w6accounts_audit_invitation_invalid_link": "尝试使用无效的邀请链接",

@@ -1593,7 +1593,6 @@
 	"deviceform_cat_media": "الوسائط والمنزل",
 	"deviceform_cat_network": "الشبكة وجدران الحماية",
 	"deviceform_cat_observability": "المقاييس والسجلات",
-	"deviceform_cat_packs": "حزم المجتمع",
 	"deviceform_cat_security": "الأمان والهوية",
 	"deviceform_cat_storage": "التخزين والنسخ الاحتياطي",
 	"deviceform_cat_virtualization": "المحاكاة الافتراضية والحاويات",
@@ -1882,12 +1881,6 @@
 	"deviceform_options_rows_empty": "لم يُضف شيء بعد.",
 	"deviceform_options_rows_invalid": "هذه القيمة غير صالحة.",
 	"deviceform_options_rows_remove": "إزالة هذا السطر",
-	"deviceform_packs_registry_open": "حزم المجتمع",
-	"deviceform_packs_registry_summary": "أنواع أجهزة يشاركها المجتمع.",
-	"deviceform_packs_registry_title": "حزم المجتمع",
-	"deviceform_packs_template_open": "قالب Zabbix أو snmp_exporter",
-	"deviceform_packs_template_summary": "حوّل ملف قالب إلى نوع جهاز.",
-	"deviceform_packs_template_title": "قالب Zabbix أو snmp_exporter",
 	"deviceform_picker_beta": "تجريبي",
 	"deviceform_picker_beta_note": "تكامل تجريبي: ما زال قيد الاختبار على تثبيتات حقيقية.",
 	"deviceform_picker_beta_title": "تجريبي: ما زال قيد الاختبار على تثبيتات حقيقية",
@@ -1905,10 +1898,6 @@
 	"deviceform_picker_import_websites_summary": "قائمة مواقع ويب، موقع في كل صف، من ملف CSV.",
 	"deviceform_picker_no_match": "لا شيء هنا يطابق «{query}».",
 	"deviceform_picker_no_match_filters": "لا شيء يطابق عوامل التصفية هذه.",
-	"deviceform_picker_pack": "حزمة",
-	"deviceform_picker_pack_learn": "كيف تعمل الحزم",
-	"deviceform_picker_pack_note": "تضيف حزم المجتمع أنواع مراقبات من ملف YAML واحد، دون برمجة ودون إصدار جديد. ثبّتها من الإعدادات.",
-	"deviceform_picker_pack_title": "أُضيف بواسطة حزمة تكامل",
 	"deviceform_picker_scan_last": "آخر فحص",
 	"deviceform_picker_scan_open": "فتح النتائج",
 	"deviceform_picker_scan_start": "بدء فحص",
@@ -7406,7 +7395,6 @@
 	"settings.section.appearance": "المظهر",
 	"settings.section.assistant": "واجهة API والمساعدون",
 	"settings.section.backup": "النسخ الاحتياطي",
-	"settings.section.packs": "حزم التكامل",
 	"settings.section.security": "الحساب والأمان",
 	"settings.section.sso": "تسجيل الدخول الموحّد",
 	"settings.section.users": "المستخدمون",
@@ -7986,7 +7974,6 @@
 	"settings_backup_section_netconfig_host_keys": "مفاتيح مضيفي SSH المحفوظة لنسخ الإعدادات الاحتياطية، فلا يُوثق بأي جهاز من جديد.",
 	"settings_backup_section_netconfig_versions": "إصدارات إعدادات الشبكة، فقط عند تضمينها: فهي تحتوي على أسرار الأجهزة.",
 	"settings_backup_section_netscan_schedules": "عمليات فحص الشبكة المجدولة، مع الأجهزة التي حددتها كمعروفة أو متجاهَلة.",
-	"settings_backup_section_packs": "حزم التكامل، ليُعاد فحص المراقبات من أنواع الحزم.",
 	"settings_backup_section_push_monitors": "رموز نبضات القلب، لتبقى عناوين URL التي تستدعيها مهام cron كما هي.",
 	"settings_backup_section_rule_overrides": "العتبات والاستثناءات لكل مراقبة.",
 	"settings_backup_section_rules": "قواعد التنبيه، بما فيها المدمجة إذا غيّرتها.",
@@ -8446,180 +8433,6 @@
 	"settings_oncall_text": "للفرق التي تتناوب على معالجة التنبيهات ليلًا وفي عطلات نهاية الأسبوع. عند التفعيل، يحصل قسم التنبيهات على تبويب المناوبة مع الجداول، ومن هو مناوب الآن، والتصعيد إلى المناوب. عند الإيقاف، تُحفظ الجداول التي أنشأتها لكنها تصبح غير نشطة.",
 	"settings_oncall_title": "جداول المناوبة",
 	"settings_oncall_toggle": "استخدام جداول المناوبة",
-	"settings_packs_add_device": "إضافة {label}",
-	"settings_packs_admin_only_description": "تحدد الحزمة ما يسأله هذا الخادم لمراقباتك.",
-	"settings_packs_admin_only_title": "يمكن للمسؤول وحده إدارة حزم التكامل.",
-	"settings_packs_admins_only": "للمسؤولين فقط",
-	"settings_packs_change_error": "تعذّر تغيير هذه الحزمة",
-	"settings_packs_choose": "اختيار pack.yaml",
-	"settings_packs_description": "أنواع مراقبة مكتوبة بصيغة YAML: ما يُسأل عنه، وأي الأرقام تُحفظ، ومتى يُرسل التنبيه. تثبيت إحداها يضيفها إلى المراقبات التي يمكنك متابعتها.",
-	"settings_packs_disable_pack": "تعطيل {label}",
-	"settings_packs_disabled": "معطّلة",
-	"settings_packs_docs": "توثيق الحزم",
-	"settings_packs_empty_description": "الصق ملف pack.yaml أدناه أو ارفع واحدًا. تظهر الحزم التي تثبّتها ضمن حزم المجتمع عند إضافة مراقبة.",
-	"settings_packs_empty_title": "لا توجد حزمة مثبّتة بعد.",
-	"settings_packs_enable_pack": "تفعيل {label}",
-	"settings_packs_enabled": "مفعّلة",
-	"settings_packs_file_too_big": "حجم هذا الملف أكبر من 1 MB: ملف pack.yaml لا يتجاوز بضعة كيلوبايتات.",
-	"settings_packs_file_unreadable": "تعذّرت قراءة هذا الملف كنص.",
-	"settings_packs_hint_conflict": "لا يمكن لنوعي مراقبة أن يتشاركا الاسم نفسه: غيّر معرّف الحزمة.",
-	"settings_packs_hint_enable": "ثبّت نسخة مصحَّحة من هذه الحزمة، ثم فعّلها من جديد.",
-	"settings_packs_hint_uninstall": "التعطيل يُبقي تلك المراقبات وسجلها؛ أما إلغاء التثبيت فيتطلب حذفها أولًا.",
-	"settings_packs_install_button": "تثبيت الحزمة",
-	"settings_packs_install_error": "تعذّر تثبيت هذه الحزمة",
-	"settings_packs_install_heading": "تثبيت حزمة",
-	"settings_packs_installed": "ثُبّتت {when}",
-	"settings_packs_installed_heading": "الحزم المثبّتة",
-	"settings_packs_installed_notes": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=zero": "مثبّتة، دون أي ملاحظة من المدقّق",
-				"countPlural=one": "مثبّتة، مع ملاحظة واحدة من المدقّق",
-				"countPlural=two": "مثبّتة، مع ملاحظتين من المدقّق",
-				"countPlural=few": "مثبّتة، مع {count} ملاحظات من المدقّق",
-				"countPlural=many": "مثبّتة، مع {count} ملاحظة من المدقّق",
-				"countPlural=other": "مثبّتة، مع {count} ملاحظة من المدقّق"
-			}
-		}
-	],
-	"settings_packs_invalid": "غير صالحة — غير نشطة",
-	"settings_packs_list_error": "تعذّر سرد حزم التكامل",
-	"settings_packs_loaded": "تم تحميل {name}",
-	"settings_packs_n_devices": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=zero": "لا توجد مراقبات",
-				"countPlural=one": "مراقبة واحدة",
-				"countPlural=two": "مراقبتان",
-				"countPlural=few": "{count} مراقبات",
-				"countPlural=many": "{count} مراقبة",
-				"countPlural=other": "{count} مراقبة"
-			}
-		}
-	],
-	"settings_packs_n_metrics": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=zero": "لا توجد مقاييس",
-				"countPlural=one": "مقياس واحد",
-				"countPlural=two": "مقياسان",
-				"countPlural=few": "{count} مقاييس",
-				"countPlural=many": "{count} مقياسًا",
-				"countPlural=other": "{count} مقياس"
-			}
-		}
-	],
-	"settings_packs_n_rules": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=zero": "لا توجد قواعد تنبيه",
-				"countPlural=one": "قاعدة تنبيه واحدة",
-				"countPlural=two": "قاعدتا تنبيه",
-				"countPlural=few": "{count} قواعد تنبيه",
-				"countPlural=many": "{count} قاعدة تنبيه",
-				"countPlural=other": "{count} قاعدة تنبيه"
-			}
-		}
-	],
-	"settings_packs_n_snmp": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=zero": "لا توجد ملفات تعريف SNMP",
-				"countPlural=one": "ملف تعريف SNMP واحد",
-				"countPlural=two": "ملفا تعريف SNMP",
-				"countPlural=few": "{count} ملفات تعريف SNMP",
-				"countPlural=many": "{count} ملف تعريف SNMP",
-				"countPlural=other": "{count} ملف تعريف SNMP"
-			}
-		}
-	],
-	"settings_packs_note": "ملاحظة",
-	"settings_packs_outcome_created": "تم التثبيت",
-	"settings_packs_outcome_unchanged": "مثبّتة مسبقًا — لم يتغير شيء",
-	"settings_packs_outcome_updated": "تم التحديث",
-	"settings_packs_registry_doc": "كيفية استضافة سجل",
-	"settings_packs_registry_empty": "لا يسرد هذا السجل أي حزمة.",
-	"settings_packs_registry_error": "تعذّر تحميل السجل.",
-	"settings_packs_registry_incompatible": "غير متاحة",
-	"settings_packs_registry_install": "تثبيت",
-	"settings_packs_registry_install_error": "تعذّر تثبيت هذه الحزمة.",
-	"settings_packs_registry_installed": "مثبّتة",
-	"settings_packs_registry_intro": "تصفّح حزم التكامل التي ينشرها سجل تثق به. لا يُجلب شيء إلى أن تعيّن عنواناً.",
-	"settings_packs_registry_meta": "{author} · {license} · v{version}",
-	"settings_packs_registry_no_match": "لا توجد حزمة تطابق هذا البحث.",
-	"settings_packs_registry_off_hint": "سجل المجتمع معطّل افتراضيًا: لا يُجلب أي شيء حتى تختار عنوانًا. يسرد السجل الرسمي الحزم التي يشاركها المجتمع.",
-	"settings_packs_registry_other_address": "تعيين عنوان آخر في الإعدادات",
-	"settings_packs_registry_refresh": "تحديث",
-	"settings_packs_registry_save": "حفظ",
-	"settings_packs_registry_search": "البحث في الحزم",
-	"settings_packs_registry_title": "سجل المجتمع",
-	"settings_packs_registry_update": "التحديث إلى {version}",
-	"settings_packs_registry_url_label": "عنوان السجل (index.json)",
-	"settings_packs_registry_use_official": "استخدام السجل الرسمي",
-	"settings_packs_restart": "أعد تشغيل DumbMonit لاستخدام ملفات تعريف SNMP الخاصة بها: فهي تُقرأ عند بدء تشغيل الخادم. كل ما عدا ذلك في الحزمة يعمل بالفعل.",
-	"settings_packs_rules_added": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=zero": "لم تُضف قواعد تنبيه",
-				"countPlural=one": "أُضيفت قاعدة تنبيه واحدة",
-				"countPlural=two": "أُضيفت قاعدتا تنبيه",
-				"countPlural=few": "أُضيفت {count} قواعد تنبيه",
-				"countPlural=many": "أُضيفت {count} قاعدة تنبيه",
-				"countPlural=other": "أُضيفت {count} قاعدة تنبيه"
-			}
-		}
-	],
-	"settings_packs_title": "حزم التكامل",
-	"settings_packs_uninstall": "إلغاء التثبيت",
-	"settings_packs_uninstall_confirm": "إلغاء التثبيت نهائيًا؟",
-	"settings_packs_upload_label": "رفع ملف",
-	"settings_packs_val_headline": "لا يمكن تثبيت هذه الحزمة.",
-	"settings_packs_val_link": "صيغة الحزمة",
-	"settings_packs_val_link_tail": "تشرح كل حقل.",
-	"settings_packs_val_note": "لم يُحفظ شيء. صحّح هذه النقاط في YAML ثم ثبّت من جديد.",
-	"settings_packs_yaml_label": "YAML الخاص بالحزمة",
 	"settings_passkeys_add": "إضافة مفتاح مرور",
 	"settings_passkeys_added": "أُضيف {date}",
 	"settings_passkeys_cancel": "إلغاء",
@@ -8941,7 +8754,6 @@
 	"settings_search_kw_instance": "instance name language time zone wizard setup نسخة اسم لغة منطقة زمنية معالج إعداد",
 	"settings_search_kw_locations": "world map sites places coordinates openstreetmap tiles خريطة مواقع أماكن إحداثيات",
 	"settings_search_kw_notifications": "channels discord email ntfy telegram quiet hours status page قنوات بريد إلكتروني ساعات الهدوء صفحة الحالة",
-	"settings_search_kw_packs": "integration pack yaml community zabbix snmp_exporter template import حزمة تكامل مجتمع قالب استيراد",
 	"settings_search_kw_policy": "policy batching digest rate limit escalation flapping reminder public address action links سياسة تجميع ملخص حد المعدل تصعيد تذبذب تذكير عنوان عام روابط الإجراءات",
 	"settings_search_kw_push": "push phone browser notifications إشعارات فورية هاتف متصفح",
 	"settings_search_kw_security": "password two-factor 2fa totp sign out session كلمة المرور مصادقة ثنائية تسجيل الخروج جلسة",
@@ -9262,68 +9074,6 @@
 	"settings_telegraf_unmatched_line": "الأسطر المرفوضة: {count}، آخرها {date}",
 	"settings_telegraf_url": "عنوان الاستقبال",
 	"settings_telegraf_url_help": "استخدمه عنوانًا لـ outputs.influxdb_v2 أو outputs.influxdb، أو أضف إليه /write لـ outputs.http.",
-	"settings_tplimport_applied": "ثُبّتت {label} كالحزمة {id}.",
-	"settings_tplimport_apply_button": "تثبيت الحزمة",
-	"settings_tplimport_apply_error": "تعذّر تثبيت الحزمة",
-	"settings_tplimport_choose": "اختر ملفاً",
-	"settings_tplimport_errors_hint": "غيّر القالب أو معرّف الحزمة، ثم عاين مجدداً.",
-	"settings_tplimport_errors_title": "لا يمكن تثبيت هذه الحزمة بعد",
-	"settings_tplimport_exists": "يحدّث الحزمة المثبّتة",
-	"settings_tplimport_file_help": "لاستيراد تعريف LibreNMS، حدّد ملف نظام التشغيل (OS) وملف الاكتشاف معًا (انقر مع Ctrl أو Shift).",
-	"settings_tplimport_file_label": "ملف القالب",
-	"settings_tplimport_file_too_big": "هذا الملف أكبر من 2 MiB.",
-	"settings_tplimport_file_unreadable": "تعذّرت قراءة هذا الملف.",
-	"settings_tplimport_filter_all": "الكل",
-	"settings_tplimport_filter_converted": "محوَّلة ({count})",
-	"settings_tplimport_filter_ignored": "متجاهَلة ({count})",
-	"settings_tplimport_filter_partial": "محوَّلة جزئياً ({count})",
-	"settings_tplimport_format_generator": "snmp_exporter generator.yml",
-	"settings_tplimport_format_librenms": "تعريف LibreNMS",
-	"settings_tplimport_format_snmp": "snmp_exporter snmp.yml",
-	"settings_tplimport_format_zabbix_xml": "Zabbix XML",
-	"settings_tplimport_format_zabbix_yaml": "Zabbix YAML",
-	"settings_tplimport_id_help": "اختياري. أحرف صغيرة وأرقام وشرطات؛ يُؤخذ من اسم القالب عند تركه فارغاً.",
-	"settings_tplimport_id_label": "معرّف الحزمة",
-	"settings_tplimport_intro": "حوّل تصدير قالب Zabbix (YAML أو XML) أو ملف snmp_exporter generator.yml أو snmp.yml أو تعريف نظام التشغيل والاكتشاف في LibreNMS إلى حزمة. تُحوَّل عناصر SNMP وعناصر وكيل HTTP والمشغّلات البسيطة؛ ويُسرد كل ما عدا ذلك مع السبب.",
-	"settings_tplimport_label_help": "اختياري. يظهر في قائمة أنواع المراقبة.",
-	"settings_tplimport_label_label": "الاسم",
-	"settings_tplimport_loaded": "تم تحميل {name}",
-	"settings_tplimport_loaded_many": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=zero": "لم يُحمَّل أي ملف",
-				"countPlural=one": "تم تحميل ملف واحد",
-				"countPlural=two": "تم تحميل ملفين",
-				"countPlural=few": "تم تحميل {count} ملفات",
-				"countPlural=many": "تم تحميل {count} ملفًا",
-				"countPlural=other": "تم تحميل {count} ملف"
-			}
-		}
-	],
-	"settings_tplimport_outcome_converted": "محوَّلة",
-	"settings_tplimport_outcome_ignored": "متجاهَلة",
-	"settings_tplimport_outcome_partial": "محوَّلة جزئياً",
-	"settings_tplimport_preview_button": "معاينة التحويل",
-	"settings_tplimport_preview_error": "تعذّر تحويل الملف",
-	"settings_tplimport_report_empty": "لا شيء في هذا الجزء من التقرير.",
-	"settings_tplimport_report_heading": "تقرير التحويل",
-	"settings_tplimport_rights": "استورد فقط الملفات التي لديك الحق في استخدامها. تُحوَّل على هذا الخادم ولا تُشارَك أبداً.",
-	"settings_tplimport_stat_metrics": "المقاييس",
-	"settings_tplimport_stat_profiles": "ملفات SNMP التعريفية",
-	"settings_tplimport_stat_rules": "قواعد التنبيه",
-	"settings_tplimport_stat_sources": "طلبات HTTP",
-	"settings_tplimport_sysoid_help": "اختياري، مفصولة بفواصل. وبدون واحدة، اختر ملف SNMP التعريفي على كل جهاز.",
-	"settings_tplimport_sysoid_label": "بادئات sysObjectID",
-	"settings_tplimport_title": "استيراد قالب",
-	"settings_tplimport_update_button": "تحديث الحزمة",
-	"settings_tplimport_yaml_title": "ملف YAML للحزمة",
 	"settings_trapusers_action_error": "رُفض التغيير",
 	"settings_trapusers_add": "إضافة مستخدم SNMPv3",
 	"settings_trapusers_auth_no_priv": "مصادَق فقط",
@@ -9508,13 +9258,7 @@
 	"settings_valuemaps_delete_confirm": "حذفه؟",
 	"settings_valuemaps_description": "كلمات لرموز المقياس (1 = سليم، 2 = متدهور) تُعرض في صفحات الأجهزة بدل الرقم.",
 	"settings_valuemaps_edit": "تعديل",
-	"settings_valuemaps_empty": "لا توجد جداول قيم بعد. أنشئ جدولًا أو استورد جداول قالب Zabbix.",
-	"settings_valuemaps_import": "استيراد من Zabbix",
-	"settings_valuemaps_import_too_big": "هذا الملف أكبر من 2 ميبيبايت.",
-	"settings_valuemaps_imported": "تم الاستيراد: {names}",
-	"settings_valuemaps_imported_existing": "موجودة مسبقًا وتُركت كما هي: {names}",
-	"settings_valuemaps_imported_none": "لا توجد جداول قيم جديدة في هذا التصدير.",
-	"settings_valuemaps_imported_skipped": "نطاقات وأنماط وقيم افتراضية لم تُستورد: {count}",
+	"settings_valuemaps_empty": "لا توجد جداول قيم بعد. أنشئ جدولًا.",
 	"settings_valuemaps_load_error": "تعذّر تحميل جداول القيم",
 	"settings_valuemaps_meaning": "المعنى",
 	"settings_valuemaps_metrics": "المقاييس",
@@ -9522,7 +9266,7 @@
 	"settings_valuemaps_name": "الاسم",
 	"settings_valuemaps_remove_value": "إزالة القيمة {value}",
 	"settings_valuemaps_save": "حفظ",
-	"settings_valuemaps_search_kw": "جدول قيم تعيين حالة رمز zabbix valuemap",
+	"settings_valuemaps_search_kw": "جدول قيم تعيين حالة رمز valuemap",
 	"settings_valuemaps_title": "جداول القيم",
 	"settings_valuemaps_tone": "النغمة",
 	"settings_valuemaps_tone_critical": "تحذير",
@@ -9538,7 +9282,7 @@
 	"settings_variables_delete": "حذف",
 	"settings_variables_delete_confirm": "حذفه؟",
 	"settings_variables_delete_used_confirm": "لا تزال مذكورة: حذفها على أي حال؟",
-	"settings_variables_description": "قيم تُكتب مرة واحدة وتُذكر بمرجعها في إعدادات المراقبات والحزم.",
+	"settings_variables_description": "قيم تُكتب مرة واحدة وتُذكر بمرجعها في إعدادات المراقبات.",
 	"settings_variables_description_label": "الوصف",
 	"settings_variables_edit": "تعديل",
 	"settings_variables_empty": "لا توجد متغيرات بعد.",
@@ -10995,12 +10739,6 @@
 	"w2ops_audit_action_network_map_updated": "تم تعديل خريطة شبكة",
 	"w2ops_audit_action_notify_mail_server": "عُدّلت إعدادات خادم البريد",
 	"w2ops_audit_action_notify_mail_server_test": "أُرسل اختبار لخادم البريد",
-	"w2ops_audit_action_pack_disabled": "عُطّلت حزمة تكامل",
-	"w2ops_audit_action_pack_enabled": "فُعّلت حزمة تكامل",
-	"w2ops_audit_action_pack_installed": "ثُبّتت حزمة تكامل",
-	"w2ops_audit_action_pack_registry_installed": "ثُبّتت حزمة تكامل من السجل",
-	"w2ops_audit_action_pack_registry_settings": "تغيّر عنوان سجل الحزم",
-	"w2ops_audit_action_pack_uninstalled": "أُزيلت حزمة تكامل",
 	"w2ops_audit_action_passkey_added": "أُضيف مفتاح مرور",
 	"w2ops_audit_action_passkey_failed": "فشل تسجيل الدخول بمفتاح مرور",
 	"w2ops_audit_action_passkey_removed": "أُزيل مفتاح مرور",
@@ -11050,7 +10788,6 @@
 	"w2ops_audit_action_telegraf_hosts_updated": "تغيّر ربط مضيفي Telegraf",
 	"w2ops_audit_action_telegraf_token_created": "أُنشئ رمز Telegraf",
 	"w2ops_audit_action_telegraf_token_revoked": "أُبطل رمز Telegraf",
-	"w2ops_audit_action_template_imported": "استُورد قالب",
 	"w2ops_audit_action_token_created": "أُنشئ رمز API",
 	"w2ops_audit_action_token_revoked": "أُلغي رمز API",
 	"w2ops_audit_action_totp_disabled": "عُطّلت المصادقة الثنائية",
@@ -11067,7 +10804,6 @@
 	"w2ops_audit_action_user_updated": "حُدّث مستخدم",
 	"w2ops_audit_action_value_map_created": "أُنشئ جدول قيم",
 	"w2ops_audit_action_value_map_deleted": "حُذف جدول قيم",
-	"w2ops_audit_action_value_map_imported": "اُستوردت جداول قيم من Zabbix",
 	"w2ops_audit_action_value_map_updated": "عُدّل جدول قيم",
 	"w2ops_audit_action_variable_created": "أُنشئ متغير",
 	"w2ops_audit_action_variable_deleted": "حُذف متغير",
@@ -11727,7 +11463,7 @@
 	"w5monitors_templates_rename_save": "حفظ الاسم",
 	"w5monitors_templates_summary": "{kind}، كل {interval}",
 	"w5monitors_templates_title": "من قالب",
-	"w5monitors_templates_unknown_kind": "نوع غير معروف {kind}: ثبّت حزمته لاستخدام هذا القالب.",
+	"w5monitors_templates_unknown_kind": "نوع غير معروف {kind}: هذا الخادم لا يعرفه، فلا يمكن استخدام هذا القالب.",
 	"w6accounts_audit_invitation_accepted": "قُبلت دعوة",
 	"w6accounts_audit_invitation_created": "أُنشئت دعوة",
 	"w6accounts_audit_invitation_invalid_link": "جُرّب رابط دعوة غير صالح",

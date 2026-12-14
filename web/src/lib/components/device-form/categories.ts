@@ -3,7 +3,7 @@
  *
  * Pure data and predicates, no icon and no text: the titles and icons live
  * in `kinds.ts`, so this file can be tested alone. A kind the table below does
- * not know lands in `packs` (kinds named `pack.<id>`) or in `apps`.
+ * not know lands in `apps`.
  */
 
 /** Display order of the categories. `import` is not a kind: it is added by the picker, last. */
@@ -20,8 +20,7 @@ export const CATEGORY_IDS = [
 	'security',
 	'cloud',
 	'apps',
-	'media',
-	'packs'
+	'media'
 ] as const;
 
 export type CategoryId = (typeof CATEGORY_IDS)[number];
@@ -30,9 +29,9 @@ export type CategoryId = (typeof CATEGORY_IDS)[number];
  * Choice ids per category, in display order. `agent:relay` and `agent:ad`
  * are the agent's own entries (relay, Active Directory rollout).
  */
-export const CATEGORY_KINDS: Record<Exclude<CategoryId, 'packs'>, string[]> = {
-	machines: ['agent', 'agent:relay', 'agent:ad', 'agent_script', 'winrm', 'redfish', 'ipmi', 'nut'],
-	network: ['snmp', 'netconfig', 'opnsense', 'pfsense', 'fortigate', 'sophos', 'mikrotik', 'unifi', 'omada', 'arubacentral', 'openvpn', 'tailscale'],
+export const CATEGORY_KINDS: Record<CategoryId, string[]> = {
+	machines: ['agent', 'agent:relay', 'agent:ad', 'agent_script', 'node_exporter', 'winrm', 'redfish', 'ipmi', 'nut'],
+	network: ['snmp', 'netconfig', 'opnsense', 'pfsense', 'fortigate', 'sophos', 'paloalto', 'sonicwall', 'mikrotik', 'unifi', 'omada', 'meraki', 'arubacentral', 'openvpn', 'tailscale'],
 	virtualization: ['proxmox', 'pdm', 'vsphere', 'hyperv', 'xcpng', 'nutanix', 'kubernetes'],
 	storage: ['synology', 'truenas', 'unraid', 'qnap', 'ceph', 'minio', 'pbs', 'veeam', 'kopia', 'duplicati'],
 	databases: ['postgres', 'mysql', 'mssql', 'oracle', 'mongodb', 'redis', 'elasticsearch', 'influxdb', 'rabbitmq', 'kafka', 'mqtt'],
@@ -42,8 +41,8 @@ export const CATEGORY_KINDS: Record<Exclude<CategoryId, 'packs'>, string[]> = {
 	observability: ['victoriametrics', 'victorialogs', 'loki', 'graylog', 'prometheus', 'otlp', 'telegraf'],
 	security: ['activedirectory', 'keycloak', 'authentik', 'entra', 'vaultwarden', 'crowdsec', 'pihole', 'adguard'],
 	cloud: ['m365', 'azure', 'aws', 'gcp', 'cloudflare', 'hetzner', 'ovh', 'infomaniak', 'domain', 'provider'],
-	apps: ['nextcloud', 'immich', 'paperless', 'papra', 'gitlab', 'forgejo'],
-	media: ['jellyfin', 'plex', 'sonarr', 'radarr', 'lidarr', 'prowlarr', 'qbittorrent', 'homeassistant', 'frigate', 'gameserver']
+	apps: ['nextcloud', 'immich', 'paperless', 'papra', 'gitlab', 'forgejo', 'speedtest_tracker'],
+	media: ['jellyfin', 'plex', 'sonarr', 'radarr', 'lidarr', 'prowlarr', 'qbittorrent', 'homeassistant', 'shelly_plug', 'frigate', 'unifiprotect', 'gameserver']
 };
 
 const CATEGORY_OF = new Map<string, CategoryId>(
@@ -52,7 +51,7 @@ const CATEGORY_OF = new Map<string, CategoryId>(
 
 /** The category of a choice (`id` is its kind, or `agent:<feature>`). */
 export function categoryOf(id: string): CategoryId {
-	return CATEGORY_OF.get(id) ?? (id.startsWith('pack.') ? 'packs' : 'apps');
+	return CATEGORY_OF.get(id) ?? 'apps';
 }
 
 /** Position inside the category: the fixed order above, then the unknown ones. */
@@ -63,14 +62,13 @@ export function rankInCategory(id: string): number {
 }
 
 /** Yes/no filters that combine with the categories and the text. */
-export const FACETS = ['nologin', 'beta', 'pack'] as const;
+export const FACETS = ['nologin', 'beta'] as const;
 export type Facet = (typeof FACETS)[number];
 
 /** What the filters read on a choice. */
 export interface Filterable {
 	category: CategoryId;
 	beta: boolean;
-	pack: boolean;
 	/** Needs no credential: a probe, or something read without logging in. */
 	noLogin: boolean;
 }
@@ -86,8 +84,6 @@ export function facetMatches(choice: Filterable, facet: Facet): boolean {
 			return choice.noLogin;
 		case 'beta':
 			return choice.beta;
-		case 'pack':
-			return choice.pack;
 	}
 }
 

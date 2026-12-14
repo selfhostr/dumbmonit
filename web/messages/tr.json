@@ -1521,7 +1521,6 @@
 	"deviceform_cat_media": "Medya ve ev",
 	"deviceform_cat_network": "Ağ ve güvenlik duvarları",
 	"deviceform_cat_observability": "Metrikler ve günlükler",
-	"deviceform_cat_packs": "Topluluk paketleri",
 	"deviceform_cat_security": "Güvenlik ve kimlik",
 	"deviceform_cat_storage": "Depolama ve yedekleme",
 	"deviceform_cat_virtualization": "Sanallaştırma ve kapsayıcılar",
@@ -1810,12 +1809,6 @@
 	"deviceform_options_rows_empty": "Henüz bir şey eklenmedi.",
 	"deviceform_options_rows_invalid": "Bu değer geçerli değil.",
 	"deviceform_options_rows_remove": "Bu satırı kaldır",
-	"deviceform_packs_registry_open": "Topluluk paketleri",
-	"deviceform_packs_registry_summary": "Topluluğun paylaştığı cihaz türleri.",
-	"deviceform_packs_registry_title": "Topluluk paketleri",
-	"deviceform_packs_template_open": "Zabbix veya snmp_exporter şablonu",
-	"deviceform_packs_template_summary": "Bir şablon dosyasını cihaz türüne dönüştürür.",
-	"deviceform_packs_template_title": "Zabbix veya snmp_exporter şablonu",
 	"deviceform_picker_beta": "Beta",
 	"deviceform_picker_beta_note": "Beta entegrasyon: gerçek kurulumlarda hâlâ test ediliyor.",
 	"deviceform_picker_beta_title": "Beta: gerçek kurulumlarda hâlâ test ediliyor",
@@ -1833,10 +1826,6 @@
 	"deviceform_picker_import_websites_summary": "Bir CSV dosyasından, her satırda bir web sitesi olan liste.",
 	"deviceform_picker_no_match": "Burada “{query}” ile eşleşen bir şey yok.",
 	"deviceform_picker_no_match_filters": "Bu filtrelerle eşleşen bir şey yok.",
-	"deviceform_picker_pack": "Paket",
-	"deviceform_picker_pack_learn": "Paketler nasıl çalışır",
-	"deviceform_picker_pack_note": "Topluluk paketleri tek bir YAML dosyasından, kod yazmadan ve yeni sürüm gerekmeden monitör türleri ekler. Ayarlar'dan kurun.",
-	"deviceform_picker_pack_title": "Bir entegrasyon paketiyle eklendi",
 	"deviceform_picker_scan_last": "Son tarama",
 	"deviceform_picker_scan_open": "Sonuçları aç",
 	"deviceform_picker_scan_start": "Taramayı başlat",
@@ -7142,7 +7131,6 @@
 	"settings.section.appearance": "Görünüm",
 	"settings.section.assistant": "API ve asistanlar",
 	"settings.section.backup": "Yedekleme",
-	"settings.section.packs": "Entegrasyon paketleri",
 	"settings.section.security": "Hesap ve güvenlik",
 	"settings.section.sso": "Çoklu oturum açma",
 	"settings.section.users": "Kullanıcılar",
@@ -7710,7 +7698,6 @@
 	"settings_backup_section_netconfig_host_keys": "Yapılandırma yedeklerinin hatırlanan SSH ana makine anahtarları, böylece hiçbir cihaza yeniden güvenilmez.",
 	"settings_backup_section_netconfig_versions": "Ağ yapılandırması sürümleri, yalnızca dahil ettiğinizde: cihaz gizli anahtarları içerirler.",
 	"settings_backup_section_netscan_schedules": "Zamanlanmış ağ taramaları, bilinen veya yoksayılan olarak işaretlediğiniz cihazlarla.",
-	"settings_backup_section_packs": "Entegrasyon paketleri, böylece bir paket türündeki monitörler yeniden yoklanır.",
 	"settings_backup_section_push_monitors": "Kalp atışı belirteçleri, böylece cron işlerinizin çağırdığı URL'ler aynı kalır.",
 	"settings_backup_section_rule_overrides": "Monitör başına eşikler ve hariç tutmalar.",
 	"settings_backup_section_rules": "Uyarı kuralları, değiştirdiyseniz yerleşik olanlar dahil.",
@@ -8154,156 +8141,6 @@
 	"settings_oncall_text": "Geceleri ve hafta sonları uyarılarla sırayla ilgilenen ekipler için. Açıldığında Uyarılar'a; çizelgeler, şu an kimin nöbette olduğu ve nöbetteki kişiye yükseltmeler içeren bir Nöbet sekmesi eklenir. Kapatıldığında önceden oluşturduğunuz çizelgeler korunur ama etkin olmaz.",
 	"settings_oncall_title": "Nöbet çizelgeleri",
 	"settings_oncall_toggle": "Nöbet çizelgelerini kullan",
-	"settings_packs_add_device": "{label} ekle",
-	"settings_packs_admin_only_description": "Bir paket, bu sunucunun monitörlerinize ne soracağına karar verir.",
-	"settings_packs_admin_only_title": "Entegrasyon paketlerini yalnızca bir yönetici yönetebilir.",
-	"settings_packs_admins_only": "Yalnızca yöneticiler",
-	"settings_packs_change_error": "Bu paket değiştirilemedi",
-	"settings_packs_choose": "pack.yaml seçin",
-	"settings_packs_description": "YAML ile yazılmış monitör türleri: bir monitöre ne sorulacağı, hangi sayıların tutulacağı, ne zaman uyarılacağı. Birini kurmak, onu izleyebileceğiniz monitörlere ekler.",
-	"settings_packs_disable_pack": "{label} paketini devre dışı bırak",
-	"settings_packs_disabled": "Devre dışı",
-	"settings_packs_docs": "Paket belgeleri",
-	"settings_packs_empty_description": "Aşağıya bir pack.yaml yapıştırın veya bir tane yükleyin. Kurduğunuz paketler, bir monitör eklerken Topluluk paketleri altında görünür.",
-	"settings_packs_empty_title": "Henüz kurulu paket yok.",
-	"settings_packs_enable_pack": "{label} paketini etkinleştir",
-	"settings_packs_enabled": "Etkin",
-	"settings_packs_file_too_big": "Bu dosya 1 MB'tan büyük: bir pack.yaml birkaç kilobayttır.",
-	"settings_packs_file_unreadable": "Bu dosya metin olarak okunamadı.",
-	"settings_packs_hint_conflict": "İki monitör türü aynı adı paylaşamaz: paketin kimliğini değiştirin.",
-	"settings_packs_hint_enable": "Bu paketin düzeltilmiş bir sürümünü kurun, ardından yeniden etkinleştirin.",
-	"settings_packs_hint_uninstall": "Devre dışı bırakmak o monitörleri ve geçmişlerini korur; kaldırmak için onların silinmiş olması gerekir.",
-	"settings_packs_install_button": "Paketi kur",
-	"settings_packs_install_error": "Bu paket kurulamadı",
-	"settings_packs_install_heading": "Paket kur",
-	"settings_packs_installed": "{when} kuruldu",
-	"settings_packs_installed_heading": "Kurulu paketler",
-	"settings_packs_installed_notes": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "Kuruldu, denetleyiciden {count} notla",
-				"countPlural=other": "Kuruldu, denetleyiciden {count} notla"
-			}
-		}
-	],
-	"settings_packs_invalid": "Geçersiz — etkin değil",
-	"settings_packs_list_error": "Entegrasyon paketleri listelenemedi",
-	"settings_packs_loaded": "{name} yüklendi",
-	"settings_packs_n_devices": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} monitör",
-				"countPlural=other": "{count} monitör"
-			}
-		}
-	],
-	"settings_packs_n_metrics": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} metrik",
-				"countPlural=other": "{count} metrik"
-			}
-		}
-	],
-	"settings_packs_n_rules": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} uyarı kuralı",
-				"countPlural=other": "{count} uyarı kuralı"
-			}
-		}
-	],
-	"settings_packs_n_snmp": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} SNMP profili",
-				"countPlural=other": "{count} SNMP profili"
-			}
-		}
-	],
-	"settings_packs_note": "Not",
-	"settings_packs_outcome_created": "Kuruldu",
-	"settings_packs_outcome_unchanged": "Zaten kurulu — hiçbir şey değişmedi",
-	"settings_packs_outcome_updated": "Güncellendi",
-	"settings_packs_registry_doc": "Kayıt defteri nasıl barındırılır",
-	"settings_packs_registry_empty": "Bu kayıt defterinde paket yok.",
-	"settings_packs_registry_error": "Kayıt defteri yüklenemedi.",
-	"settings_packs_registry_incompatible": "Kullanılamıyor",
-	"settings_packs_registry_install": "Kur",
-	"settings_packs_registry_install_error": "Bu paket kurulamadı.",
-	"settings_packs_registry_installed": "Kurulu",
-	"settings_packs_registry_intro": "Güvendiğiniz bir kayıt defterindeki entegrasyon paketlerine göz atın. Adres girmediğiniz sürece hiçbir şey indirilmez.",
-	"settings_packs_registry_meta": "{author} · {license} · v{version}",
-	"settings_packs_registry_no_match": "Bu aramayla eşleşen paket yok.",
-	"settings_packs_registry_off_hint": "Topluluk kayıt defteri varsayılan olarak kapalıdır: bir adres seçene kadar hiçbir şey alınmaz. Resmi kayıt defteri, topluluğun paylaştığı paketleri listeler.",
-	"settings_packs_registry_other_address": "Ayarlar’da başka bir adres belirle",
-	"settings_packs_registry_refresh": "Yenile",
-	"settings_packs_registry_save": "Kaydet",
-	"settings_packs_registry_search": "Paket ara",
-	"settings_packs_registry_title": "Topluluk kayıt defteri",
-	"settings_packs_registry_update": "{version} sürümüne güncelle",
-	"settings_packs_registry_url_label": "Kayıt defteri adresi (index.json)",
-	"settings_packs_registry_use_official": "Resmi kayıt defterini kullan",
-	"settings_packs_restart": "SNMP profillerini kullanmak için DumbMonit'i yeniden başlatın: sunucu başlarken okunurlar. Paketin geri kalan her şeyi zaten çalışıyor.",
-	"settings_packs_rules_added": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} uyarı kuralı eklendi",
-				"countPlural=other": "{count} uyarı kuralı eklendi"
-			}
-		}
-	],
-	"settings_packs_title": "Entegrasyon paketleri",
-	"settings_packs_uninstall": "Kaldır",
-	"settings_packs_uninstall_confirm": "Kalıcı olarak kaldırılsın mı?",
-	"settings_packs_upload_label": "Dosya yükle",
-	"settings_packs_val_headline": "Bu paket kurulamaz.",
-	"settings_packs_val_link": "Paket biçimi",
-	"settings_packs_val_link_tail": "her alanı açıklar.",
-	"settings_packs_val_note": "Hiçbir şey kaydedilmedi. Bu noktaları YAML'da düzeltin, ardından yeniden kurun.",
-	"settings_packs_yaml_label": "Paket YAML'ı",
 	"settings_passkeys_add": "Geçiş anahtarı ekle",
 	"settings_passkeys_added": "Eklenme {date}",
 	"settings_passkeys_cancel": "İptal",
@@ -8617,7 +8454,6 @@
 	"settings_search_kw_instance": "örnek ad dil saat dilimi sihirbaz kurulum instance name language time zone wizard setup",
 	"settings_search_kw_locations": "dünya haritası siteler yerler koordinatlar openstreetmap karolar world map sites places coordinates tiles",
 	"settings_search_kw_notifications": "kanallar bildirimler discord e-posta ntfy telegram sessiz saatler durum sayfası channels email quiet hours status page",
-	"settings_search_kw_packs": "entegrasyon paketi yaml topluluk şablon içe aktarma integration pack community template import zabbix snmp_exporter",
 	"settings_search_kw_policy": "ilke gruplama özet hız sınırı yükseltme dalgalanma hatırlatma herkese açık adres işlem bağlantıları policy batching digest rate limit escalation flapping reminder public address action links",
 	"settings_search_kw_push": "anlık telefon tarayıcı bildirimler push phone browser notifications",
 	"settings_search_kw_security": "parola iki adımlı doğrulama 2fa totp oturumu kapat password two-factor sign out session",
@@ -8922,50 +8758,6 @@
 	"settings_telegraf_unmatched_line": "Reddedilen satırlar: {count}, son {date}",
 	"settings_telegraf_url": "Alım URL'si",
 	"settings_telegraf_url_help": "outputs.influxdb_v2 veya outputs.influxdb için URL olarak kullanın ya da outputs.http için sonuna /write ekleyin.",
-	"settings_tplimport_applied": "{label}, {id} paketi olarak kuruldu.",
-	"settings_tplimport_apply_button": "Paketi kur",
-	"settings_tplimport_apply_error": "Paket kurulamadı",
-	"settings_tplimport_choose": "Dosya seç",
-	"settings_tplimport_errors_hint": "Şablonu veya paket kimliğini değiştirip yeniden önizleyin.",
-	"settings_tplimport_errors_title": "Bu paket henüz kurulamıyor",
-	"settings_tplimport_exists": "Kurulu paketi günceller",
-	"settings_tplimport_file_help": "Bir LibreNMS tanımını içe aktarmak için OS dosyasını ve keşif dosyasını birlikte seçin (Ctrl veya Shift ile tıklayın).",
-	"settings_tplimport_file_label": "Şablon dosyası",
-	"settings_tplimport_file_too_big": "Bu dosya 2 MiB'den büyük.",
-	"settings_tplimport_file_unreadable": "Bu dosya okunamadı.",
-	"settings_tplimport_filter_all": "Tümü",
-	"settings_tplimport_filter_converted": "Dönüştürülen ({count})",
-	"settings_tplimport_filter_ignored": "Yok sayılan ({count})",
-	"settings_tplimport_filter_partial": "Kısmen dönüştürülen ({count})",
-	"settings_tplimport_format_generator": "snmp_exporter generator.yml",
-	"settings_tplimport_format_librenms": "LibreNMS tanımı",
-	"settings_tplimport_format_snmp": "snmp_exporter snmp.yml",
-	"settings_tplimport_format_zabbix_xml": "Zabbix XML",
-	"settings_tplimport_format_zabbix_yaml": "Zabbix YAML",
-	"settings_tplimport_id_help": "İsteğe bağlı. Küçük harf, rakam ve tire; boşsa şablon adından alınır.",
-	"settings_tplimport_id_label": "Paket kimliği",
-	"settings_tplimport_intro": "Bir Zabbix şablon dışa aktarımını (YAML veya XML), snmp_exporter'ın generator.yml veya snmp.yml dosyasını ya da bir LibreNMS tanımını (OS ve keşif) pakete dönüştürün. SNMP öğeleri, HTTP aracı öğeleri ve basit tetikleyiciler dönüştürülür; geri kalan her şey nedeniyle birlikte listelenir.",
-	"settings_tplimport_label_help": "İsteğe bağlı. İzleyici türleri listesinde gösterilir.",
-	"settings_tplimport_label_label": "Ad",
-	"settings_tplimport_loaded": "{name} yüklendi",
-	"settings_tplimport_loaded_many": "{count} dosya yüklendi",
-	"settings_tplimport_outcome_converted": "Dönüştürüldü",
-	"settings_tplimport_outcome_ignored": "Yok sayıldı",
-	"settings_tplimport_outcome_partial": "Kısmen dönüştürüldü",
-	"settings_tplimport_preview_button": "Dönüşümü önizle",
-	"settings_tplimport_preview_error": "Dosya dönüştürülemedi",
-	"settings_tplimport_report_empty": "Raporun bu bölümünde bir şey yok.",
-	"settings_tplimport_report_heading": "Dönüşüm raporu",
-	"settings_tplimport_rights": "Yalnızca kullanma hakkınız olan dosyaları içe aktarın. Bu sunucuda dönüştürülür ve asla paylaşılmaz.",
-	"settings_tplimport_stat_metrics": "Ölçümler",
-	"settings_tplimport_stat_profiles": "SNMP profilleri",
-	"settings_tplimport_stat_rules": "Uyarı kuralları",
-	"settings_tplimport_stat_sources": "HTTP istekleri",
-	"settings_tplimport_sysoid_help": "İsteğe bağlı, virgülle ayrılmış. Önek yoksa SNMP profilini her cihazda seçin.",
-	"settings_tplimport_sysoid_label": "sysObjectID önekleri",
-	"settings_tplimport_title": "Şablon içe aktar",
-	"settings_tplimport_update_button": "Paketi güncelle",
-	"settings_tplimport_yaml_title": "Paket YAML",
 	"settings_trapusers_action_error": "Değişiklik reddedildi",
 	"settings_trapusers_add": "SNMPv3 kullanıcısı ekle",
 	"settings_trapusers_auth_no_priv": "Yalnızca kimlik doğrulamalı",
@@ -9142,13 +8934,7 @@
 	"settings_valuemaps_delete_confirm": "Silinsin mi?",
 	"settings_valuemaps_description": "Bir ölçümün kodları için sözcükler (1 = Tamam, 2 = Bozulmuş); cihaz sayfalarında sayı yerine gösterilir.",
 	"settings_valuemaps_edit": "Düzenle",
-	"settings_valuemaps_empty": "Henüz değer eşlemesi yok. Bir tane oluşturun ya da bir Zabbix şablonundakileri içe aktarın.",
-	"settings_valuemaps_import": "Zabbix'ten içe aktar",
-	"settings_valuemaps_import_too_big": "Bu dosya 2 MiB'den büyük.",
-	"settings_valuemaps_imported": "İçe aktarılanlar: {names}",
-	"settings_valuemaps_imported_existing": "Zaten var, olduğu gibi bırakıldı: {names}",
-	"settings_valuemaps_imported_none": "Bu dışa aktarımda yeni değer eşlemesi yok.",
-	"settings_valuemaps_imported_skipped": "Alınmayan aralıklar, kalıplar ve varsayılan değerler: {count}",
+	"settings_valuemaps_empty": "Henüz değer eşlemesi yok. Bir tane oluşturun.",
 	"settings_valuemaps_load_error": "Değer eşlemeleri yüklenemedi",
 	"settings_valuemaps_meaning": "Anlam",
 	"settings_valuemaps_metrics": "Ölçümler",
@@ -9156,7 +8942,7 @@
 	"settings_valuemaps_name": "Ad",
 	"settings_valuemaps_remove_value": "{value} değerini kaldır",
 	"settings_valuemaps_save": "Kaydet",
-	"settings_valuemaps_search_kw": "değer eşleme durum kod zabbix valuemap",
+	"settings_valuemaps_search_kw": "değer eşleme durum kod valuemap",
 	"settings_valuemaps_title": "Değer eşlemeleri",
 	"settings_valuemaps_tone": "Ton",
 	"settings_valuemaps_tone_critical": "Alarm",
@@ -9172,7 +8958,7 @@
 	"settings_variables_delete": "Sil",
 	"settings_variables_delete_confirm": "Silinsin mi?",
 	"settings_variables_delete_used_confirm": "Hâlâ anılıyor: yine de silinsin mi?",
-	"settings_variables_description": "Bir kez yazılıp izleyici ve paket ayarlarında başvurusuyla anılan değerler.",
+	"settings_variables_description": "Bir kez yazılıp izleyici ayarlarında başvurusuyla anılan değerler.",
 	"settings_variables_description_label": "Açıklama",
 	"settings_variables_edit": "Düzenle",
 	"settings_variables_empty": "Henüz değişken yok.",
@@ -10605,12 +10391,6 @@
 	"w2ops_audit_action_network_map_updated": "Ağ haritası güncellendi",
 	"w2ops_audit_action_notify_mail_server": "Posta sunucusu ayarları değiştirildi",
 	"w2ops_audit_action_notify_mail_server_test": "Posta sunucusu testi gönderildi",
-	"w2ops_audit_action_pack_disabled": "Entegrasyon paketi devre dışı bırakıldı",
-	"w2ops_audit_action_pack_enabled": "Entegrasyon paketi etkinleştirildi",
-	"w2ops_audit_action_pack_installed": "Entegrasyon paketi kuruldu",
-	"w2ops_audit_action_pack_registry_installed": "Entegrasyon paketi kayıt defterinden kuruldu",
-	"w2ops_audit_action_pack_registry_settings": "Paket kayıt defteri adresi değiştirildi",
-	"w2ops_audit_action_pack_uninstalled": "Entegrasyon paketi kaldırıldı",
 	"w2ops_audit_action_passkey_added": "Geçiş anahtarı eklendi",
 	"w2ops_audit_action_passkey_failed": "Geçiş anahtarıyla oturum açma başarısız",
 	"w2ops_audit_action_passkey_removed": "Geçiş anahtarı kaldırıldı",
@@ -10660,7 +10440,6 @@
 	"w2ops_audit_action_telegraf_hosts_updated": "Telegraf ana bilgisayar eşlemeleri değiştirildi",
 	"w2ops_audit_action_telegraf_token_created": "Telegraf belirteci oluşturuldu",
 	"w2ops_audit_action_telegraf_token_revoked": "Telegraf belirteci iptal edildi",
-	"w2ops_audit_action_template_imported": "Şablon içe aktarıldı",
 	"w2ops_audit_action_token_created": "API belirteci oluşturuldu",
 	"w2ops_audit_action_token_revoked": "API belirteci iptal edildi",
 	"w2ops_audit_action_totp_disabled": "İki adımlı doğrulama devre dışı bırakıldı",
@@ -10677,7 +10456,6 @@
 	"w2ops_audit_action_user_updated": "Kullanıcı güncellendi",
 	"w2ops_audit_action_value_map_created": "Değer eşlemesi oluşturuldu",
 	"w2ops_audit_action_value_map_deleted": "Değer eşlemesi silindi",
-	"w2ops_audit_action_value_map_imported": "Değer eşlemeleri Zabbix'ten içe aktarıldı",
 	"w2ops_audit_action_value_map_updated": "Değer eşlemesi güncellendi",
 	"w2ops_audit_action_variable_created": "Değişken oluşturuldu",
 	"w2ops_audit_action_variable_deleted": "Değişken silindi",
@@ -11265,7 +11043,7 @@
 	"w5monitors_templates_rename_save": "Adı kaydet",
 	"w5monitors_templates_summary": "{kind}, her {interval}",
 	"w5monitors_templates_title": "Bir şablondan",
-	"w5monitors_templates_unknown_kind": "Bilinmeyen tür {kind}: bu şablonu kullanmak için paketini kurun.",
+	"w5monitors_templates_unknown_kind": "Bilinmeyen tür {kind}: bu sunucu bu türü tanımıyor, şablon kullanılamaz.",
 	"w6accounts_audit_invitation_accepted": "Davet kabul edildi",
 	"w6accounts_audit_invitation_created": "Davet oluşturuldu",
 	"w6accounts_audit_invitation_invalid_link": "Kullanılamaz davet bağlantısı denendi",
