@@ -18,7 +18,8 @@ async fn un_module_coupe_repond_404_et_rallume_son_api() {
     let viewer = app.viewer_cookie(&admin).await;
 
     // Les tests partent avec tout actif : on coupe tout d'abord.
-    let off = json!({ "wall": false, "sla_reports": false, "status_pages": false, "mcp_write": false });
+    let off =
+        json!({ "wall": false, "sla_reports": false, "status_pages": false, "mcp_write": false });
     let reply = app.put("/api/settings/features", off.clone(), Some(&admin)).await;
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
     assert_eq!(reply.body, off);
@@ -34,11 +35,13 @@ async fn un_module_coupe_repond_404_et_rallume_son_api() {
     let read = app.get("/api/settings/features", Some(&viewer)).await;
     assert_eq!(read.status, StatusCode::OK);
     assert_eq!(read.body, off);
-    let denied = app.put("/api/settings/features", json!({ "sla_reports": true }), Some(&viewer)).await;
+    let denied =
+        app.put("/api/settings/features", json!({ "sla_reports": true }), Some(&viewer)).await;
     assert_eq!(denied.status, StatusCode::FORBIDDEN);
 
     // Une modification partielle n'en touche qu'un.
-    let reply = app.put("/api/settings/features", json!({ "sla_reports": true }), Some(&admin)).await;
+    let reply =
+        app.put("/api/settings/features", json!({ "sla_reports": true }), Some(&admin)).await;
     assert_eq!(reply.body["sla_reports"], true);
     assert_eq!(reply.body["status_pages"], false);
     assert_eq!(app.get("/api/reports/schedules", Some(&admin)).await.status, StatusCode::OK);

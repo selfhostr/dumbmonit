@@ -12,8 +12,7 @@
 use std::time::Duration;
 
 use dumbmonit_alerting_model::model::{
-    AnomalyParams, Operator, RULE_HOST_DOWN, Rule, RuleKind, Severity,
-    TargetSelector,
+    AnomalyParams, Operator, RULE_HOST_DOWN, Rule, RuleKind, Severity, TargetSelector,
 };
 
 mod adguard;

@@ -8,9 +8,9 @@
 pub mod api;
 
 pub use dumbmonit_server::{
-    agent_tls, alerting, annotations, auth, backup, browser, collectors, config, crypto,
-    db, demo, features, first_run, geoip, gitops, healthcheck, ical, instance, inventory, logs,
-    multisite, netinventory, notify, otlp, packs, remediation, reports, scheduler, selfmon,
-    server_id, state, stats, status_host, status_seo, storage, telegraf, tsdb, untrusted,
-    update, upgrade_notes, weather, web, web_tls,
+    agent_tls, alerting, annotations, auth, backup, browser, collectors, config, crypto, db, demo,
+    features, first_run, geoip, gitops, healthcheck, ical, instance, inventory, logs, multisite,
+    netinventory, notify, otlp, packs, remediation, reports, scheduler, selfmon, server_id, state,
+    stats, status_host, status_seo, storage, telegraf, tsdb, untrusted, update, upgrade_notes,
+    weather, web, web_tls,
 };

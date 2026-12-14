@@ -497,9 +497,8 @@ async fn write_tools_are_refused_while_the_instance_setting_is_off() {
         .request("PUT", "/api/settings/features", Some(json!({ "mcp_write": false })), None)
         .await;
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
-    let result = app
-        .call_tool(&writer, "silence_device", json!({ "device": "nas", "hours": 2 }))
-        .await;
+    let result =
+        app.call_tool(&writer, "silence_device", json!({ "device": "nas", "hours": 2 })).await;
     assert_eq!(result["isError"], true);
     assert!(text_of(&result).contains("turned off"), "{}", text_of(&result));
     let silences = app.call_tool(&writer, "list_silences", json!({})).await;

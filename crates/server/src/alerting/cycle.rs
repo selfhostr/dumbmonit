@@ -868,10 +868,7 @@ fn evaluate_point(
         // Une règle prédictive n'est qu'un seuil sur une requête `predict_linear` :
         // c'est VictoriaMetrics qui extrapole, pas nous. Une règle de prévision
         // est un seuil sur un nombre de jours déjà calculé (`derived`).
-        RuleKind::Threshold
-        | RuleKind::Predict
-        | RuleKind::LogPattern
-        | RuleKind::Forecast => {
+        RuleKind::Threshold | RuleKind::Predict | RuleKind::LogPattern | RuleKind::Forecast => {
             (evaluation::threshold_holds(rule, effective, point.value, active), None, false)
         }
         // Dérive : un seuil sur le rapport à la normale, qui ne s'ouvre que si
