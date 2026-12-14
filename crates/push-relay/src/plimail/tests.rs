@@ -381,7 +381,8 @@ async fn les_en_tetes_invalides_sont_refuses() {
     let h = harness().await;
     let token = register(&h).await;
     let long_topic = "a".repeat(33);
-    let cases: [(&[(&str, &str)], StatusCode, &str); 6] = [
+    type Case<'a> = (&'a [(&'a str, &'a str)], StatusCode, &'a str);
+    let cases: [Case; 6] = [
         (&[("ttl", "")], StatusCode::BAD_REQUEST, "TTL header required"),
         (&[("ttl", "-1")], StatusCode::BAD_REQUEST, "TTL header required"),
         (
