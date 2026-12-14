@@ -28,7 +28,6 @@ pub struct Features {
     pub sla_reports: bool,
     #[serde(default)]
     pub status_pages: bool,
-    #[serde(default)]
     /// Outils d'écriture du serveur MCP (créer, modifier, supprimer) : coupés
     /// par défaut, même pour un jeton `write`.
     #[serde(default)]
