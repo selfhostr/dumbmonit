@@ -579,9 +579,6 @@ fn les_options_des_sondes_reprennent_les_etiquettes_lues_par_les_collecteurs() {
         ("push", &["expected_interval", "grace", "schedule", "timezone", "max_duration"]),
         ("agent_script", &["agent_id", "command", "args", "format", "timeout_seconds", "env"]),
         (
-            ],
-        ),
-        (
             "redfish",
             &["port", "insecure_tls", "request_timeout_seconds", "auth", "storage", "logs"],
         ),

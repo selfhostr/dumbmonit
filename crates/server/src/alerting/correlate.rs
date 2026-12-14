@@ -55,7 +55,7 @@ use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::alerting::matcher::{ChannelMatcher, MatchContext};
-use crate::alerting::model::{TargetId, TargetNode};
+use crate::alerting::model::TargetNode;
 
 /// Fenêtre minimale, en secondes : en dessous, deux cycles d'évaluation
 /// suffisent à séparer une cause de son symptôme.
