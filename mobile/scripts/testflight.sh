@@ -27,8 +27,8 @@ WORK="$HOME/Downloads/dumbmonit-build"
 rm -rf "$WORK" && mkdir -p "$WORK" && tar xzf "$ARCHIVE" -C "$WORK" || die "archive illisible"
 cd "$WORK/dumbmonit-mobile/mobile" || die "dossier mobile absent de l'archive"
 
-step "Dépendances (npm ci)"
-npm ci --no-audit --no-fund >"$LOGS/1-npm.log" 2>&1 || die "npm ci" "$LOGS/1-npm.log"
+step "Dépendances (npm install)"
+npm install --no-audit --no-fund >"$LOGS/1-npm.log" 2>&1 || die "npm install" "$LOGS/1-npm.log"
 
 step "Projet Xcode (expo prebuild)"
 npx expo prebuild -p ios --clean >"$LOGS/2-prebuild.log" 2>&1 || die "expo prebuild" "$LOGS/2-prebuild.log"
