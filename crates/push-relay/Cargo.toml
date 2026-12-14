@@ -1,6 +1,6 @@
 [package]
 name = "dumbmonit-push-relay"
-description = "Relais de notifications DumbMonit : reçoit un Web Push chiffré et le remet à Firebase Cloud Messaging."
+description = "Relais de notifications des applications mobiles (DumbMonit, Plimail) : reçoit un Web Push chiffré et le remet à FCM ou à APNs."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -20,6 +20,15 @@ path = "src/main.rs"
 # Uniquement des crates déjà compilées pour le serveur, aux mêmes versions :
 # rien de neuf dans le verrou ni dans le contrôle des licences.
 [dependencies]
+# Routes compatibles Plimail : le fichier SQLite de l'ancien relais, ouvert
+# tel quel (même bibliothèque que le serveur, sans PostgreSQL ni TLS ici).
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite"] }
+# Fichier des applications (`RELAY_APPS_FILE`), mêmes fonctions que `dumbmonit-pack`.
+toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "std"] }
+# Jetons d'instance Plimail : empreinte SHA-256, comparaison en temps constant.
+sha2 = "0.11"
+subtle = "2.6"
+hex = "0.4"
 anyhow.workspace = true
 async-trait.workspace = true
 serde.workspace = true
@@ -47,3 +56,4 @@ tokio = { workspace = true, features = ["test-util"] }
 # `oneshot` appelle le routeur sans ouvrir de socket.
 tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"
+tempfile = "3"

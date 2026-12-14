@@ -49,10 +49,12 @@ impl Platform {
 }
 
 /// Contenu d'un abonnement : le jeton du téléphone (FCM ou APNs), sa
-/// plateforme et la clé publique VAPID du serveur.
+/// plateforme, la clé publique VAPID du serveur et l'application.
 ///
-/// Texte clair scellé : `{"t": "<jeton>", "v": "<clé VAPID>", "p": "ios"}` ;
-/// `p` est absent pour Android.
+/// Texte clair scellé : `{"t": "<jeton>", "v": "<clé VAPID>", "p": "ios",
+/// "a": "dumbmonit"}` ; `p` est absent pour Android. `a` manque dans les
+/// adresses émises avant le relais multi-applications : elles sont celles de
+/// DumbMonit.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Subscription {
     #[serde(rename = "t")]
@@ -61,6 +63,12 @@ pub struct Subscription {
     pub vapid: String,
     #[serde(rename = "p", default, skip_serializing_if = "Platform::is_android")]
     pub platform: Platform,
+    #[serde(rename = "a", default = "dumbmonit_app")]
+    pub app: String,
+}
+
+fn dumbmonit_app() -> String {
+    crate::apps::DUMBMONIT.to_string()
 }
 
 /// Jeu de clés de scellement, la plus récente en premier.
@@ -186,6 +194,7 @@ mod tests {
             token: "fcm-token:APA91b_x-y".into(),
             vapid: "BPublicKey".into(),
             platform: Platform::Android,
+            app: "dumbmonit".into(),
         }
     }
 
@@ -210,6 +219,31 @@ mod tests {
         assert_eq!(old.platform, Platform::Android);
         assert!(!serde_json::to_string(&subscription()).unwrap().contains(r#""p""#));
         assert!(serde_json::to_string(&ios).unwrap().contains(r#""p":"ios""#));
+    }
+
+    #[test]
+    fn l_application_voyage_dans_l_adresse_et_dumbmonit_reste_le_defaut() {
+        let sealer = Sealer::parse(&format!("k1:{}", key(1))).unwrap();
+        let mail = Subscription { app: "plimail".into(), ..subscription() };
+        assert_eq!(sealer.unseal(&sealer.seal(&mail)), Some(mail.clone()));
+        assert!(serde_json::to_string(&mail).unwrap().contains(r#""a":"plimail""#));
+        // Une adresse d'avant le relais multi-applications (sans `a`) est DumbMonit.
+        let old = r#"{"t":"tok","v":"BKey","p":"ios"}"#;
+        let old: Subscription = serde_json::from_str(old).unwrap();
+        assert_eq!(old.app, "dumbmonit");
+        assert_eq!(old.platform, Platform::Ios);
+        // Scellée par l'ancien relais avec la même clé : elle s'ouvre toujours.
+        let legacy = serde_json::to_vec(&serde_json::json!({ "t": "tok", "v": "BKey" })).unwrap();
+        let (kid, cipher) = &sealer.keys[0];
+        let nonce_bytes = [7u8; NONCE_LEN];
+        let ciphertext = cipher.encrypt(&Nonce::from(nonce_bytes), legacy.as_slice()).unwrap();
+        let mut raw = vec![VERSION, kid.len() as u8];
+        raw.extend_from_slice(kid.as_bytes());
+        raw.extend_from_slice(&nonce_bytes);
+        raw.extend_from_slice(&ciphertext);
+        let opened = sealer.unseal(&URL_SAFE_NO_PAD.encode(raw)).unwrap();
+        assert_eq!(opened.app, "dumbmonit");
+        assert_eq!(opened.token, "tok");
     }
 
     #[test]

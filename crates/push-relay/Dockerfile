@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
 
-# Relais de notifications DumbMonit (Web Push → Firebase Cloud Messaging).
+# Relais de notifications des applications mobiles (Web Push → FCM ou APNs) :
+# routes DumbMonit (/v1/*) et routes compatibles Plimail (/register, /push).
 # Contexte de construction : la racine du dépôt (le relais est un membre du
 # workspace et partage son Cargo.lock).
 #

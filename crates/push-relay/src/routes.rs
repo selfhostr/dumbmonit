@@ -1,13 +1,15 @@
-//! Routes HTTP du relais.
+//! Routes HTTP du relais (protocole DumbMonit, sans base de données).
 //!
 //! - `POST /v1/register` : l'application remet son jeton (FCM sur Android, APNs
-//!   sur iOS), sa plateforme et la clé VAPID du serveur DumbMonit ; le relais
-//!   répond une adresse d'abonnement Web Push.
-//! - `POST /v1/p/{sealed}` : un serveur DumbMonit y envoie un Web Push
-//!   ordinaire (RFC 8030), que le relais remet à FCM ou à APNs, selon la
-//!   plateforme scellée dans l'adresse, sans le déchiffrer.
-//! - `GET /healthz`.
+//!   sur iOS), sa plateforme, la clé VAPID du serveur DumbMonit et, en option,
+//!   l'identifiant de l'application (`dumbmonit` par défaut) ; le relais répond
+//!   une adresse d'abonnement Web Push.
+//! - `POST /v1/p/{sealed}` : un serveur y envoie un Web Push ordinaire
+//!   (RFC 8030), que le relais remet à FCM ou à APNs, selon l'application et
+//!   la plateforme scellées dans l'adresse, sans le déchiffrer.
+//! - `GET /healthz` et `GET /health` (cette dernière, au format de Plimail).
 //!
+//! Les routes de Plimail (`/register`, `/push/:token`) sont dans `plimail/`.
 //! Aucun journal ne contient de corps, de jeton ni d'adresse scellée.
 
 use std::convert::Infallible;
@@ -23,12 +25,13 @@ use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use base64::Engine;
-use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde::Deserialize;
 use serde_json::json;
 
 use crate::apns;
-use crate::fcm::{self, Outgoing, PushSender, SendError};
+use crate::apps::{self, Apps};
+use crate::fcm::{self, Outgoing, SendError};
 use crate::limit::{self, RateLimiter};
 use crate::seal::{Platform, Sealer, Subscription};
 use crate::vapid;
@@ -61,14 +64,16 @@ impl Default for Limits {
 
 /// État partagé du relais.
 pub struct Relay {
-    sealer: Sealer,
+    /// Clés de scellement ; sans elles (relais Plimail seul), les routes
+    /// `/v1/*` ne sont pas servies.
+    sealer: Option<Sealer>,
     /// Adresse publique, sans barre oblique finale (base des adresses émises).
     public_base: String,
     /// Origine publique, que l'`aud` VAPID doit désigner.
     audience: String,
-    sender: Option<Arc<dyn PushSender>>,
-    /// Remise vers les iPhone ; absente, ils reçoivent 503.
-    apns: Option<Arc<dyn PushSender>>,
+    /// Applications servies ; une application sans service pour une
+    /// plateforme répond 503 à ses envois.
+    apps: Arc<Apps>,
     register_per_ip: RateLimiter,
     push_per_ip: RateLimiter,
     push_per_endpoint: RateLimiter,
@@ -79,9 +84,9 @@ pub struct Relay {
 impl Relay {
     /// `public_url` : `https://push.example.org` (un chemin est permis).
     pub fn new(
-        sealer: Sealer,
+        sealer: Option<Sealer>,
         public_url: &reqwest::Url,
-        sender: Option<Arc<dyn PushSender>>,
+        apps: Arc<Apps>,
         limits: Limits,
         client_ip_header: Option<HeaderName>,
     ) -> Self {
@@ -93,26 +98,11 @@ impl Relay {
             sealer,
             public_base,
             audience: public_url.origin().ascii_serialization(),
-            sender,
-            apns: None,
+            apps,
             register_per_ip: RateLimiter::per_minute(limits.register_per_ip),
             push_per_ip: RateLimiter::per_minute(limits.push_per_ip),
             push_per_endpoint: RateLimiter::per_minute(limits.push_per_endpoint),
             client_ip_header,
-        }
-    }
-
-    /// Branche la remise vers APNs (iOS).
-    pub fn with_apns(mut self, apns: Option<Arc<dyn PushSender>>) -> Self {
-        self.apns = apns;
-        self
-    }
-
-    /// Service de remise de la plateforme, s'il est configuré.
-    fn sender_for(&self, platform: Platform) -> Option<&Arc<dyn PushSender>> {
-        match platform {
-            Platform::Android => self.sender.as_ref(),
-            Platform::Ios => self.apns.as_ref(),
         }
     }
 
@@ -123,16 +113,30 @@ impl Relay {
 }
 
 pub fn router(relay: Arc<Relay>) -> Router {
-    Router::new()
-        .route("/healthz", get(healthz))
-        .route("/v1/register", post(register).layer(DefaultBodyLimit::max(MAX_REGISTER_BODY)))
-        .route("/v1/p/{sealed}", post(push).layer(DefaultBodyLimit::max(MAX_BODY)))
-        .with_state(relay)
+    let mut router = Router::new().route("/healthz", get(healthz)).route("/health", get(health));
+    if relay.sealer.is_some() {
+        router = router
+            .route("/v1/register", post(register).layer(DefaultBodyLimit::max(MAX_REGISTER_BODY)))
+            .route("/v1/p/{sealed}", post(push).layer(DefaultBodyLimit::max(MAX_BODY)));
+    }
+    router.with_state(relay)
 }
 
-/// Adresse du client, pour les quotas : l'en-tête du mandataire s'il est
-/// configuré (dernière valeur de la liste, celle qu'il a ajoutée), sinon
-/// l'adresse de la connexion.
+/// Clé de quota du client : l'en-tête du mandataire s'il est configuré
+/// (dernière valeur de la liste, celle qu'il a ajoutée), sinon l'adresse de
+/// la connexion.
+pub fn client_key(parts: &Parts, header: Option<&HeaderName>) -> String {
+    if let Some(name) = header
+        && let Some(value) = parts.headers.get(name).and_then(|v| v.to_str().ok())
+        && let Some(Ok(ip)) = value.rsplit(',').next().map(|v| v.trim().parse::<IpAddr>())
+    {
+        return limit::ip_key(ip);
+    }
+    let peer = parts.extensions.get::<ConnectInfo<SocketAddr>>().map(|info| info.0.ip());
+    peer.map(limit::ip_key).unwrap_or_else(|| "unknown".to_string())
+}
+
+/// Adresse du client, pour les quotas.
 pub struct ClientIp(pub String);
 
 impl FromRequestParts<Arc<Relay>> for ClientIp {
@@ -142,14 +146,7 @@ impl FromRequestParts<Arc<Relay>> for ClientIp {
         parts: &mut Parts,
         relay: &Arc<Relay>,
     ) -> Result<Self, Self::Rejection> {
-        if let Some(name) = &relay.client_ip_header
-            && let Some(value) = parts.headers.get(name).and_then(|v| v.to_str().ok())
-            && let Some(Ok(ip)) = value.rsplit(',').next().map(|v| v.trim().parse::<IpAddr>())
-        {
-            return Ok(Self(limit::ip_key(ip)));
-        }
-        let peer = parts.extensions.get::<ConnectInfo<SocketAddr>>().map(|info| info.0.ip());
-        Ok(Self(peer.map(limit::ip_key).unwrap_or_else(|| "unknown".to_string())))
+        Ok(Self(client_key(parts, relay.client_ip_header.as_ref())))
     }
 }
 
@@ -172,10 +169,21 @@ fn retry_later(status: StatusCode, reason: &'static str, seconds: u64) -> Respon
     response
 }
 
+/// État au format DumbMonit : `fcm` et `apns` décrivent l'application
+/// DumbMonit, `apps` liste toutes les applications servies.
 async fn healthz(State(relay): State<Arc<Relay>>) -> Response {
-    let (fcm, apns) = (relay.sender.is_some(), relay.apns.is_some());
-    let body = json!({ "status": "ok", "fcm": fcm, "apns": apns });
+    let dumbmonit = relay.apps.get(apps::DUMBMONIT);
+    let fcm = dumbmonit.is_some_and(|app| app.fcm.is_some());
+    let apns = dumbmonit.is_some_and(|app| app.apns.is_some());
+    let ids: Vec<&str> = relay.apps.ids().collect();
+    let body = json!({ "status": "ok", "fcm": fcm, "apns": apns, "apps": ids });
     (StatusCode::OK, no_store(), axum::Json(body)).into_response()
+}
+
+/// État au format de Plimail (`{"ok":true}`), que vérifient son image et
+/// ses scripts.
+async fn health() -> Response {
+    axum::Json(json!({ "ok": true })).into_response()
 }
 
 #[derive(Deserialize)]
@@ -185,6 +193,9 @@ struct RegisterRequest {
     /// `android` (défaut) ou `ios`.
     #[serde(default)]
     platform: Platform,
+    /// Identifiant de l'application, `dumbmonit` par défaut.
+    #[serde(default)]
+    app: Option<String>,
 }
 
 /// Jeton plausible pour la plateforme : un jeton d'appareil APNs est
@@ -211,12 +222,19 @@ async fn register(
     ClientIp(ip): ClientIp,
     body: Bytes,
 ) -> Response {
+    let Some(sealer) = relay.sealer.as_ref() else {
+        return plain(StatusCode::NOT_FOUND, "not served by this relay");
+    };
     if let Err(seconds) = relay.register_per_ip.check(&ip) {
         return retry_later(StatusCode::TOO_MANY_REQUESTS, "too many registrations", seconds);
     }
     let Ok(request) = serde_json::from_slice::<RegisterRequest>(&body) else {
         return plain(StatusCode::BAD_REQUEST, "expected {\"token\": ..., \"vapid\": ...}");
     };
+    let app = request.app.unwrap_or_else(|| apps::DUMBMONIT.to_string());
+    if relay.apps.get(&app).is_none() {
+        return plain(StatusCode::BAD_REQUEST, "unknown app");
+    }
     if !valid_token(request.platform, &request.token) {
         return plain(StatusCode::BAD_REQUEST, "invalid device token");
     }
@@ -224,10 +242,11 @@ async fn register(
         return plain(StatusCode::BAD_REQUEST, "invalid VAPID public key");
     }
     let vapid = request.vapid.trim_end_matches('=').to_string();
-    let sealed = relay.sealer.seal(&Subscription {
+    let sealed = sealer.seal(&Subscription {
         token: request.token,
         vapid,
         platform: request.platform,
+        app,
     });
     let endpoint = format!("{}/v1/p/{sealed}", relay.public_base);
     (StatusCode::OK, no_store(), axum::Json(json!({ "endpoint": endpoint }))).into_response()
@@ -247,12 +266,15 @@ async fn push(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
+    let Some(sealer) = relay.sealer.as_ref() else {
+        return plain(StatusCode::NOT_FOUND, "unknown subscription");
+    };
     if let Err(seconds) = relay.push_per_ip.check(&ip) {
         return retry_later(StatusCode::TOO_MANY_REQUESTS, "too many messages", seconds);
     }
     // Adresse inconnue (clé retirée, donnée modifiée) : 404, que le serveur
     // traite comme un abonnement disparu.
-    let Some(subscription) = relay.sealer.unseal(&sealed) else {
+    let Some(subscription) = sealer.unseal(&sealed) else {
         return plain(StatusCode::NOT_FOUND, "unknown subscription");
     };
     if let Err(seconds) = relay.push_per_endpoint.check(&sealed) {
@@ -299,13 +321,20 @@ async fn push(
     if subscription.platform == Platform::Android && !fcm::fits(body.len(), &urgency) {
         return plain(StatusCode::PAYLOAD_TOO_LARGE, "message too large for FCM once encoded");
     }
-    let Some(sender) = relay.sender_for(subscription.platform) else {
+    let sender =
+        relay.apps.get(&subscription.app).and_then(|app| app.sender(subscription.platform));
+    let Some(sender) = sender else {
         return retry_later(StatusCode::SERVICE_UNAVAILABLE, "push service not configured", 3600);
     };
 
-    let body_b64 = STANDARD.encode(body);
-    let token = subscription.token.as_str();
-    let message = Outgoing { token, body_b64: &body_b64, urgency: &urgency, ttl_secs };
+    let message = Outgoing {
+        token: subscription.token.as_str(),
+        body: &body,
+        urgency: &urgency,
+        ttl_secs,
+        topic: None,
+        sandbox: None,
+    };
     match sender.send(&message).await {
         Ok(()) => {
             let ttl = [(HeaderName::from_static("ttl"), HeaderValue::from(ttl_secs))];
@@ -315,8 +344,9 @@ async fn push(
         Err(SendError::Rejected) => {
             plain(StatusCode::BAD_REQUEST, "message rejected by the push service")
         }
-        Err(SendError::Unavailable { retry_after }) => {
-            retry_later(StatusCode::BAD_GATEWAY, "push service unavailable", retry_after)
+        Err(error @ SendError::Unavailable { .. }) => {
+            let seconds = error.retry_after_secs();
+            retry_later(StatusCode::BAD_GATEWAY, "push service unavailable", seconds)
         }
         Err(SendError::Internal) => retry_later(
             StatusCode::BAD_GATEWAY,
