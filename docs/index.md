@@ -45,7 +45,7 @@ windows are scheduled.
   rate-limited.
 
 Some parts of the console are [optional modules](using/settings.md#modules)
-(wall mode, SLA reports, status pages, SLOs): they start off on a new
+(wall mode, SLA reports, status pages): they start off on a new
 installation and are switched on in *Settings → System → Modules* or in the
 [setup wizard](using/product-modes.md#setup-wizard).
 

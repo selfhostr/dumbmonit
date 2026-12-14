@@ -77,7 +77,7 @@
 	let error = $state<unknown>(null);
 	let heading = $state<HTMLHeadingElement | null>(null);
 	// Optional modules: all off until the server says otherwise.
-	let features = $state<Features>({ wall: false, sla_reports: false, status_pages: false, slo: false });
+	let features = $state<Features>({ wall: false, sla_reports: false, status_pages: false });
 	/** The switches wait for the saved modules: a late answer would undo a switch already flipped. */
 	let featuresRead = $state(false);
 

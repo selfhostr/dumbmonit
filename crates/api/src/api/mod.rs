@@ -90,7 +90,6 @@ mod seo_files;
 mod sessions;
 mod silence_calendar;
 mod skipped_features;
-mod slos;
 pub(crate) mod spa;
 pub(crate) mod status_pages;
 mod step_up;
@@ -357,8 +356,6 @@ fn protected_routes(state: &AppState) -> Router<AppState> {
         .merge(reports::routes())
         // Pages de statut et incidents (`status_pages.rs`).
         .merge(status_pages::routes())
-        // Objectifs de niveau de service et budgets d'erreur (`slos.rs`).
-        .merge(slos::routes())
         // Repères de changement posés sur les graphiques (`annotations.rs`).
         .merge(annotations::routes())
         // Métriques calculées et aperçu des conditions guidées (`calculated.rs`).

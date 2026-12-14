@@ -222,8 +222,6 @@ export interface Features {
 	sla_reports: boolean;
 	/** Status pages and their incidents, public pages included. */
 	status_pages: boolean;
-	/** Service level objectives. */
-	slo: boolean;
 }
 
 /** `PUT /api/settings/features`: an omitted field keeps its value. */

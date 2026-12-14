@@ -12,7 +12,6 @@ export * from './teams';
 export * from './mail_server';
 export * from './channel_templates';
 export * from './features';
-export * from './slos';
 export * from './annotations';
 export * from './calculated';
 export * from './alert_insights';

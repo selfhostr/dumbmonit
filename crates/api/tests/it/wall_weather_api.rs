@@ -99,7 +99,6 @@ async fn harness() -> Harness {
             wall: true,
             sla_reports: true,
             status_pages: true,
-            slo: true,
         },
     )
     .await

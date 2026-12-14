@@ -46,7 +46,7 @@ Items that are sometimes assumed to be missing:
 - Imports: [Telegraf](integrations/telegraf.md) output, Prometheus exporters, and
   monitors from Uptime Kuma, UptimeRobot, Gatus and Healthchecks.io
   ([imports](using/imports.md)).
-- [SLOs](using/slos.md) and SLA reports, public status pages, an MCP server, OIDC and LDAP, all
+- SLA reports, public status pages, an MCP server, OIDC and LDAP, all
   in the MIT edition: there is no paid one.
 
 ## Side by side

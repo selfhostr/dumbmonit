@@ -443,8 +443,7 @@ pub(super) async fn enable_restored_features(tx: &mut db::Tx, bundle: &Bundle) -
     let used = db::query(
         "SELECT CAST(EXISTS (SELECT 1 FROM users WHERE role = 'wall') AS INTEGER) AS wall,
                 CAST(EXISTS (SELECT 1 FROM report_schedules) AS INTEGER) AS sla_reports,
-                CAST(EXISTS (SELECT 1 FROM status_pages) AS INTEGER) AS status_pages,
-                CAST(EXISTS (SELECT 1 FROM slos) AS INTEGER) AS slo",
+                CAST(EXISTS (SELECT 1 FROM status_pages) AS INTEGER) AS status_pages",
     )
     .fetch_one(&mut **tx)
     .await
@@ -452,7 +451,6 @@ pub(super) async fn enable_restored_features(tx: &mut db::Tx, bundle: &Bundle) -
     features.wall |= used.try_get::<i64, _>("wall")? != 0;
     features.sla_reports |= used.try_get::<i64, _>("sla_reports")? != 0;
     features.status_pages |= used.try_get::<i64, _>("status_pages")? != 0;
-    features.slo |= used.try_get::<i64, _>("slo")? != 0;
     if existing.is_some() && features == before {
         return Ok(());
     }

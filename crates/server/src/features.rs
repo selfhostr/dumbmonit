@@ -1,4 +1,4 @@
-//! Modules facultatifs : mode mural, rapports SLA, pages de statut et SLO.
+//! Modules facultatifs : mode mural, rapports SLA et pages de statut.
 //! Coupés sur une installation neuve ; la migration 0309 active ceux qu'une
 //! instance existante utilise déjà.
 //!
@@ -28,8 +28,6 @@ pub struct Features {
     pub sla_reports: bool,
     #[serde(default)]
     pub status_pages: bool,
-    #[serde(default)]
-    pub slo: bool,
 }
 
 /// Modification partielle : chaque champ absent garde sa valeur.
@@ -41,8 +39,6 @@ pub struct FeaturesPatch {
     pub sla_reports: Option<bool>,
     #[serde(default)]
     pub status_pages: Option<bool>,
-    #[serde(default)]
-    pub slo: Option<bool>,
 }
 
 impl Features {
@@ -53,7 +49,6 @@ impl Features {
             ("wall", &mut self.wall, patch.wall),
             ("sla_reports", &mut self.sla_reports, patch.sla_reports),
             ("status_pages", &mut self.status_pages, patch.status_pages),
-            ("slo", &mut self.slo, patch.slo),
         ] {
             if let Some(value) = value {
                 if *slot != value {
@@ -92,9 +87,7 @@ fn module_of(path: &str) -> Option<fn(&Features) -> bool> {
     let under = |prefix: &str| {
         path.strip_prefix(prefix).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
     };
-    if under("/slos") {
-        Some(|f| f.slo)
-    } else if under("/reports/schedules") || under("/reports/sla") {
+    if under("/reports/schedules") || under("/reports/sla") {
         Some(|f| f.sla_reports)
     } else if under("/status-pages") || under("/incidents") || under("/public/status") {
         Some(|f| f.status_pages)
@@ -121,9 +114,7 @@ pub async fn guard(State(state): State<AppState>, request: Request, next: Next) 
 mod tests {
     use super::*;
 
-    const PATHS_OF_MODULES: [&str; 8] = [
-        "/slos",
-        "/slos/3",
+    const PATHS_OF_MODULES: [&str; 6] = [
         "/reports/schedules/1/pdf",
         "/reports/sla",
         "/status-pages",
@@ -132,7 +123,7 @@ mod tests {
         "/wall/weather",
     ];
     const PATHS_OF_NONE: [&str; 5] =
-        ["/slosh", "/reports/logo", "/targets", "/security", "/wallet"];
+        ["/reports/logo", "/targets", "/security", "/wallet"];
 
     #[test]
     fn a_new_install_has_every_module_off() {
@@ -142,11 +133,12 @@ mod tests {
 
     #[test]
     fn a_patch_touches_only_what_it_names() {
-        let mut features = Features { slo: true, ..Features::default() };
-        let patch = FeaturesPatch { wall: Some(true), slo: Some(true), ..Default::default() };
+        let mut features = Features { sla_reports: true, ..Features::default() };
+        let patch =
+            FeaturesPatch { wall: Some(true), sla_reports: Some(true), ..Default::default() };
         let changed = features.apply(patch);
         assert_eq!(changed, vec!["wall"]);
-        assert!(features.wall && features.slo && !features.status_pages);
+        assert!(features.wall && features.sla_reports && !features.status_pages);
     }
 
     #[test]

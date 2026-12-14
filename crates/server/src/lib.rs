@@ -39,7 +39,6 @@ pub mod reports;
 pub mod scheduler;
 pub mod selfmon;
 pub mod server_id;
-pub mod slo;
 pub mod state;
 pub mod status_host;
 pub mod status_seo;

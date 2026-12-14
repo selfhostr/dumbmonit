@@ -383,8 +383,6 @@
 			);
 		} else if (rule.kind === 'drift') {
 			parts.push(m.alerts_rules_drift_summary({ ratio: rule.threshold }));
-		} else if (rule.kind === 'slo_burn') {
-			parts.push(m.alerts_rules_slo_burn_summary());
 		} else if (isFlagUnit(rule.unit)) {
 			// An on/off signal: "above 0" would say nothing.
 			parts.push(m.w8rules_list_summary_flag());

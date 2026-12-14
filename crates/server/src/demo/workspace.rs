@@ -152,8 +152,7 @@ pub async fn run(
     seed_locations(pool).await?;
     seed_silences(pool, targets.as_slice()).await?;
     // La démonstration montre tous les modules facultatifs.
-    let all =
-        crate::features::Features { wall: true, sla_reports: true, status_pages: true, slo: true };
+    let all = crate::features::Features { wall: true, sla_reports: true, status_pages: true };
     crate::features::save(pool, &all).await?;
     seed_runbooks(pool).await?;
     seed_reports(pool, &channels).await?;

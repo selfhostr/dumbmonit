@@ -505,7 +505,6 @@ mod tests {
             "/api/notify",
             "/api/status-pages",
             "/api/incidents",
-            "/api/slos",
             "/api/reports",
             "/api/annotations",
         ];

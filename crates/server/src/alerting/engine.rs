@@ -289,7 +289,7 @@ pub async fn evaluate_once(
     match crate::alerting::calc_store::list(pool).await {
         Ok(definitions) if !definitions.is_empty() => {
             for rule in &mut rules {
-                if !matches!(rule.kind, RuleKind::LogPattern | RuleKind::SloBurn) {
+                if !matches!(rule.kind, RuleKind::LogPattern) {
                     rule.query =
                         crate::alerting::calc_store::expand_with(&rule.query, &definitions);
                 }
@@ -328,14 +328,6 @@ pub async fn evaluate_once(
                     derived::drift_rule(source, &rule, now).await
                 };
                 result.map(|found| {
-                    annotations.extend(found.annotations);
-                    found.series
-                })
-            }
-            // Consommation des budgets d'erreur : une série par SLO, calculée
-            // par `crate::slo` à partir des disponibilités récentes.
-            RuleKind::SloBurn => {
-                crate::slo::burn_rule(pool, source, &rule, now).await.map(|found| {
                     annotations.extend(found.annotations);
                     found.series
                 })

@@ -18,7 +18,7 @@ export type AlertEffectivePhase = AlertPhase | 'suppressed';
  * families or a custom expression) against `threshold`; `drift`: how many
  * times the usual value the measurement is, against `threshold`.
  */
-export type RuleKind = 'threshold' | 'anomaly' | 'predict' | 'log_pattern' | 'forecast' | 'drift' | 'slo_burn';
+export type RuleKind = 'threshold' | 'anomaly' | 'predict' | 'log_pattern' | 'forecast' | 'drift';
 
 /** Direction a `drift` rule watches. */
 export type DriftDirection = 'up' | 'down' | 'both';

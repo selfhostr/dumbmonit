@@ -48,7 +48,6 @@ fn les_enumerations_mal_orthographiees_sont_refusees() {
 fn les_regles_de_prevision_et_de_derive_sont_reconnues() {
     assert_eq!(accepte(parse_kind(Some("forecast"))), RuleKind::Forecast);
     assert_eq!(accepte(parse_kind(Some("drift"))), RuleKind::Drift);
-    assert_eq!(accepte(parse_kind(Some("slo_burn"))), RuleKind::SloBurn);
 
     let params = accepte(parse_params(Some(serde_json::json!({
         "forecast_warning_days": 21,

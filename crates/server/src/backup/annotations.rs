@@ -1,7 +1,7 @@
 //! Section `annotations` du lot : les repères de changement (migration 0288).
 //!
 //! Un périmètre désigne ses moniteurs par référence (`type|adresse`), comme les
-//! silences et les SLO : les identifiants numériques d'une instance ne veulent
+//! silences : les identifiants numériques d'une instance ne veulent
 //! rien dire dans une autre. Un repère est un fait daté : s'il existe déjà (même
 //! instant, même titre, même auteur), il est laissé tel quel.
 

@@ -490,10 +490,9 @@ pub(super) fn parse_kind(raw: Option<&str>) -> ApiResult<RuleKind> {
         Some("log_pattern") => Ok(RuleKind::LogPattern),
         Some("forecast") => Ok(RuleKind::Forecast),
         Some("drift") => Ok(RuleKind::Drift),
-        Some("slo_burn") => Ok(RuleKind::SloBurn),
         Some(other) => Err(ApiError::BadRequest(format!(
             "Unknown rule type \"{other}\" (expected: threshold, anomaly, predict, log_pattern, \
-             forecast, drift, slo_burn)."
+             forecast, drift)."
         ))),
     }
 }

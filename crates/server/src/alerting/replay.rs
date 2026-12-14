@@ -64,11 +64,6 @@ pub fn not_replayable(kind: RuleKind) -> Option<NotReplayable> {
             "A drift rule compares each value to past weeks computed at evaluation time: it \
              cannot be replayed.",
         ),
-        RuleKind::SloBurn => (
-            "slo_burn",
-            "An error budget rule is computed from the SLOs at evaluation time, not from a \
-             stored query: it cannot be replayed.",
-        ),
     };
     Some(NotReplayable { code, reason })
 }
@@ -566,13 +561,7 @@ mod tests {
     fn seules_les_regles_a_seuil_se_rejouent() {
         assert!(not_replayable(RuleKind::Threshold).is_none());
         assert!(not_replayable(RuleKind::Predict).is_none());
-        for kind in [
-            RuleKind::Anomaly,
-            RuleKind::LogPattern,
-            RuleKind::Forecast,
-            RuleKind::Drift,
-            RuleKind::SloBurn,
-        ] {
+        for kind in [RuleKind::Anomaly, RuleKind::LogPattern, RuleKind::Forecast, RuleKind::Drift] {
             let why = not_replayable(kind).expect("not replayable");
             assert_eq!(why.code, kind.as_str());
         }

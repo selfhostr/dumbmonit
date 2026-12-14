@@ -61,8 +61,6 @@
 				return m.w5alerting_backtest_not_forecast();
 			case 'drift':
 				return m.w5alerting_backtest_not_drift();
-			case 'slo_burn':
-				return m.w5alerting_backtest_not_slo_burn();
 			default:
 				// A kind this interface does not know yet: the server's own words.
 				return why.reason;

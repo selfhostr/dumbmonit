@@ -156,7 +156,6 @@ pub async fn restore(
     report.push(restore_status_pages(&mut tx, bundle, &refs).await?);
     report.push(restore_report_schedules(&mut tx, bundle, &channels, &refs).await?);
     report.push(restore_report_logo(&mut tx, bundle).await?);
-    report.push(restore_slos(&mut tx, bundle, &refs).await?);
     report.push(templates::restore_templates(&mut tx, &bundle.monitor_templates, &channels).await?);
     report.push(
         templates::restore_target_channels(&mut tx, &bundle.target_channels, &refs, &channels)

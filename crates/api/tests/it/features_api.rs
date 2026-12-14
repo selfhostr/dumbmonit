@@ -18,12 +18,12 @@ async fn un_module_coupe_repond_404_et_rallume_son_api() {
     let viewer = app.viewer_cookie(&admin).await;
 
     // Les tests partent avec tout actif : on coupe tout d'abord.
-    let off = json!({ "wall": false, "sla_reports": false, "status_pages": false, "slo": false });
+    let off = json!({ "wall": false, "sla_reports": false, "status_pages": false });
     let reply = app.put("/api/settings/features", off.clone(), Some(&admin)).await;
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
     assert_eq!(reply.body, off);
 
-    for uri in ["/api/slos", "/api/status-pages", "/api/reports/schedules"] {
+    for uri in ["/api/wall/weather", "/api/status-pages", "/api/reports/schedules"] {
         let reply = app.get(uri, Some(&admin)).await;
         assert_eq!(reply.status, StatusCode::NOT_FOUND, "{uri}");
     }
@@ -34,14 +34,14 @@ async fn un_module_coupe_repond_404_et_rallume_son_api() {
     let read = app.get("/api/settings/features", Some(&viewer)).await;
     assert_eq!(read.status, StatusCode::OK);
     assert_eq!(read.body, off);
-    let denied = app.put("/api/settings/features", json!({ "slo": true }), Some(&viewer)).await;
+    let denied = app.put("/api/settings/features", json!({ "sla_reports": true }), Some(&viewer)).await;
     assert_eq!(denied.status, StatusCode::FORBIDDEN);
 
     // Une modification partielle n'en touche qu'un.
-    let reply = app.put("/api/settings/features", json!({ "slo": true }), Some(&admin)).await;
-    assert_eq!(reply.body["slo"], true);
+    let reply = app.put("/api/settings/features", json!({ "sla_reports": true }), Some(&admin)).await;
+    assert_eq!(reply.body["sla_reports"], true);
     assert_eq!(reply.body["status_pages"], false);
-    assert_eq!(app.get("/api/slos", Some(&admin)).await.status, StatusCode::OK);
+    assert_eq!(app.get("/api/reports/schedules", Some(&admin)).await.status, StatusCode::OK);
     assert_eq!(app.get("/api/status-pages", Some(&admin)).await.status, StatusCode::NOT_FOUND);
 }
 
@@ -81,5 +81,5 @@ async fn la_migration_active_ce_qu_une_instance_utilise_deja() {
     let pool = db::open(&path).await.expect("migration");
     let value = features::load(&pool).await;
     assert!(value.status_pages);
-    assert!(!value.slo && !value.wall && !value.sla_reports);
+    assert!(!value.wall && !value.sla_reports);
 }

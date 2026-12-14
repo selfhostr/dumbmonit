@@ -16,7 +16,7 @@ export const NOISE_DAYS = [7, 30, 90] as const;
 export type NoiseDays = (typeof NOISE_DAYS)[number];
 
 /** Rule kinds that cannot be replayed, as the server names them. */
-export type NotReplayableCode = 'anomaly' | 'log_pattern' | 'forecast' | 'drift' | 'slo_burn';
+export type NotReplayableCode = 'anomaly' | 'log_pattern' | 'forecast' | 'drift';
 
 export interface BacktestPeriod {
 	/** Unix seconds. */
