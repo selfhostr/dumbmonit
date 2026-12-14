@@ -13,7 +13,6 @@ export function docsUrl(page: string): string {
 
 /** Kinds without a page of their own: the closest page of the documentation. */
 const KIND_DOCS: Record<string, string> = {
-	http: 'website',
 	http_steps: 'http-scenario',
 	snmp_oid: 'snmp',
 	victorialogs: 'victoriametrics',
@@ -21,7 +20,7 @@ const KIND_DOCS: Record<string, string> = {
 	agent_script: 'custom-scripts',
 	dummy: ''
 };
-const SERVICE_KINDS = new Set(['dns', 'gameserver', 'grpc', 'imap', 'mqtt', 'mysql', 'ntp', 'ping', 'pop3', 'postgres', 'radius', 'smtp', 'ssh', 'tcp', 'tls', 'udp', 'websocket']);
+const SERVICE_KINDS = new Set(['dns', 'gameserver', 'grpc', 'http', 'imap', 'mqtt', 'mysql', 'ntp', 'ping', 'pop3', 'postgres', 'radius', 'smtp', 'ssh', 'tcp', 'tls', 'udp', 'websocket']);
 
 /** Page of the documentation that covers a monitor kind (`devices/proxmox/`). */
 export function kindDocPage(kind: string): string {

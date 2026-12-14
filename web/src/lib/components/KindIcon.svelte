@@ -4,15 +4,13 @@
 	 * (`brand-icons.ts`, generated from Simple Icons), drawn in the current
 	 * text colour like every other icon and inset to the optical size of a Lucide stroke icon, else the generic Lucide icon of
 	 * `kinds.ts` — so a kind this build does not know still gets one.
-	 * `platform` (a `website` monitor's detected platform) takes precedence
-	 * when it has a mark. Always decorative: the kind's name sits next to it.
+	 * Always decorative: the kind's name sits next to it.
 	 */
-	import { kindBrand, platformBrand } from '#lib/brand-icons.js';
+	import { kindBrand } from '#lib/brand-icons.js';
 	import { kindIcon } from '#lib/components/device-form/kinds.js';
 
 	interface Props {
 		kind: string;
-		platform?: string | null;
 		class?: string;
 		/**
 		 * Pixel size, written as `width`/`height` attributes. Needed inside an SVG
@@ -22,11 +20,11 @@
 		size?: number;
 	}
 
-	let { kind, platform = null, class: className = 'size-4', size }: Props = $props();
+	let { kind, class: className = 'size-4', size }: Props = $props();
 
 	// Synology's mark is a very wide wordmark: inset into a square it is unreadable at icon size.
 	const WORDMARKS = new Set(['synology']);
-	const brand = $derived(platformBrand(platform) ?? (WORDMARKS.has(kind) ? null : kindBrand(kind)));
+	const brand = $derived(WORDMARKS.has(kind) ? null : kindBrand(kind));
 	const Fallback = $derived(kindIcon(kind));
 </script>
 

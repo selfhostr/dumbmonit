@@ -50,7 +50,7 @@ export function deleteRelayGroup(id: number): Promise<void> {
 }
 
 /** Kinds that never go through a relay, whatever the server says: pushed, or checked on the server. */
-const NEVER_RELAYED = new Set(['agent', 'agent_service', 'agent_script', 'push', 'website', 'webchange']);
+const NEVER_RELAYED = new Set(['agent', 'agent_service', 'agent_script', 'push']);
 
 /**
  * True when a monitor of this kind can be probed through a relay agent. Integration packs

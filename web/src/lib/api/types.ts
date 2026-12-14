@@ -3,7 +3,7 @@
  * Every area is re-exported here so existing imports keep working.
  */
 export * from './types/targets.js';
-export * from './types/webchange-netconfig.js';
+export * from './types/netconfig.js';
 export * from './types/browser.js';
 export * from './types/alerts.js';
 export * from './types/collectors.js';

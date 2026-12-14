@@ -1,37 +1,10 @@
 /**
- * Pure helpers for the website-changes panel: shortening a page's URL down to
- * something that fits a table cell, wording a collapsed run of unchanged
- * diff lines, clamping the before/after slider's position, and grouping the
- * same edits found on several pages and walking the list by keyboard.
+ * Pure helpers for the configuration diff view: wording a collapsed run of
+ * unchanged lines, and pairing each removed line with the line that replaced
+ * it to mark the words that differ.
  *
- * Pure module, no imports: `npm test` (tests/webchange.test.mjs) runs it as is.
+ * Pure module, no imports: `npm test` (tests/config-diff.test.mjs) runs it as is.
  */
-
-/** The path (+ query/hash) of a URL, without its scheme and host; `"/"` for the root. */
-export function pagePath(url: string): string {
-	try {
-		const parsed = new URL(url);
-		return `${parsed.pathname}${parsed.search}${parsed.hash}` || '/';
-	} catch {
-		// Not a parseable absolute URL (a relative path the server already sent
-		// shortened, for instance): show it as is.
-		return url || '/';
-	}
-}
-
-/**
- * Shortens a path to `max` characters by eliding its middle, keeping the
- * start (what section it's under) and the end (the actual page) legible.
- * Short enough paths are returned unchanged.
- */
-export function shortenPath(path: string, max = 40): string {
-	if (path.length <= max) return path;
-	const ellipsis = '…';
-	const keep = max - ellipsis.length;
-	const head = Math.ceil(keep * 0.6);
-	const tail = keep - head;
-	return `${path.slice(0, head)}${ellipsis}${path.slice(path.length - tail)}`;
-}
 
 /** Wording of a collapsed run, per plural form. */
 export interface SkipWords {
@@ -53,76 +26,6 @@ export function skipLabel(count: number | null, words: SkipWords = PLAIN_SKIP): 
 	const n = count ?? 0;
 	return n === 1 ? words.one(n) : words.other(n);
 }
-
-/** Clamps a slider position to the 0–100 range (percent from the left edge). */
-export function clampPercent(value: number): number {
-	if (Number.isNaN(value)) return 50;
-	return Math.min(100, Math.max(0, value));
-}
-
-/**
- * Next slider position for an arrow-key press: ±`step` percent, Home/End to
- * the ends. Returns the unchanged value for any other key.
- */
-export function stepPercent(current: number, key: string, step = 2): number {
-	switch (key) {
-		case 'ArrowLeft':
-		case 'ArrowDown':
-			return clampPercent(current - step);
-		case 'ArrowRight':
-		case 'ArrowUp':
-			return clampPercent(current + step);
-		case 'Home':
-			return 0;
-		case 'End':
-			return 100;
-		default:
-			return current;
-	}
-}
-
-/**
- * Next selected index in a list of `length` items for a key press: up/down
- * by one, Home/End to the ends, clamped. Unchanged for any other key; `-1`
- * for an empty list.
- */
-export function stepIndex(current: number, key: string, length: number): number {
-	if (length === 0) return -1;
-	switch (key) {
-		case 'ArrowDown':
-			return Math.min(length - 1, current + 1);
-		case 'ArrowUp':
-			return Math.max(0, current - 1);
-		case 'Home':
-			return 0;
-		case 'End':
-			return length - 1;
-		default:
-			return current;
-	}
-}
-
-/** A change and the ones right after it that made the same edit on other pages. */
-export interface SameEdit<T> {
-	lead: T;
-	others: T[];
-}
-
-/**
- * Folds runs of consecutive items sharing a non-null `signature` (the same
- * lines removed and added, found by one check on several pages) into one
- * entry led by the first. Items without a signature stand alone.
- */
-export function groupSameEdits<T extends { signature: string | null }>(items: T[]): SameEdit<T>[] {
-	const groups: SameEdit<T>[] = [];
-	for (const item of items) {
-		const last = groups.at(-1);
-		if (last && item.signature !== null && last.lead.signature === item.signature) last.others.push(item);
-		else groups.push({ lead: item, others: [] });
-	}
-	return groups;
-}
-
 
 /** A run of a diff line's text, `changed` when it is what differs from the other side. */
 export interface Segment {

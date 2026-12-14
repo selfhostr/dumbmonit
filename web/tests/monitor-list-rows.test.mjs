@@ -124,7 +124,7 @@ test('every state is the same circle, told apart by its glyph as well as its ton
 test('every locale has the kind tags of the table', () => {
 	for (const locale of ['en', 'fr', 'de', 'es', 'it', 'pt', 'pt-BR', 'ru', 'zh-Hans', 'zh-Hant', 'ar']) {
 		const messages = JSON.parse(readFileSync(new URL(`../messages/${locale}.json`, import.meta.url), 'utf8'));
-		for (const key of ['agent', 'service', 'databases', 'speedtest', 'push', 'domain', 'blocklist', 'reputation', 'netconfig', 'website', 'webchange', 'demo']) {
+		for (const key of ['agent', 'service', 'databases', 'speedtest', 'push', 'domain', 'blocklist', 'reputation', 'netconfig', 'demo']) {
 			assert.ok(messages[`devices_kindtag_${key}`], `${locale}.devices_kindtag_${key}`);
 		}
 	}

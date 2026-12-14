@@ -1,57 +1,57 @@
 <script lang="ts">
 	/**
-	 * Visible-text diff of a change: one line per row, a `+`/`−` gutter marker
+	 * Line diff of two configuration versions: one line per row, a `+`/`−` gutter marker
 	 * next to the colour so an inserted or deleted line never reads by colour
 	 * alone, and a collapsed run of unchanged lines folds into one notice. A
 	 * deleted line followed by the line that replaced it shows which words
 	 * moved, underlined and tinted darker, so one changed word in a long
 	 * paragraph is found at a glance.
 	 */
-	import type { WebchangeDiffLine } from '#lib/api/index.js';
+	import type { ConfigDiffLine } from '#lib/api/index.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { pairWords, skipLabel } from './format';
+	import { pairWords, skipLabel } from './diff';
 
 	interface Props {
-		diff: WebchangeDiffLine[];
+		diff: ConfigDiffLine[];
 	}
 
 	let { diff }: Props = $props();
 
 	const rows = $derived(pairWords(diff));
 
-	function gutter(op: WebchangeDiffLine['op']): string {
+	function gutter(op: ConfigDiffLine['op']): string {
 		if (op === 'insert') return '+';
 		if (op === 'delete') return '−';
 		return ' ';
 	}
 
-	function wordClass(op: WebchangeDiffLine['op']): string {
+	function wordClass(op: ConfigDiffLine['op']): string {
 		if (op === 'insert') return 'rounded-sm bg-signal-ink/20 font-semibold underline decoration-2 underline-offset-2';
 		if (op === 'delete') return 'rounded-sm bg-warning-ink/20 font-semibold line-through decoration-2';
 		return '';
 	}
 
-	function rowClass(op: WebchangeDiffLine['op']): string {
+	function rowClass(op: ConfigDiffLine['op']): string {
 		if (op === 'insert') return 'block px-3 bg-signal-soft text-signal-ink';
 		if (op === 'delete') return 'block px-3 bg-warning-soft text-warning-ink';
 		return 'block px-3 text-ink-2';
 	}
 
 	/** Spoken cue for a screen reader, since the gutter glyph alone reads poorly. */
-	function spoken(op: WebchangeDiffLine['op']): string {
-		if (op === 'insert') return `${m.devicesb_webchange_diff_added()} `;
-		if (op === 'delete') return `${m.devicesb_webchange_diff_removed()} `;
+	function spoken(op: ConfigDiffLine['op']): string {
+		if (op === 'insert') return `${m.devicesb_configdiff_added()} `;
+		if (op === 'delete') return `${m.devicesb_configdiff_removed()} `;
 		return '';
 	}
 
 	const SKIP_WORDS = {
-		one: (count: number) => m.devicesb_webchange_diff_skip_one({ count }),
-		other: (count: number) => m.devicesb_webchange_diff_skip_other({ count })
+		one: (count: number) => m.devicesb_configdiff_skip_one({ count }),
+		other: (count: number) => m.devicesb_configdiff_skip_other({ count })
 	};
 </script>
 
 {#if rows.length === 0}
-	<p class="px-3 py-3 text-sm text-ink-2">{m.devicesb_webchange_diff_empty()}</p>
+	<p class="px-3 py-3 text-sm text-ink-2">{m.devicesb_configdiff_empty()}</p>
 {:else}
 	<div class="overflow-x-auto rounded-lg border border-line bg-canvas-deep">
 		<!-- A <pre> preserves every whitespace character, including template indentation: the loop stays on one line. -->
