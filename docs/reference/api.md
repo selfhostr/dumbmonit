@@ -106,7 +106,7 @@ administrator does on their own account stays out of reach of every token.
 | | `read` token | `write` token |
 |---|---|---|
 | Every `GET` a *viewer* account can make (monitors, alerts, metrics, rules, channels without their secrets, status pages…) | yes | yes |
-| `POST`, `PUT`, `DELETE` an *administrator* can make (monitors, rules, silences, channels, status pages, packs, probes, discovery…) | `403` | yes |
+| `POST`, `PUT`, `DELETE` an *administrator* can make (monitors, rules, silences, channels, status pages, probes, discovery…) | `403` | yes |
 | `/metrics`, `/federate`, `/prometheus/*` ([scraping](metrics.md#scraping-dumbmonit)) | yes | yes |
 | MCP read tools / write tools ([assistants](../using/assistant.md#what-the-assistant-can-call)) | read only | both |
 | Accounts, sessions, two-factor, SSO, audit log (`/api/auth/*`, `/api/users/*`) | `403` | `403` |
@@ -397,20 +397,7 @@ administrator signed in to the web interface gets one. See
 
 | Method | Route | Purpose |
 |---|---|---|
-| `GET` | `/api/collectors` | Every monitor kind this server can monitor: `kind`, `label`, `summary`, `examples`, `credential_types`, `address_hint`, `default_port`, `setup` (`title`, `steps`, `warning`, `doc_url`) and `options` (`key`, `label`, `help`, `placeholder`, `default`, `required`, `input`, `choices`). Kinds brought by an [integration pack](../packs/index.md) are listed the same way, as `pack.<id>`. |
-
-## Integration packs
-
-Admin session or API token (`write` scope for changes). See
-[Integration packs](../packs/index.md).
-
-| Method | Route | Purpose |
-|---|---|---|
-| `GET` | `/api/packs` | Installed packs: `id`, `version`, `label`, `summary`, `kind` (`null` for a pack with SNMP profiles only), `enabled`, `installed_at`, `sha256`, `metrics`, `rules` (uids), `snmp_profiles`, `targets` (monitors using it), `warnings`, and `error` when the stored pack no longer passes validation. |
-| `GET` | `/api/packs/{id}` | One pack. |
-| `POST` | `/api/packs` | Install or update. Body: the YAML (`application/yaml`, `text/plain`…) or `{"yaml": "…"}` in JSON. `201` when created, `200` when updated or unchanged, with `outcome` (`created`, `updated`, `unchanged`), `pack`, `rules_added` and `restart_required` (SNMP profiles). `400` lists every validation error. |
-| `PUT` | `/api/packs/{id}/enable`, `/api/packs/{id}/disable` | Register or withdraw the pack's monitor type; monitors, history and rules stay. |
-| `DELETE` | `/api/packs/{id}` | Uninstall, with its rules. `409` while monitors use it. |
+| `GET` | `/api/collectors` | Every monitor kind this server can monitor: `kind`, `label`, `summary`, `examples`, `credential_types`, `address_hint`, `default_port`, `setup` (`title`, `steps`, `warning`, `doc_url`) and `options` (`key`, `label`, `help`, `placeholder`, `default`, `required`, `input`, `choices`). |
 
 ## Targets (monitors)
 
@@ -1024,12 +1011,12 @@ same scopes, expiry, networks and rate limit — and never with a session.
 | `POST` | `/api/mcp` | API token | JSON-RPC 2.0 over the Streamable HTTP transport, one request per `POST`, answered in JSON. Protocol `2026-07-28` (stateless: every request carries its version and client capabilities in `_meta`, plus the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers; `server/discover`), and `2025-11-25`, `2025-06-18` and `2025-03-26` through the `initialize` handshake. No session: no `Mcp-Session-Id` is issued, one sent is ignored. A notification gets `202` and no body. |
 | `GET`, `DELETE` | `/api/mcp` | public | `405` with `Allow: POST` — there is no server-sent stream and no session to end; the body only says what this endpoint is. |
 
-`tools` is the only capability — no resources, no prompts, no OAuth. Of the 28
-tools, a `read` token can call the 15 that only read (`get_status`,
+`tools` is the only capability — no resources, no prompts, no OAuth. Of the 27
+tools, a `read` token can call the 14 that only read (`get_status`,
 `list_devices`, `get_device`, `list_alerts`, `alert_history`,
 `query_metrics`, `list_silences`, `list_rules`, `list_device_types`,
 `list_agents`, `list_containers`, `list_heartbeats`, `list_status_pages`,
-`list_channels`, `list_packs`); the 13 that change something
+`list_channels`); the 13 that change something
 (`silence_device`, `remove_silence`, `acknowledge_alert`, `dismiss_alert`, `probe_device`,
 `set_device_enabled`, `set_rule_enabled`, `add_device`, `discover_network`,
 `schedule_maintenance`, `restart_container`, `test_channel`,

@@ -109,14 +109,15 @@ nav:
       - pfSense: devices/pfsense.md
       - FortiGate: devices/fortigate.md
       - Sophos Firewall: devices/sophos.md
-      - Cisco Meraki (community pack): devices/meraki.md
+      - Cisco Meraki: devices/meraki.md
       - TP-Link Omada: devices/omada.md
       - Aruba Central: devices/arubacentral.md
-      - Palo Alto PAN-OS (community pack): devices/paloalto.md
-      - SonicWall SonicOS (community pack): devices/sonicwall.md
+      - Palo Alto PAN-OS: devices/paloalto.md
+      - SonicWall SonicOS (beta): devices/sonicwall.md
       - OpenVPN server: devices/openvpn.md
       - UniFi Network: devices/unifi.md
       - Home Assistant: devices/homeassistant.md
+      - Shelly plug (Gen2+): devices/shelly-plug.md
       - TrueNAS: devices/truenas.md
       - Unraid: devices/unraid.md
       - QNAP QTS / QuTS hero: devices/qnap.md
@@ -147,6 +148,7 @@ nav:
       - Traefik: devices/traefik.md
       - Caddy: devices/caddy.md
       - Prometheus exporter: devices/prometheus.md
+      - Linux host (node_exporter): devices/node-exporter.md
       - OpenTelemetry source: devices/otlp.md
       - Nginx: devices/nginx.md
       - Apache httpd: devices/apache.md
@@ -186,10 +188,11 @@ nav:
       - Lidarr (beta): devices/lidarr.md
       - Prowlarr (beta): devices/prowlarr.md
       - qBittorrent (beta): devices/qbittorrent.md
-      - UniFi Protect (community pack): devices/unifiprotect.md
+      - UniFi Protect: devices/unifiprotect.md
       - Frigate NVR (beta): devices/frigate.md
       - Keycloak (beta): devices/keycloak.md
       - authentik (beta): devices/authentik.md
+      - Speedtest Tracker: devices/speedtest-tracker.md
       - Vaultwarden: devices/vaultwarden.md
       - mailcow (beta): devices/mailcow.md
       - Linux, macOS, FreeBSD and Windows agent: devices/agent.md
@@ -211,13 +214,6 @@ nav:
       - Java applications (JMX): integrations/java-jmx.md
       - Terraform and Ansible: integrations/automation.md
       - Telegraf: integrations/telegraf.md
-  - Integration packs:
-      - What a pack is: packs/index.md
-      - Write your first pack: packs/first-pack.md
-      - Format reference: packs/format.md
-      - Community registry: packs/registry.md
-      - Import templates: integrations/template-import.md
-      - Import LibreNMS definitions: integrations/librenms-import.md
   - Alerting:
       - How alerting works: alerting/index.md
       - Rules: alerting/rules.md

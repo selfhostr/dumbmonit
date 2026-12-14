@@ -30,6 +30,15 @@ All notable changes to this project are documented here. The format follows
 - **Push relay with APNs.** The push relay now delivers to iOS through Apple Push Notification
   service as well as to Android through FCM; messages stay end-to-end encrypted.
 
+### Removed
+
+- **Community packs and the Zabbix/snmp_exporter/LibreNMS template imports are removed; Meraki,
+  Palo Alto, SonicWall, UniFi Protect, node-exporter, Shelly plug and Speedtest Tracker are built
+  in again.** Their monitor types are `meraki`, `paloalto`, `sonicwall`, `unifiprotect`,
+  `node_exporter`, `shelly_plug` and `speedtest_tracker`; existing monitors keep their settings and
+  history (migration 0640), and their alert rules ship with the other built-in rules. The import of
+  Zabbix value maps goes too. The Uptime Kuma, Gatus and Telegraf imports stay.
+
 ## 0.24.0 — 2026-12-03
 
 ### Added

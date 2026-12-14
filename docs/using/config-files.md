@@ -93,7 +93,7 @@ in a file, it is declarative: a declared monitor without `relay_group` leaves
 its group. It cannot be combined with `via_agent`.
 
 Not covered by files: users and tokens, incidents, agent enrolment, the world
-map, packs. Monitors created by [Docker labels](docker-labels.md) or found by an
+map. Monitors created by [Docker labels](docker-labels.md) or found by an
 agent are not exported, and a file cannot declare them. Built-in rules are not
 declared either: change them with `rule_overrides`. The password of a private
 status page is set in the interface and kept when a file is applied.

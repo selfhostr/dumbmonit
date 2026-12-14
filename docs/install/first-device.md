@@ -68,7 +68,7 @@ monitors and a channel.
    you go straight to the list of types.
 3. Pick a type. Every type sits under a category; use the search box
    (*Search: switch, NAS, Docker, backup, website…*) and the filter chips
-   (category, no login needed, beta, community packs) to narrow the list. A
+   (category, no login needed, beta) to narrow the list. A
    **Beta** badge marks an integration still being tested on real installations.
 4. A notice on the right (or above on a phone) lists what to prepare on the
    device. The form only shows the fields that matter for that type.

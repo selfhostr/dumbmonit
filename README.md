@@ -57,7 +57,7 @@ Each of these is a good tool; the choice depends on what you watch. Read from th
 | Public status pages | ✓ | ✓ | — | — | — | — |
 | Auto-discovery | partial | — | partial | ✓ | ✓ | ✓ |
 | Custom dashboards | — | — | — | ✓ | ✓ | ✓ |
-| Integrations and templates | ~120 types, community packs | partial | — | Very large | Very large | Very large |
+| Integrations and templates | ~130 types | partial | — | Very large | Very large | Very large |
 | Maturity | Young (0.x) | Large community | Young | Decades | Mature | Large community |
 | Licence | MIT, no paid edition | MIT | MIT | AGPLv3, paid support | GPLv2 Community, paid Pro and Ultimate | GPLv3 agent, closed UI, paid Cloud tiers |
 

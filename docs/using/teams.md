@@ -57,7 +57,7 @@ API token inherits the teams of its owner.
 Through the MCP endpoint (the assistant), the API token of a restricted account
 sees the same monitors, alerts, silences and metrics as through the REST API,
 and nothing else. The tools that cover the whole instance (agents, heartbeats,
-status pages, notification channels, packs, network discovery, alert rule
+status pages, notification channels, network discovery, alert rule
 changes) answer with a refusal.
 
 A restricted operator can only set a maintenance on one specific monitor, not

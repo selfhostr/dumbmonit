@@ -447,7 +447,7 @@ CI/CD runners, a scheduled task that stopped running.
 
 ### Media, identity and mail applications
 
-Sonarr, Radarr, Lidarr, Prowlarr, qBittorrent, Frigate, Keycloak, authentik, Vaultwarden and mailcow ([monitors](../devices/index.md)). These keep answering while the service they provide is broken: a download client down, a camera dropped, a database gone behind a login page. An application that does not answer at all is Monitor unreachable. UniFi Protect became a community pack: its rules come with the pack ([UniFi Protect](../devices/unifiprotect.md)).
+Sonarr, Radarr, Lidarr, Prowlarr, qBittorrent, Frigate, Keycloak, authentik, Vaultwarden and mailcow ([monitors](../devices/index.md)). These keep answering while the service they provide is broken: a download client down, a camera dropped, a database gone behind a login page. An application that does not answer at all is Monitor unreachable. The UniFi Protect rules are listed on [UniFi Protect](../devices/unifiprotect.md).
 
 | Rule | What | Default threshold | Hold | Severity | Reminder |
 |---|---|---|---|---|---|
@@ -980,7 +980,7 @@ See [Sophos Firewall](../devices/sophos.md).
 
 ### Cisco Meraki
 
-Now a community pack: its rules come with the pack, under the uid `pack:meraki:<name>`. See [Cisco Meraki](../devices/meraki.md).
+Declared with the monitor, under the uid `meraki_<name>`: see the rules listed on [Cisco Meraki](../devices/meraki.md).
 
 ### TP-Link Omada
 
@@ -1008,11 +1008,11 @@ Read over SNMP by the Stormshield profile; see [Stormshield SNS](../devices/snmp
 | Stormshield HA link faulty | A link between the nodes of a Stormshield HA cluster is faulty (`dumbmonit_stormshield_ha_faulty_links`). | > 0 | 5 min | Advisory (`warning`) | 6 h |
 ### Palo Alto PAN-OS
 
-Now a community pack: its rules come with the pack, under the uid `pack:paloalto:<name>`. See [Palo Alto PAN-OS](../devices/paloalto.md).
+Declared with the monitor, under the uid `paloalto_<name>`: see the rules listed on [Palo Alto PAN-OS](../devices/paloalto.md).
 
 ### SonicWall SonicOS
 
-Now a community pack: its rules come with the pack, under the uid `pack:sonicwall:<name>`. See [SonicWall SonicOS](../devices/sonicwall.md).
+Declared with the monitor, under the uid `sonicwall_<name>`: see the rules listed on [SonicWall SonicOS](../devices/sonicwall.md).
 
 ### QNAP QTS
 

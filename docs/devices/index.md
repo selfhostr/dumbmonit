@@ -44,14 +44,15 @@ the type, fill in the form, **Add monitor**. See
 | [pfSense](pfsense.md) | `pfsense` | REST API key (read-only user) | Firewall: gateways down or lossy, interfaces without link, stopped services |
 | [FortiGate](fortigate.md) | `fortigate` | REST API token (read-only profile, trusted host) | Firewall: IPsec tunnels, links, HA sync, conserve mode, FortiGuard licences |
 | [Sophos Firewall](sophos.md) | `sophos` | username/password (read-only profile) | Firewall: interface links only (the XML API exposes no tunnel, HA or licence state) |
-| [Cisco Meraki](meraki.md) | `pack.meraki` | API key (read-only administrator) | Community pack. Meraki cloud: devices offline, failed Internet uplinks, license state and expiry |
+| [Cisco Meraki](meraki.md) | `meraki` | API key (read-only administrator) | Meraki cloud: devices offline, failed Internet uplinks, license state and expiry |
 | [TP-Link Omada](omada.md) | `omada` | OpenAPI client ID and secret (Viewer role) | Beta. Omada controller: devices disconnected or pending, CPU and memory, firmware updates, clients per site |
 | [Aruba Central](arubacentral.md) | `arubacentral` | API client (ID and secret) or access token | Beta. Aruba access points, switches and gateways through the cloud API: devices offline, critical alerts, device health, clients |
-| [Palo Alto PAN-OS](paloalto.md) | `pack.paloalto` | API key (role-based, XML API operational requests only) | Community pack. Firewall: interface links, HA peer and sync, session table, management CPU and memory, licences |
-| [SonicWall SonicOS](sonicwall.md) | `pack.sonicwall` | username/password (read-only user) | Community pack. Firewall: interface links only |
+| [Palo Alto PAN-OS](paloalto.md) | `paloalto` | API key (role-based, XML API operational requests only) | Firewall: interface links, HA peer and sync, session table, management CPU and memory, licences |
+| [SonicWall SonicOS](sonicwall.md) | `sonicwall` | username/password (read-only user) | Beta. Firewall: interface links only |
 | [OpenVPN server](openvpn.md) | `openvpn` | none, or management password | OpenVPN server through its management interface: version, state, connected clients |
 | [UniFi Network](unifi.md) | `unifi` | API key or username/password | UniFi console or self-hosted server: devices, WAN, clients |
 | [Home Assistant](homeassistant.md) | `homeassistant` | long-lived access token | Smart home: unavailable entities, low batteries, updates, repairs |
+| [Shelly plug (Gen2+)](shelly-plug.md) | `shelly_plug` | none | Smart plug or relay: power, energy, voltage, temperature |
 | [TrueNAS](truenas.md) | `truenas` | API key | ZFS storage server (SCALE, Community Edition) |
 | [Unraid](unraid.md) | `unraid` | API key (Viewer role) | NAS: array, disks, parity checks, cache pools, containers, VMs |
 | [QNAP QTS / QuTS hero](qnap.md) | `qnap` | username/password (limited account) | NAS (beta): volumes filling up, disk SMART health and temperature, firmware updates |
@@ -80,6 +81,7 @@ the type, fill in the form, **Add monitor**. See
 | [Traefik](traefik.md) | `traefik` | none, or basicAuth user | Reverse proxy: disabled routers, backend servers down, certificates not obtained or not renewed, 5xx share |
 | [Caddy](caddy.md) | `caddy` | read-only view user, or none | Web server and reverse proxy: upstream health, failed reloads, handler errors, 5xx share |
 | [Prometheus exporter](prometheus.md) | `prometheus` | none, basic auth or bearer token | Any exporter (node_exporter, windows_exporter, cAdvisor, blackbox…): every series stored, graphed and usable in rules |
+| [Linux host (node_exporter)](node-exporter.md) | `node_exporter` | none or basic auth | CPU, memory, filesystems, disks and network from node_exporter, without an agent |
 | [OpenTelemetry source](otlp.md) | `otlp` | API token (write scope) | OTLP/HTTP receiver: metrics from an OpenTelemetry Collector or an application, logs relayed to VictoriaLogs |
 | [Nginx](nginx.md) | `nginx` | none, or basic auth | Web server: active/waiting connections, accept/handled/request rates, NGINX Plus upstream health |
 | [Apache httpd](apache.md) | `apache` | none, or basic auth | Web server: busy/idle workers, scoreboard by state, request and byte rates |
@@ -118,10 +120,11 @@ the type, fill in the form, **Add monitor**. See
 | [Lidarr (beta)](lidarr.md) | `lidarr` | API key | Music: health, failing clients and indexers, queue errors, disk, updates |
 | [Prowlarr (beta)](prowlarr.md) | `prowlarr` | API key | Indexers: health, indexers disabled after failures, updates |
 | [qBittorrent (beta)](qbittorrent.md) | `qbittorrent` | user name and password, or none | Torrent client: torrents in error, lost connectivity, speeds, free space |
-| [UniFi Protect](unifiprotect.md) | `pack.unifiprotect` | API key (integration API) | Community pack. Cameras disconnected |
+| [UniFi Protect](unifiprotect.md) | `unifiprotect` | API key (integration API) | Cameras disconnected |
 | [Frigate NVR (beta)](frigate.md) | `frigate` | none or bearer token | NVR: cameras without frames, detector hangs, frame rates, recording storage |
 | [Keycloak (beta)](keycloak.md) | `keycloak` | none, or client ID and secret | Identity: readiness and database, realms, sessions, users |
 | [authentik (beta)](authentik.md) | `authentik` | API token | Identity: readiness, workers, failed tasks, outposts, updates |
+| [Speedtest Tracker](speedtest-tracker.md) | `speedtest_tracker` | API token (`results:read`) | Latest internet speed test: download, upload, latency, health |
 | [Vaultwarden](vaultwarden.md) | `vaultwarden` | none, or admin token | Password vault: liveness, version, open sign-ups, account counts |
 | [mailcow (beta)](mailcow.md) | `mailcow` | read-only API key | Mail server: stopped containers, queue, mail volume, mailbox quotas |
 | [Server with agent](agent.md) | `agent` | none (enrollment token) | Linux, Windows, Raspberry Pi, [Hyper-V host](agent.md#hyper-v-hosts) |

@@ -1,19 +1,12 @@
-# SonicWall SonicOS (community pack)
+# SonicWall SonicOS
 
 A SonicWall firewall through the SonicOS 7 API: the link of every interface bound
 to a zone. Deliberately minimal: only the API paths SonicWall publishes are read.
 
-!!! note "Community pack"
-    SonicWall is no longer built into DumbMonit: it ships as the community pack
-    [`packs/sonicwall`](https://github.com/selfhostr/dumbmonit/tree/main/packs/sonicwall),
-    written without a device to try it on, which anyone can correct without
-    waiting for a release. Install it under **Settings → Integration packs**
-    (paste or upload `pack.yaml`), then add a monitor of type **SonicWall
-    SonicOS**. See [integration packs](../packs/index.md).
+!!! note "Beta"
+    Written from what SonicWall publishes about the API, without a device to try
+    it on. If you own one, tell us how it behaves.
 
-    Existing SonicWall monitors were moved to the pack's type with their user
-    name and password. Until the pack is installed they show *Install the
-    community pack "sonicwall"*.
 
 ## Network ports to open
 
@@ -47,7 +40,7 @@ All metrics are prefixed `dumbmonit_sonicwall_`.
 
 ## Alert rules
 
-Installed with the pack, under the uid `pack:sonicwall:<name>`:
+Built-in rules, under the uid `sonicwall_<name>` (for example `sonicwall_interface_down`):
 
 | Rule | Fires when |
 |---|---|

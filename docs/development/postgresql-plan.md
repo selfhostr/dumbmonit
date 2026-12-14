@@ -59,7 +59,7 @@ All counts are from `crates/server/src` (`*.rs`) unless noted, made with
 | `ON CONFLICT … DO …` / `excluded.` | 107 in 56 files / 306 | `db/targets.rs`, `vulns/store.rs` | same syntax |
 | `RETURNING` | 54 in 34 files | | same |
 | `last_insert_rowid()` | 10 in 5 files | `auth/users.rs:255`, `reports/store.rs:159` | `RETURNING id` |
-| `json_extract` (`json_remove` in migrations) | 3 in 2 files | `collectors/agent/commands.rs:141`, `packs/mod.rs:325` | `::jsonb ->> 'k'` helper |
+| `json_extract` (`json_remove` in migrations) | 3 in 2 files | `collectors/agent/commands.rs:141` | `::jsonb ->> 'k'` helper |
 | `COLLATE NOCASE` | 26 in 11 files, 7 in migrations | `db/monitor_templates.rs:70`, `0007_users.sql:13` | ICU collation named `nocase` |
 | `LIKE` (ASCII case-insensitive in SQLite) | 3 | `auth/audit.rs:154` (with `ESCAPE '\'`), `first_run.rs:136` | `ILIKE` where it matters |
 | `IFNULL` | 2 | `backup/import/netconfig.rs:92` | `COALESCE` (also valid SQLite) |
@@ -261,9 +261,7 @@ differences left go through `Db::dialect()` (`json_text`, `epoch`). Native
 `sqlx` remains only where SQLite is the point: `db/mod.rs` (pool and
 migrations), `backup/local.rs` and `ha/active.rs` (`VACUUM INTO` through
 `Db::sqlite()`), `ha/standby.rs` (checks a replica file), `api/kuma_db.rs`
-(uploaded Uptime Kuma file) and the copy tool. One SQLite-only statement still
-runs through the facade: the one-off Meraki tag cleanup in `packs/mod.rs`
-(`json_remove`, `json_valid`), to port with phase 4.
+(uploaded Uptime Kuma file) and the copy tool.
 
 **Phase 3: PostgreSQL schema (5-7 days).** The baseline described above
 (128 tables, 92 indexes, 8 triggers), the second migrator, the version-parity

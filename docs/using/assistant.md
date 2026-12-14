@@ -172,7 +172,6 @@ running the others.
 | `list_heartbeats` | read | Heartbeat monitors: expected interval, last call, verdict (waiting, on time, missed, reported down). The secret URL is never shown. |
 | `list_status_pages` | read | Status pages, published or not, with their public path (`/s/<slug>`), the monitors they show and their open incidents. |
 | `list_channels` | read | Notification channels: kind, enabled, last error, last message sent. Never their secrets. |
-| `list_packs` | read | Installed integration packs: version, monitor type, enabled, monitors using it, errors. |
 | `silence_device` | write | A one-off maintenance window on a monitor, starting now (default 1 hour, at most a week). |
 | `remove_silence` | write | Removes a maintenance window. |
 | `schedule_maintenance` | write | A one-off maintenance window at a given date, on one monitor or the whole instance, a week at most. |

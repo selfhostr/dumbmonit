@@ -1,24 +1,17 @@
-# Palo Alto PAN-OS (community pack)
+# Palo Alto PAN-OS
 
 A Palo Alto Networks firewall (PA-Series, VM-Series) through the PAN-OS XML API:
 interfaces without link, HA peer lost or out of sync, session table filling up,
 management plane CPU and memory, licenses expiring.
 
-!!! note "Community pack"
-    PAN-OS is no longer built into DumbMonit: it ships as the community pack
-    [`packs/paloalto`](https://github.com/selfhostr/dumbmonit/tree/main/packs/paloalto),
-    which anyone can correct without waiting for a release. Install it under
-    **Settings → Integration packs** (paste or upload `pack.yaml`), then add a
-    monitor of type **Palo Alto PAN-OS**. See [integration packs](../packs/index.md).
-
-    Existing PAN-OS monitors were moved to the pack's type with their credential.
-    Until the pack is installed they show *Install the community pack
-    "paloalto"*. The pack takes an **API key** only: a monitor that used a user
-    name and password needs a key generated for that account (step 3 below).
-    The last commit is no longer watched.
+!!! note
+    The monitor takes an **API key** only: for an account with a user name and
+    password, generate a key for it (step 3 below). The last configuration
+    commit is not watched.
 
     Configuration backups of PAN-OS ([network configuration](netconfig.md)) are
-    not affected.
+    a separate monitor.
+
 
 ## Network ports to open
 
@@ -59,7 +52,7 @@ required; the other reads are optional.
 
 ## Alert rules
 
-Installed with the pack, under the uid `pack:paloalto:<name>`:
+Built-in rules, under the uid `paloalto_<name>` (for example `paloalto_interface_down`):
 
 | Rule | Fires when |
 |---|---|

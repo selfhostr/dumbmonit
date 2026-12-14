@@ -6,7 +6,7 @@ Settings holds what is administrative: the instance itself, your account, who ca
 |---|---|---|
 | My account | `/settings/account` | Appearance (language), Account & security (change password, sign out, two-factor, passkeys, signed-in devices, security log), Push notifications |
 | Team & access | `/settings/team` | Users, Teams, Clients, Single sign-on, SAML, SCIM, LDAP |
-| Monitoring | `/settings/monitoring` | Agents, Integration packs, [Security score](security-score.md), Locations |
+| Monitoring | `/settings/monitoring` | Agents, Relay groups, [Security score](security-score.md), Locations |
 | Notifications | `/settings/notifications` | Channels, Notification policy, quiet hours ([Notification channels](../notifications.md)). Optional on-call schedules (turned on in System) have their tab on the Alerts page: [On-call](../alerting/oncall.md) |
 | Wall display | `/settings/wall` | Wall mode: what it shows, and the way in ([Wall mode](wall.md)). Only while the Wall mode module is on |
 | System | `/settings/system` | Instance name and time zone, Modules, On-call schedules (on/off), the setup wizard ([Interface and setup wizard](product-modes.md)), Backup, Configuration files, DumbMonit itself, HTTPS and encryption, Network ports, Data & retention, Logs, API & assistants, About |

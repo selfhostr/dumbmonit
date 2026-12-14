@@ -47,8 +47,6 @@ curl -sk -X POST https://dumbmonit.example:8080/api/calculated-metrics \
 
 `POST /api/calculated-metrics/preview` shows the expression and the values it
 gives now before you save. Definitions are part of backups (`calculated_metrics`).
-Pack authors can compute ratios, sums and differences at poll time with
-[`derive`](../packs/format.md#derive).
 
 ## Guided conditions
 

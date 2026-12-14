@@ -1,7 +1,7 @@
 # Variables and value maps
 
 Two things you write once and reuse everywhere: **global variables**, cited as
-`{$NAME}` in monitor and pack settings, and **value maps**, which put words on
+`{$NAME}` in monitor settings, and **value maps**, which put words on
 the codes a metric reports. Both live in **Settings → Monitoring** and are
 managed by administrators.
 
@@ -9,10 +9,9 @@ managed by administrators.
 
 A variable has a name in capital letters, digits, `_` and `.`
 (`SNMP_COMMUNITY`, `SITE.NAME`), a value and, optionally, a description. Write
-its reference — `{$SNMP_COMMUNITY}` — in any text setting of a monitor or of an
-integration pack: the address, an option, or a credential field such as an
-SNMP community, a user name, a password or an API token. The syntax is the one
-of Zabbix user macros, so a template imported from Zabbix reads the same.
+its reference — `{$SNMP_COMMUNITY}` — in any text setting of a monitor: the
+address, an option, or a credential field such as an SNMP community, a user
+name, a password or an API token. The syntax is the one of Zabbix user macros.
 
 The server puts the value in **each time it probes**: change the variable and
 every monitor that cites it uses the new value at its next probe, without
@@ -55,16 +54,6 @@ Tones are `ok`, `warning`, `critical` and `neutral` (the default when none is
 given); any other value is refused. The word is always written, the colour
 only adds to it.
 
-### From Zabbix
-
-**Import from Zabbix** reads a Zabbix template or host export (YAML or XML,
-5.x `value_maps` and 6.0/7.0 `valuemaps`) and creates one value map per value
-map of the file — the same tables the [template import](imports.md) quotes in
-the metric labels. Exact numeric values are taken; ranges, regular expressions
-and the default value of Zabbix 6.0+ are counted and left out. A value map
-whose name already exists is left as it is. Attach the imported maps to the
-metrics of the converted pack afterwards.
-
 ## API
 
 | Method | Path | |
@@ -76,7 +65,6 @@ metrics of the converted pack afterwards.
 | `GET` | `/api/value-maps` | Value maps. Any signed-in account. |
 | `POST` | `/api/value-maps` | `{"name", "mappings": [{"value", "label", "tone"}], "metrics"}`. Admin; audited. |
 | `PUT` / `DELETE` | `/api/value-maps/{id}` | Admin; audited. |
-| `POST` | `/api/value-maps/import-zabbix` | `{"text": "<export>"}`. Admin; audited. |
 
 A value map attached to a metric turns it into a `state` metric in
 `GET /api/collectors`, with the map's codes in `states`.
