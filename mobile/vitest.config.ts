@@ -12,6 +12,7 @@ function mobileResolver(): Plugin {
     resolveId(id, importer) {
       if (id === '#lib/paraglide/messages.js') return path.join(root, 'src/i18n/messages.ts');
       if (id === 'dm-native') return path.join(root, 'tests/stubs/dm-native.ts');
+      if (id === 'expo-constants') return path.join(root, 'tests/stubs/expo-constants.ts');
       if (id.startsWith('#lib/')) {
         const target = path.join(webLib, id.slice(5)).replace(/\.js$/, '.ts');
         return target === path.join(webLib, 'api/client.ts') ? path.join(root, 'src/api/client.ts') : target;
