@@ -108,7 +108,7 @@ fn host_port(authority: &str, default: u16) -> Option<(String, u16)> {
 }
 
 /// Autorité d'une URL de base `https://hôte[:port]/…`.
-fn base_authority(base_url: &str) -> Option<(String, u16)> {
+pub fn base_authority(base_url: &str) -> Option<(String, u16)> {
     let rest = base_url.split_once("://").map_or(base_url, |(_, rest)| rest);
     host_port(rest.split('/').next()?, 443)
 }

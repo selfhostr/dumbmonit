@@ -32,6 +32,8 @@ pub const VIEWER_PASSWORD: &str = "mot-de-passe-du-lecteur";
 
 pub struct TestApp {
     pub router: Router,
+    /// Le routeur de l'écoute publique (`DUMBMONIT_PUBLIC_LISTEN`), sur le même état.
+    pub public: Router,
     /// Base du test : la base PostgreSQL disparaît avec elle.
     pub db: TestDb,
     pub _dir: tempfile::TempDir,
@@ -151,7 +153,12 @@ pub async fn build_with_registry(
 
     let state = AppState::new(Inner { config, pool, cipher, victoria, sink, collectors: registry });
 
-    TestApp { router: api::router(state), db: test_db, _dir: dir }
+    TestApp {
+        public: api::public_router(state.clone()),
+        router: api::router(state),
+        db: test_db,
+        _dir: dir,
+    }
 }
 
 /// Les tests des autres fonctions enrôlent leurs agents avec des jetons de

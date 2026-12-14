@@ -3,22 +3,22 @@
 Which port does what, who must reach it, and can it face the Internet?
 
 The short answer: **keep everything on your local network, except TCP 8443 if
-you monitor remote sites.** DumbMonit only serves HTTPS.
+you monitor remote sites, and TCP 8444 if you publish status pages or use the
+mobile app away from home.** DumbMonit only serves HTTPS.
 
 ## At a glance
 
 | Port | Protocol | Role | Who must reach it | Exposure |
 |------|----------|------|-------------------|----------|
-| **8080** | TCP (HTTPS) | Web interface, API, install scripts, public status pages | Your browsers; agents on the same network | LAN only. WAN only for public status pages, behind a reverse proxy. |
+| **8080** | TCP (HTTPS) | Web interface, API, install scripts, public status pages | Your browsers; agents on the same network | LAN only. |
 | **8443** | TCP (TLS 1.3, client certificates) | Agent channel, and the install scripts and agent downloads for remote sites | Agents, including those on other sites | LAN, or WAN if restricted to the agents' IPs. |
-| 443 *(optional)* | TCP (HTTPS) | Single port: web interface, API **and** agent channel, sorted per connection (off by default, `DUMBMONIT_SINGLE_PORT`) | Browsers and agents | Like 8080 for the interface, like 8443 for agents. |
+| **8444** | TCP (HTTPS, same certificate as 8080) | Public port: public status pages and the mobile app, nothing administrative | People viewing a status page; phones with the mobile app | WAN, through a reverse proxy or a port forward. |
 | **5514** | UDP and TCP | Syslog input (off by default) | Devices that send logs | LAN only. Never WAN. |
 | **1162** | UDP | SNMP trap input (off by default) | Devices that send traps | LAN only. Never WAN. |
 | 8428, 8429, 9428 | TCP | Bundled storage (metrics, long-term metrics, logs) | Nobody but DumbMonit itself | Never published. They listen on `127.0.0.1`. |
 
-Only 8080 and 8443 are published by the default `docker-compose.yml`. The
-syslog and trap ports are commented out until you need them, and so is the
-optional single port.
+Only 8080, 8443 and 8444 are published by the default `docker-compose.yml`. The
+syslog and trap ports are commented out until you need them.
 
 ## Port by port
 
@@ -95,36 +95,23 @@ relay itself still needs the server's 8443.
 
 See [Agent channel security](agent-security.md).
 
-### 443: single port (optional)
+### 8444: public port
 
-Off by default. With `DUMBMONIT_SINGLE_PORT=443`, DumbMonit listens on one more
-port that serves the web interface, the API **and** the agent channel. Each
-connection is sorted before anything is served, on the first message of its
-TLS handshake:
+On by default. `DUMBMONIT_PUBLIC_LISTEN` changes the address, `off` closes it.
+It uses the same certificate as 8080 and serves only the public status pages
+(`/s/<slug>` and the files they need, `/api/public/...`, badges and feeds) and
+the mobile app (requests carrying a device key, and the end of the pairing).
+Nothing else is reachable there: the sign-in page, the administration
+interface, the agent routes and the API tokens all answer `404`, and a session
+cookie is never accepted.
 
-- an up-to-date agent always announces the ALPN protocol `dumbmonit-agent/1`:
-  it gets the agent channel, with its client certificate and pinned authority,
-  exactly as on 8443;
-- everything else (browsers, `curl`, PowerShell, even over TLS 1.2) gets the
-  web interface and its certificate, exactly as on 8080;
-- plain HTTP gets the same redirect to HTTPS as 8080.
-
-8080 and 8443 keep listening: agents older than this option do not announce
-the protocol, so they stay on 8443 until they are updated. The single port
-needs the agent channel (`DUMBMONIT_AGENT_LISTEN` not `off`) and a number of
-its own.
-
-When you open the interface through the single port, the install commands use
-it for everything (`--url` and `--tls-url`); the script and the binaries are
-pinned to the web certificate, which is the one installers see there. A relay
-also reaches the server through it; its gateway on the site does not change.
-
-It does not make a reverse proxy that terminates TLS possible (Cloudflare
-Tunnel, a plain `reverse_proxy`): the agent's certificate must still reach
-DumbMonit untouched. A TCP proxy that passes the connection through (SNI
-passthrough) works. Behind a proxy that terminates TLS, agents go through the
-web address instead, their TLS session inside a WebSocket: see
-[Agents behind a proxy](agents-behind-proxy.md).
+- **Closed:** public status pages are only reachable on 8080, and the mobile
+  app only from your LAN.
+- **Open on the Internet:** this is what it is for. Prefer a reverse proxy in
+  front of it; a plain port forward works too.
+- **Address for the app:** set `DUMBMONIT_PUBLIC_LISTEN_URL` to the address
+  people use (for example `https://status.example.com`) so the pairing QR code
+  points at it.
 
 ### 5514: syslog
 
@@ -193,51 +180,27 @@ SNI passthrough, set `DUMBMONIT_AGENT_PUBLIC_URL=https://agents.example.com:443`
 instead (see
 [Dedicated agent address](../reference/configuration.md#dedicated-agent-address)).
 
-### 3. Public status pages behind a reverse proxy
+### 3. Public status pages and the mobile app
 
-Never publish 8080 directly. Let a reverse proxy own port 443 and forward only
-the status pages.
+Never publish 8080. Publish 8444 instead, behind a reverse proxy that owns
+port 443, or with a port forward:
 
 ```caddyfile
 status.example.com {
-    @public path /s/* /assets/* /_app/*
-    reverse_proxy @public https://127.0.0.1:8080 {
+    reverse_proxy https://127.0.0.1:8444 {
         transport http {
             tls_insecure_skip_verify
         }
     }
-    respond "Not found" 404
 }
 ```
 
-The proxy talks HTTPS to DumbMonit and trusts its self-signed certificate.
-Add the proxy to `DUMBMONIT_TRUSTED_PROXIES` so the client address and cookies
-are right (see [HTTPS and encryption](https.md)). The login page and the API
-stay unreachable from the Internet. Check this from outside:
-`https://status.example.com/login` must answer 404.
-
-### 4. One port for everything
-
-Publish 443 and nothing else on the Internet side. Browsers and up-to-date
-agents share it.
-
-```yaml
-    environment:
-      DUMBMONIT_SINGLE_PORT: "443"
-    ports:
-      - "443:443"
-      - "8080:8080"   # LAN, optional
-      - "8443:8443"   # until every agent is updated
-    sysctls:
-      net.ipv4.ping_group_range: "0 2147483647"
-      net.ipv4.ip_unprivileged_port_start: "443"   # the container is not root
-```
-
-Open the interface at `https://monit.example.com` (no port) before you copy
-an install command: it then points at 443 only. If the router publishes the
-single port under another number, or the container cannot bind 443, listen on
-another port (`DUMBMONIT_SINGLE_PORT=8444`, published as `"443:8444"`) and set
-`DUMBMONIT_AGENT_PUBLIC_URL=https://monit.example.com:443`.
+The proxy talks HTTPS to DumbMonit and trusts its self-signed certificate. Add
+the proxy to `DUMBMONIT_TRUSTED_PROXIES` so the client address is right (see
+[HTTPS and encryption](https.md)), and set
+`DUMBMONIT_PUBLIC_LISTEN_URL=https://status.example.com`. Nothing
+administrative is served on 8444, so the proxy needs no path filter. Check from
+outside: `https://status.example.com/login` must answer 404.
 
 ## Firewall examples
 
@@ -286,8 +249,7 @@ forward chain (nftables).
 ## Before you open anything to the Internet
 
 - [ ] Do you really need it? A VPN (Tailscale, WireGuard) is often simpler.
-- [ ] Open only 8443 (or only the single port), unless you publish status pages
-      through a reverse proxy.
+- [ ] Open only 8443 (agents) and 8444 (status pages, mobile app). Never 8080.
 - [ ] Restrict 8443 to the IPs of your agents.
 - [ ] Never open 5514, 1162, 8428, 8429 or 9428.
 - [ ] Put the web interface behind a reverse proxy, or a VPN, never raw.

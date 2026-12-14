@@ -17,9 +17,8 @@
 //! de main se font hors de la boucle d'acceptation, bornées en durée et en
 //! nombre : un client lent ne retient personne.
 //!
-//! Le port unique ([`crate::single_port`]) dépose ici aussi les connexions
-//! qui ne viennent pas d'un agent ([`WebListener::feed`]) : elles sont servies
-//! par la même application, exactement comme celles de ce port.
+//! L'écoute publique (`DUMBMONIT_PUBLIC_LISTEN`) réutilise ce même écouteur et
+//! le même certificat, avec une application réduite (voir `api::public_router`).
 
 use std::io;
 use std::net::SocketAddr;
@@ -65,12 +64,8 @@ const PLAIN_DRAIN: usize = 64 * 1024;
 /// Longueur maximale d'un nom d'hôte (RFC 1035).
 const MAX_HOST_LEN: usize = 253;
 
-/// Connexion servie : toujours chiffrée. Le transport est une connexion TCP,
-/// de ce port ou du port unique.
+/// Connexion servie : toujours chiffrée.
 pub type WebIo = TlsStream<Box<dyn Transport>>;
-
-/// File des connexions établies, prêtes pour l'application.
-pub(crate) type WebFeed = mpsc::Sender<(WebIo, WebPeer)>;
 
 /// Ce que la connexion dit de son client.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -87,15 +82,7 @@ impl Connected<IncomingStream<'_, WebListener>> for WebPeer {
 /// Connexions triées, prêtes pour axum.
 pub struct WebListener {
     ready: mpsc::Receiver<(WebIo, WebPeer)>,
-    feed: WebFeed,
     local: SocketAddr,
-}
-
-impl WebListener {
-    /// File où déposer d'autres connexions établies (port unique).
-    pub(crate) fn feed(&self) -> WebFeed {
-        self.feed.clone()
-    }
 }
 
 impl Listener for WebListener {
@@ -124,8 +111,8 @@ pub fn listen(web: Arc<WebTls>, tcp: TcpListener) -> io::Result<WebListener> {
     }
     let local = tcp.local_addr()?;
     let (sender, ready) = mpsc::channel(128);
-    tokio::spawn(accept_loop(web, tcp, sender.clone()));
-    Ok(WebListener { ready, feed: sender, local })
+    tokio::spawn(accept_loop(web, tcp, sender));
+    Ok(WebListener { ready, local })
 }
 
 async fn accept_loop(web: Arc<WebTls>, tcp: TcpListener, ready: mpsc::Sender<(WebIo, WebPeer)>) {

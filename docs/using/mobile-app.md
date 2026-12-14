@@ -22,6 +22,13 @@ carries the **certificate pin** of the server: the app then only talks to a serv
 exact certificate, which makes a self-signed certificate safe to use. With a certificate from a public
 authority there is no pin and the system trust store is used.
 
+The phone talks to the server's **public port**, 8444, which serves the app and the public
+[status pages](status-pages.md) and nothing administrative. To use the app away from home, put 8444
+behind your reverse proxy or forward it, and set `DUMBMONIT_PUBLIC_LISTEN_URL` to the address the
+phone reaches (for example `https://monit.example.com`): the QR code then carries that address.
+Without it, the QR code carries the address your browser uses, and **Settings, Mobile app** says so.
+See [Public port](../reference/configuration.md#public-port).
+
 A server reached over plain `http://` can be paired (handy on a home network), but the app marks it
 **unencrypted**: anyone on the network can read the traffic and the key. Prefer https.
 

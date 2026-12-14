@@ -76,6 +76,8 @@ pub struct Inputs {
     pub web: SocketAddr,
     /// Écoute et port publié du canal des agents, `None` s'il est coupé.
     pub agent: Option<(SocketAddr, u16)>,
+    /// Écoute publique (pages de statut, application mobile), `None` si coupée.
+    pub public: Option<SocketAddr>,
     pub syslog: LogInput,
     pub syslog_udp: bool,
     pub syslog_tcp: bool,
@@ -162,6 +164,17 @@ pub fn build(inputs: &Inputs) -> PortsView {
         ports.push(agents);
     }
 
+    if let Some(listen) = inputs.public {
+        ports.push(entry(
+            "public",
+            listen.port(),
+            "tcp",
+            "wan_conditional",
+            status_of(listen.ip()),
+            listen.ip().to_string(),
+        ));
+    }
+
     let log_status = |input: &LogInput, on: bool| {
         if input.enabled && on { status_of(input.bind) } else { "off" }
     };
@@ -245,6 +258,7 @@ async fn inputs(state: &AppState) -> ApiResult<Inputs> {
             .agent_listen
             .filter(|_| !config.demo)
             .map(|listen| (listen, config.agent_public_port.unwrap_or(listen.port()))),
+        public: config.public_listen.filter(|_| !config.demo),
         syslog: log_input(
             "DUMBMONIT_SYSLOG_ENABLED",
             "DUMBMONIT_SYSLOG_BIND",
@@ -279,6 +293,7 @@ mod tests {
         Inputs {
             web: "0.0.0.0:8080".parse().unwrap(),
             agent: Some(("0.0.0.0:8443".parse().unwrap(), 8443)),
+            public: None,
             syslog: LogInput { enabled: false, bind: "0.0.0.0".parse().unwrap(), port: 5514 },
             syslog_udp: true,
             syslog_tcp: true,
@@ -307,6 +322,17 @@ mod tests {
         assert_eq!(view.compose, "ports:\n  - \"8080:8080\"\n  - \"8443:8443\"\n");
         assert!(view.ufw.contains("ufw allow from 192.168.1.0/24 to any port 8080 proto tcp\n"));
         assert!(!view.ufw.contains("5514"));
+    }
+
+    #[test]
+    fn the_public_port_is_listed_and_published_when_it_listens() {
+        let mut inputs = base();
+        assert!(!build(&inputs).ports.iter().any(|p| p.id == "public"));
+        inputs.public = Some("0.0.0.0:8444".parse().unwrap());
+        let view = build(&inputs);
+        assert_eq!(find(&view, "public").port, 8444);
+        assert_eq!(find(&view, "public").exposure, "wan_conditional");
+        assert!(view.compose.contains("\"8444:8444\""));
     }
 
     #[test]

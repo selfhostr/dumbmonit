@@ -29,9 +29,7 @@
 //! configuration qui offre `h2` (le long-poll des commandes, celui du relais
 //! et les lots partagent une seule connexion), sinon `http/1.1`. Tout autre
 //! client (`curl`, PowerShell, agent antérieur) voit ce port exactement comme
-//! avant : `http/1.1` seul. Le port unique (`DUMBMONIT_SINGLE_PORT`,
-//! [`crate::single_port`]) s'appuie sur la même marque pour séparer les agents
-//! de l'interface.
+//! avant : `http/1.1` seul.
 //!
 //! **Par l'adresse de l'interface** : derrière Cloudflare Tunnel ou un
 //! mandataire inverse qui termine TLS, un agent ouvre une WebSocket
@@ -62,7 +60,6 @@ use rustls::crypto::CryptoProvider;
 use rustls::server::WebPkiClientVerifier;
 
 pub use listener::{AgentIo, AgentListener, AgentPeer, Transport, listen};
-pub(crate) use listener::{Ready, peer_of};
 pub use routes::{AgentCert, router};
 pub use websocket::WsIo;
 
@@ -199,8 +196,8 @@ impl AgentTls {
         }
     }
 
-    /// File des connexions établies du port des agents, que le port unique
-    /// alimente aussi. `None` tant que le port des agents n'écoute pas.
+    /// File des connexions établies du port des agents (que le tunnel et la
+    /// WebSocket alimentent aussi). `None` tant que le port des agents n'écoute pas.
     pub(crate) fn ready(&self) -> Option<listener::Ready> {
         self.ready.lock().ok().and_then(|slot| slot.clone())
     }

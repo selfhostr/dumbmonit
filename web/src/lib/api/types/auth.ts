@@ -212,6 +212,10 @@ export interface MobilePairing {
 	link: string;
 	/** Seconds the one-time code stays valid. */
 	expires_in: number;
+	/** The address the link holds: the one the phone will reach. */
+	address: string;
+	/** The address comes from `DUMBMONIT_PUBLIC_LISTEN_URL`, not from the browser. */
+	configured: boolean;
 }
 
 /** Mirrors `auth::policy::Policy`. */

@@ -84,6 +84,7 @@ mod ports;
 mod prometheus;
 mod proxies;
 mod proxmox;
+mod public_port;
 mod push;
 mod recovery;
 mod redfish;
@@ -179,28 +180,16 @@ pub fn agent_routes(state: &AppState) -> Router<AppState> {
         .route_layer(middleware::from_fn_with_state(state.clone(), ingest::require_agent_token))
 }
 
-pub fn router(state: AppState) -> Router {
-    router_with(state, crate::weather::WeatherHub::official())
-}
-
-/// Pose dans le serveur ce qu'il lit des tables de l'API : les clés d'options
-/// des types compilés (`web::collector_options`). À appeler avant de construire
-/// le registre (`collectors::builtin`) ; le routeur le fait aussi.
-pub fn install() {
-    crate::web::collector_options::install(collectors::option_keys);
-}
-
-/// Le même routeur, avec la météo du mur fournie par l'appelant (faux Open-Meteo).
-pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> Router {
-    install();
-    let auth_state = AuthState::from_env(&state.config);
-
+/// Les routes qui touchent à l'instance, derrière le garde de session. Partagées
+/// par le routeur de l'interface et par celui de l'écoute publique, qui ne les
+/// ouvre qu'aux clés d'appareil de l'application mobile (`public_router`).
+fn protected_routes(state: &AppState) -> Router<AppState> {
     // Tout ce qui touche à l'instance — lecture comprise : la liste des
     // équipements d'un homelab est déjà une information à ne pas laisser traîner.
     //
     // Le garde applique aussi les rôles : POST/PUT/DELETE exigent un
     // administrateur, sauf `logout` et `password` que chacun fait pour soi.
-    let protected = Router::new()
+    Router::new()
         .route("/auth/logout", post(auth::logout))
         .route("/auth/password", post(auth::change_password))
         .route("/auth/me", get(auth::me))
@@ -510,7 +499,32 @@ pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> 
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             crate::auth::middleware::require_session,
-        ));
+        ))
+}
+
+/// Le routeur de l'écoute publique (`DUMBMONIT_PUBLIC_LISTEN`) : pages de statut,
+/// application mobile (clé d'appareil) et fin de l'appairage, rien d'autre.
+pub fn public_router(state: AppState) -> Router {
+    public_port::router(state, crate::weather::WeatherHub::official())
+}
+
+pub fn router(state: AppState) -> Router {
+    router_with(state, crate::weather::WeatherHub::official())
+}
+
+/// Pose dans le serveur ce qu'il lit des tables de l'API : les clés d'options
+/// des types compilés (`web::collector_options`). À appeler avant de construire
+/// le registre (`collectors::builtin`) ; le routeur le fait aussi.
+pub fn install() {
+    crate::web::collector_options::install(collectors::option_keys);
+}
+
+/// Le même routeur, avec la météo du mur fournie par l'appelant (faux Open-Meteo).
+pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> Router {
+    install();
+    let auth_state = AuthState::from_env(&state.config);
+
+    let protected = protected_routes(&state);
 
     // Les seules routes d'API ouvertes. `health` sert au diagnostic et aux sondes
     // d'orchestrateur ; les autres sont ce dont l'interface a besoin pour
@@ -604,7 +618,7 @@ pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> 
         ))
         .route("/mcp", get(mcp::get).delete(mcp::get));
 
-    Router::new()
+    let router = Router::new()
         .nest("/api", public.merge(protected).merge(assistant).fallback(spa::api_not_found))
         // Lecture par un Prometheus ou un Grafana déjà en place, hors `/api` :
         // `/metrics` (santé de l'instance) et `/federate` (les mesures), sous
@@ -623,7 +637,19 @@ pub fn router_with(state: AppState, weather_hub: crate::weather::WeatherHub) -> 
         // Tout ce qui n'est pas une route d'API est servi par l'interface web, sans
         // authentification : c'est l'application elle-même qui demande le mot de
         // passe, elle doit donc pouvoir se charger d'abord.
-        .fallback(spa::serve)
+        .fallback(spa::serve);
+    with_layers(router, state, auth_state, weather_hub)
+}
+
+/// La pile de couches commune à l'interface et à l'écoute publique : mêmes en-têtes
+/// de sécurité, même compression, même garde des domaines de pages de statut.
+fn with_layers(
+    router: Router<AppState>,
+    state: AppState,
+    auth_state: AuthState,
+    weather_hub: crate::weather::WeatherHub,
+) -> Router {
+    router
         // Modules facultatifs coupés : leur API répond 404 (`crate::features`).
         .layer(middleware::from_fn_with_state(state.clone(), crate::features::guard))
         // `Secure` sur tous les cookies : le port ne sert que HTTPS.

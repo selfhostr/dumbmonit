@@ -42,9 +42,12 @@ pub fn routes() -> Router<AppState> {
 }
 
 pub fn public_routes() -> Router<AppState> {
-    Router::new()
-        .route("/public/status/{slug}/maintenance.ics", get(page_feed))
-        .route("/calendar/maintenance.ics", get(private_feed))
+    page_routes().route("/calendar/maintenance.ics", get(private_feed))
+}
+
+/// Le flux d'une page de statut seul : ce que l'écoute publique sert aussi.
+pub fn page_routes() -> Router<AppState> {
+    Router::new().route("/public/status/{slug}/maintenance.ics", get(page_feed))
 }
 
 #[derive(Debug, Serialize)]

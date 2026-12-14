@@ -83,6 +83,11 @@ pub struct PairingView {
     link: String,
     /// Secondes de validité du code.
     expires_in: u64,
+    /// L'adresse que contient le lien : celle de `DUMBMONIT_PUBLIC_LISTEN_URL`
+    /// quand elle est réglée, sinon celle que le navigateur a transmise.
+    address: String,
+    /// L'adresse vient du réglage du serveur, pas du navigateur.
+    configured: bool,
 }
 
 /// `POST /api/auth/mobile/pairing` — un code d'appairage pour le compte
@@ -94,18 +99,59 @@ pub async fn pairing(
     headers: HeaderMap,
     Json(payload): Json<PairingPayload>,
 ) -> AuthResult<Json<PairingView>> {
-    let base_url = mobile_pairing::normalize_base_url(&payload.base_url)
+    // L'adresse de l'écoute publique, si l'administrateur l'a déclarée (un
+    // mandataire ou une redirection de port) ; sinon celle du navigateur.
+    let configured = state.config.public_listen_url.as_deref();
+    let base_url = mobile_pairing::normalize_base_url(configured.unwrap_or(&payload.base_url))
         .map_err(|reason| AuthError::Invalid(reason.into()))?;
     // En clair (derrière un mandataire qui termine TLS ailleurs, ou une
     // adresse `http://` du réseau local), pas de certificat à épingler.
-    let pin = if base_url.starts_with("https://") {
-        certificate_pin(&state, &base_url, &headers).await
-    } else {
+    let pin = if !base_url.starts_with("https://") {
         None
+    } else if configured.is_some() {
+        configured_pin(&state, &base_url).await
+    } else {
+        certificate_pin(&state, &base_url, &headers).await
     };
     let code = auth.pairings().lock().await.issue(user.id, Instant::now());
     let link = mobile_pairing::link(&base_url, &code, pin.as_deref());
-    Ok(Json(PairingView { link, expires_in: CODE_TTL.as_secs() }))
+    Ok(Json(PairingView {
+        link,
+        expires_in: CODE_TTL.as_secs(),
+        address: base_url,
+        configured: configured.is_some(),
+    }))
+}
+
+/// Épingle du certificat autosigné de DumbMonit, s'il en sert un.
+fn own_pin(state: &AppState) -> Option<String> {
+    state
+        .web_tls()
+        .summary()
+        .filter(|summary| summary.source == crate::web_tls::Source::SelfSigned)
+        .and_then(|summary| summary.public_key_pin)
+}
+
+/// Épingle pour l'adresse déclarée par l'administrateur (`DUMBMONIT_PUBLIC_LISTEN_URL`),
+/// sondée telle quelle : elle vient de la configuration, pas d'une requête.
+/// Un mandataire au certificat de confiance : aucune épingle, l'application se
+/// fie aux autorités du système. Adresse injoignable d'ici : l'épingle propre
+/// seulement si elle mène droit à l'écoute publique (redirection de port), jamais
+/// derrière un mandataire dont on ignore le certificat.
+async fn configured_pin(state: &AppState, base_url: &str) -> Option<String> {
+    let own = own_pin(state);
+    let target = pin_probe::base_authority(base_url);
+    let seen = match &target {
+        Some((host, port)) => pin_probe::probe(host, *port).await,
+        None => None,
+    };
+    match (seen, target) {
+        (None, Some((_, port))) => {
+            let direct = state.config.public_listen.map(|listen| listen.port()) == Some(port);
+            own.filter(|_| direct)
+        }
+        (seen, _) => pin_probe::decide(seen.as_ref(), own).0,
+    }
 }
 
 /// Épingle que l'application doit exiger à cette adresse : celle du
@@ -115,11 +161,7 @@ pub async fn pairing(
 /// les autorités du système). Même sondage que la commande d'installation des
 /// agents (`pin_probe`), borné à l'adresse que la requête a visée.
 async fn certificate_pin(state: &AppState, base_url: &str, headers: &HeaderMap) -> Option<String> {
-    let own = state
-        .web_tls()
-        .summary()
-        .filter(|summary| summary.source == crate::web_tls::Source::SelfSigned)
-        .and_then(|summary| summary.public_key_pin);
+    let own = own_pin(state);
     let seen = match pin_probe::probe_target(base_url, headers) {
         Some((host, port)) => pin_probe::probe(&host, port).await,
         None => None,

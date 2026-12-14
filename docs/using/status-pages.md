@@ -351,6 +351,12 @@ behind sign-in.
 The editor's **Share** panel builds the snippets below for you, with a
 preview.
 
+To publish a page, put port **8444** behind your reverse proxy, or forward it.
+It serves the status pages and the [mobile app](mobile-app.md) only, with the
+same certificate as 8080: nothing administrative is reachable there, and no
+path filter is needed. Keep 8080 on your local network. See
+[Public port](../reference/configuration.md#public-port).
+
 ### Badges
 
 Every published page serves SVG badges — with white text on solid colour,

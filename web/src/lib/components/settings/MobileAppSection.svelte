@@ -5,7 +5,8 @@
 	 * One button asks the server for a one-time code (two minutes, this account
 	 * only) and shows the `dumbmonit://pair` link as a QR code to scan with the
 	 * app, or to copy and paste into it. The link also carries the address of
-	 * this server and, with a self-signed certificate, the pin of its key, so
+	 * this server (`DUMBMONIT_PUBLIC_LISTEN_URL` when set, otherwise the one the
+	 * browser shows, with a hint) and, with a self-signed certificate, the pin of its key, so
 	 * the app trusts that certificate and no other. The phone then holds its own
 	 * device key for this account, renewed while it is used, listed under
 	 * "Signed-in devices" and signed out from there.
@@ -80,6 +81,12 @@
 				</div>
 				<div class="grid min-w-0 gap-3">
 					<p class="tnum text-sm font-semibold text-ink" role="timer">{m.mobile_app_expires_in({ time: clock(left) })}</p>
+					<p class="break-all text-[0.8125rem] text-ink" data-testid="mobile-address">
+						{m.mobile_app_address({ address: pairing.address })}
+					</p>
+					{#if !pairing.configured}
+						<p class="text-[0.75rem] text-ink-2">{m.mobile_app_address_hint()}</p>
+					{/if}
 					<CopyBlock value={pairing.link} label={m.mobile_app_copy_link()} />
 					<p class="text-[0.75rem] text-ink-2">{m.mobile_app_link_hint()}</p>
 					<div>

@@ -43,6 +43,8 @@
 				return { name: m.settings_ports_web_name(), purpose: m.settings_ports_web_purpose(), who: m.settings_ports_web_who(), condition: m.settings_ports_web_condition() };
 			case 'agents':
 				return { name: m.settings_ports_agents_name(), purpose: m.settings_ports_agents_purpose(), who: m.settings_ports_agents_who(), condition: m.settings_ports_agents_condition() };
+			case 'public':
+				return { name: m.settings_ports_public_name(), purpose: m.settings_ports_public_purpose(), who: m.settings_ports_public_who(), condition: m.settings_ports_public_condition() };
 			case 'syslog_udp':
 				return { name: m.settings_ports_syslog_udp_name(), purpose: m.settings_ports_syslog_purpose(), who: m.settings_ports_syslog_who() };
 			case 'syslog_tcp':

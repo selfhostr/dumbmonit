@@ -401,13 +401,28 @@ async fn run(mut config: Config, startup: Startup) -> Result<()> {
         .context("web port listener")?;
     info!(%bind, "interface available over HTTPS (plain HTTP is redirected, never served)");
 
-    // Port unique (facultatif) : interface et agents sur une seule écoute,
-    // aiguillés par ALPN ; les deux ports ci-dessus restent ouverts.
-    if state.config.single_listen.is_some() && !state.config.demo {
-        let single = dumbmonit_server::single_port::listen(state.clone(), &listener)
-            .await
-            .context("single port")?;
-        info!(bind = %single, "single port: interface and agents (sorted by ALPN)");
+    // Écoute publique (8444 par défaut, `DUMBMONIT_PUBLIC_LISTEN=off` la ferme) :
+    // même certificat, mais seulement les pages de statut, l'application mobile
+    // (clé d'appareil) et la fin de l'appairage ; rien d'administratif.
+    if let Some(public_bind) = state.config.public_listen.filter(|_| !state.config.demo) {
+        let tcp = tokio::net::TcpListener::bind(public_bind).await.with_context(|| {
+            format!("cannot listen on {public_bind} (DUMBMONIT_PUBLIC_LISTEN)")
+        })?;
+        let public = dumbmonit_server::web_tls::listen(state.web_tls().clone(), tcp)
+            .context("public port listener")?;
+        let router = api::public_router(state.clone());
+        info!(bind = %public_bind, "public port: status pages and mobile app only");
+        tokio::spawn(async move {
+            let served = axum::serve(
+                public,
+                router.into_make_service_with_connect_info::<dumbmonit_server::web_tls::WebPeer>(),
+            )
+            .with_graceful_shutdown(shutdown_signal())
+            .await;
+            if let Err(error) = served {
+                tracing::error!(%error, "public port stopped");
+            }
+        });
     }
 
     // `ConnectInfo` : l'adresse du client, pour les compteurs de tentatives et

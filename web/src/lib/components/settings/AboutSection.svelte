@@ -64,7 +64,7 @@
 		data_dir: () => m.w2ops_about_cfg_data_dir(),
 		bind: () => m.w2ops_about_cfg_bind(),
 		agent_listen: () => m.w2ops_about_cfg_agent_listen(),
-		single_port: () => m.w2ops_about_cfg_single_port(),
+		public_listen: () => m.w2ops_about_cfg_public_listen(),
 		victoria_metrics: () => m.w2ops_about_cfg_victoria_metrics(),
 		vm_retention: () => m.w2ops_about_cfg_vm_retention(),
 		log_filter: () => m.w2ops_about_cfg_log_filter(),

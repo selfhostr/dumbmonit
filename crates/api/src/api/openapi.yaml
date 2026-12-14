@@ -1030,7 +1030,8 @@ paths:
         `sha256//…` public key pin of the self-signed certificate (or of a
         self-signed reverse proxy) the app must require at that address, empty
         when the certificate there is trusted or the address is `http://`.
-        Refused to a device key (`403`).
+        When `DUMBMONIT_PUBLIC_LISTEN_URL` is set it replaces `base_url` in the
+        link. Refused to a device key (`403`).
       security: [{ cookieAuth: [] }]
       x-token-scope: none
       requestBody:
@@ -1049,10 +1050,12 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [link, expires_in]
+                required: [link, expires_in, address, configured]
                 properties:
                   link: { type: string, examples: ["dumbmonit://pair?u=https%3A%2F%2Fdumbmonit.lan%3A8080&c=…&p=sha256%2F%2F…"] }
                   expires_in: { type: integer, description: Seconds the code stays valid., examples: [120] }
+                  address: { type: string, description: "The address the link holds: `DUMBMONIT_PUBLIC_LISTEN_URL` when it is set, otherwise `base_url`." }
+                  configured: { type: boolean, description: "`address` comes from `DUMBMONIT_PUBLIC_LISTEN_URL`." }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }

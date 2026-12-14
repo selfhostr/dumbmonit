@@ -45,7 +45,6 @@ pub mod scheduler;
 pub mod security;
 pub mod selfmon;
 pub mod server_id;
-pub mod single_port;
 pub mod slo;
 pub mod state;
 pub mod status_host;

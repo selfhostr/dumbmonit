@@ -125,7 +125,7 @@ browsers use: it is used for links in notifications and the single sign-on
 redirect URI. The interface polls the API, so no WebSocket needs forwarding.
 
 !!! warning "Agents must not go through a TLS-terminating proxy"
-    The agent channel (port `8443`, or `DUMBMONIT_SINGLE_PORT`) uses mutual TLS
+    The agent channel (port `8443`) uses mutual TLS
     with client certificates and a pinned authority: a proxy that terminates TLS
     breaks it. Publish it as plain TCP (or SNI passthrough, with
     `DUMBMONIT_AGENT_PUBLIC_URL`), or let agents use the web address through

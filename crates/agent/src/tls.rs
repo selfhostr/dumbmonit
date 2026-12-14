@@ -11,9 +11,8 @@
 //!   correspond à aucune empreinte : la connexion est refusée.
 //! - Échange de clés hybride post-quantique **X25519MLKEM768** seul, TLS 1.3
 //!   seul : pas de négociation vers le bas possible.
-//! - L'agent se désigne par ALPN ([`AGENT_ALPN`]) : sur le port unique d'un
-//!   serveur (`DUMBMONIT_SINGLE_PORT`, 443), c'est ce qui le mène au canal des
-//!   agents plutôt qu'à l'interface. Un serveur antérieur l'ignore.
+//! - L'agent se désigne par ALPN ([`AGENT_ALPN`]) : le serveur lui répond alors
+//!   avec la configuration des agents (HTTP/2). Un serveur antérieur l'ignore.
 //! - HTTP/2 (`h2`) quand le serveur le propose : lots, commandes et attente
 //!   longue du relais partagent alors une seule connexion. Les mises à niveau
 //!   (tunnel, connexion multiplexée du relais) restent en HTTP/1.1, sur une

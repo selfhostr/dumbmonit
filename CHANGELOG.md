@@ -15,6 +15,12 @@ All notable changes to this project are documented here. The format follows
 - **Device keys.** The app signs in with its own revocable key (`dmd_...`), listed in the account's
   sessions under the device name. A device key cannot manage accounts or API tokens or confirm
   step-up actions. Migration 0561 adds the mobile sessions.
+- **A public port, 8444.** `DUMBMONIT_PUBLIC_LISTEN` (default `0.0.0.0:8444`, `off` closes it)
+  opens a second HTTPS listener with the same certificate. It serves only the public status pages
+  and the mobile app (device key), and answers the same `404` to everything else: no sign-in page,
+  no administration interface, no session cookie. `DUMBMONIT_PUBLIC_LISTEN_URL` is the address the
+  mobile pairing QR code carries, and Settings, Mobile app shows which address it uses. The
+  optional single port (`DUMBMONIT_SINGLE_PORT`) is removed.
 - **Push relay with APNs.** The push relay now delivers to iOS through Apple Push Notification
   service as well as to Android through FCM; messages stay end-to-end encrypted.
 

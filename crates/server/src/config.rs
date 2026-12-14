@@ -193,15 +193,16 @@ pub struct Config {
     /// (`DUMBMONIT_AGENT_LEGACY_DAYS`). `None` : jusqu'à ce qu'un administrateur
     /// exige mTLS dans l'interface.
     pub agent_legacy_days: Option<u32>,
-    /// Port unique (`DUMBMONIT_SINGLE_PORT`, `443` ou `0.0.0.0:443`) : une
-    /// écoute de plus, qui sert l'interface, l'API **et** le canal des agents.
-    /// Elle aiguille chaque connexion sur le ClientHello TLS : un agent à jour
-    /// y annonce le protocole ALPN [`dumbmonit_proto::AGENT_ALPN`] et passe au
-    /// canal des agents (mTLS, autorité épinglée) ; tout le reste (navigateur,
-    /// `curl`, PowerShell) voit l'interface. `None` (défaut) : rien de plus,
-    /// 8080 et 8443 comme avant — et ils restent ouverts, un agent antérieur
-    /// continuant par le port des agents.
-    pub single_listen: Option<SocketAddr>,
+    /// Écoute publique (`DUMBMONIT_PUBLIC_LISTEN`, `0.0.0.0:8444` par défaut,
+    /// `off` la ferme) : mêmes certificat et TLS que l'interface, mais elle ne
+    /// sert que les pages d'état publiques, l'API de l'application mobile
+    /// (clé d'appareil `dmd_`) et la fin de l'appairage. `None` : fermée.
+    pub public_listen: Option<SocketAddr>,
+    /// Adresse par laquelle on joint l'écoute publique (`DUMBMONIT_PUBLIC_LISTEN_URL`,
+    /// distincte de `DUMBMONIT_PUBLIC_URL`, qui est l'adresse de l'interface),
+    /// `https://hôte[:port]`, mandataire ou redirection de port) : celle que
+    /// le QR d'appairage de l'application mobile contient.
+    pub public_listen_url: Option<String>,
     /// Tunnels simultanés au plus par agent relais
     /// (`DUMBMONIT_RELAY_MAX_TUNNELS`, 1024 par défaut, de 1 à 4096) : une
     /// connexion d'agent du site, qu'elle passe par son propre tunnel ou par un
@@ -279,9 +280,9 @@ impl Config {
                 Some("DUMBMONIT_AGENT_LISTEN"),
             ),
             set(
-                "single_port",
-                self.single_listen.map_or_else(|| "off".to_string(), |a| a.to_string()),
-                Some("DUMBMONIT_SINGLE_PORT"),
+                "public_listen",
+                self.public_listen.map_or_else(|| "off".to_string(), |a| a.to_string()),
+                Some("DUMBMONIT_PUBLIC_LISTEN"),
             ),
             set(
                 "victoria_metrics",
@@ -422,11 +423,13 @@ impl Config {
             env_var("DUMBMONIT_AGENT_PUBLIC_URL").as_deref(),
             agent_listen.is_some(),
         )?;
-        let single_listen = parse_single_listen(env_var("DUMBMONIT_SINGLE_PORT").as_deref())?;
-        if let Some(single) = single_listen {
+        let public_listen = parse_public_listen(env_var("DUMBMONIT_PUBLIC_LISTEN").as_deref())?;
+        if let Some(public) = public_listen {
             let bind = env_parsed("DUMBMONIT_BIND", "0.0.0.0:8080")?;
-            check_single_listen(single, agent_listen, bind)?;
+            check_public_listen(public, agent_listen, bind)?;
         }
+        let public_listen_url =
+            parse_public_url(env_var("DUMBMONIT_PUBLIC_LISTEN_URL").as_deref())?;
         let database_url = env_var("DUMBMONIT_DATABASE_URL")
             .map(|url| url.trim().to_string())
             .filter(|url| !url.is_empty());
@@ -509,7 +512,8 @@ impl Config {
                     })
                 })
                 .transpose()?,
-            single_listen,
+            public_listen,
+            public_listen_url,
             relay_max_tunnels: env_parsed::<usize>("DUMBMONIT_RELAY_MAX_TUNNELS", "1024")?
                 .clamp(1, MAX_RELAY_TUNNELS),
             agent_websocket: env_flag_or("DUMBMONIT_AGENT_WEBSOCKET", true),
@@ -545,11 +549,6 @@ impl Config {
             .and_then(|url| url.rsplit_once(':'))
             .and_then(|(_, port)| port.parse::<u16>().ok())
             .or_else(|| self.agent_port())
-    }
-
-    /// Port de l'écoute unique, si elle est ouverte.
-    pub fn single_port(&self) -> Option<u16> {
-        self.single_listen.map(|listen| listen.port())
     }
 
     /// Vrai quand la base est PostgreSQL (`DUMBMONIT_DATABASE_URL`).
@@ -642,46 +641,60 @@ fn parse_agent_listen(raw: Option<&str>) -> Result<Option<SocketAddr>> {
 /// de réception.
 pub const MAX_RELAY_TUNNELS: usize = 4096;
 
-/// Lit `DUMBMONIT_SINGLE_PORT` : absente, `off` (ou `none`, `0`, vide) : pas
-/// d'écoute unique ; un port seul (`443`) écoute sur toutes les adresses IPv4 ;
-/// sinon une adresse complète (`0.0.0.0:443`, `[::]:443`).
-fn parse_single_listen(raw: Option<&str>) -> Result<Option<SocketAddr>> {
-    let Some(raw) = raw.map(str::trim) else { return Ok(None) };
+/// Lit `DUMBMONIT_PUBLIC_LISTEN` : absente, `0.0.0.0:8444` ; `off` (ou `none`,
+/// `0`, `false`, `no`, vide) la ferme ; sinon une adresse complète.
+fn parse_public_listen(raw: Option<&str>) -> Result<Option<SocketAddr>> {
+    let default = SocketAddr::from(([0, 0, 0, 0], 8444));
+    let Some(raw) = raw.map(str::trim) else { return Ok(Some(default)) };
     if matches!(raw.to_ascii_lowercase().as_str(), "" | "off" | "none" | "0" | "false" | "no") {
         return Ok(None);
     }
-    if let Ok(port) = raw.parse::<u16>() {
-        return Ok(Some(SocketAddr::from(([0, 0, 0, 0], port))));
-    }
     raw.parse::<SocketAddr>().map(Some).with_context(|| {
-        format!("DUMBMONIT_SINGLE_PORT: invalid port or address '{raw}' (e.g. 443 or 0.0.0.0:443)")
+        format!("DUMBMONIT_PUBLIC_LISTEN: invalid address '{raw}' (e.g. 0.0.0.0:8444, or off)")
     })
 }
 
-/// L'écoute unique s'ajoute aux deux autres : elle a besoin du canal des agents
-/// (son autorité, ses routes) et d'un port qui ne soit ni celui de
-/// l'interface, ni celui des agents.
-fn check_single_listen(
-    single: SocketAddr,
+/// L'écoute publique a son propre port : ni celui de l'interface, ni celui des
+/// agents.
+fn check_public_listen(
+    public: SocketAddr,
     agent_listen: Option<SocketAddr>,
     bind: SocketAddr,
 ) -> Result<()> {
-    let Some(agent) = agent_listen else {
-        anyhow::bail!(
-            "DUMBMONIT_SINGLE_PORT needs the agent channel: it is closed \
-             (DUMBMONIT_AGENT_LISTEN=off). Remove one of them."
-        );
-    };
-    for (name, taken) in [("DUMBMONIT_BIND", bind), ("DUMBMONIT_AGENT_LISTEN", agent)] {
-        if taken.port() == single.port() {
+    let taken = [("DUMBMONIT_BIND", Some(bind)), ("DUMBMONIT_AGENT_LISTEN", agent_listen)];
+    for (name, taken) in taken {
+        if taken.is_some_and(|taken| taken.port() == public.port()) {
             anyhow::bail!(
-                "DUMBMONIT_SINGLE_PORT uses port {}, already taken by {name}: choose another \
-                 port (443 is the usual one)",
-                single.port()
+                "DUMBMONIT_PUBLIC_LISTEN uses port {}, already taken by {name}: choose another \
+                 port (8444 is the usual one) or turn it off",
+                public.port()
             );
         }
     }
     Ok(())
+}
+
+/// Lit `DUMBMONIT_PUBLIC_LISTEN_URL` : `https://hôte[:port]` sans chemin, barre finale
+/// et casse effacées. Vide ou absente : pas d'adresse publique déclarée.
+fn parse_public_url(raw: Option<&str>) -> Result<Option<String>> {
+    let Some(raw) = raw.map(str::trim).filter(|raw| !raw.is_empty()) else { return Ok(None) };
+    let invalid = || {
+        anyhow::anyhow!(
+            "DUMBMONIT_PUBLIC_LISTEN_URL: invalid address '{raw}' (e.g. https://status.example.com)"
+        )
+    };
+    let url = reqwest::Url::parse(raw).map_err(|_| invalid())?;
+    if url.scheme() != "https"
+        || url.host_str().is_none()
+        || !matches!(url.path(), "" | "/")
+        || url.query().is_some()
+        || url.fragment().is_some()
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return Err(invalid());
+    }
+    Ok(Some(url.as_str().trim_end_matches('/').to_string()))
 }
 
 /// Adresse par laquelle joindre un processus local qui écoute sur `listen` :
@@ -909,27 +922,43 @@ mod tests {
     }
 
     #[test]
-    fn the_single_port_is_off_unless_asked_and_takes_a_port_or_an_address() {
-        assert_eq!(parse_single_listen(None).unwrap(), None);
-        assert_eq!(parse_single_listen(Some("off")).unwrap(), None);
-        assert_eq!(parse_single_listen(Some(" ")).unwrap(), None);
-        assert_eq!(parse_single_listen(Some("443")).unwrap(), Some("0.0.0.0:443".parse().unwrap()));
+    fn the_public_listener_is_on_8444_unless_turned_off() {
+        assert_eq!(parse_public_listen(None).unwrap(), Some("0.0.0.0:8444".parse().unwrap()));
+        assert_eq!(parse_public_listen(Some("off")).unwrap(), None);
+        assert_eq!(parse_public_listen(Some(" ")).unwrap(), None);
         assert_eq!(
-            parse_single_listen(Some("[::]:8444")).unwrap(),
-            Some("[::]:8444".parse().unwrap())
+            parse_public_listen(Some("[::]:9444")).unwrap(),
+            Some("[::]:9444".parse().unwrap())
         );
-        assert!(parse_single_listen(Some("https://x")).is_err());
+        assert!(parse_public_listen(Some("8444")).is_err(), "une adresse complète est attendue");
     }
 
     #[test]
-    fn the_single_port_needs_the_agent_channel_and_a_port_of_its_own() {
-        let single: SocketAddr = "0.0.0.0:443".parse().unwrap();
+    fn the_public_listener_needs_a_port_of_its_own() {
+        let public: SocketAddr = "0.0.0.0:8444".parse().unwrap();
         let bind: SocketAddr = "0.0.0.0:8080".parse().unwrap();
         let agent: SocketAddr = "0.0.0.0:8443".parse().unwrap();
-        assert!(check_single_listen(single, Some(agent), bind).is_ok());
-        assert!(check_single_listen(single, None, bind).is_err(), "canal des agents fermé");
-        assert!(check_single_listen("0.0.0.0:8080".parse().unwrap(), Some(agent), bind).is_err());
-        assert!(check_single_listen("[::]:8443".parse().unwrap(), Some(agent), bind).is_err());
+        assert!(check_public_listen(public, Some(agent), bind).is_ok());
+        assert!(check_public_listen(public, None, bind).is_ok());
+        assert!(check_public_listen("0.0.0.0:8080".parse().unwrap(), Some(agent), bind).is_err());
+        assert!(check_public_listen("[::]:8443".parse().unwrap(), Some(agent), bind).is_err());
+    }
+
+    #[test]
+    fn the_public_address_is_a_bare_origin() {
+        assert_eq!(parse_public_url(None).unwrap(), None);
+        assert_eq!(parse_public_url(Some(" ")).unwrap(), None);
+        assert_eq!(
+            parse_public_url(Some(" HTTPS://Status.Example.com/ ")).unwrap().as_deref(),
+            Some("https://status.example.com")
+        );
+        assert_eq!(
+            parse_public_url(Some("https://203.0.113.4:8444")).unwrap().as_deref(),
+            Some("https://203.0.113.4:8444")
+        );
+        for refused in ["status.example.com", "https://x/path", "https://u:p@x", "http://x"] {
+            assert!(parse_public_url(Some(refused)).is_err(), "{refused}");
+        }
     }
 
     #[test]
