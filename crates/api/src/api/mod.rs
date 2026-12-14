@@ -182,7 +182,7 @@ pub fn agent_routes(state: &AppState) -> Router<AppState> {
 
 /// Les routes qui touchent à l'instance, derrière le garde de session. Partagées
 /// par le routeur de l'interface et par celui de l'écoute publique, qui ne les
-/// ouvre qu'aux clés d'appareil de l'application mobile (`public_router`).
+/// ouvre qu'aux clés d'appareil de l'application mobile (`routers`).
 fn protected_routes(state: &AppState) -> Router<AppState> {
     // Tout ce qui touche à l'instance — lecture comprise : la liste des
     // équipements d'un homelab est déjà une information à ne pas laisser traîner.
