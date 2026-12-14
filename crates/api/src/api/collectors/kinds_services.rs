@@ -273,7 +273,7 @@ pub(super) fn view(kind: &str) -> Option<CollectorView> {
                     "Check from the DumbMonit host that the metrics answer on port 6060, and filter that port so only the DumbMonit host reaches it.\ncurl -s http://crowdsec.lan:6060/metrics | grep cs_info",
                     "DumbMonit also checks the Local API on port 8080 of the same host: untick Check the Local API for a host that only runs an agent.",
                     "Optional: create a bouncer key and paste it as Bouncer API key below.\nsudo cscli bouncers add dumbmonit",
-                    "Or, for the threat map of the Security page: create a machine login and choose Machine login below. Only the country of each alert is kept.\nsudo cscli machines add dumbmonit --password 'a-long-password'",
+                    "Or, to count recent alerts by country: create a machine login and choose Machine login below. Only the country of each alert is kept.\nsudo cscli machines add dumbmonit --password 'a-long-password'",
                     "In DumbMonit, enter the CrowdSec host, for example \"crowdsec.lan\".",
                 ],
                 ports: &[

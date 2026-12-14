@@ -386,8 +386,6 @@ fn les_regles_livrees_couvrent_les_cas_annonces() {
         "domain_dnssec_lost",
         "dns_answer_changed",
         "webchange_detected",
-        "netconfig_changed",
-        "netconfig_host_key_changed",
         "website_down",
         "website_blank",
         "website_expected_text_missing",
@@ -548,12 +546,6 @@ fn les_regles_livrees_couvrent_les_cas_annonces() {
         "instance_write_errors",
         "instance_database_growth",
         "instance_api_token_expiring",
-        // Note de sécurité (`security/`).
-        "security_score_drop",
-        "security_score_low",
-        // Failles connues (`vulns/`).
-        "cve_exploited_vulnerable",
-        "cve_critical_vulnerable",
     ] {
         assert!(uids.contains(&attendu), "missing built-in rule: {attendu}");
     }

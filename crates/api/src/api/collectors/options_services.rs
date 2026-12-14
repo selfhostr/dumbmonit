@@ -71,11 +71,11 @@ pub(super) const CROWDSEC_BOUNCER_KEY: CredentialView = CredentialView {
 };
 
 /// Compte de machine de la LAPI (`collectors/crowdsec`) : lit les alertes
-/// récentes, réduites à leur pays pour la carte des menaces.
+/// récentes, réduites à leur pays.
 pub(super) const CROWDSEC_MACHINE_LOGIN: CredentialView = CredentialView {
     kind: "username_password",
     label: "Machine login",
-    help: "Also reads the alerts of the last 24 hours, counted by country for the threat map. Addresses are never kept.",
+    help: "Also reads the alerts of the last 24 hours, counted by country. Addresses are never kept.",
     fields: &[
         cred_text("username", "Machine name", "The name given to cscli machines add.", "dumbmonit"),
         cred_secret(

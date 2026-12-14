@@ -255,9 +255,6 @@ pub async fn create(
 ) -> ApiResult<(StatusCode, Json<ChannelSummary>)> {
     let policy = parse_policy(payload.policy.take(), &ChannelPolicy::default())?;
     let draft = payload.validate(None)?;
-    if draft.kind == crate::oncall::CHANNEL_KIND {
-        super::oncall::ensure_channel_policy(&state, &draft.settings).await?;
-    }
     let id = db::alerts::upsert_channel(&state.pool, &state.cipher, &draft)
         .await
         .map_err(duplicate_name_to_conflict)?;
@@ -291,9 +288,6 @@ pub async fn update(
     let was_interactive = current.kind == "telegram" && notify::interactive::enabled(&current);
     let mut draft = payload.validate(Some(&current))?;
     draft.id = Some(id);
-    if draft.kind == crate::oncall::CHANNEL_KIND {
-        super::oncall::ensure_channel_policy(&state, &draft.settings).await?;
-    }
 
     db::alerts::upsert_channel(&state.pool, &state.cipher, &draft)
         .await

@@ -84,14 +84,14 @@ impl TextFormat {
 }
 
 /// Format des gabarits d'un type de canal, `None` s'il n'en prend pas : les
-/// tickets et l'astreinte intégrée ne reçoivent pas un message, et le webhook
+/// tickets ne reçoivent pas un message, et le webhook
 /// personnalisé a déjà son propre gabarit, plus complet.
 pub fn format_for(kind: &str) -> Option<TextFormat> {
     match kind {
         "slack" => Some(TextFormat::SlackMrkdwn),
         "telegram" => Some(TextFormat::TelegramMarkdownV2),
         "smtp" => Some(TextFormat::Html),
-        "webhook" | crate::oncall::CHANNEL_KIND => None,
+        "webhook" => None,
         kind if crate::notify::tickets::is_ticket_kind(kind) => None,
         _ => Some(TextFormat::Plain),
     }

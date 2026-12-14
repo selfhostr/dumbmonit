@@ -1,8 +1,8 @@
 //! Le reste du produit, rempli pour la démonstration : ce qui ne vient pas
 //! d'une mesure mais d'un réglage ou d'un travail d'équipe — clients (mode
-//! MSP), équipes et dossiers, comptes et astreinte, silences, consignes,
-//! rapports planifiés, sites sur la carte, canaux de
-//! notification (jamais utilisés : les envois sont coupés), failles connues.
+//! MSP), équipes et dossiers, comptes, silences, consignes, rapports
+//! planifiés, sites sur la carte, canaux de notification (jamais utilisés :
+//! les envois sont coupés).
 //!
 //! Deux clients :
 //!
@@ -154,27 +154,20 @@ pub async fn run(
     }
 
     let office = seed_clients(pool).await?;
-    let people = seed_people(pool, office).await?;
+    seed_people(pool, office).await?;
     let channels = seed_channels(pool).await?;
     seed_locations(pool).await?;
     seed_silences(pool, targets.as_slice()).await?;
-    seed_oncall(pool, &people, &channels, office).await?;
-    // Les plannings de la démonstration doivent se voir : la fonction est activée.
-    let mut instance = crate::instance::load(pool).await;
-    instance.oncall_enabled = true;
-    crate::instance::save(pool, &instance).await?;
     // La démonstration montre tous les modules facultatifs.
     let all = crate::features::Features {
         wall: true,
         sla_reports: true,
         status_pages: true,
         slo: true,
-        threat_map: true,
     };
     crate::features::save(pool, &all).await?;
     seed_runbooks(pool, office).await?;
     seed_reports(pool, &channels, office).await?;
-    seed_vulnerabilities(pool, targets.as_slice()).await?;
     if let Some(docker) = find(targets.as_slice(), AGENT_HOST) {
         // Une machine qui chauffe un peu tous les soirs : son seuil est relevé.
         db::query(
@@ -228,15 +221,9 @@ async fn seed_clients(pool: &Db) -> Result<i64> {
     Ok(office)
 }
 
-/// Les comptes de la démonstration, en plus du visiteur : identifiés par leur
-/// nom d'utilisateur. Aucun n'a de mot de passe : on ne peut pas s'y connecter.
-struct People {
-    noe: i64,
-    sam: i64,
-    viewer: i64,
-}
-
-async fn seed_people(pool: &Db, office: i64) -> Result<People> {
+/// Les comptes de la démonstration, en plus du visiteur. Aucun n'a de mot de
+/// passe : on ne peut pas s'y connecter.
+async fn seed_people(pool: &Db, office: i64) -> Result<()> {
     let mut ids = Vec::new();
     for (username, display_name, role) in [
         ("noe", "Demo Admin", Role::Admin),
@@ -251,13 +238,13 @@ async fn seed_people(pool: &Db, office: i64) -> Result<People> {
         .with_context(|| format!("demo account {username}"))?;
         ids.push(id);
     }
-    let people = People { noe: ids[0], sam: ids[1], viewer: ids[2] };
+    let (sam, viewer) = (ids[1], ids[2]);
     // Le lecteur ne voit que l entrepôt.
     db::query(
         "INSERT INTO client_members (client_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
     )
     .bind(office)
-    .bind(people.viewer)
+    .bind(viewer)
     .execute(pool)
     .await?;
     // Une équipe réseau, qui opère les dossiers réseau des deux clients.
@@ -269,7 +256,7 @@ async fn seed_people(pool: &Db, office: i64) -> Result<People> {
     .await?;
     db::query("INSERT INTO team_members (team_id, user_id) VALUES (?, ?)")
         .bind(team)
-        .bind(people.sam)
+        .bind(sam)
         .execute(pool)
         .await?;
     for (folder, level) in [("Network", "operate"), ("Warehouse", "read")] {
@@ -280,13 +267,12 @@ async fn seed_people(pool: &Db, office: i64) -> Result<People> {
             .execute(pool)
             .await?;
     }
-    Ok(people)
+    Ok(())
 }
 
 /// Identifiants des canaux semés ici.
 struct Channels {
     email: i64,
-    teams: i64,
 }
 
 /// Canaux en plus des deux du semis : courriel, Teams, Telegram, Gotify,
@@ -316,7 +302,7 @@ async fn seed_channels(pool: &Db) -> Result<Channels> {
         .with_context(|| format!("demo channel {name}"))?;
         ids.push(id);
     }
-    Ok(Channels { email: ids[0], teams: ids[1] })
+    Ok(Channels { email: ids[0] })
 }
 
 /// Le entrepôt sur la carte du monde : le site déclaré par le relais
@@ -398,86 +384,6 @@ async fn seed_silences(pool: &Db, targets: &[(TargetId, String, String)]) -> Res
         .await
         .context("demo silence")?;
     }
-    Ok(())
-}
-
-/// Astreinte : une rotation hebdomadaire à la maison (Noé et Sam), les heures
-/// de bureau du client PME, une politique d'escalade et un remplacement.
-async fn seed_oncall(pool: &Db, people: &People, channels: &Channels, office: i64) -> Result<()> {
-    // La relève a eu lieu lundi dernier à 9 h, heure de Berlin.
-    let monday = {
-        let today = Utc::now().date_naive();
-        let back = chrono::Datelike::weekday(&today).num_days_from_monday();
-        today - chrono::Duration::days(i64::from(back) + 7)
-    };
-    let start = format!("{}T09:00", monday.format("%Y-%m-%d"));
-    let home = format!(
-        r#"{{"timezone":"Europe/Berlin","handoff_notifications":true,"layers":[{{"name":"Week","rotation":{{"kind":"weekly","start":"{start}","length":1,"unit":"weeks"}},"participants":[{},{}],"restrictions":[]}}]}}"#,
-        people.noe, people.sam
-    );
-    let office_hours = format!(
-        r#"{{"timezone":"Europe/Berlin","handoff_notifications":false,"layers":[{{"name":"Office hours","rotation":{{"kind":"daily","start":"{start}","length":1,"unit":"days"}},"participants":[{}],"restrictions":[{{"days":[0,1,2,3,4],"start_minute":480,"end_minute":1080}}]}}]}}"#,
-        people.sam
-    );
-    let home_id: i64 = db::query_scalar(
-        "INSERT INTO oncall_schedules (name, description, definition) VALUES (?, ?, ?)
-         RETURNING id",
-    )
-    .bind("Homelab")
-    .bind("One week each, handoff on Monday at 9:00.")
-    .bind(&home)
-    .fetch_one(pool)
-    .await
-    .context("demo on-call schedule")?;
-    let office_id: i64 = db::query_scalar(
-        "INSERT INTO oncall_schedules (name, description, definition, client_id)
-         VALUES (?, ?, ?, ?) RETURNING id",
-    )
-    .bind("Larkspur office hours")
-    .bind("Weekdays 8:00 to 18:00, as in the service contract.")
-    .bind(&office_hours)
-    .bind(office)
-    .fetch_one(pool)
-    .await?;
-    // L opérateur reprend la garde de l admin ce week-end.
-    let saturday = Utc::now() + chrono::Duration::days(2);
-    db::query(
-        "INSERT INTO oncall_overrides (schedule_id, user_id, replaces_user_id, starts_at, ends_at,
-                                       note, created_by)
-         VALUES (?, ?, ?, ?, ?, 'Admin away for the weekend', 'noe')",
-    )
-    .bind(home_id)
-    .bind(people.sam)
-    .bind(people.noe)
-    .bind(saturday.to_rfc3339_opts(chrono::SecondsFormat::Secs, true))
-    .bind((saturday + chrono::Duration::days(1)).to_rfc3339_opts(chrono::SecondsFormat::Secs, true))
-    .execute(pool)
-    .await
-    .context("demo on-call override")?;
-    let policy = format!(
-        r#"{{"repeat":1,"steps":[{{"delay_minutes":0,"targets":[{{"type":"schedule","id":{home_id}}}]}},{{"delay_minutes":15,"targets":[{{"type":"user","id":{}}},{{"type":"channel","id":{}}}]}}]}}"#,
-        people.noe, channels.email
-    );
-    db::query("INSERT INTO oncall_policies (name, description, definition) VALUES (?, ?, ?)")
-        .bind("Critical at home")
-        .bind("The person on call, then Noé and the family mailbox after 15 minutes.")
-        .bind(policy)
-        .execute(pool)
-        .await
-        .context("demo escalation policy")?;
-    let office_policy = format!(
-        r#"{{"repeat":0,"steps":[{{"delay_minutes":0,"targets":[{{"type":"schedule","id":{office_id}}},{{"type":"channel","id":{}}}]}}]}}"#,
-        channels.teams
-    );
-    db::query(
-        "INSERT INTO oncall_policies (name, description, definition, client_id) VALUES (?, ?, ?, ?)",
-    )
-    .bind("Larkspur office")
-    .bind("The office-hours rota and the Larkspur IT channel in Teams.")
-    .bind(office_policy)
-    .bind(office)
-    .execute(pool)
-    .await?;
     Ok(())
 }
 
@@ -576,111 +482,5 @@ async fn seed_reports(pool: &Db, channels: &Channels, office: i64) -> Result<()>
     .execute(pool)
     .await
     .context("demo SLA schedule")?;
-    Ok(())
-}
-
-/// Verdict d'une CVE : (CVE, version corrigée, état, raison, source, vue il y a
-/// … jours).
-type Finding = (&'static str, Option<&'static str>, &'static str, &'static str, &'static str, i64);
-/// Composant inventorié : (machine, composant, version, origine, verdict).
-type Component = (&'static str, &'static str, &'static str, &'static str, Option<Finding>);
-
-/// Failles connues (CVE), comme les aurait trouvées le calcul quotidien : les
-/// verdicts sont écrits ici, aucune source n'est jamais téléchargée (le calcul
-/// ne tourne pas en démonstration, voir `vulns::spawn`).
-async fn seed_vulnerabilities(pool: &Db, targets: &[(TargetId, String, String)]) -> Result<()> {
-    let find = |name: &str| targets.iter().find(|(_, n, _)| n == name).map(|(id, _, _)| *id);
-    crate::vulns::set_enabled(pool, true).await?;
-    let now = Utc::now();
-    #[rustfmt::skip]
-    let infos: &[(&str, &str, f64, &str)] = &[
-        ("CVE-2025-32463", "sudo before 1.9.17p1: local privilege escalation through the --chroot option.", 9.3, "2025-06-30"),
-        ("CVE-2024-6387", "OpenSSH sshd signal handler race (regreSSHion): remote code execution as root.", 8.1, "2024-07-01"),
-        ("CVE-2024-3094", "Malicious code in the xz-utils 5.6.0 and 5.6.1 release tarballs.", 10.0, "2024-03-29"),
-        ("CVE-2025-33073", "Windows SMB client: improper access control allows elevation of privilege.", 8.8, "2025-06-10"),
-    ];
-    for (id, summary, cvss, published) in infos {
-        db::query(
-            "INSERT INTO cve_info (id, summary, cvss, published, scored_at) VALUES (?, ?, ?, ?, ?)",
-        )
-        .bind(*id)
-        .bind(*summary)
-        .bind(*cvss)
-        .bind(*published)
-        .bind(db::timestamp(now - chrono::Duration::hours(5)))
-        .execute(pool)
-        .await
-        .context("demo CVE")?;
-    }
-    for (id, added, name) in [
-        (
-            "CVE-2025-32463",
-            "2025-09-29",
-            "Sudo Inclusion of Functionality from Untrusted Control Sphere",
-        ),
-        ("CVE-2025-33073", "2025-10-20", "Microsoft Windows SMB Client Improper Access Control"),
-    ] {
-        db::query("INSERT INTO cve_kev (cve_id, date_added, ransomware, name) VALUES (?, ?, 0, ?)")
-            .bind(id)
-            .bind(added)
-            .bind(name)
-            .execute(pool)
-            .await?;
-    }
-    #[rustfmt::skip]
-    let findings: &[Component] = &[
-        (AGENT_HOST, "sudo", "1.9.16p2-3", "debian:trixie",
-            Some(("CVE-2025-32463", Some("1.9.16p2-3+deb13u1"), "vulnerable", "below_fixed_version", "debian", 6))),
-        (AGENT_HOST, "openssh-server", "1:10.0p1-7", "debian:trixie",
-            Some(("CVE-2024-6387", Some("1:9.7p1-7"), "patched", "fixed_version_installed", "debian", 30))),
-        (AGENT_HOST, "xz-utils", "5.8.1-1", "debian:trixie",
-            Some(("CVE-2024-3094", Some("5.6.1+really5.4.5-1"), "patched", "fixed_version_installed", "debian", 30))),
-        (AGENT_HOST, "docker-ce", "28.5.1", "nvd", None),
-        (RELAY_HOST, "sudo", "1.9.16p2-3+deb13u1", "debian:trixie",
-            Some(("CVE-2025-32463", Some("1.9.16p2-3+deb13u1"), "patched", "fixed_version_installed", "debian", 6))),
-        (WINDOWS_HOST, "Windows Server 2025", "10.0.26100.32995", "nvd",
-            Some(("CVE-2025-33073", None, "unknown", "vendor_build", "nvd", 9))),
-    ];
-    for (host, component, version, origin, finding) in findings {
-        let Some(target) = find(host) else { continue };
-        db::query(
-            "INSERT INTO cve_components (target_id, component, version, origin)
-             VALUES (?, ?, ?, ?)
-             ON CONFLICT DO NOTHING",
-        )
-        .bind(target)
-        .bind(*component)
-        .bind(*version)
-        .bind(*origin)
-        .execute(pool)
-        .await
-        .context("demo CVE component")?;
-        let Some((cve, fixed, state, reason, source, days)) = finding else { continue };
-        db::query(
-            "INSERT INTO cve_findings (target_id, component, cve_id, installed_version,
-                 fixed_version, state, reason, source, first_seen)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        )
-        .bind(target)
-        .bind(*component)
-        .bind(*cve)
-        .bind(*version)
-        .bind(*fixed)
-        .bind(*state)
-        .bind(*reason)
-        .bind(*source)
-        .bind(db::timestamp(now - chrono::Duration::days(*days)))
-        .execute(pool)
-        .await
-        .context("demo CVE finding")?;
-    }
-    for source in ["scan", "nvd", "debian", "osv", "kev"] {
-        db::query("INSERT INTO cve_sources (name, last_attempt, last_success) VALUES (?, ?, ?)")
-            .bind(source)
-            .bind(db::timestamp(now - chrono::Duration::hours(5)))
-            .bind(db::timestamp(now - chrono::Duration::hours(5)))
-            .execute(pool)
-            .await?;
-    }
     Ok(())
 }

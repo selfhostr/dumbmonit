@@ -1,6 +1,6 @@
 //! Règles livrées de Tailscale, des équipements réseau d'éditeurs, des NAS,
-//! du stockage objet, des hyperviseurs, de l'instance elle-même, de la note de
-//! sécurité, des failles connues et de l'inventaire du réseau.
+//! du stockage objet, des hyperviseurs, de l'instance elle-même et de
+//! l'inventaire du réseau.
 
 use super::*;
 
@@ -1079,93 +1079,6 @@ pub(super) fn rules() -> Vec<Rule> {
             )
         },
 
-        // --- Note de sécurité (`security/`) ---
-        //
-        // La note n'est recalculée que toutes les quinze minutes et bouge
-        // rarement : une baisse d'au moins dix points sur la journée, c'est un
-        // nouveau défaut (mise à jour de sécurité publiée, sauvegarde en échec,
-        // certificat proche de l'échéance). Le maximum glissant sert de
-        // référence : une note restée basse cesse d'alerter le lendemain — la
-        // règle « note basse » prend alors le relais.
-        Rule {
-            description: "A device's security score dropped by 10 points or more within a day: \
-                          open its Security card to see the newly failing check."
-                .to_string(),
-            operator: Operator::Ge,
-            threshold: 10.0,
-            for_duration: Duration::from_secs(30 * 60),
-            severity: Severity::Warning,
-            unit: " pts".to_string(),
-            repeat_interval: Some(Duration::from_secs(24 * 3600)),
-            ..base(
-                "security_score_drop",
-                "Security score dropped",
-                RuleKind::Threshold,
-                "max_over_time(dumbmonit_security_score[1d]) - dumbmonit_security_score",
-            )
-        },
-        // Seuil réglable comme toute règle livrée : 40 est la limite de la
-        // lettre F. Rappel hebdomadaire : c'est un chantier, pas une panne.
-        Rule {
-            description: "A device's security score is below 40 (grade F): several vendor best \
-                          practices are not followed."
-                .to_string(),
-            operator: Operator::Lt,
-            threshold: 40.0,
-            for_duration: Duration::from_secs(3600),
-            severity: Severity::Info,
-            repeat_interval: Some(Duration::from_secs(7 * 24 * 3600)),
-            ..base(
-                "security_score_low",
-                "Security score low",
-                RuleKind::Threshold,
-                "dumbmonit_security_score",
-            )
-        },
-
-        // --- Failles connues (`vulns/`) ---
-        //
-        // Une série par CVE et par composant vulnérable (étiquettes `cve` et
-        // `component`), republiée tous les quarts d'heure ; une CVE ignorée
-        // dans l'interface n'est plus publiée. Seuls deux cas alertent : la
-        // faille exploitée (catalogue KEV de la CISA) et la faille critique
-        // (CVSS ≥ 9). Le reste s'affiche sans notifier ; « à vérifier » ne
-        // notifie jamais. Rappel hebdomadaire : c'est un chantier, pas une
-        // panne.
-        Rule {
-            description: "A component of this device is vulnerable to a CVE that is actively \
-                          exploited (CISA KEV catalog): update it, or accept the risk in \
-                          Security → CVE & vulnerabilities."
-                .to_string(),
-            operator: Operator::Gt,
-            threshold: 0.0,
-            for_duration: Duration::from_secs(15 * 60),
-            severity: Severity::Critical,
-            repeat_interval: Some(Duration::from_secs(7 * 24 * 3600)),
-            ..base(
-                "cve_exploited_vulnerable",
-                "Exploited vulnerability not patched",
-                RuleKind::Threshold,
-                "dumbmonit_cve_exploited_vulnerable",
-            )
-        },
-        Rule {
-            description: "A component of this device is vulnerable to a critical CVE (CVSS 9 or \
-                          more) that is not patched yet."
-                .to_string(),
-            operator: Operator::Ge,
-            threshold: 9.0,
-            for_duration: Duration::from_secs(15 * 60),
-            severity: Severity::Warning,
-            unit: " CVSS".to_string(),
-            repeat_interval: Some(Duration::from_secs(7 * 24 * 3600)),
-            ..base(
-                "cve_critical_vulnerable",
-                "Critical vulnerability not patched",
-                RuleKind::Threshold,
-                "dumbmonit_cve_vulnerable",
-            )
-        },
         // Inventaire du réseau (`netinventory/`). Désactivées par défaut : sur un
         // réseau qui bouge (invités, DHCP), elles ne servent qu'à qui veut les
         // lire, et sévérité « info » pour ne jamais réveiller personne. Une

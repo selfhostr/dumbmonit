@@ -183,7 +183,6 @@
 	let msAgents = $state<number[]>(untrack(() => [...(base?.multisite?.agents ?? [])]));
 	let msQuorum = $state<number | null>(untrack(() => base?.multisite?.quorum ?? null));
 	let enabled = $state(untrack(() => base?.enabled ?? true));
-	let cveScan = $state(untrack(() => base?.cve_scan ?? true));
 	let groupName = $state(untrack(() => base?.group_name ?? folderDefault));
 	/** The monitor's own notification channels; empty: every channel its rules choose. */
 	let channels = $state<number[]>(untrack(() => [...(base?.channels ?? [])]));
@@ -454,7 +453,6 @@
 			interval_secs: intervalSecs ?? DEFAULT_INTERVAL,
 			note: note.trim(),
 			enabled,
-			cve_scan: cveScan,
 			group_name: groupName.trim(),
 			location_id: locationId,
 			...(sendChannels ? { channels } : {}),
@@ -530,7 +528,6 @@
 		msAgents,
 		msQuorum,
 		enabled,
-		cveScan,
 		groupName,
 		channels,
 		clientId,
@@ -806,10 +803,6 @@
 
 			<Field label={m.deviceform_form_enabled_label()} for="target-enabled" inline help={m.deviceform_form_enabled_help()}>
 				<Toggle id="target-enabled" bind:checked={enabled} label={m.deviceform_form_enabled_label()} />
-			</Field>
-
-			<Field label={m.deviceform_form_cve_label()} for="target-cve-scan" inline help={m.deviceform_form_cve_help()}>
-				<Toggle id="target-cve-scan" bind:checked={cveScan} label={m.deviceform_form_cve_label()} />
 			</Field>
 		</div>
 	{/if}

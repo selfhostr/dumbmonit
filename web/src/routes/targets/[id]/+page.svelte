@@ -9,7 +9,7 @@
 	 * main diagnostic tool: it answers "why is this device silent?" without
 	 * leaving the page.
 	 */
-	import { tick, untrack } from 'svelte';
+	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '#lib/navigation.js';
 	import {
@@ -62,14 +62,10 @@
 	import ProbeLocationsCard from '#lib/components/devices/ProbeLocationsCard.svelte';
 	import DeviceTimeline from '#lib/components/devices/DeviceTimeline.svelte';
 	import { countAlertsByTarget } from '#lib/alerts-attention.js';
-	import CveDeviceCard from '#lib/components/cves/CveDeviceCard.svelte';
 	import InventoryCard from '#lib/components/inventory/InventoryCard.svelte';
 	import MachineHealthCard from '#lib/components/devices/agent/MachineHealthCard.svelte';
 	import GpuPanel from '#lib/components/devices/agent/GpuPanel.svelte';
 	import TargetRemediation from '#lib/components/remediation/TargetRemediation.svelte';
-	import SecurityReport from '#lib/components/devices/SecurityReport.svelte';
-	import { getTargetSecurity } from '#lib/api/security.js';
-	import type { SecurityReport as SecurityReportData } from '#lib/api/index.js';
 	import { hasKindPanel } from '#lib/components/devices/kinds.js';
 	import {
 		loadDeviceMetrics,
@@ -90,7 +86,6 @@
 	import DockerStrip from '#lib/components/devices/docker/DockerStrip.svelte';
 	import { isDockerDevice } from '#lib/components/devices/agent/services.js';
 	import TargetDeadlines from '#lib/components/deadlines/TargetDeadlines.svelte';
-	import TrafficSection from '#lib/components/flows/TrafficSection.svelte';
 	import {
 		Button,
 		EmptyState,
@@ -178,45 +173,6 @@
 	const around = $derived.by(() => {
 		const at = listOrder.findIndex((t) => t.id === id);
 		return at === -1 ? { prev: null, next: null } : neighbours(listOrder, listOrder[at]);
-	});
-
-	// --- Security score (opt-in in Settings) ---------------------------------
-	// A badge in the header when the score is on and this kind is rated; the
-	// report opens under the header, straight away when the link said so
-	// (`#security`, from the badge in the device list). A failed read only
-	// hides the badge: the score is secondary, the page has its own errors.
-
-	let security = $state<SecurityReportData | null>(null);
-	let securityOpen = $state(false);
-	// No grade (nothing to rate yet): no badge, rather than a grey one.
-	const securityShown = $derived(security?.enabled && security.supported && security.grade !== null ? security : null);
-
-	$effect(() => {
-		const targetId = id;
-		security = null;
-		securityOpen = untrack(() => page.url.hash === '#security');
-		return startPolling(
-			(signal) =>
-				getTargetSecurity(targetId, signal)
-					.then((report) => {
-						security = report;
-						return true;
-					})
-					.catch(() => false),
-			60_000
-		);
-	});
-
-	/** Scrolls the report into view once it is there (opened from a link or the badge). */
-	let securityScrolled = false;
-	$effect(() => {
-		if (!securityOpen || !securityShown) {
-			securityScrolled = false;
-			return;
-		}
-		if (securityScrolled) return;
-		securityScrolled = true;
-		void tick().then(() => document.getElementById('security-report')?.scrollIntoView({ block: 'nearest' }));
 	});
 
 	// --- Range (kept in the URL so a link carries the view) -----------------
@@ -655,7 +611,7 @@
 	<!-- Header band: flat surface, identity on the left, one main action on the right. -->
 	<section class="rise-in overflow-x-clip rounded-[var(--radius-card)] border border-line bg-surface px-4 py-4 shadow-lift sm:px-6 sm:py-5" aria-labelledby="device-name">
 		<div class="flex flex-col gap-5 max-sm:gap-3 lg:flex-row lg:items-start lg:justify-between">
-			<HeaderIdentity {target} {id} {parent} {relay} {tone} {blink} {stateNow} {kindLabel} {identity} {tagChips} {certificate} {summary} {securityShown} bind:securityOpen {headerAlertCounts} />
+			<HeaderIdentity {target} {id} {parent} {relay} {tone} {blink} {stateNow} {kindLabel} {identity} {tagChips} {certificate} {summary} {headerAlertCounts} />
 
 			<HeaderActions {target} {refreshKey} {probing} {savingEnabled} {deleting} {probe} {setEnabled} {remove} askRemoval={() => (askAgentRemoval = true)} />
 		</div>
@@ -680,10 +636,6 @@
 		</div>
 	{/if}
 
-	{#if securityShown && securityOpen}
-		<SecurityReport report={securityShown} onclose={() => (securityOpen = false)} />
-	{/if}
-
 	{#if target.multisite && !idle}
 		<ProbeLocationsCard targetId={target.id} {refreshKey} />
 	{/if}
@@ -696,8 +648,6 @@
 		{/key}
 	{/if}
 
-	<CveDeviceCard targetId={target.id} />
-
 	<!-- Hardware and software sheet: model, serial number, firmware, packages and what changed. -->
 	{#key target.id}
 		<InventoryCard targetId={target.id} />
@@ -705,11 +655,6 @@
 
 	<!-- Expiry dates this monitor reports (certificates, domain, licences…); absent when it has none. -->
 	<TargetDeadlines target={target.id} class="mt-6" />
-
-	<!-- Top talkers of a flow exporter (NetFlow, IPFIX, sFlow); absent when it sends none. -->
-	{#key target.id}
-		<TrafficSection target={target.id} class="mt-6" />
-	{/key}
 
 	<!-- Containers at a glance, with the fleet-wide policies; the list itself sits with the metrics.
 	     Docker is a device of its own under the machine whose agent found it. -->

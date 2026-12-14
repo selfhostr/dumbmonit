@@ -1,7 +1,7 @@
 /**
  * Pure helpers of the generic world map (`GeoMap.svelte`) and the maps built
- * on it — threats by country, cloud regions, sites and their relays:
- * choropleth steps, cloud region lookup, the rows of the text list that
+ * on it — a firewall's traffic by country, cloud regions, sites and their
+ * relays: choropleth steps, cloud region lookup, the rows of the text list that
  * stands for the picture. No import, so `tests/geo-map.test.mjs` runs them
  * as they are; the region table is handed in by the caller.
  */

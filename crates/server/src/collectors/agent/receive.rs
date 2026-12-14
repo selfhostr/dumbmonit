@@ -181,10 +181,9 @@ pub async fn ingest(
             IngestError::Internal(anyhow::anyhow!("target not found after registration"))
         })?;
 
-    // L'inventaire logiciel du jour, s'il accompagne le lot : gardé pour la
-    // recherche de failles (`vulns/`), jamais écrit dans VictoriaMetrics.
+    // L'inventaire logiciel du jour, s'il accompagne le lot : rangé dans la
+    // fiche d'inventaire, jamais écrit dans VictoriaMetrics.
     if let Some(inventory) = batch.inventory.as_ref().and_then(sanitize_inventory) {
-        crate::vulns::store::save_agent_inventory(pool, target.id, &inventory).await?;
         crate::inventory::record_agent(pool, target.id, &batch.identity, &inventory).await;
     }
 

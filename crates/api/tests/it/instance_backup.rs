@@ -30,7 +30,6 @@ async fn les_reglages_d_instance_sont_restaures() {
         name: "Acme NOC".into(),
         language: "fr".into(),
         timezone: "Europe/Zurich".into(),
-        oncall_enabled: true,
         accent: "#0d9488".into(),
     };
     instance::save(&source, &chosen).await.unwrap();
@@ -46,7 +45,6 @@ async fn les_reglages_d_instance_sont_restaures() {
     let report = restore(&pool, &cipher, &lot, true).await.expect("restauration");
     assert_eq!(counts(&report, "instance"), (1, 0, 0), "{report:#?}");
     assert_eq!(instance::load(&pool).await, chosen);
-    assert!(instance::load(&pool).await.oncall_enabled, "le réglage d'astreinte voyage aussi");
     assert_eq!(instance::load(&pool).await.accent, "#0d9488", "la couleur d'accent voyage aussi");
 
     let again = restore(&pool, &cipher, &lot, true).await.expect("seconde restauration");

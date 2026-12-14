@@ -397,9 +397,8 @@ fn guide_url(kind: &str) -> String {
         | "unraid" | "veeam" | "winrm" | "tailscale" | "fortigate" | "sophos" | "omada"
         | "arubacentral" | "qnap" | "ceph" | "minio" | "kopia" | "duplicati" | "openvpn"
         | "xcpng" | "nutanix" | "mssql" | "oracle" | "elasticsearch" | "influxdb" | "kafka"
-        | "push" | "webchange" | "website" | "netconfig" | "m365" | "entra" | "azure" | "aws"
-        | "gcp" | "ipmi" | "cloudflare" | "hetzner" | "ovh" | "infomaniak" | "prometheus"
-        | "otlp" => kind,
+        | "push" | "webchange" | "website" | "m365" | "entra" | "azure" | "aws" | "gcp"
+        | "ipmi" | "cloudflare" | "hetzner" | "ovh" | "infomaniak" | "prometheus" | "otlp" => kind,
         _ => return String::new(),
     };
     let anchor = match kind {

@@ -139,7 +139,6 @@ pub async fn build_with_registry(
             sla_reports: true,
             status_pages: true,
             slo: true,
-            threat_map: true,
         },
     )
     .await

@@ -1,6 +1,6 @@
 /**
  * "Expiries and forecasts": the rows of "Coming up" (`upcoming.ts`: deadlines,
- * critical vulnerabilities, the update) plus the disk forecasts of the
+ * the update) plus the disk forecasts of the
  * widgets' top list that the deadlines do not already name. Pure on
  * purpose (types only), so it runs under `node --test`.
  */

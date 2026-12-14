@@ -214,7 +214,7 @@ A request that its machine stopped renewing is forgotten after 7 days.
 ### Enrolment alerts and rate limit
 
 Every enrolment, accepted or waiting, is announced on the notification channels
-of the instance (not those of MSP clients, nor on-call or ticket channels). The
+of the instance (not those of MSP clients, nor ticket channels). The
 server sends at most one message per minute, with the number of machines and the
 first five names, never one message per machine.
 

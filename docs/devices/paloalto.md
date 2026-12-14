@@ -17,9 +17,6 @@ management plane CPU and memory, licenses expiring.
     name and password needs a key generated for that account (step 3 below).
     The last commit is no longer watched.
 
-    Configuration backups of PAN-OS ([network configuration](netconfig.md)) are
-    not affected.
-
 ## Network ports to open
 
 From the DumbMonit server (or its relay agent) to the device:

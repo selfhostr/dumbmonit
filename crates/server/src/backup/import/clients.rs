@@ -209,20 +209,6 @@ pub(super) async fn restore_client_assignments(
                     .await?
                     .rows_affected()
             }
-            Kind::Schedule => db::query("UPDATE oncall_schedules SET client_id = ? WHERE name = ?")
-                .bind(client)
-                .bind(&assignment.key)
-                .execute(&mut **tx)
-                .await?
-                .rows_affected(),
-            Kind::EscalationPolicy => {
-                db::query("UPDATE oncall_policies SET client_id = ? WHERE name = ?")
-                    .bind(client)
-                    .bind(&assignment.key)
-                    .execute(&mut **tx)
-                    .await?
-                    .rows_affected()
-            }
             Kind::Runbook => db::query("UPDATE runbooks SET client_id = ? WHERE title = ?")
                 .bind(client)
                 .bind(&assignment.key)

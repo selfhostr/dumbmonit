@@ -1014,11 +1014,6 @@ async fn lot4_routes_outside_the_closed_list_are_refused_to_client_members() {
         "/api/remediation/runs".to_string(),
         "/api/remediation/alert/fp-beta".to_string(),
         format!("/api/remediation/targets/{b1}"),
-        "/api/oncall/schedules".to_string(),
-        "/api/oncall/policies".to_string(),
-        "/api/oncall/now".to_string(),
-        "/api/oncall/people".to_string(),
-        "/api/oncall/escalations".to_string(),
         "/api/config/export".to_string(),
         "/api/config/status".to_string(),
         "/api/status-pages/1/subscribers".to_string(),
@@ -1028,45 +1023,26 @@ async fn lot4_routes_outside_the_closed_list_are_refused_to_client_members() {
         let reply = lab.app.get(&uri, Some(&cookie)).await;
         assert_eq!(reply.status, StatusCode::FORBIDDEN, "GET {uri}: {}", reply.body);
     }
-    // Les écritures aussi : GitOps, procédures, astreintes.
+    // Les écritures aussi : GitOps, procédures.
     for (uri, body) in [
         ("/api/config/plan", json!({ "yaml": "version: 1\n" })),
         ("/api/config/apply", json!({ "yaml": "version: 1\n" })),
         ("/api/runbooks", json!({ "title": "x", "body": "y" })),
-        ("/api/oncall/schedules", json!({ "name": "x", "timezone": "UTC", "layers": [] })),
     ] {
         let reply = send(&lab.app, "POST", uri, body, &cookie, None).await;
         assert_eq!(reply.status, StatusCode::FORBIDDEN, "POST {uri}: {}", reply.body);
     }
-    // La configuration réseau d'un équipement de Beta : le garde des équipements.
-    let reply = lab.app.get(&format!("/api/targets/{b1}/netconfig"), Some(&cookie)).await;
-    assert!(
-        matches!(reply.status, StatusCode::FORBIDDEN | StatusCode::NOT_FOUND),
-        "netconfig de Beta : {} {}",
-        reply.status,
-        reply.body
-    );
     // SCIM ne s'ouvre jamais avec une session.
     let reply = lab.app.get("/api/scim/v2/Users", Some(&cookie)).await;
     assert_ne!(reply.status, StatusCode::OK, "{}", reply.body);
 }
 
 #[tokio::test]
-async fn oncall_runbooks_and_actions_follow_the_client_view() {
+async fn runbooks_and_actions_follow_the_client_view() {
     let lab = lab().await;
     for (name, client) in
         [("acme-rota", Some(lab.acme)), ("beta-rota", Some(lab.beta)), ("shared-rota", None)]
     {
-        for table in ["oncall_schedules", "oncall_policies"] {
-            db::query(sqlx::AssertSqlSafe(format!(
-                "INSERT INTO {table} (name, client_id) VALUES (?, ?)"
-            )))
-            .bind(name)
-            .bind(client)
-            .execute(&lab.pool)
-            .await
-            .unwrap();
-        }
         let runbook = db::query_scalar::<i64>(
             "INSERT INTO runbooks (title, body, client_id) VALUES (?, '', ?) RETURNING id",
         )
@@ -1095,8 +1071,6 @@ async fn oncall_runbooks_and_actions_follow_the_client_view() {
     let visible = vec!["acme-rota".to_string(), "shared-rota".to_string()];
     let all = vec!["acme-rota".to_string(), "beta-rota".to_string(), "shared-rota".to_string()];
     for (uri, key) in [
-        ("/api/oncall/schedules", "name"),
-        ("/api/oncall/policies", "name"),
         ("/api/runbooks", "title"),
         ("/api/remediation/actions", "name"),
     ] {

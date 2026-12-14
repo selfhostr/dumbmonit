@@ -211,15 +211,13 @@ pub fn ui_routes() -> Router<AppState> {
 }
 
 /// Types qu'un agent relais sait interroger : ceux de son registre
-/// (`Registry::remote`, le même que celui de l'agent), plus la sauvegarde de
-/// configuration, qu'il mène à part. Calculé une fois.
+/// (`Registry::remote`, le même que celui de l'agent). Calculé une fois.
 static RELAY_KINDS: LazyLock<Vec<String>> = LazyLock::new(|| {
     let mut kinds: Vec<String> = dumbmonit_collectors::Registry::remote(Duration::from_secs(10))
         .kinds()
         .iter()
         .map(|kind| kind.to_string())
         .collect();
-    kinds.push(dumbmonit_collectors::netconfig::KIND.to_string());
     kinds.sort();
     kinds.dedup();
     kinds

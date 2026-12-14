@@ -47,8 +47,7 @@ All metrics are prefixed `dumbmonit_forgejo_`.
 
 The [built-in rules](../alerting/rules.md#self-hosted-forges) that apply:
 Forgejo/Gitea runners all offline, Forgejo/Gitea scheduled task overdue, plus
-Monitor unreachable. A security score checks the scheduled tasks: see
-[Vendor updates and other checks](../using/security-score.md).
+Monitor unreachable.
 
 ## What it does not watch
 

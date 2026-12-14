@@ -221,7 +221,7 @@ async function main() {
 	const { statics, dynamic } = await discoverRoutes();
 	// Public/auth pages have no place in a demo that opens signed in.
 	const skip = new Set(['/login', '/setup', '/alert-action']);
-	const tabs = ['/targets?tab=map', '/targets?tab=logs', '/targets?tab=security', '/status?tab=reports', '/alerts?tab=history', '/alerts?tab=rules', '/alerts?tab=automation', '/alerts?tab=oncall', '/alerts?tab=maintenance'];
+	const tabs = ['/targets?tab=map', '/targets?tab=logs', '/status?tab=reports', '/alerts?tab=history', '/alerts?tab=rules', '/alerts?tab=automation', '/alerts?tab=maintenance'];
 	const queue = ['/', '/settings', ...statics.filter((route) => !skip.has(route)), ...tabs];
 	const patterns = dynamic.map((route) => ({ route, regexp: toPattern(route), taken: 0 }));
 	const seen = new Set();

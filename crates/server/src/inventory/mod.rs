@@ -10,8 +10,8 @@
 //! * `agent` : l'identité et l'inventaire logiciel quotidien de l'agent, rangés
 //!   dès que le lot arrive ([`record_agent`]) ;
 //! * `metrics` : ce que les séries déjà collectées disent du matériel (processeurs
-//!   et mémoire, systèmes des invités Proxmox) et les produits reconnus pour la
-//!   recherche de failles, relus toutes les heures dans VictoriaMetrics ;
+//!   et mémoire, systèmes des invités Proxmox) et les produits reconnus
+//!   ([`products`]), relus toutes les heures dans VictoriaMetrics ;
 //! * `probe` : la fiche que les collecteurs savent lire (`Collector::inventory`,
 //!   Redfish et SNMP aujourd'hui), relue une fois par jour — par l'agent relais
 //!   pour un équipement qui passe par un relais, comme ses mesures.
@@ -24,6 +24,7 @@
 //! suivants notent chaque ajout, retrait et modification.
 
 pub mod facts;
+pub mod products;
 pub mod store;
 
 use std::collections::BTreeMap;
@@ -39,8 +40,7 @@ use crate::collectors::relay::{self, JobResult};
 use crate::db::Db;
 use crate::db::relay_groups::Route;
 use crate::state::AppState;
-use crate::vulns;
-use crate::vulns::inventory::{Builder, Series};
+use products::{Builder, Series};
 
 pub const SOURCE_AGENT: &str = "agent";
 pub const SOURCE_METRICS: &str = "metrics";
@@ -96,12 +96,12 @@ pub async fn record_agent(
 
 /// Relit les séries de mesures et range, par équipement, les faits qu'elles révèlent.
 pub async fn refresh_metrics(state: &AppState) -> anyhow::Result<usize> {
-    let catalog = vulns::catalog::catalog();
+    let catalog = products::catalog();
     let mut per_target: BTreeMap<TargetId, Vec<dumbmonit_proto::InventoryFact>> = BTreeMap::new();
 
-    // Produits et paquets déjà reconnus pour la recherche de failles.
-    let series = state.victoria.query(&vulns::inventory_query(&catalog.metric_names())).await?;
-    for (target_id, list) in vulns::group_series(series) {
+    // Produits et paquets que les séries `*_version_info` révèlent.
+    let series = state.victoria.query(&products::query(&catalog.metric_names())).await?;
+    for (target_id, list) in products::group_series(series) {
         let mut builder = Builder::new(catalog);
         builder.add_series(target_id, &list);
         per_target.entry(target_id).or_default().extend(facts::component_facts(&builder.finish()));
@@ -109,7 +109,7 @@ pub async fn refresh_metrics(state: &AppState) -> anyhow::Result<usize> {
 
     // Processeurs, mémoire et système des invités.
     let mut guests: BTreeMap<TargetId, Vec<Series>> = BTreeMap::new();
-    for one in state.victoria.query(&vulns::inventory_query(&HARDWARE_METRICS)).await? {
+    for one in state.victoria.query(&products::query(&HARDWARE_METRICS)).await? {
         let target = one.metric.get("target").and_then(|raw| raw.parse::<TargetId>().ok());
         let name = one.metric.get("__name__").map(|raw| raw.trim_start_matches("dumbmonit_"));
         let (Some(target_id), Some(name)) = (target, name) else { continue };
@@ -270,7 +270,7 @@ mod tests {
             error: error.map(str::to_string),
             samples: Vec::new(),
             profile_id: None,
-            netconfig: None,
+           
             inventory,
         }
     }

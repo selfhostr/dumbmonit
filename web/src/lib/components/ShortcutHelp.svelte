@@ -13,7 +13,6 @@
 		alerts: () => m.misc_shortcuts_go({ page: m.misc_nav_alerts() }),
 		status: () => m.misc_shortcuts_go({ page: m.misc_palette_status_pages() }),
 		map: () => m.misc_shortcuts_go({ page: m.topology_title() }),
-		security: () => m.misc_shortcuts_go({ page: m.misc_nav_security() }),
 		logs: () => m.misc_shortcuts_go({ page: m.logsearch_title() }),
 		add: () => m.misc_palette_add_device(),
 		settings: () => m.misc_shortcuts_go({ page: m.misc_nav_settings() }),

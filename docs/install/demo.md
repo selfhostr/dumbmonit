@@ -35,12 +35,11 @@ to put a showcase on your own site.
   at five-minute resolution): charts, *Last 7 days*, 30-day availability,
   forecasts, the backup matrix and alert history are populated, and a few
   alerts are firing. The seed also fills what is normally set by hand: teams
-  and folders, accounts and on-call rotas with escalation policies, silences,
-  runbooks, scheduled reports, notification channels (never
-  used), sites on the world map, known vulnerabilities, four status pages
-  with an ongoing incident, and a network scan with a new
-  device. Everything is computed from a fixed seed: nothing is fetched from the
-  network, not even the vulnerability sources. Log search stays off: the demo
+  and folders, accounts, silences, runbooks, scheduled reports, notification
+  channels (never used), sites on the world map, four status pages with an
+  ongoing incident, and a network scan with a new device. Everything is
+  computed from a fixed seed: nothing is fetched from the network. Log search
+  stays off: the demo
   has no log store.
 - **Nothing leaves the server.** No notification is ever sent, and no probe
   goes to an address a visitor typed.

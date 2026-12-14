@@ -106,9 +106,8 @@ Account Operators, Server Operators, Print Operators and Backup Operators.
 
 ## Findings
 
-Findings are raw facts — how many objects, and which — not a score; the
-monitor's [security score](../using/security-score.md) weighs them. Each has a
-stable `id`, a severity on the score's scale (low, medium, high, critical,
+Findings are raw facts — how many objects, and which — not a score. Each has a
+stable `id`, a severity (low, medium, high, critical,
 shown on the page as Info, Advisory and Warning), a category, a count and up
 to twenty sample account names. A finding that was examined and found nothing
 is kept with a count of 0, so a fixed problem turns green instead of

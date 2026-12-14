@@ -11,7 +11,7 @@ use dumbmonit_proto::{
     join_parts,
 };
 
-use crate::vulns::inventory::{Component, Series};
+use super::products::{Component, Series};
 
 /// Plafond de faits gardés pour une source d'un équipement.
 pub const MAX_FACTS: usize = 25_000;
@@ -205,8 +205,8 @@ pub fn scalar_facts(name: &str, node: Option<&str>, value: f64) -> Option<Invent
     }
 }
 
-/// Les produits que les séries `*_version_info` et les paquets Proxmox révèlent
-/// (déjà reconnus pour la recherche de failles) : une ligne de paquet chacun.
+/// Les produits que les séries `*_version_info` et les paquets Proxmox révèlent :
+/// une ligne de paquet chacun.
 pub fn component_facts(components: &[Component]) -> Vec<InventoryFact> {
     components
         .iter()

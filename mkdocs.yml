@@ -124,7 +124,6 @@ nav:
       - MinIO: devices/minio.md
       - MikroTik RouterOS: devices/mikrotik.md
       - UPS with NUT: devices/nut.md
-      - Network flows (beta): devices/flows.md
       - Server hardware (Redfish): devices/redfish.md
       - VictoriaMetrics and VictoriaLogs: devices/victoriametrics.md
       - Grafana Loki: devices/loki.md
@@ -202,7 +201,6 @@ nav:
       - Heartbeat (push): devices/push.md
       - Website changes: devices/webchange.md
       - Website health & SEO: devices/website.md
-      - Network configuration backup: devices/netconfig.md
       - Demo monitor: devices/demo.md
   - Integrations:
       - Website banner: integrations/website-banner.md
@@ -225,7 +223,6 @@ nav:
       - Maintenance windows: alerting/maintenance.md
       - Event correlation: alerting/correlation.md
       - Notification policy: alerting/notifications.md
-      - On-call: alerting/oncall.md
       - Runbooks and remediation: alerting/remediation.md
       - Notification channels: notifications.md
   - Using DumbMonit:
@@ -241,8 +238,6 @@ nav:
       - Drawn network maps: using/network-maps.md
       - World map: using/world-map.md
       - Dashboards and metrics explorer: using/dashboards.md
-      - Security score: using/security-score.md
-      - CVE & vulnerabilities: using/cves.md
       - Inventory: using/inventory.md
       - Alerts page: using/alerts.md
       - Logs (agents, syslog, SNMP traps): using/logs.md

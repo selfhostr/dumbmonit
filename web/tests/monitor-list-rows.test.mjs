@@ -53,7 +53,7 @@ test('every locale has the new keys of the list', () => {
 test('every locale has the column headers of the monitors table', () => {
 	for (const locale of ['en', 'fr', 'de', 'es', 'it', 'pt', 'pt-BR', 'ru', 'zh-Hans', 'zh-Hant', 'ar']) {
 		const messages = JSON.parse(readFileSync(new URL(`../messages/${locale}.json`, import.meta.url), 'utf8'));
-		for (const key of ['name', 'site', 'last24h', 'security', 'checked']) {
+		for (const key of ['name', 'site', 'last24h', 'checked']) {
 			assert.ok(messages[`devices_cols_${key}`], `${locale}.devices_cols_${key}`);
 		}
 		assert.equal(messages.devices_cols_response, undefined, `${locale}: the response column is gone`);
@@ -68,15 +68,15 @@ test('the table grid and its hidden cells fold on the same breakpoints', () => {
 	assert.doesNotMatch(columns, /response/);
 	const tracks = (grid) => [...grid.matchAll(/(?:^|\s)(?:(@\w+):)?grid-cols-\[([^\]]+)\]/g)].map((m) => [m[1] ?? '', m[2].split('_').length]);
 	// Visible columns: mark, name (alerts and sub-monitors inline), checked and
-	// the quick-actions button narrow; + site and the bars from @xl; + security from @3xl and @5xl (only
-	// the bars widen). No response nor alert column any more.
-	assert.deepEqual(tracks(gridFor(true)), [['', 4], ['@xl', 6], ['@3xl', 7], ['@5xl', 7]]);
+	// the quick-actions button narrow; + site and the bars from @xl (the bars widen at @3xl and
+	// @5xl). No response, alert nor security column any more.
+	assert.deepEqual(tracks(gridFor(true)), [['', 4], ['@xl', 6], ['@3xl', 6], ['@5xl', 6]]);
 	// Fewer than two locations: no site track at all, the same breakpoints otherwise.
-	assert.deepEqual(tracks(gridFor(false)), [['', 4], ['@xl', 5], ['@3xl', 6], ['@5xl', 6]]);
+	assert.deepEqual(tracks(gridFor(false)), [['', 4], ['@xl', 5], ['@3xl', 5], ['@5xl', 5]]);
 	// The hidden cells appear where their tracks do.
 	assert.equal(SHOW.site, 'hidden @xl:flex');
 	assert.equal(SHOW.river, 'hidden @xl:flex');
-	assert.equal(SHOW.security, 'hidden @3xl:flex');
+	assert.equal(SHOW.security, undefined);
 	// Without the site column, the rows and the header drop the site cell (not just empty it).
 	const row = readFileSync(new URL('../src/lib/components/devices/CompactRow.svelte', import.meta.url), 'utf8');
 	const header = readFileSync(new URL('../src/lib/components/devices/ColumnHeader.svelte', import.meta.url), 'utf8');
@@ -124,7 +124,7 @@ test('every state is the same circle, told apart by its glyph as well as its ton
 test('every locale has the kind tags of the table', () => {
 	for (const locale of ['en', 'fr', 'de', 'es', 'it', 'pt', 'pt-BR', 'ru', 'zh-Hans', 'zh-Hant', 'ar']) {
 		const messages = JSON.parse(readFileSync(new URL(`../messages/${locale}.json`, import.meta.url), 'utf8'));
-		for (const key of ['agent', 'service', 'databases', 'speedtest', 'push', 'domain', 'blocklist', 'reputation', 'netconfig', 'website', 'webchange', 'demo']) {
+		for (const key of ['agent', 'service', 'databases', 'speedtest', 'push', 'domain', 'blocklist', 'reputation', 'website', 'webchange', 'demo']) {
 			assert.ok(messages[`devices_kindtag_${key}`], `${locale}.devices_kindtag_${key}`);
 		}
 	}

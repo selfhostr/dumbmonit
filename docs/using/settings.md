@@ -6,10 +6,10 @@ Settings holds what is administrative: the instance itself, your account, who ca
 |---|---|---|
 | My account | `/settings/account` | Appearance (language), Account & security (change password, sign out, two-factor, passkeys, signed-in devices, security log), Push notifications |
 | Team & access | `/settings/team` | Users, Teams, Clients, Single sign-on, SAML, SCIM, LDAP |
-| Monitoring | `/settings/monitoring` | Agents, Integration packs, [Security score](security-score.md), Locations |
-| Notifications | `/settings/notifications` | Channels, Notification policy, quiet hours ([Notification channels](../notifications.md)). Optional on-call schedules (turned on in System) have their tab on the Alerts page: [On-call](../alerting/oncall.md) |
+| Monitoring | `/settings/monitoring` | Agents, Integration packs, Locations |
+| Notifications | `/settings/notifications` | Channels, Notification policy, quiet hours ([Notification channels](../notifications.md)) |
 | Wall display | `/settings/wall` | Wall mode: what it shows, and the way in ([Wall mode](wall.md)). Only while the Wall mode module is on |
-| System | `/settings/system` | Instance name and time zone, Modules, On-call schedules (on/off), the setup wizard ([Interface and setup wizard](product-modes.md)), Backup, Configuration files, DumbMonit itself, HTTPS and encryption, Network ports, Data & retention, Logs, API & assistants, About |
+| System | `/settings/system` | Instance name and time zone, Modules, the setup wizard ([Interface and setup wizard](product-modes.md)), Backup, Configuration files, DumbMonit itself, HTTPS and encryption, Network ports, Data & retention, Logs, API & assistants, About |
 
 Each section keeps its own anchor: `/settings#agents` forwards to `/settings/monitoring#agents`. The old links (`/alerts#notifications`) forward to the new place too. `/settings/general` forwards to the System tab. Status pages and reports are not in Settings any more: they live on the **Status** page (`/status`), whose **Reports** tab holds the reports; `/reports`, `/settings/status` and `/settings/reports` forward there. The wall's news and widgets are gone: their old links (`#news`, `#widgets`) open the Wall display tab.
 
@@ -34,7 +34,6 @@ browser, like the time format and the density.
 | SLA reports | Scheduled reports and the monthly availability report, in the Status page |
 | Status pages | Public status pages, incidents and maintenance announcements |
 | SLOs | Availability targets and their error budget, in the Status page |
-| Threat map | The world map of stopped attacks in Monitors → Security. It also needs a source of attack data (CrowdSec, a firewall's live map or Cloudflare): without one nothing is drawn, even with the module on |
 
 A module that is off keeps its data. It disappears from the navigation, the
 settings, the command palette and the overview; its page tells administrators
@@ -45,7 +44,7 @@ accounts are refused while Wall mode is off.
 When you upgrade an existing instance, each module that is already in use is
 switched on: Status pages when a page exists, SLOs when one is defined, SLA
 reports when a report schedule exists, Wall mode when a wall display account or a
-wall music link exists. The threat map stays off until you enable it. The choice
+wall music link exists. The choice
 is part of the [backup](#backup). `GET /api/settings/features` reads it,
 `PUT /api/settings/features` (administrators) changes it.
 
@@ -242,7 +241,7 @@ ones; choosing one replaces the built-in role of that account.
 | Permission | What it opens |
 |---|---|
 | **View** | Everything a viewer reads. Always part of a custom role. |
-| **Handle alerts** | What an operator does: acknowledge, ignore and silence alerts, take on-call shifts, add change markers, run remediation actions already defined. |
+| **Handle alerts** | What an operator does: acknowledge, ignore and silence alerts, add change markers, run remediation actions already defined. |
 | **Manage monitors** | Create, edit, import and delete monitors, monitor templates, alert rules and SLOs, run a probe. Device credentials can be entered, never read back: options that look like secrets still read as `***`, and sending `***` back keeps the stored value. |
 | **Manage notifications** | Notification channels, the notification policy and message templates. Not the email server. |
 | **Manage status pages** | Status pages and incidents. Not the page password, nor the subscribers. |
@@ -452,18 +451,6 @@ Admin-only, in **Settings → System**. Shows the certificate the web port serve
 ## Network ports {#ports}
 
 Admin-only, in **Settings → System**. The ports DumbMonit listens on, computed from the running configuration: the web interface (HTTPS), the agent channel, syslog, SNMP traps, the bundled storage, and the gateway of each relay agent. For each one: who must reach it, whether it may face the Internet, and whether it is on, off or loopback only. Below the list, a ready-to-paste `ports:` block for Docker Compose and `ufw` rules. See [Network ports](../install/ports.md).
-
-## Network flows {#flows}
-
-Admin-only, in **Settings → System**, beta and off by default. Turns on the
-NetFlow v5/v9 + IPFIX (2055/UDP) and sFlow v5 (6343/UDP) receivers, and shows
-whether each one listens, the datagrams received and dropped since the start,
-the exporting devices and the last unknown senders. Changes are recorded in
-the audit log. See [Network flows](../devices/flows.md).
-
-## Security score {#security-score}
-
-In **Settings → Monitoring**, below the agents: a score for how well the instance and its monitored hosts are hardened. See [Security score](security-score.md).
 
 ## Reports
 

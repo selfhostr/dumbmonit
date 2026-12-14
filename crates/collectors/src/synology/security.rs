@@ -1,6 +1,6 @@
 //! Réglages de sécurité de DSM, lus lentement et facultativement.
 //!
-//! Quatre lectures nourrissent le « score de sécurité » côté serveur :
+//! Quatre lectures, publiées comme séries :
 //!
 //! | Métrique | API (méthode, version) | Champ lu |
 //! |---|---|---|
@@ -10,7 +10,7 @@
 //! | `synology_firewall_enabled` | `SYNO.Core.Security.Firewall` (`get`, 1) | `enable_firewall` |
 //!
 //! Le 2FA obligatoire (`SYNO.Core.OTP.EnforcePolicy`) n'est pas lu : ses champs ne
-//! sont pas assez sûrs pour publier un 0/1 qui pèserait sur une note.
+//! sont pas assez sûrs pour publier un 0/1.
 //!
 //! Règles de ce module :
 //!

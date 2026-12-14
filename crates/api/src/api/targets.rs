@@ -66,9 +66,6 @@ pub struct TargetView {
     pub relay_group_agent: Option<TargetId>,
     pub interval_secs: u64,
     pub enabled: bool,
-    /// Contrôle des failles connues (CVE) actif pour cet équipement ; vrai par
-    /// défaut (voir `api/cves.rs`).
-    pub cve_scan: bool,
     pub tags: BTreeMap<String, String>,
     pub credential_kind: String,
     /// Un secret est enregistré : le formulaire l'annonce, laisser le champ
@@ -156,7 +153,6 @@ impl TargetView {
             relay_group_agent: None,
             interval_secs: target.interval.as_secs(),
             enabled: target.enabled,
-            cve_scan: true,
             tags: target.tags,
             credential_kind: target.credential.kind_label().to_string(),
             has_secret: target.credential.has_secret(),
@@ -206,10 +202,6 @@ pub struct TargetPayload {
     pub interval_secs: Option<u64>,
     #[serde(default)]
     pub enabled: Option<bool>,
-    /// Contrôle des failles connues (CVE) de cet équipement. Absent : inchangé
-    /// (actif à la création).
-    #[serde(default)]
-    pub cve_scan: Option<bool>,
     #[serde(default)]
     pub tags: BTreeMap<String, String>,
     /// Dossier plat et libre ; vide ou `null` : aucun dossier. Absent lors d'une
@@ -572,7 +564,6 @@ pub async fn list(
     let places = super::locations::assignments(&state.pool).await?;
     let mut multisite = db::multisite::all(&state.pool).await?;
     let owners = clients::target_clients(&state.pool).await?;
-    let cve_off = db::targets::cve_scan_off(&state.pool).await?;
     let mut channels = db::target_channels::all(&state.pool).await?;
     let relay_groups = db::relay_groups::target_views(&state.pool).await?;
     let admin = who.is_admin();
@@ -586,13 +577,11 @@ pub async fn list(
                 let location = places.get(&target.id).copied();
                 let sites = multisite.remove(&target.id);
                 let client = owners.get(&target.id).copied();
-                let cve_scan = !cve_off.contains(&target.id);
                 let relay_group = relay_groups.get(&target.id).copied();
                 TargetView::new(target, status)
                     .at(location)
                     .sites(sites)
                     .client(client)
-                    .cve(cve_scan)
                     .relay_group(relay_group)
                     .with_channels(channels.remove(&target_id).unwrap_or_default())
                     .for_reader(admin)
@@ -612,7 +601,6 @@ pub async fn get_one(
     let location = super::locations::location_of(&state.pool, id).await?;
     let sites = db::multisite::get(&state.pool, id).await?;
     let client = clients::target_client(&state.pool, id).await?;
-    let cve_scan = db::targets::cve_scan_of(&state.pool, id).await?;
     let channels = db::target_channels::of(&state.pool, id).await?;
     let relay_group = db::relay_groups::target_view(&state.pool, id).await?;
     Ok(Json(
@@ -620,7 +608,6 @@ pub async fn get_one(
             .at(location)
             .sites(sites)
             .client(client)
-            .cve(cve_scan)
             .relay_group(relay_group)
             .with_channels(channels)
             .for_reader(who.is_admin()),
@@ -638,11 +625,6 @@ impl TargetView {
 
     fn sites(mut self, multisite: Option<MultisiteConfig>) -> Self {
         self.multisite = multisite;
-        self
-    }
-
-    fn cve(mut self, cve_scan: bool) -> Self {
-        self.cve_scan = cve_scan;
         self
     }
 
@@ -769,7 +751,6 @@ pub async fn create(
     let location = payload.location_id.flatten();
     let multisite = payload.multisite.clone().flatten();
     let wanted_client = payload.client_id;
-    let cve_scan = payload.cve_scan.unwrap_or(true);
     let note = clean_note(payload.note.as_ref())?;
     let input = payload.validate(&state, None)?;
     check_tunnel_secrets(&state, &input.tags).await?;
@@ -796,9 +777,6 @@ pub async fn create(
     if relay_group.is_some() {
         db::relay_groups::set_target_group(&state.pool, id, relay_group).await?;
     }
-    if !cve_scan {
-        db::targets::set_cve_scan(&state.pool, &[id], false).await?;
-    }
     if let Some(note) = note.filter(|note| !note.is_empty()) {
         db::targets::set_note(&state.pool, id, &note).await?;
     }
@@ -822,7 +800,6 @@ pub async fn create(
         .at(location)
         .sites(multisite)
         .client(Some(client))
-        .cve(cve_scan)
         .relay_group(relay_group)
         .with_channels(channels);
     Ok((StatusCode::CREATED, Json(view)))
@@ -845,7 +822,6 @@ pub async fn update(
     let new_location = payload.location_id;
     let new_multisite = payload.multisite.clone();
     let wanted_client = payload.client_id;
-    let new_cve_scan = payload.cve_scan;
     let new_note = clean_note(payload.note.as_ref())?;
     let before = load(&state, id).await?;
     // Qui n'administre pas a lu des options masquées : il les renvoie telles quelles.
@@ -949,12 +925,6 @@ pub async fn update(
     if let Some(channels) = &channels {
         db::target_channels::set(&state.pool, id, channels).await?;
     }
-    if let Some(cve_scan) = new_cve_scan {
-        db::targets::set_cve_scan(&state.pool, &[id], cve_scan).await?;
-        if cve_scan {
-            crate::vulns::request_refresh();
-        }
-    }
     if multisite != multisite_before {
         db::multisite::set(&state.pool, id, multisite.as_ref()).await?;
     }
@@ -970,7 +940,6 @@ pub async fn update(
     crate::packs::apply_thresholds(&state.pool, &target).await;
     let status = db::targets::statuses(&state.pool).await?.remove(&id);
     let location = super::locations::location_of(&state.pool, id).await?;
-    let cve_scan = db::targets::cve_scan_of(&state.pool, id).await?;
     let channels = db::target_channels::of(&state.pool, id).await?;
     let relay_group = db::relay_groups::target_view(&state.pool, id).await?;
     Ok(Json(
@@ -978,7 +947,6 @@ pub async fn update(
             .at(location)
             .sites(multisite)
             .client(Some(client))
-            .cve(cve_scan)
             .relay_group(relay_group)
             .with_channels(channels),
     ))
@@ -1132,7 +1100,7 @@ pub struct TestReport {
 
 /// Types sans sonde active à essayer : données poussées (agent, heartbeat,
 /// OTLP, Telegraf, scripts), calculées (service métier) ou confiées à une tâche
-/// à part (sauvegarde de configuration, exploration de site).
+/// à part (exploration de site).
 const UNTESTABLE_KINDS: &[&str] = &[
     "agent",
     crate::collectors::push::KIND,
@@ -1140,7 +1108,6 @@ const UNTESTABLE_KINDS: &[&str] = &[
     crate::collectors::telegraf::KIND,
     crate::collectors::agent::scripts::KIND,
     crate::business::KIND,
-    crate::netconfig::KIND,
     crate::website::KIND,
 ];
 

@@ -90,9 +90,9 @@ pub fn version_samples(node: &str, versions: &[AptVersion], ts_ms: i64) -> Vec<S
     push(gauge("node_pve_packages_upgradable", upgradable as f64, ts_ms));
 
     // Une série de présence par paquet installé de la liste (une soixantaine
-    // sur un nœud) : c'est l'inventaire que la recherche de failles du
-    // serveur confronte aux avis de sécurité (`pve-manager`, `pve-qemu-kvm`,
-    // `corosync`, `lxc-pve`, `ceph`…). Les noyaux, un paquet par image
+    // sur un nœud) : c'est l'inventaire logiciel du nœud que le serveur range
+    // dans sa fiche (`pve-manager`, `pve-qemu-kvm`, `corosync`, `lxc-pve`,
+    // `ceph`…). Les noyaux, un paquet par image
     // présente sur le disque, en sont écartés : le noyau en marche suffit.
     let mut seen = std::collections::BTreeSet::new();
     for version in versions {

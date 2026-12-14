@@ -176,18 +176,6 @@ async fn run(state: AppState, config: AlertingConfig) {
     }
 }
 
-/// Écarte les canaux d'astreinte quand la fonction est coupée dans les réglages
-/// d'instance : ils ne reçoivent aucune alerte et n'ouvrent aucune escalade.
-fn retain_active_channels(
-    channels: Vec<notify::ChannelConfig>,
-    oncall_enabled: bool,
-) -> Vec<notify::ChannelConfig> {
-    channels
-        .into_iter()
-        .filter(|channel| oncall_enabled || channel.kind != crate::oncall::CHANNEL_KIND)
-        .collect()
-}
-
 /// Purges périodiques.
 async fn maintenance(pool: &Db, config: &AlertingConfig, now: DateTime<Utc>) -> Result<()> {
     let history_cutoff = now - TimeDelta::from_std(config.history_retention).unwrap_or_default();
@@ -197,7 +185,6 @@ async fn maintenance(pool: &Db, config: &AlertingConfig, now: DateTime<Utc>) -> 
     let forgotten = db::alerts::purge_stale_baselines(pool, baseline_cutoff).await?;
 
     let expired = db::alerts::purge_expired_silences(pool, now).await?;
-    let escalations = crate::oncall::runner::maintenance(pool, now).await?;
     crate::annotations::store::purge(pool, now).await?;
 
     // Le registre des notifications ne sert qu'aux fenêtres glissantes du pipeline
@@ -211,7 +198,6 @@ async fn maintenance(pool: &Db, config: &AlertingConfig, now: DateTime<Utc>) -> 
         historique = removed,
         baselines = forgotten,
         silences = expired,
-        escalades = escalations,
         registre = ledger,
         "maintenance done"
     );
@@ -453,12 +439,7 @@ pub async fn evaluate_once(
     // Politique de notification : ce qui a le droit de parler passe encore par
     // les filtres de canal, les heures calmes, la fenêtre de regroupement et le
     // plafond horaire avant de partir (voir `notify_policy`).
-    // Astreinte coupée dans les réglages : les canaux d'astreinte ne reçoivent
-    // plus rien, les notifications partent par les autres canaux comme sans elle.
-    // Plannings, politiques et canaux restent en base, simplement inactifs.
-    let oncall_on = crate::instance::load(pool).await.oncall_enabled;
-    let channels =
-        retain_active_channels(db::alerts::list_channels(pool, cipher).await?, oncall_on);
+    let channels = db::alerts::list_channels(pool, cipher).await?;
     let channel_clients = clients::owners(pool, clients::Kind::Channel).await?;
     let channel_policies = policy_store::load_channel_policies(pool).await?;
     let lookback = policy_store::lookback(&global, &channel_policies);
@@ -506,20 +487,6 @@ pub async fn evaluate_once(
         max_per_hour: global.max_per_hour,
     };
     notify::personal::dispatch::dispatch(&personal, &outcome.groups, now).await;
-
-    // Astreintes : les escalades en cours avancent (étape suivante, arrêt à
-    // l'acquittement), les relèves sont annoncées. Une erreur ici ne doit pas
-    // empêcher le cycle d'enregistrer ce qui précède.
-    let oncall = crate::oncall::runner::Ctx {
-        pool,
-        cipher,
-        http,
-        public_url: public_url.as_deref(),
-        action_key: action_key.as_ref(),
-    };
-    if oncall_on && let Err(error) = crate::oncall::runner::tick(&oncall, now).await {
-        warn!(?error, "on-call pass failed");
-    }
 
     // L'historique explique pourquoi une transition n'est pas partie : la raison
     // du cycle (suppression, maintenance, apprentissage) prime, sinon celle de la
@@ -642,45 +609,6 @@ async fn send_outgoing(
         let Some(config) = channels.iter().find(|channel| channel.id == out.channel_id) else {
             continue;
         };
-        // Canal d'astreinte : pas de message, une escalade s'ouvre (ou se
-        // referme) et `oncall::runner::tick` l'appellera dans la foulée.
-        if config.kind == crate::oncall::CHANNEL_KIND {
-            let ctx = crate::oncall::runner::Ctx {
-                pool,
-                cipher: store.cipher,
-                http,
-                public_url,
-                action_key,
-            };
-            let error = crate::oncall::runner::engage(&ctx, config, &out.digest, now)
-                .await
-                .err()
-                .map(|error| format!("{error:#}"));
-            let delivery = notify::DeliveryReport {
-                channel_id: config.id,
-                channel_name: config.name.clone(),
-                transient: false,
-                error,
-            };
-            stats().notification(&config.kind, !delivery.is_success());
-            if delivery.is_success() {
-                report.notifications_sent += 1;
-                crate::first_run::record(pool, crate::first_run::Milestone::FirstAlert).await;
-                if let Err(error) =
-                    policy_store::record_sent(pool, out.channel_id, &out.queue_ids, &out.sent, now)
-                        .await
-                {
-                    warn!(?error, "sent notification not recorded");
-                }
-            } else {
-                report.notifications_failed += 1;
-                warn!(channel = %config.name, "on-call escalation not started");
-            }
-            if let Err(error) = db::alerts::record_delivery(pool, &delivery, now).await {
-                warn!(?error, "delivery report not recorded");
-            }
-            continue;
-        }
         let mut message = notify::render_digest(&out.digest, public_url);
         // Procédures des alertes qui sonnent : un lien, jamais leur texte.
         if let Some(base) = public_url {
@@ -745,25 +673,6 @@ mod tests {
     use super::*;
     use crate::alerting::model::RULE_HOST_DOWN;
     use crate::alerting::source::SeriesPoint;
-
-    #[test]
-    fn on_call_channels_are_left_out_while_the_feature_is_off() {
-        let channel = |id: i64, kind: &str| notify::ChannelConfig {
-            id,
-            name: format!("channel {id}"),
-            kind: kind.to_string(),
-            enabled: true,
-            settings: serde_json::json!({}),
-            secrets: serde_json::json!({}),
-        };
-        let all = || vec![channel(1, "ntfy"), channel(2, crate::oncall::CHANNEL_KIND)];
-
-        let off: Vec<i64> = retain_active_channels(all(), false).iter().map(|c| c.id).collect();
-        assert_eq!(off, vec![1], "the on-call channel must not be planned");
-
-        let on: Vec<i64> = retain_active_channels(all(), true).iter().map(|c| c.id).collect();
-        assert_eq!(on, vec![1, 2]);
-    }
 
     /// Source de métriques déterministe : le cycle complet — SQL compris — se teste
     /// donc sans VictoriaMetrics ni le moindre accès réseau.

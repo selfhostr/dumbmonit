@@ -100,7 +100,6 @@ async fn harness() -> Harness {
             sla_reports: true,
             status_pages: true,
             slo: true,
-            threat_map: true,
         },
     )
     .await

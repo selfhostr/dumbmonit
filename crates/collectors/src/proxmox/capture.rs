@@ -510,7 +510,7 @@ fn les_versions_de_paquets_reelles_disent_le_redemarrage_en_attente() {
     assert_eq!(reboot.labels.get("running").map(String::as_str), Some("7.0.6-2-pve"));
     assert_eq!(reboot.labels.get("installed").map(String::as_str), Some("7.0.14-11"));
 
-    // L'inventaire des paquets, pour la recherche de failles : un paquet par
+    // L'inventaire des paquets, pour la fiche d'inventaire : un paquet par
     // série, sans les images de noyau ni les doublons de la liste.
     let packages: Vec<(&str, &str)> = samples
         .iter()

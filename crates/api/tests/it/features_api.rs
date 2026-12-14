@@ -18,14 +18,12 @@ async fn un_module_coupe_repond_404_et_rallume_son_api() {
     let viewer = app.viewer_cookie(&admin).await;
 
     // Les tests partent avec tout actif : on coupe tout d'abord.
-    let off = json!({ "wall": false, "sla_reports": false, "status_pages": false,
-        "slo": false, "threat_map": false });
+    let off = json!({ "wall": false, "sla_reports": false, "status_pages": false, "slo": false });
     let reply = app.put("/api/settings/features", off.clone(), Some(&admin)).await;
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
     assert_eq!(reply.body, off);
 
-    for uri in ["/api/slos", "/api/status-pages", "/api/reports/schedules", "/api/security/threats"]
-    {
+    for uri in ["/api/slos", "/api/status-pages", "/api/reports/schedules"] {
         let reply = app.get(uri, Some(&admin)).await;
         assert_eq!(reply.status, StatusCode::NOT_FOUND, "{uri}");
     }
@@ -83,5 +81,5 @@ async fn la_migration_active_ce_qu_une_instance_utilise_deja() {
     let pool = db::open(&path).await.expect("migration");
     let value = features::load(&pool).await;
     assert!(value.status_pages);
-    assert!(!value.slo && !value.wall && !value.sla_reports && !value.threat_map);
+    assert!(!value.slo && !value.wall && !value.sla_reports);
 }

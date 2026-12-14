@@ -122,8 +122,6 @@
 		api_tokens: m.settings_backup_section_api_tokens,
 		push_monitors: m.settings_backup_section_push_monitors,
 		packs: m.settings_backup_section_packs,
-		netconfig_host_keys: m.settings_backup_section_netconfig_host_keys,
-		netconfig_versions: m.settings_backup_section_netconfig_versions,
 		netscan_schedules: m.settings_backup_section_netscan_schedules,
 		slos: m.settings_backup_section_slos,
 		backup_destinations: m.w5backups_section_destinations,
@@ -141,8 +139,6 @@
 	let passphrase = $state('');
 	let confirmation = $state('');
 	let withAccounts = $state(false);
-	/** Stored network configurations hold device secrets: off by default. */
-	let withNetconfig = $state(false);
 	let exporting = $state(false);
 	let exportErrors = $state<{ passphrase?: string; confirmation?: string }>({});
 	let exportError = $state<unknown>(null);
@@ -164,7 +160,7 @@
 
 		exporting = true;
 		try {
-			saveBundle(await exportBackup(passphrase, withAccounts, withNetconfig));
+			saveBundle(await exportBackup(passphrase, withAccounts));
 			exported = true;
 			passphrase = '';
 			confirmation = '';
@@ -346,14 +342,6 @@
 						inline
 					>
 						<Toggle id="backup-accounts" bind:checked={withAccounts} disabled={exporting} />
-					</Field>
-					<Field
-						label={m.settings_backup_netconfig_label()}
-						for="backup-netconfig"
-						inline
-						help={m.settings_backup_netconfig_help()}
-					>
-						<Toggle id="backup-netconfig" bind:checked={withNetconfig} disabled={exporting} />
 					</Field>
 
 					{#if exportError}

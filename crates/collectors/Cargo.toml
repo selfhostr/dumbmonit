@@ -64,9 +64,8 @@ serde-saphyr = { version = "2", default-features = false, features = ["deseriali
 # dépendance, suffit pour les quelques balises lues.
 roxmltree = "0.20"
 ipnet = "2"
-# Filtres `keep` / `drop` du collecteur Prometheus et règles des profils de
-# sauvegarde réseau (`netconfig/`) : temps linéaire, donc sans risque
-# d'explosion sur une expression saisie par l'utilisateur.
+# Filtres `keep` / `drop` du collecteur Prometheus : temps linéaire, donc sans
+# risque d'explosion sur une expression saisie par l'utilisateur.
 regex = "1"
 futures = "0.3"
 
@@ -159,11 +158,11 @@ rustls-native-certs = "0.8"
 # Tokio et les traits `futures` que le pilote attend.
 tiberius = { version = "0.13", default-features = false, features = ["rustls", "tds73"] }
 tokio-util = { version = "0.7", default-features = false, features = ["compat"] }
-# --- Sauvegarde des configurations réseau (`netconfig/`) ---
+# --- Tunnels SSH des sondes (`uptime/tunnel.rs`) ---
 #
 # Client SSH en Rust pur (Apache-2.0). Moteur `ring`, celui que rustls emploie
 # déjà ici : `aws-lc-rs` (par défaut) compliquerait la construction croisée de
-# l'agent. `rsa` : beaucoup d'équipements réseau n'ont qu'une clé d'hôte RSA ;
+# l'agent. `rsa` : beaucoup de serveurs n'ont qu'une clé d'hôte RSA ;
 # elle ne sert qu'à vérifier leur signature (opération publique), jamais à
 # déchiffrer ni signer avec une clé privée (voir `deny.toml`).
 russh = { version = "0.65.1", default-features = false, features = ["flate2", "ring", "rsa"] }

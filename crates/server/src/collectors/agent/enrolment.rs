@@ -957,8 +957,8 @@ fn message(
 }
 
 /// Envoie les notifications sur les canaux actifs de l'instance (pas ceux
-/// d'un client en mode MSP, ni les canaux d'astreinte ou de tickets, qui
-/// attendent des alertes). Renvoie le nombre d'envois réussis.
+/// d'un client en mode MSP, ni les canaux de tickets, qui attendent des
+/// alertes). Renvoie le nombre d'envois réussis.
 async fn deliver(state: &AppState, notices: &[Notice], http: &reqwest::Client) -> Result<usize> {
     use crate::auth::clients;
     let pool = &state.pool;
@@ -974,7 +974,6 @@ async fn deliver(state: &AppState, notices: &[Notice], http: &reqwest::Client) -
         let message = message(notice, public_url.as_deref(), now);
         for config in channels.iter().filter(|config| {
             config.enabled
-                && config.kind != crate::oncall::CHANNEL_KIND
                 && !crate::notify::tickets::is_ticket_kind(&config.kind)
                 && owners.get(&config.id).is_none_or(|client| *client == clients::DEFAULT_CLIENT)
         }) {

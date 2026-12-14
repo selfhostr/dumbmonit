@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * Bulk actions of the monitor list (administrators): the floating bar of the selection mode,
-	 * and what follows an action: the relay hints, the CVE toast with Undo, the partial-failure report.
+	 * and what follows an action: the relay hints, the partial-failure report.
 	 * The selection itself is the list's: `selecting` and `selected` are bound to it.
 	 */
 	import { m } from '#lib/paraglide/messages.js';
@@ -14,16 +14,15 @@
 		type TargetId
 	} from '#lib/api/index.js';
 	import { quickSilencePayload } from '#lib/components/alerts/helpers.js';
-	import { setCveScanTargets } from '#lib/api/cves.js';
 	import { assignLocation, listLocations } from '#lib/api/locations.js';
 	import { listRelays } from '#lib/api/relay.js';
 	import { locationForSite } from '#lib/components/devices/relay/relay-site.js';
 	import type { MapLocation, RelayAgent } from '#lib/api/types.js';
 	import type { TargetBulkReport } from '#lib/api/targetsBulk.js';
-	import { cveScanChanges, runBulk } from '#lib/components/devices/listState.js';
+	import { runBulk } from '#lib/components/devices/listState.js';
 	import { alertsStore } from '#lib/stores/alerts.svelte.js';
 	import { auth } from '#lib/stores/auth.svelte.js';
-	import { Button, ErrorNotice, Toast } from '#lib/ui/index.js';
+	import { Button, ErrorNotice } from '#lib/ui/index.js';
 	import ListBulkBar from './ListBulkBar.svelte';
 	import { bulkEditFailures, freeTagKeys } from './bulk-edit.js';
 	import { targetToPayload } from './list.js';
@@ -39,8 +38,6 @@
 		selected: Set<TargetId>;
 		/** A short confirmation, shown as a toast by the list. */
 		onnotify: (message: string) => void;
-		/** A failure shown above the list. */
-		onerror: (cause: unknown) => void;
 	}
 
 	let {
@@ -50,8 +47,7 @@
 		optionKeysOf,
 		selecting = $bindable(),
 		selected = $bindable(),
-		onnotify,
-		onerror
+		onnotify
 	}: Props = $props();
 
 	function stopSelecting() {
@@ -135,49 +131,6 @@
 			onnotify(m.w1monitors_list_silence_done({ duration: label }));
 			// Leaves the selection mode so the toast is not hidden behind the bar.
 			stopSelecting();
-		}
-	}
-
-	// CVE check in bulk: one request for the whole selection. Turning it off is
-	// armed first (second click in the menu, see `ListBulkBar`); the result comes
-	// back as a toast with Undo, and the selection mode is left so the toast is
-	// not hidden behind the action bar.
-	let cveToast = $state<{ key: number; message: string; undo: { ids: TargetId[]; enabled: boolean } | null } | null>(null);
-	let cveToastKey = 0;
-	const cveUndo = $derived(cveToast?.undo ?? null);
-
-	async function bulkCve(enabled: boolean) {
-		const picked = selectedTargets;
-		if (bulkBusy || picked.length === 0) return;
-		const ids = cveScanChanges(picked, enabled);
-		if (ids.length === 0) {
-			cveToast = { key: ++cveToastKey, message: m.devices_list_bulk_cve_none(), undo: null };
-			return;
-		}
-		bulkBusy = true;
-		bulkReport = null;
-		try {
-			const { updated } = await setCveScanTargets(ids, enabled);
-			await alertsStore.refresh();
-			cveToast = {
-				key: ++cveToastKey,
-				message: (enabled ? m.devices_list_bulk_cve_done_on : m.devices_list_bulk_cve_done_off)({ count: updated }),
-				undo: updated > 0 ? { ids, enabled: !enabled } : null
-			};
-			stopSelecting();
-		} catch (error) {
-			bulkReport = { failed: picked.map((t) => ({ name: t.name, error })), total: picked.length };
-		} finally {
-			bulkBusy = false;
-		}
-	}
-
-	async function undoCve(undo: { ids: TargetId[]; enabled: boolean }) {
-		try {
-			await setCveScanTargets(undo.ids, undo.enabled);
-			await alertsStore.refresh();
-		} catch (error) {
-			onerror(error);
 		}
 	}
 
@@ -276,7 +229,6 @@
 		onmove={(folder) => void bulkMove(folder)}
 		onplace={(location) => void bulkPlace(location)}
 		onrelay={(agent) => void bulkRelay(agent)}
-		oncve={(enabled) => void bulkCve(enabled)}
 		ondelete={bulkDelete}
 	/>
 {/if}
@@ -291,17 +243,6 @@
 		{/if}
 		<Button size="sm" variant="ghost" onclick={() => { relaySkipped = 0; relayPlace = null; }}>{m.devices_list_bulk_dismiss()}</Button>
 	</div>
-{/if}
-{#if cveToast}
-	{#key cveToast.key}
-		<Toast
-			message={cveToast.message}
-			actionLabel={cveUndo ? m.devices_list_bulk_cve_undo() : undefined}
-			onaction={cveUndo ? () => void undoCve(cveUndo) : undefined}
-			onclose={() => (cveToast = null)}
-			durationMs={8000}
-		/>
-	{/key}
 {/if}
 {#if bulkReport}
 	<div class="mb-3">

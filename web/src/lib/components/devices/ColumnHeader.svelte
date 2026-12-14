@@ -7,11 +7,9 @@
 	 * same 36 px slot in front.
 	 *
 	 * Never cut: the short cells take their word whole, past their track if
-	 * need be (the gap and the narrow centred cell beside leave room), and the
-	 * security column says itself with the shield its grades carry.
+	 * need be (the gap and the narrow centred cell beside leave room).
 	 */
 	import { m } from '#lib/paraglide/messages.js';
-	import { ShieldCheck } from 'lucide-svelte';
 	import { HEADER_HEIGHT, SHOW, gridFor } from './columns';
 
 	interface Props {
@@ -36,9 +34,6 @@
 				<span class="truncate">{m.devices_cols_name()}</span>
 				{#if showSite}<span class={`${SHOW.site} justify-center`}>{m.devices_cols_site()}</span>{/if}
 				<span class={`${SHOW.river}`}>{m.devices_cols_last24h()}</span>
-				<span class={`${SHOW.security} justify-center`} title={m.devices_cols_security()}>
-					<ShieldCheck class="size-3.5 shrink-0" aria-hidden="true" />
-				</span>
 				<span class="flex justify-end">{m.devices_cols_checked()}</span>
 				<span></span>
 			</div>

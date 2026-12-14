@@ -38,7 +38,6 @@
 	import SecuritySection from '#lib/components/settings/SecuritySection.svelte';
 	import HttpsSection from '#lib/components/settings/HttpsSection.svelte';
 	import PortsSection from '#lib/components/settings/PortsSection.svelte';
-	import SecurityScoreSection from '#lib/components/settings/SecurityScoreSection.svelte';
 	import LocationsSection from '#lib/components/settings/LocationsSection.svelte';
 	import UsersSection from '#lib/components/settings/UsersSection.svelte';
 	import TeamsSection from '#lib/components/settings/TeamsSection.svelte';
@@ -59,7 +58,6 @@
 	import StorageSection from '#lib/components/settings/StorageSection.svelte';
 	import DatabaseSection from '#lib/components/settings/DatabaseSection.svelte';
 	import LogsSection from '#lib/components/settings/LogsSection.svelte';
-	import FlowsSection from '#lib/components/settings/FlowsSection.svelte';
 	import PacksSection from '#lib/components/settings/PacksSection.svelte';
 	import TelegrafSection from '#lib/components/settings/TelegrafSection.svelte';
 	import VariablesSection from '#lib/components/settings/VariablesSection.svelte';
@@ -106,10 +104,10 @@
 	const SECTIONS = $derived<Record<SettingsTab, Component[]>>({
 		account: [AppearanceSection, SecuritySection, PushSection, ...(auth.configured ? [MobileAppSection, MyNotificationsSection] : [])],
 		team: [UsersSection, ...(auth.isAdmin ? [RolesSection, InvitationsSection] : []), TeamsSection, ...(auth.isAdmin ? [ClientsSection] : []), SsoSection, SamlSection, ScimSection, LdapSection, ...(auth.isAdmin ? [AuditLogSection] : [])],
-		monitoring: [AgentsSection, ...(auth.isAdmin ? [RelayGroupsSection] : []), PacksSection, ...(auth.isAdmin ? [TelegrafSection] : []), SecurityScoreSection, ...(auth.isAdmin ? [LocationsSection, VariablesSection, ValueMapsSection] : [])],
+		monitoring: [AgentsSection, ...(auth.isAdmin ? [RelayGroupsSection] : []), PacksSection, ...(auth.isAdmin ? [TelegrafSection] : []), ...(auth.isAdmin ? [LocationsSection, VariablesSection, ValueMapsSection] : [])],
 		notifications: [ChannelsSection, ...(auth.isAdmin ? [MailServerSection] : []), NotificationPolicySection],
 		wall: [WallModeSection, WallWeatherSection],
-		system: [...(auth.isAdmin ? [GeneralSection, ModulesSection] : []), BackupSection, ...(auth.isAdmin ? [ConfigFilesSection] : []), SelfMonitoringSection, ...(auth.isAdmin ? [HttpsSection, PortsSection, StorageSection, DatabaseSection, LogsSection, TrapUsersSection, FlowsSection] : []), AssistantSection, AboutSection]
+		system: [...(auth.isAdmin ? [GeneralSection, ModulesSection] : []), BackupSection, ...(auth.isAdmin ? [ConfigFilesSection] : []), SelfMonitoringSection, ...(auth.isAdmin ? [HttpsSection, PortsSection, StorageSection, DatabaseSection, LogsSection, TrapUsersSection] : []), AssistantSection, AboutSection]
 	});
 
 	const sections = $derived(SECTIONS[tab]);

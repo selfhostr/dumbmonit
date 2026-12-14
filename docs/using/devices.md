@@ -49,7 +49,7 @@ One toolbar holds everything:
 - **Select** (administrators), which turns on a checkbox per monitor and a
   floating bar at the bottom with the bulk actions (**Edit**, enable, disable,
   silence for 1 hour to 7 days, move to a folder, delete, and under **More**
-  location, relay and CVE check); **Done** or Escape leaves the mode;
+  location and relay); **Done** or Escape leaves the mode;
 - **⋯** (more actions): the topology **Map**, **Import websites (CSV)** and
   **Import from Uptime Kuma**;
 - **Add a monitor**, the primary action.

@@ -51,8 +51,6 @@ pub struct InstancePatch {
     #[serde(default)]
     pub timezone: Option<String>,
     #[serde(default)]
-    pub oncall_enabled: Option<bool>,
-    #[serde(default)]
     pub accent: Option<String>,
 }
 
@@ -128,7 +126,6 @@ fn changed_fields(patch: &InstancePatch) -> Vec<&'static str> {
         ("name", patch.name.is_some()),
         ("language", patch.language.is_some()),
         ("timezone", patch.timezone.is_some()),
-        ("oncall_enabled", patch.oncall_enabled.is_some()),
         ("accent", patch.accent.is_some()),
     ]
     .into_iter()
@@ -179,9 +176,6 @@ fn apply(value: &mut InstanceSettings, patch: InstancePatch) -> ApiResult<()> {
             ));
         }
         value.accent = accent.to_ascii_lowercase();
-    }
-    if let Some(on) = patch.oncall_enabled {
-        value.oncall_enabled = on;
     }
     if let Some(done) = patch.setup_completed {
         // L'assistant peut être relancé depuis les réglages : remettre à faux

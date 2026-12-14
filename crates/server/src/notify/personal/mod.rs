@@ -162,7 +162,7 @@ fn check_quiet_hours(schedule: &Schedule) -> Result<(), String> {
         return Err("The time offset of the quiet hours is out of range.".into());
     }
     if let Some(name) = timezone.as_deref().filter(|name| !name.is_empty())
-        && crate::oncall::schedule::parse_tz(name).is_none()
+        && crate::reports::schedule::parse_timezone(name).is_none()
     {
         return Err(format!("Unknown time zone \"{name}\"."));
     }

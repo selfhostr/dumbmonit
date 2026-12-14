@@ -30,6 +30,12 @@ All notable changes to this project are documented here. The format follows
 - **Push relay with APNs.** The push relay now delivers to iOS through Apple Push Notification
   service as well as to Android through FCM; messages stay end-to-end encrypted.
 
+### Removed
+
+- **On-call schedules, the CVE scan, the security score and threat map, network flows (NetFlow,
+  sFlow, IPFIX), network configuration backups and the Terraform provider.** Alert reminders,
+  escalation to a second channel, PagerDuty and Opsgenie stay; migration 0660 drops their tables.
+
 ## 0.24.0 — 2026-12-03
 
 ### Added

@@ -2,16 +2,13 @@
 
 Everything the interface does goes through the [REST API](../reference/api.md),
 so monitors, channels and maintenance windows can be created from Terraform,
-Ansible or any script. Three routes, from simplest to most declarative:
+Ansible or any script. Two routes:
 
 1. **Configuration files (GitOps)**: describe the whole configuration in YAML and
    let DumbMonit converge to it, see [Configuration files](../using/config-files.md)
    (`dumbmonit-cli plan` / `apply`, or a watched folder with `DUMBMONIT_CONFIG_DIR`).
    Best when the YAML is the single source of truth.
-2. **The Terraform provider** in the repository's `integrations/terraform-provider-dumbmonit`
-   folder, which manages monitors, channels, rules, silences and status pages one by one.
-   Build it from source; it is not yet published on a registry.
-3. **Plain API calls** from Terraform's `restapi` provider or Ansible's `uri`
+2. **Plain API calls** from Terraform's `restapi` provider or Ansible's `uri`
    module, shown below. Pick one route per object, not several.
 
 ## Authentication
@@ -127,7 +124,7 @@ in `/api/openapi.json` or the interactive reference described on the
 
 Without a third-party provider, `terraform_data` and `local-exec` can call `curl`.
 This creates the object but does not track later changes or delete it, so prefer
-`restapi` or the provider for anything long-lived.
+`restapi` for anything long-lived.
 
 ```hcl
 resource "terraform_data" "website" {
@@ -219,6 +216,5 @@ response).
 ## Which one to use
 
 - Whole instance in Git, reviewed and applied by CI: **configuration files**.
-- Infrastructure already in Terraform, one object at a time: **the provider**,
-  or `restapi` if you do not want to build it.
+- Infrastructure already in Terraform, one object at a time: the `restapi` provider.
 - A one-off or a step inside a playbook (a silence during patching): **plain API calls**.

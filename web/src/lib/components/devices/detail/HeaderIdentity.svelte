@@ -4,7 +4,7 @@
 	import { ArrowUpRight } from 'lucide-svelte';
 	import { withBase } from '#lib/paths.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import type { SecurityReport as SecurityReportData, Target } from '#lib/api/index.js';
+	import type { Target } from '#lib/api/index.js';
 	import {
 		displayState,
 		formatDateTime,
@@ -19,7 +19,6 @@
 	import KindIcon from '#lib/components/KindIcon.svelte';
 	import CopyAddress from '#lib/components/devices/CopyAddress.svelte';
 	import AlertBell from '#lib/components/devices/AlertBell.svelte';
-	import SecurityBadge from '#lib/components/devices/SecurityBadge.svelte';
 
 	interface Props {
 		target: Target;
@@ -35,8 +34,6 @@
 		tagChips: ReturnType<typeof tagChip>[];
 		certificate: { tone: Tone; label: string } | null;
 		summary: UptimeSummary | null;
-		securityShown: SecurityReportData | null;
-		securityOpen: boolean;
 		headerAlertCounts: ComponentProps<typeof AlertBell>['counts'];
 	}
 
@@ -53,8 +50,6 @@
 		tagChips,
 		certificate,
 		summary,
-		securityShown,
-		securityOpen = $bindable(),
 		headerAlertCounts
 	}: Props = $props();
 </script>
@@ -106,17 +101,6 @@
 			<Plate {tone} label={STATE_LABEL[stateNow]} size="md" pulse={blink} />
 			{#if certificate}
 				<Plate tone={certificate.tone} label={certificate.label} size="md" title={summary?.tlsVersion ?? undefined} />
-			{/if}
-			{#if securityShown}
-				<SecurityBadge
-					size="md"
-					grade={securityShown.grade}
-					score={securityShown.score}
-					expanded={securityOpen}
-					controls="security-report"
-					onclick={() => (securityOpen = !securityOpen)}
-					class="-my-2"
-				/>
 			{/if}
 			<AlertBell targetId={id} counts={headerAlertCounts} class="-my-2" />
 			<p class="tnum min-w-0 text-sm text-ink-2" title={formatDateTime(target.last_probe_at)}>

@@ -131,7 +131,6 @@ const KINDS_ENREGISTRES: &[&str] = &[
     "push",
     "webchange",
     "website",
-    "netconfig",
     "dummy",
     "snmp_oid",
     "radius",
@@ -593,17 +592,6 @@ fn les_options_des_sondes_reprennent_les_etiquettes_lues_par_les_collecteurs() {
                 "check_interval_minutes",
                 "insecure_tls",
                 "allow_private_targets",
-            ],
-        ),
-        (
-            "netconfig",
-            &[
-                "profile",
-                "fetch_interval_hours",
-                "keep_versions",
-                "keep_days",
-                "fetch_timeout_seconds",
-                "insecure_tls",
             ],
         ),
         (
@@ -1662,7 +1650,6 @@ fn la_documentation_reprend_les_notices_mot_pour_mot() {
         ("agent_script", include_str!("../../../../../docs/devices/custom-scripts.md")),
         ("push", include_str!("../../../../../docs/devices/push.md")),
         ("webchange", include_str!("../../../../../docs/devices/webchange.md")),
-        ("netconfig", include_str!("../../../../../docs/devices/netconfig.md")),
         ("website", include_str!("../../../../../docs/devices/website.md")),
         ("smtp", include_str!("../../../../../docs/devices/services.md")),
         ("postgres", include_str!("../../../../../docs/devices/services.md")),

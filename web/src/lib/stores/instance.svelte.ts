@@ -1,8 +1,8 @@
 /**
  * What the interface knows about the instance: whether the setup wizard is
  * done (public `GET /api/instance`, read before sign-in) and, once signed in,
- * the instance name shown in the breadcrumb and on the wall, and whether the
- * optional on-call feature is turned on.
+ * the instance name shown in the breadcrumb and on the wall, and its accent
+ * colour.
  */
 import { browser } from '$app/env';
 import { getInstance, getInstanceSettings } from '#lib/api/instance.js';
@@ -18,11 +18,6 @@ class InstanceStore {
 	loaded = $state(false);
 	/** Instance name, read once signed in; empty shows "DumbMonit". */
 	name = $state('');
-	/**
-	 * On-call schedules are turned on (Settings → System). Off until the
-	 * settings are read: the feature stays hidden rather than flashing.
-	 */
-	oncallEnabled = $state(false);
 	/** Accent colour (`#rrggbb`), empty for the default look; applied to the page as it is read. */
 	accent = $state('');
 	/** True once the settings were read, so a page can tell "off" from "not known yet". */
@@ -57,7 +52,6 @@ class InstanceStore {
 		try {
 			const settings = await getInstanceSettings();
 			this.name = settings.name;
-			this.oncallEnabled = settings.oncall_enabled === true;
 			this.setupCompleted = settings.setup_completed;
 			this.setAccent(settings.accent);
 			this.settingsLoaded = true;

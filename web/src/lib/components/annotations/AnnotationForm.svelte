@@ -8,7 +8,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { createAnnotation, type Annotation, type AnnotationScope } from '#lib/api/index.js';
 	import { auth } from '#lib/stores/auth.svelte.js';
-	import { fromLocalInput, toLocalInput } from '#lib/components/oncall/helpers.js';
+	import { fromLocalInput, toLocalInput } from './local-time.js';
 	import { Button, DateTimeField, ErrorNotice, Field } from '#lib/ui/index.js';
 
 	interface Props {

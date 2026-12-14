@@ -565,46 +565,6 @@ pub(super) fn view(kind: &str) -> Option<CollectorView> {
             },
             options: POP3_OPTIONS,
         },
-        // Sauvegarde des configurations réseau (`netconfig`) : relevé par SSH
-        // ou par API selon un profil livré, versions chiffrées sur le serveur.
-        "netconfig" => CollectorView {
-            kind: "netconfig",
-            label: "Network configuration backup",
-            summary: "Keep every version of a switch, router or firewall configuration, see what changed line by line, and be told when it changes.",
-            examples: &[
-                "Cisco switch or router",
-                "Juniper router",
-                "FortiGate or pfSense firewall",
-                "MikroTik router",
-                "Aruba switch",
-            ],
-            credential_types: &["ssh_login", "username_password", "api_token"],
-            credentials: &[SSH_LOGIN, NETCONFIG_API_KEY, NETCONFIG_API_TOKEN],
-            address_hint: "192.168.1.1",
-            default_port: 22,
-            setup: Setup {
-                title: "Back up a device configuration",
-                steps: &[
-                    "Choose the device model in \"Device model\": it decides the commands sent, and nothing else is ever run on the device.",
-                    "Create a read-only account on the device that may log in over SSH and show the running configuration.",
-                    "For OPNsense through its API, create an API key for a user allowed to download backups; for PAN-OS, generate the API key of a read-only role.",
-                    "The first SSH connection remembers the device's host key: if it ever changes, backups stop and an alert asks you to check it.",
-                ],
-                ports: &[
-                    to_device!(22, "tcp", "SSH (default port), for every profile but the API ones"),
-                    to_device_optional!(
-                        443,
-                        "tcp",
-                        "Only with an API profile (OPNsense API, PAN-OS)"
-                    ),
-                ],
-                permissions: &[
-                    "A read-only account\nAllowed to log in over SSH and to show the configuration",
-                ],
-                warning: "Configurations hold secrets: they are stored encrypted, shown with their secrets masked, and only an administrator signed in can reveal or download them.",
-            },
-            options: NETCONFIG_OPTIONS,
-        },
         // Changements du contenu d'un site (`webchange`) : texte comparé page à
         // page, instantanés et captures gardés sur le serveur.
         "webchange" => CollectorView {

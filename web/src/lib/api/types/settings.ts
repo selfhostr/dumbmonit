@@ -109,8 +109,6 @@ export interface InstanceSettings {
 	language: string;
 	/** IANA time zone; empty means UTC. */
 	timezone: string;
-	/** On-call schedules are turned on. Off by default; schedules are kept while off. */
-	oncall_enabled?: boolean;
 	/** Accent colour of the interface as `#rrggbb`; empty or missing is the default look. */
 	accent?: string;
 }
@@ -121,7 +119,6 @@ export interface InstancePatch {
 	name?: string;
 	language?: string;
 	timezone?: string;
-	oncall_enabled?: boolean;
 	/** `#rrggbb`, or empty for the default look. */
 	accent?: string;
 }
@@ -227,8 +224,6 @@ export interface Features {
 	status_pages: boolean;
 	/** Service level objectives. */
 	slo: boolean;
-	/** World map of attacks in the Security area. */
-	threat_map: boolean;
 }
 
 /** `PUT /api/settings/features`: an omitted field keeps its value. */
