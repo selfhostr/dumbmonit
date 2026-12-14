@@ -319,7 +319,7 @@ const KIND_KEYWORDS: Record<string, string> = {
 	ceph: 'storage cluster osd pg pool mon mgr rados rbd cephfs object block distributed proxmox rook',
 	minio: 'object storage s3 bucket erasure prometheus metrics distributed',
 	agent: 'linux windows macos mac freebsd raspberry pi server pc desktop laptop vm cpu memory ram disk network install',
-	http: 'website web site url api https page endpoint uptime content change changed diff watch seo keyword'
+	http: 'website web site url api https page endpoint uptime content change changed diff watch seo keyword',
 	tcp: 'port ssh smb nfs share game server socket',
 	dns: 'domain name resolve record',
 	ping: 'icmp host latency reachable packet loss',
