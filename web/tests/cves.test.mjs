@@ -45,7 +45,7 @@ test('tones never rely on colour alone but map predictably', () => {
 test('the view state round-trips through the URL', () => {
 	assert.deepEqual(parseViewState(new URLSearchParams()), EMPTY_VIEW);
 	assert.equal(viewStateToParams(EMPTY_VIEW).toString(), '');
-	const v = { ...EMPTY_VIEW, pivot: 'machine', severity: 'high', kev: true, status: 'all', client: 4, machine: 7 };
+	const v = { ...EMPTY_VIEW, pivot: 'machine', severity: 'high', kev: true, status: 'all', folder: 'Paris', machine: 7 };
 	const params = viewStateToParams(v, new URLSearchParams('keep=1&target=7'));
 	assert.equal(params.get('keep'), '1');
 	assert.equal(params.get('target'), null);
@@ -63,12 +63,12 @@ test('filters and the CVE pivot', () => {
 		f(2, 'A', { severity: 'critical', fixed_version: null, component: 'openssl', summary: '' }),
 		f(2, 'B', { severity: 'low', state: 'patched', fixed_version: '1', component: 'zlib', summary: '' })
 	];
-	const meta = new Map([[1, { folder: 'Paris', client: 1 }], [2, { folder: '', client: 2 }]]);
+	const meta = new Map([[1, { folder: 'Paris' }], [2, { folder: '' }]]);
 	assert.equal(filterFindings(findings, EMPTY_VIEW, meta).length, 2, 'patched hidden by default');
 	assert.equal(filterFindings(findings, { ...EMPTY_VIEW, status: 'all' }, meta).length, 3);
 	assert.deepEqual(filterFindings(findings, { ...EMPTY_VIEW, kev: true }, meta).map((x) => x.target_id), [1]);
 	assert.deepEqual(filterFindings(findings, { ...EMPTY_VIEW, fix: true }, meta).map((x) => x.target_id), [1]);
-	assert.deepEqual(filterFindings(findings, { ...EMPTY_VIEW, client: 2 }, meta).map((x) => x.target_id), [2]);
+	assert.deepEqual(filterFindings(findings, { ...EMPTY_VIEW, folder: '' }, meta).map((x) => x.target_id), [2]);
 	assert.deepEqual(filterFindings(findings, { ...EMPTY_VIEW, folder: 'Paris' }, meta).map((x) => x.target_id), [1]);
 	const groups = aggregateByCve(findings);
 	assert.equal(groups[0].cve_id, 'A');

@@ -43,7 +43,6 @@
 	import UsersSection from '#lib/components/settings/UsersSection.svelte';
 	import TeamsSection from '#lib/components/settings/TeamsSection.svelte';
 	import RolesSection from '#lib/components/settings/roles/RolesSection.svelte';
-	import ClientsSection from '#lib/components/settings/ClientsSection.svelte';
 	import SsoSection from '#lib/components/settings/SsoSection.svelte';
 	import LdapSection from '#lib/components/settings/LdapSection.svelte';
 	import AgentsSection from '#lib/components/settings/AgentsSection.svelte';
@@ -103,7 +102,7 @@
 	/** The sections of each tab, top to bottom. */
 	const SECTIONS = $derived<Record<SettingsTab, Component[]>>({
 		account: [AppearanceSection, SecuritySection, PushSection, ...(auth.configured ? [MobileAppSection, MyNotificationsSection] : [])],
-		team: [UsersSection, ...(auth.isAdmin ? [RolesSection, InvitationsSection] : []), TeamsSection, ...(auth.isAdmin ? [ClientsSection] : []), SsoSection, LdapSection, ...(auth.isAdmin ? [AuditLogSection] : [])],
+		team: [UsersSection, ...(auth.isAdmin ? [RolesSection, InvitationsSection] : []), TeamsSection, SsoSection, LdapSection, ...(auth.isAdmin ? [AuditLogSection] : [])],
 		monitoring: [AgentsSection, ...(auth.isAdmin ? [RelayGroupsSection] : []), PacksSection, ...(auth.isAdmin ? [TelegrafSection] : []), SecurityScoreSection, ...(auth.isAdmin ? [LocationsSection, VariablesSection, ValueMapsSection] : [])],
 		notifications: [ChannelsSection, ...(auth.isAdmin ? [MailServerSection] : []), NotificationPolicySection],
 		wall: [WallModeSection, WallWeatherSection],

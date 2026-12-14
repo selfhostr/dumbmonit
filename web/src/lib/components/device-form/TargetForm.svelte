@@ -189,12 +189,6 @@
 	let channels = $state<number[]>(untrack(() => [...(base?.channels ?? [])]));
 	/** Sent only when changed (or chosen for a new monitor): an unreadable list never clears them. */
 	const sendChannels = $derived(target ? !sameChannels(channels, target.channels ?? []) : channels.length > 0);
-	// MSP mode: the client of the target. Offered when there is a choice; only
-	// the MSP administrator moves an existing target (its dependents follow).
-	const clientChoices = $derived(auth.mspOn ? (auth.msp?.clients ?? []) : []);
-	const showClient = $derived(clientChoices.length > 1 || (auth.msp?.admin === true && clientChoices.length > 0));
-	const clientLocked = $derived(!!target && auth.msp?.admin !== true);
-	let clientId = $state<number | null>(untrack(() => target?.client_id ?? auth.currentClient ?? null));
 	let locationId = $state<number | null>(untrack(() => base ? (base.location_id ?? null) : locationDefault));
 	/** Locations of the world map; the field only shows once there is one. */
 	let locations = $state<MapLocation[]>([]);
@@ -458,7 +452,6 @@
 			group_name: groupName.trim(),
 			location_id: locationId,
 			...(sendChannels ? { channels } : {}),
-			...(showClient && clientId !== null && !clientLocked ? { client_id: clientId } : {}),
 			// No empty tag: a blank setting means "server default".
 			tags: Object.fromEntries(Object.entries(tags).filter(([, v]) => v.trim()))
 		};
@@ -533,7 +526,6 @@
 		cveScan,
 		groupName,
 		channels,
-		clientId,
 		locationId,
 		tags,
 		credential: credential.kind,
@@ -722,17 +714,6 @@
 
 			<div class="grid gap-4 sm:grid-cols-2">
 				<IntervalField bind:intervalChoice bind:customValue bind:customUnit {intervalSecs} {intervalError} {CUSTOM_INTERVAL} />
-
-				{#if showClient}
-					<Field label={m.deviceform_form_client_label()} for="target-client" help={target ? m.deviceform_form_client_help_edit() : m.deviceform_form_client_help()}>
-						<select id="target-client" class="input" bind:value={clientId} disabled={clientLocked}>
-							{#if clientId === null}<option value={null}>{m.deviceform_form_client_default()}</option>{/if}
-							{#each clientChoices as choice (choice.id)}
-								<option value={choice.id}>{choice.name}</option>
-							{/each}
-						</select>
-					</Field>
-				{/if}
 
 				<Field label={m.deviceform_form_folder_label()} for="target-group" help={m.deviceform_form_folder_help()}>
 					<input

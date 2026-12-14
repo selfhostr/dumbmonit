@@ -79,7 +79,6 @@ export interface ViewState {
 	ignored: IgnoredFilter;
 	status: StatusFilter;
 	folder: string | null;
-	client: number | null;
 	/** Focus on one CVE (the machines that have it) or one machine (its CVEs). */
 	cve: string;
 	machine: number | null;
@@ -94,7 +93,6 @@ export const EMPTY_VIEW: ViewState = {
 	ignored: 'all',
 	status: 'open',
 	folder: null,
-	client: null,
 	cve: '',
 	machine: null
 };
@@ -107,7 +105,6 @@ export function parseViewState(params: URLSearchParams): ViewState {
 	const sev = params.get('sev') as CveSeverity | null;
 	const status = params.get('status') as StatusFilter | null;
 	const ignored = params.get('ignored');
-	const client = params.get('client');
 	const machine = parseTargetParam(params.get('machine') ?? params.get('target'));
 	return {
 		pivot: params.get('view') === 'machine' ? 'machine' : 'cve',
@@ -118,7 +115,6 @@ export function parseViewState(params: URLSearchParams): ViewState {
 		ignored: ignored === 'hide' || ignored === 'only' ? ignored : 'all',
 		status: status && STATUSES.includes(status) ? status : 'open',
 		folder: params.get('folder'),
-		client: parseTargetParam(client),
 		cve: params.get('cve') ?? '',
 		machine
 	};
@@ -127,7 +123,7 @@ export function parseViewState(params: URLSearchParams): ViewState {
 /** Only what differs from the default goes in the URL; other, unrelated params are kept. */
 export function viewStateToParams(v: ViewState, base: URLSearchParams = new URLSearchParams()): URLSearchParams {
 	const out = new URLSearchParams(base);
-	for (const k of ['view', 'q', 'sev', 'kev', 'fix', 'ignored', 'status', 'folder', 'client', 'cve', 'machine', 'target']) {
+	for (const k of ['view', 'q', 'sev', 'kev', 'fix', 'ignored', 'status', 'folder', 'cve', 'machine', 'target']) {
 		out.delete(k);
 	}
 	if (v.pivot === 'machine') out.set('view', 'machine');
@@ -138,7 +134,6 @@ export function viewStateToParams(v: ViewState, base: URLSearchParams = new URLS
 	if (v.ignored !== 'all') out.set('ignored', v.ignored);
 	if (v.status !== 'open') out.set('status', v.status);
 	if (v.folder !== null) out.set('folder', v.folder);
-	if (v.client !== null) out.set('client', String(v.client));
 	if (v.cve) out.set('cve', v.cve);
 	if (v.machine !== null) out.set('machine', String(v.machine));
 	return out;
@@ -148,14 +143,13 @@ export function viewStateToParams(v: ViewState, base: URLSearchParams = new URLS
 export function viewFiltersActive(v: ViewState): boolean {
 	return (
 		v.q.trim() !== '' || v.severity !== '' || v.kev || v.fix || v.ignored !== 'all' || v.status !== 'open' ||
-		v.folder !== null || v.client !== null || v.cve !== '' || v.machine !== null
+		v.folder !== null || v.cve !== '' || v.machine !== null
 	);
 }
 
-/** What the page knows about a device beyond the finding: its folder and client. */
+/** What the page knows about a device beyond the finding: its folder. */
 export interface MachineMeta {
 	folder: string;
-	client: number | null;
 }
 
 export function filterFindings(findings: CveFinding[], v: ViewState, meta: Map<number, MachineMeta>): CveFinding[] {
@@ -169,11 +163,7 @@ export function filterFindings(findings: CveFinding[], v: ViewState, meta: Map<n
 		if (v.status === 'open' ? f.state === 'patched' : v.status !== 'all' && f.state !== v.status) return false;
 		if (v.cve && f.cve_id !== v.cve) return false;
 		if (v.machine !== null && f.target_id !== v.machine) return false;
-		if (v.folder !== null || v.client !== null) {
-			const m = meta.get(f.target_id);
-			if (v.folder !== null && (m?.folder ?? '') !== v.folder) return false;
-			if (v.client !== null && (m?.client ?? null) !== v.client) return false;
-		}
+		if (v.folder !== null && (meta.get(f.target_id)?.folder ?? '') !== v.folder) return false;
 		if (q) {
 			const hay = `${f.cve_id} ${f.component} ${f.target_name} ${f.summary}`.toLowerCase();
 			if (!hay.includes(q)) return false;
@@ -251,7 +241,6 @@ export function aggregateByCve(findings: CveFinding[]): CveGroup[] {
 /** One machine, once, with its CVEs. */
 export interface MachineGroup extends DeviceGroup {
 	folder: string;
-	client: number | null;
 	worst: CveSeverity;
 	/** Distinct CVE ids. */
 	cves: number;
@@ -270,7 +259,6 @@ export function aggregateByMachine(findings: CveFinding[], meta: Map<number, Mac
 				...g,
 				findings: [...g.findings].sort((a, b) => urgency(a) - urgency(b) || SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || (b.cvss ?? -1) - (a.cvss ?? -1)),
 				folder: m?.folder ?? '',
-				client: m?.client ?? null,
 				worst,
 				cves: new Set(g.findings.map((f) => f.cve_id)).size,
 				fixable: new Set(open.filter((f) => f.fixed_version !== null).map((f) => f.cve_id)).size

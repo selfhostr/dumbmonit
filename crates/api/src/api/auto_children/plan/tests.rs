@@ -11,7 +11,6 @@ fn target(id: TargetId, name: &str, address: &str, kind: &str) -> Existing {
         name: name.into(),
         address: address.into(),
         kind: kind.into(),
-        client: 1,
         enabled: true,
         ..Default::default()
     }

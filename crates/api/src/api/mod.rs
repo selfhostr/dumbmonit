@@ -26,7 +26,6 @@ mod calculated;
 mod channel_templates;
 mod channels;
 mod chat_actions;
-pub(crate) mod clients;
 mod collectors;
 mod cves;
 mod dashboards;
@@ -464,8 +463,6 @@ fn protected_routes(state: &AppState) -> Router<AppState> {
         .merge(database_settings::routes())
         // Modules facultatifs (`features.rs`).
         .merge(features::routes())
-        // Mode multi-clients (MSP) : clients, appartenance, logo (`clients.rs`).
-        .merge(clients::routes())
         // Services métier : composants, règle d'agrégation, état et historique
         // (`business_services.rs`).
         .merge(business_services::routes())

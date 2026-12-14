@@ -26,8 +26,6 @@ export interface AgentToken {
 	relay_site?: string | null;
 	/** Active Directory domain this fleet token was made for; `null` for an ordinary token. */
 	ad_domain: string | null;
-	/** MSP mode: the client this token enrols into, and the only one its machines report to. */
-	client_id?: number;
 	/**
 	 * A fleet token put to sleep after enrolling no machine for the configured
 	 * days: it refuses new enrolments until reactivated. `null` (or absent on an
@@ -88,8 +86,6 @@ export interface AgentTokenPayload {
 	relay?: boolean;
 	/** Site of that relay. */
 	site?: string | null;
-	/** MSP mode: the client the token enrols into. Absent: the default client. */
-	client_id?: number;
 	/**
 	 * Install through this relay agent (a site behind a firewall): the commands
 	 * point at its gateway, which the server asks the relay to open.

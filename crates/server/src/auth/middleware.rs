@@ -42,9 +42,7 @@ use crate::auth::permissions::{self, Delegated};
 use crate::auth::session::{Credential, SessionToken};
 use crate::auth::token::{self, ApiToken, Scope};
 use crate::auth::users::{self, User};
-use crate::auth::{
-    AuthError, AuthState, clients, cookie, device_key, policy, session, teams, wall,
-};
+use crate::auth::{AuthError, AuthState, cookie, device_key, policy, session, teams, wall};
 use crate::db::Db;
 use crate::state::AppState;
 
@@ -188,7 +186,6 @@ pub const TOKEN_DENIED: &[&str] = &[
     "/auth",
     "/users",
     "/teams",
-    "/clients",
     "/roles",
     "/tokens",
     "/telegraf/tokens",
@@ -344,15 +341,6 @@ pub async fn require_session(
         Ok(access) => access,
         Err(error) => return AuthError::from(error).into_response(),
     };
-    // Mode MSP : le client choisi dans l'en-tête limite l'affichage. Jamais
-    // plus de droits : voir `clients::narrow`.
-    let access =
-        match clients::apply_view(&state.pool, request.headers(), access, user.role.is_admin())
-            .await
-        {
-            Ok(access) => access,
-            Err(error) => return AuthError::from(error).into_response(),
-        };
 
     if is_mutation(request.method()) {
         // Une clé d'appareil n'est jamais envoyée d'office par un navigateur

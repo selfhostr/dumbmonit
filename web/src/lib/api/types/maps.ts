@@ -25,8 +25,6 @@ export interface RelayAgent {
 	gateway_port?: number | null;
 	/** Address the site reaches the relay at. */
 	gateway_host?: string | null;
-	/** Client of the agent: a relay only carries machines of its own client. */
-	client_id?: number | null;
 }
 
 /** State of a relay in its group. Mirrors `MemberStatus` in `crates/api/src/api/relay_groups.rs`. */
@@ -48,7 +46,6 @@ export interface RelayGroupMember {
 export interface RelayGroup {
 	id: number;
 	name: string;
-	client_id: number;
 	/** Silence after which a relay's monitors go to the others (seconds, 60 to 3600). */
 	failover_delay_secs: number;
 	members: RelayGroupMember[];
@@ -63,7 +60,6 @@ export interface RelayGroupPayload {
 	name: string;
 	failover_delay_secs?: number;
 	members: TargetId[];
-	client_id?: number;
 }
 
 // --- Topology map -------------------------------------------------------------

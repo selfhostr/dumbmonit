@@ -291,51 +291,20 @@ impl From<&crate::auth::teams::Access> for AccessView {
     }
 }
 
-/// Mode MSP, vu du compte : de quoi afficher le sélecteur de client.
-#[derive(Debug, Serialize)]
-pub struct MspView {
-    pub enabled: bool,
-    /// Administrateur MSP : voit et gère tous les clients.
-    pub admin: bool,
-    /// Les clients qu'il peut choisir : tous pour l'administrateur, les siens
-    /// sinon. Vide mode coupé.
-    pub clients: Vec<crate::auth::clients::ClientRef>,
-    /// Client de la vue en cours (en-tête `X-DumbMonit-Client`), s'il y en a un.
-    pub current: Option<i64>,
-}
-
 /// Réponse de `GET /api/auth/me` : le compte, et ses droits d'équipe.
 #[derive(Debug, Serialize)]
 pub struct MeView {
     #[serde(flatten)]
     pub user: UserView,
     pub access: AccessView,
-    pub msp: MspView,
 }
 
 /// `GET /api/auth/me` — le compte de la session courante.
 pub async fn me(
-    State(state): State<AppState>,
     Authenticated(user): Authenticated,
     TeamAccess(access): TeamAccess,
 ) -> AuthResult<Json<MeView>> {
-    use crate::auth::clients;
-    let enabled = clients::enabled(&state.pool).await?;
-    let admin = user.role.is_admin();
-    let clients = if !enabled {
-        Vec::new()
-    } else if admin {
-        clients::refs(&state.pool, None).await?
-    } else {
-        let mine = clients::memberships(&state.pool, user.id).await?;
-        clients::refs(&state.pool, Some(mine.as_slice())).await?
-    };
-    let current = match access.clients() {
-        Some([only]) if enabled => Some(*only),
-        _ => None,
-    };
-    let msp = MspView { enabled, admin, clients, current };
-    Ok(Json(MeView { user: user.into(), access: AccessView::from(&access), msp }))
+    Ok(Json(MeView { user: user.into(), access: AccessView::from(&access) }))
 }
 
 /// `POST /api/auth/setup` — création du premier administrateur.

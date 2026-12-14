@@ -61,11 +61,7 @@ pub(super) struct PublicPage {
     /// Site de l'organisation, vide si la page n'en cite pas.
     pub(super) homepage_url: String,
     /// Adresse relative du logo, versionnée pour les caches ; `None` sans logo.
-    /// Mode MSP : à défaut de logo propre, celui du client de la page.
     pub(super) logo_url: Option<String>,
-    /// Mode MSP : nom du client de la page, pour la marque légère.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) brand_name: Option<String>,
     /// La page propose au moins un abonnement.
     pub(super) subscribe: bool,
     /// Abonnements ouverts : `email`, `sms`, `webhook`, `slack`.

@@ -1,12 +1,12 @@
 //! Le reste du produit, rempli pour la démonstration : ce qui ne vient pas
-//! d'une mesure mais d'un réglage ou d'un travail d'équipe — clients (mode
-//! MSP), équipes et dossiers, comptes et astreinte, silences, consignes,
-//! rapports planifiés, sites sur la carte, canaux de
-//! notification (jamais utilisés : les envois sont coupés), failles connues.
+//! d'une mesure mais d'un réglage ou d'un travail d'équipe — équipes et
+//! dossiers, comptes et astreinte, silences, consignes, rapports planifiés,
+//! sites sur la carte, canaux de notification (jamais utilisés : les envois
+//! sont coupés), failles connues.
 //!
-//! Deux clients :
+//! Deux parcs :
 //!
-//! - **Home lab** (le client 1, la maison) : le parc d'origine ;
+//! - **Home lab**, la maison : le parc d'origine ;
 //! - **Larkspur Freight**, une société de transport et logistique (sites HQ et Warehouse) : un
 //!   contrôleur de domaine Windows, Veeam, un réseau Omada, Microsoft 365, et
 //!   l'agent relais posé dans le bureau qui interroge ce qui ne se voit pas
@@ -23,16 +23,11 @@ use dumbmonit_proto::{Credential, TargetId};
 
 use super::estate::{ENTRA_NAME, M365_NAME, OFFICE_DEVICES};
 use super::synthetic::{AGENT_HOST, OFFICE_SITE, RELAY_HOST, WINDOWS_HOST};
-use crate::auth::clients::MspSettings;
 use crate::auth::users::{self, NewUser, Role};
 use crate::crypto::Cipher;
 use crate::db;
 use crate::db::Db;
 use crate::db::targets::TargetInput;
-
-/// Le client PME, après le client 1 (la maison).
-pub const OFFICE_CLIENT: &str = "Larkspur Freight";
-const HOME_CLIENT: &str = "Home lab";
 
 /// Sondes du bureau, confiées au relais : (nom, type, adresse).
 pub const OFFICE_CHECKS: &[(&str, &str, &str)] = &[
@@ -153,12 +148,11 @@ pub async fn run(
         }
     }
 
-    let office = seed_clients(pool).await?;
-    let people = seed_people(pool, office).await?;
+    let people = seed_people(pool).await?;
     let channels = seed_channels(pool).await?;
     seed_locations(pool).await?;
     seed_silences(pool, targets.as_slice()).await?;
-    seed_oncall(pool, &people, &channels, office).await?;
+    seed_oncall(pool, &people, &channels).await?;
     // Les plannings de la démonstration doivent se voir : la fonction est activée.
     let mut instance = crate::instance::load(pool).await;
     instance.oncall_enabled = true;
@@ -172,8 +166,8 @@ pub async fn run(
         threat_map: true,
     };
     crate::features::save(pool, &all).await?;
-    seed_runbooks(pool, office).await?;
-    seed_reports(pool, &channels, office).await?;
+    seed_runbooks(pool).await?;
+    seed_reports(pool, &channels).await?;
     seed_vulnerabilities(pool, targets.as_slice()).await?;
     if let Some(docker) = find(targets.as_slice(), AGENT_HOST) {
         // Une machine qui chauffe un peu tous les soirs : son seuil est relevé.
@@ -189,45 +183,6 @@ pub async fn run(
     Ok(())
 }
 
-/// Mode MSP : la maison et le bureau, chacun ses équipements.
-async fn seed_clients(pool: &Db) -> Result<i64> {
-    crate::auth::clients::save_settings(pool, &MspSettings { enabled: true }).await?;
-    db::query(
-        "UPDATE clients SET name = ?, description = ?, contacts = ?, report_timezone = ?
-         WHERE id = 1",
-    )
-    .bind(HOME_CLIENT)
-    .bind("The family homelab: hypervisor, storage, media and home automation.")
-    .bind(r#"["admin@example.com"]"#)
-    .bind("Europe/Berlin")
-    .execute(pool)
-    .await
-    .context("demo home client")?;
-    let office: i64 = db::query_scalar(
-        "INSERT INTO clients (name, description, contacts, monitor_quota, sla_report,
-                              sla_objective, report_timezone)
-         VALUES (?, ?, ?, 40, 1, 99.5, 'Europe/Berlin') RETURNING id",
-    )
-    .bind(OFFICE_CLIENT)
-    .bind("Freight and logistics company, 40 people. Managed since 2024.")
-    .bind(r#"["it@example.com","ops@example.com"]"#)
-    .fetch_one(pool)
-    .await
-    .context("demo office client")?;
-    for (_, names) in
-        FOLDERS.iter().filter(|(folder, _)| *folder == "Warehouse" || *folder == "Microsoft 365")
-    {
-        for name in *names {
-            db::query("UPDATE targets SET client_id = ? WHERE name = ?")
-                .bind(office)
-                .bind(*name)
-                .execute(pool)
-                .await?;
-        }
-    }
-    Ok(office)
-}
-
 /// Les comptes de la démonstration, en plus du visiteur : identifiés par leur
 /// nom d'utilisateur. Aucun n'a de mot de passe : on ne peut pas s'y connecter.
 struct People {
@@ -236,7 +191,7 @@ struct People {
     viewer: i64,
 }
 
-async fn seed_people(pool: &Db, office: i64) -> Result<People> {
+async fn seed_people(pool: &Db) -> Result<People> {
     let mut ids = Vec::new();
     for (username, display_name, role) in [
         ("noe", "Demo Admin", Role::Admin),
@@ -252,15 +207,7 @@ async fn seed_people(pool: &Db, office: i64) -> Result<People> {
         ids.push(id);
     }
     let people = People { noe: ids[0], sam: ids[1], viewer: ids[2] };
-    // Le lecteur ne voit que l entrepôt.
-    db::query(
-        "INSERT INTO client_members (client_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
-    )
-    .bind(office)
-    .bind(people.viewer)
-    .execute(pool)
-    .await?;
-    // Une équipe réseau, qui opère les dossiers réseau des deux clients.
+    // Une équipe réseau, qui opère les dossiers réseau des deux parcs.
     let team: i64 = db::query_scalar(
         "INSERT INTO teams (name, description) VALUES ('Network', ?) RETURNING id",
     )
@@ -280,6 +227,22 @@ async fn seed_people(pool: &Db, office: i64) -> Result<People> {
             .execute(pool)
             .await?;
     }
+    // Le lecteur ne voit que l'entrepôt.
+    let warehouse: i64 = db::query_scalar(
+        "INSERT INTO teams (name, description) VALUES ('Warehouse', ?) RETURNING id",
+    )
+    .bind("Read-only view of the warehouse devices.")
+    .fetch_one(pool)
+    .await?;
+    db::query("INSERT INTO team_members (team_id, user_id) VALUES (?, ?)")
+        .bind(warehouse)
+        .bind(people.viewer)
+        .execute(pool)
+        .await?;
+    db::query("INSERT INTO team_folder_grants (team_id, folder, level) VALUES (?, 'Warehouse', 'read')")
+        .bind(warehouse)
+        .execute(pool)
+        .await?;
     Ok(people)
 }
 
@@ -338,9 +301,8 @@ async fn seed_locations(pool: &Db) -> Result<()> {
     .await?;
     db::query(
         "UPDATE targets SET location_id = (SELECT id FROM locations WHERE name = 'Warehouse')
-         WHERE client_id = (SELECT id FROM clients WHERE name = ?)",
+         WHERE group_name IN ('Warehouse', 'Microsoft 365')",
     )
-    .bind(OFFICE_CLIENT)
     .execute(pool)
     .await?;
     db::query(
@@ -402,8 +364,8 @@ async fn seed_silences(pool: &Db, targets: &[(TargetId, String, String)]) -> Res
 }
 
 /// Astreinte : une rotation hebdomadaire à la maison (Noé et Sam), les heures
-/// de bureau du client PME, une politique d'escalade et un remplacement.
-async fn seed_oncall(pool: &Db, people: &People, channels: &Channels, office: i64) -> Result<()> {
+/// de bureau de la PME, une politique d'escalade et un remplacement.
+async fn seed_oncall(pool: &Db, people: &People, channels: &Channels) -> Result<()> {
     // La relève a eu lieu lundi dernier à 9 h, heure de Berlin.
     let monday = {
         let today = Utc::now().date_naive();
@@ -430,13 +392,12 @@ async fn seed_oncall(pool: &Db, people: &People, channels: &Channels, office: i6
     .await
     .context("demo on-call schedule")?;
     let office_id: i64 = db::query_scalar(
-        "INSERT INTO oncall_schedules (name, description, definition, client_id)
-         VALUES (?, ?, ?, ?) RETURNING id",
+        "INSERT INTO oncall_schedules (name, description, definition) VALUES (?, ?, ?)
+         RETURNING id",
     )
     .bind("Larkspur office hours")
     .bind("Weekdays 8:00 to 18:00, as in the service contract.")
     .bind(&office_hours)
-    .bind(office)
     .fetch_one(pool)
     .await?;
     // L opérateur reprend la garde de l admin ce week-end.
@@ -469,23 +430,20 @@ async fn seed_oncall(pool: &Db, people: &People, channels: &Channels, office: i6
         r#"{{"repeat":0,"steps":[{{"delay_minutes":0,"targets":[{{"type":"schedule","id":{office_id}}},{{"type":"channel","id":{}}}]}}]}}"#,
         channels.teams
     );
-    db::query(
-        "INSERT INTO oncall_policies (name, description, definition, client_id) VALUES (?, ?, ?, ?)",
-    )
-    .bind("Larkspur office")
-    .bind("The office-hours rota and the Larkspur IT channel in Teams.")
-    .bind(office_policy)
-    .bind(office)
-    .execute(pool)
-    .await?;
+    db::query("INSERT INTO oncall_policies (name, description, definition) VALUES (?, ?, ?)")
+        .bind("Larkspur office")
+        .bind("The office-hours rota and the Larkspur IT channel in Teams.")
+        .bind(office_policy)
+        .execute(pool)
+        .await?;
     Ok(())
 }
 
-/// Une consigne : (titre, texte, liens, client).
-type Runbook = (&'static str, &'static str, &'static [(&'static str, &'static str)], Option<i64>);
+/// Une consigne : (titre, texte, liens).
+type Runbook = (&'static str, &'static str, &'static [(&'static str, &'static str)]);
 
 /// Consignes : ce qu'on fait quand telle alerte sonne.
-async fn seed_runbooks(pool: &Db, office: i64) -> Result<()> {
+async fn seed_runbooks(pool: &Db) -> Result<()> {
     let runbooks: [Runbook; 4] = [
         (
             "A web service is down",
@@ -494,7 +452,6 @@ async fn seed_runbooks(pool: &Db, office: i64) -> Result<()> {
              3. Restart the container, then watch the probe turn green.\n\
              4. Still down after 10 minutes: post an incident on the Home services page.",
             &[("rule", "service_down"), ("kind", "http")],
-            None,
         ),
         (
             "NAS: volume or disk warning",
@@ -503,7 +460,6 @@ async fn seed_runbooks(pool: &Db, office: i64) -> Result<()> {
              3. Let the repair finish before any reboot.\n\
              4. Check that the nightly Hyper Backup ran afterwards.",
             &[("kind", "synology"), ("kind", "truenas")],
-            None,
         ),
         (
             "Network: switch or access point unreachable",
@@ -511,7 +467,6 @@ async fn seed_runbooks(pool: &Db, office: i64) -> Result<()> {
              2. Check the PoE budget on switch-core (Gi9 to Gi12).\n\
              3. Power-cycle the device from the switch port, not at the wall.",
             &[("group", "Network")],
-            None,
         ),
         (
             "Larkspur: backup job failed",
@@ -519,17 +474,14 @@ async fn seed_runbooks(pool: &Db, office: i64) -> Result<()> {
              2. Retry the job once. A second failure: call the warehouse manager before 18:00.\n\
              3. Note the incident in the monthly SLA report.",
             &[("kind", "veeam")],
-            Some(office),
         ),
     ];
-    for (title, body, links, client) in runbooks {
+    for (title, body, links) in runbooks {
         let id: i64 = db::query_scalar(
-            "INSERT INTO runbooks (title, body, updated_by, client_id) VALUES (?, ?, 'noe', ?)
-             RETURNING id",
+            "INSERT INTO runbooks (title, body, updated_by) VALUES (?, ?, 'noe') RETURNING id",
         )
         .bind(title)
         .bind(body)
-        .bind(client)
         .fetch_one(pool)
         .await
         .context("demo runbook")?;
@@ -546,7 +498,7 @@ async fn seed_runbooks(pool: &Db, office: i64) -> Result<()> {
 }
 
 /// Un résumé hebdomadaire pour la maison, le rapport SLA mensuel du bureau.
-async fn seed_reports(pool: &Db, channels: &Channels, office: i64) -> Result<()> {
+async fn seed_reports(pool: &Db, channels: &Channels) -> Result<()> {
     let armed = (Utc::now() - chrono::Duration::days(20))
         .to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
     let last = (Utc::now() - chrono::Duration::days(3))
@@ -565,14 +517,13 @@ async fn seed_reports(pool: &Db, channels: &Channels, office: i64) -> Result<()>
     .context("demo digest schedule")?;
     db::query(
         "INSERT INTO report_schedules (name, enabled, frequency, day_of_month, hour, timezone,
-             recipients, channel_id, armed_at, kind, attach_pdf, attach_csv, objective, client_id)
+             recipients, channel_id, armed_at, kind, attach_pdf, attach_csv, objective)
          VALUES ('Larkspur monthly SLA', 1, 'monthly', 1, 7, 'Europe/Berlin', ?, ?, ?, 'sla', 1, 1,
-                 99.5, ?)",
+                 99.5)",
     )
     .bind(r#"["it@example.com","ops@example.com"]"#)
     .bind(channels.email)
     .bind(&armed)
-    .bind(office)
     .execute(pool)
     .await
     .context("demo SLA schedule")?;

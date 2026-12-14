@@ -43,7 +43,6 @@ pub struct Existing {
     pub parent_id: Option<TargetId>,
     pub via_agent: Option<TargetId>,
     pub group_name: String,
-    pub client: i64,
     /// Géré ailleurs (étiquettes Docker, fichier de configuration) : ni lié
     /// ni modifié ici.
     pub managed: bool,
@@ -594,7 +593,7 @@ fn find(item: &Item, ctx: &Context<'_>) -> Found {
     let eligible: Vec<&Existing> = ctx
         .targets
         .iter()
-        .filter(|t| t.id == root.id || (!t.managed && t.client == root.client))
+        .filter(|t| t.id == root.id || !t.managed)
         .filter(|t| t.kind != crate::collectors::agent::modules::SERVICE_KIND)
         .collect();
     // Un seul candidat ; plusieurs : ambigu ; le parent parmi eux : c'est lui.

@@ -83,17 +83,6 @@ export function setTotpSetupHandler(_handler: (() => void) | null): void {}
 export function setReauthHandler(_handler: unknown): void {}
 export function setDemoRefusalHandler(_handler: unknown): void {}
 
-let clientView: number | null = null;
-export function setClientView(id: number | null): void {
-  clientView = id;
-}
-export function getClientView(): number | null {
-  return clientView;
-}
-export function clientViewHeaders(): Record<string, string> {
-  return clientView === null ? {} : { 'x-dumbmonit-client': String(clientView) };
-}
-
 export function buildUrl(baseUrl: string, path: string, query?: RequestOptions['query']): string {
   const url = `${baseUrl}/api${path}`;
   if (!query) return url;
@@ -136,7 +125,6 @@ export async function requestOn<T>(endpoint: Endpoint, path: string, options: Re
   const headers: Record<string, string> = {
     accept: 'application/json',
     'x-requested-with': 'DumbMonit',
-    ...clientViewHeaders(),
     ...(endpoint.token ? { authorization: `Bearer ${endpoint.token}` } : {}),
     ...(confirm === undefined ? {} : { 'x-dumbmonit-confirm': confirm }),
     ...(body === undefined ? {} : { 'content-type': 'application/json' })

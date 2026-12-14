@@ -140,19 +140,13 @@ async fn require_certificate(
     }
 }
 
-/// Refus d'un agent qui n'appartient pas au client de son relais.
-const OTHER_CLIENT: &str = "This relay belongs to another client: this agent cannot connect \
-     through it. Install it directly, or through a relay of its own client.";
-
 /// Refus d'un relais qui n'en est pas (ou plus) un.
 const NOT_A_RELAY: &str = "This agent is not a relay: switch relay mode on for it in DumbMonit \
      before installing agents through it.";
 
 /// Un relais peut-il porter cette machine ? `None` : oui ; sinon, le refus.
 ///
-/// Le relais doit l'être encore, et la machine appartenir au même client
-/// (MSP) : un relais posé chez un client n'est pas une porte vers les machines
-/// d'un autre.
+/// Le relais doit l'être encore.
 async fn relay_may_carry(
     state: &AppState,
     relay: TargetId,
@@ -164,9 +158,7 @@ async fn relay_may_carry(
     if !is_relay(state, relay).await? {
         return Ok(Some(NOT_A_RELAY));
     }
-    let relay_client = crate::auth::clients::target_client(&state.pool, relay).await?;
-    let machine_client = crate::auth::clients::target_client(&state.pool, target_id).await?;
-    Ok((relay_client.is_none() || relay_client != machine_client).then_some(OTHER_CLIENT))
+    Ok(None)
 }
 
 /// Vrai si la machine est un relais : déclaré par l'agent, ou demandé depuis
@@ -361,18 +353,13 @@ async fn enrol(
     let bearer = headers.get(header::AUTHORIZATION).and_then(|value| value.to_str().ok());
     let secret = headers.get(AGENT_SECRET_HEADER).and_then(|value| value.to_str().ok());
     if let Some(relay) = via_relay {
-        // Par un relais : le jeton doit être celui d'un client que ce relais
-        // sert. Un jeton inconnu est refusé plus bas, comme en direct.
+        // Par un relais : il doit l'être encore. Un jeton inconnu est refusé
+        // plus bas, comme en direct.
         let checked = async {
             if !is_relay(&state, relay).await? {
                 return Ok::<_, anyhow::Error>(Some(NOT_A_RELAY));
             }
-            let relay_client = crate::auth::clients::target_client(&state.pool, relay).await?;
-            let token_client = agent::token_client_of(&state.pool, bearer).await?;
-            Ok(match token_client {
-                Some(client) if Some(client) != relay_client => Some(OTHER_CLIENT),
-                _ => None,
-            })
+            Ok(None)
         };
         match checked.await {
             Ok(None) => {}

@@ -1,9 +1,9 @@
 //! Le serveur MCP applique la portée du propriétaire du jeton, comme l'API REST.
 //!
-//! Le scénario : mode MSP, deux clients, Acme et Beta, un équipement et une
-//! alerte chacun. Le jeton `write` d'un opérateur d'Acme ne doit, par
-//! l'assistant, ni lire ni toucher quoi que ce soit de Beta ; les outils qui
-//! couvrent toute l'instance lui sont refusés.
+//! Le scénario : deux dossiers, Acme et Beta, un équipement et une alerte
+//! chacun. Le jeton `write` d'un opérateur dont l'équipe ne voit qu'Acme ne
+//! doit, par l'assistant, ni lire ni toucher quoi que ce soit de Beta ; les
+//! outils qui couvrent toute l'instance lui sont refusés.
 
 use crate::common;
 
@@ -50,7 +50,7 @@ async fn tool(app: &TestApp, token: &str, name: &str, arguments: Value) -> Value
 }
 
 #[tokio::test]
-async fn the_assistant_of_a_client_operator_never_reaches_another_client() {
+async fn the_assistant_of_a_team_operator_never_reaches_another_folder() {
     let dir = tempfile::tempdir().unwrap();
     let config = common::base_config(dir.path());
     let pool = crate::common::open_db(&config.database_path()).await;
@@ -58,14 +58,10 @@ async fn the_assistant_of_a_client_operator_never_reaches_another_client() {
     app.create_admin().await;
     let admin = app.admin_cookie().await;
 
-    let acme = created_id(&app, &admin, "/api/clients", json!({ "name": "Acme" })).await;
-    let beta = created_id(&app, &admin, "/api/clients", json!({ "name": "Beta" })).await;
-    let reply = app.put("/api/clients/settings", json!({ "enabled": true }), Some(&admin)).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
-    let device = |name: &str, address: &str, client: i64| json!({ "name": name, "address": address, "kind": "dummy", "client_id": client });
-    let a1 = device("acme-router", "10.1.0.1", acme);
+    let device = |name: &str, address: &str, folder: &str| json!({ "name": name, "address": address, "kind": "dummy", "group_name": folder });
+    let a1 = device("acme-router", "10.1.0.1", "Acme");
     let a1 = created_id(&app, &admin, "/api/targets", a1).await;
-    let b1 = device(SECRET_NAME, "10.77.77.77", beta);
+    let b1 = device(SECRET_NAME, "10.77.77.77", "Beta");
     let b1 = created_id(&app, &admin, "/api/targets", b1).await;
     for (fingerprint, target) in [("fp-acme", a1), ("fp-beta", b1)] {
         db::query(
@@ -83,15 +79,12 @@ async fn the_assistant_of_a_client_operator_never_reaches_another_client() {
         .unwrap();
     }
 
-    // Olga, opératrice d'Acme, qui gère tous les dossiers… de son client.
+    // Olga, opératrice, qui gère le dossier Acme et lui seul.
     let olga = json!({ "username": "olga", "role": "operator",
                        "password": "olga-mot-de-passe-solide" });
     let olga = created_id(&app, &admin, "/api/users", olga).await;
-    let members = json!({ "members": [olga] });
-    let reply = app.put(&format!("/api/clients/{acme}"), members, Some(&admin)).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
     let team = json!({ "name": "Ops", "members": [olga],
-                       "grants": [{ "folder": "*", "level": "manage" }] });
+                       "grants": [{ "folder": "Acme", "level": "manage" }] });
     created(&app, &admin, "/api/teams", team).await;
     // Son jeton `write`, créé par un administrateur puis rattaché à elle :
     // c'est le cas d'un compte rétrogradé après avoir créé ses jetons. Il ne

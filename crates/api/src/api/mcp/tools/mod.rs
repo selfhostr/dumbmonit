@@ -198,8 +198,8 @@ impl Args {
     }
 }
 
-/// Appelle un outil avec les droits d'équipe et de client du propriétaire du
-/// jeton, comme l'API REST (voir [`scope`]).
+/// Appelle un outil avec les droits d'équipe du propriétaire du jeton, comme
+/// l'API REST (voir [`scope`]).
 pub async fn call(state: &AppState, token: &ApiToken, name: &str, arguments: Value) -> ToolResult {
     let principal = Principal::Token(token.clone());
     let access = crate::auth::teams::access_for(&state.pool, &principal).await?;

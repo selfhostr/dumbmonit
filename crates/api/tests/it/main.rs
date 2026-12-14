@@ -99,7 +99,6 @@ mod mobile_api;
 mod monitor_imports_api;
 mod monitor_templates_backup;
 mod moved_kinds_packs;
-mod msp_api;
 mod multisite_backup;
 mod my_notifications_api;
 mod netconfig_api;

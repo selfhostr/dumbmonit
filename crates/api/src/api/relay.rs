@@ -256,8 +256,6 @@ pub struct RelayView {
     pub gateway_wanted: Option<u16>,
     pub gateway_port: Option<u16>,
     pub gateway_host: Option<String>,
-    /// Client (MSP) de l'agent : un relais ne sert que les machines du sien.
-    pub client_id: Option<i64>,
 }
 
 /// `GET /api/relays` : toutes les machines à agent, avec ce qu'elles relaient.
@@ -267,7 +265,6 @@ pub struct RelayView {
 pub async fn list(State(state): State<AppState>) -> ApiResult<Json<Vec<RelayView>>> {
     let hosts = agent::list_hosts(&state.pool).await?;
     let counts = db::targets::relayed_counts(&state.pool).await?;
-    let owners = crate::auth::clients::target_clients(&state.pool).await?;
     let mut views: Vec<RelayView> = hosts
         .into_iter()
         .map(|(target_id, name, info)| RelayView {
@@ -280,7 +277,6 @@ pub async fn list(State(state): State<AppState>) -> ApiResult<Json<Vec<RelayView
             gateway_wanted: info.relay_gateway_wanted,
             gateway_port: info.relay_gateway_port,
             gateway_host: info.relay_gateway_host,
-            client_id: owners.get(&target_id).copied(),
         })
         .collect();
     // Les relais déclarés d'abord, puis par nom : c'est l'ordre du menu.

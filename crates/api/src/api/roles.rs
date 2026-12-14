@@ -171,7 +171,6 @@ mod tests {
             "/tokens",
             "/auth",
             "/backup",
-            "/clients",
             "/agent",
             "/instance",
             "/security",

@@ -4,7 +4,7 @@
 //! Une seule requête pour une sélection : période, canaux (remplacer, ajouter,
 //! retirer), étiquettes libres (ajouter, retirer) et dossier. Chaque moniteur
 //! est vérifié comme le serait sa modification seule — existence, droits
-//! d'équipe, gestion par étiquettes ou par fichier, client des canaux — et
+//! d'équipe, gestion par étiquettes ou par fichier — et
 //! reçoit son propre verdict. Ceux qui passent sont écrits ensemble, dans une
 //! seule transaction : la base ne garde jamais une sélection à moitié modifiée.
 
@@ -21,7 +21,6 @@ use crate::api::targets::{TargetPayload, TargetView};
 use crate::api::{ApiError, ApiResult};
 use crate::auth::audit;
 use crate::auth::client_ip::ClientIp;
-use crate::auth::clients;
 use crate::auth::middleware::Identity;
 use crate::auth::teams::{Level, TeamAccess};
 use crate::db;
@@ -62,11 +61,10 @@ impl TargetView {
     }
 }
 
-/// Vérifie les canaux demandés pour un moniteur du client `client` et les rend
-/// dédoublonnés et triés ; `None` : absents, inchangés.
+/// Vérifie les canaux demandés pour un moniteur et les rend dédoublonnés et
+/// triés ; `None` : absents, inchangés.
 pub(super) async fn check_channels(
     state: &AppState,
-    client: i64,
     channels: Option<&[i64]>,
 ) -> ApiResult<Option<Vec<i64>>> {
     let Some(channels) = channels else { return Ok(None) };
@@ -75,24 +73,12 @@ pub(super) async fn check_channels(
         return Ok(Some(channels));
     }
     let known = db::target_channels::known_channels(&state.pool).await?;
-    let owners = clients::owners(&state.pool, clients::Kind::Channel).await?;
     for channel in &channels {
         if !known.contains(channel) {
             return Err(ApiError::BadRequest(format!("Notification channel {channel} not found.")));
         }
-        if let Some(reason) = foreign_channel(&owners, *channel, client) {
-            return Err(ApiError::BadRequest(reason));
-        }
     }
     Ok(Some(channels))
-}
-
-/// Mode MSP : le canal d'un client ne parle que des équipements de ce client.
-fn foreign_channel(owners: &HashMap<i64, i64>, channel: i64, client: i64) -> Option<String> {
-    owners
-        .get(&channel)
-        .is_some_and(|owner| *owner != client)
-        .then(|| format!("Notification channel {channel} belongs to another client."))
 }
 
 /// Canaux d'un lot : remplacer, ajouter ou retirer.
@@ -176,7 +162,6 @@ struct Current {
     group_name: String,
     channels: Vec<i64>,
     managed_by: Option<String>,
-    client: i64,
 }
 
 /// Ses valeurs après le lot.
@@ -285,7 +270,7 @@ fn validate(ids: &[TargetId], patch: &BulkPatch) -> ApiResult<()> {
 /// dont le lot n'a pas besoin.
 async fn load(state: &AppState, ids: &HashSet<TargetId>) -> ApiResult<HashMap<TargetId, Current>> {
     let rows = db::query(
-        "SELECT id, kind, interval_secs, tags, group_name, managed_by, client_id FROM targets",
+        "SELECT id, kind, interval_secs, tags, group_name, managed_by FROM targets",
     )
     .fetch_all(&state.pool)
     .await
@@ -308,7 +293,6 @@ async fn load(state: &AppState, ids: &HashSet<TargetId>) -> ApiResult<HashMap<Ta
                 group_name: row.try_get("group_name")?,
                 channels: channels.remove(&id).unwrap_or_default(),
                 managed_by: row.try_get("managed_by")?,
-                client: row.try_get("client_id")?,
             },
         );
     }
@@ -332,7 +316,6 @@ fn check_one(
     patch: &BulkPatch,
     options: &HashSet<String>,
     manageable: Option<&HashSet<TargetId>>,
-    owners: &HashMap<i64, i64>,
 ) -> Result<Planned, String> {
     if manageable.is_some_and(|m| !m.contains(&id)) {
         return Err("Your teams do not let you edit monitors in this folder.".to_string());
@@ -346,14 +329,7 @@ fn check_one(
         };
         return Err(super::label_monitors::managed_message(&managed).to_string());
     }
-    let next = plan_one(patch, target, options)?;
-    let foreign = |channel: &i64| foreign_channel(owners, *channel, target.client);
-    if patch.channels.is_some()
-        && let Some(reason) = next.channels.iter().find_map(foreign)
-    {
-        return Err(reason);
-    }
-    Ok(next)
+    plan_one(patch, target, options)
 }
 
 /// `PATCH /api/targets/bulk`
@@ -386,10 +362,6 @@ pub async fn apply(
     let current = load(&state, &seen).await?;
     let visible = access.visible_targets(&state.pool).await?;
     let manageable = access.targets_at(&state.pool, Level::Manage).await?;
-    let owners = match &patch.channels {
-        Some(_) => clients::owners(&state.pool, clients::Kind::Channel).await?,
-        None => HashMap::new(),
-    };
     let mut options: HashMap<String, HashSet<String>> = HashMap::new();
 
     let mut results = Vec::with_capacity(ids.len());
@@ -400,7 +372,7 @@ pub async fn apply(
                 let keys = options
                     .entry(target.kind.clone())
                     .or_insert_with(|| option_keys(&state, &target.kind));
-                check_one(id, target, &patch, keys, manageable.as_ref(), &owners)
+                check_one(id, target, &patch, keys, manageable.as_ref())
             }
             _ => Err(format!("Monitor {id} not found.")),
         };
@@ -484,7 +456,6 @@ mod tests {
             group_name: "Web".into(),
             channels: vec![2, 5],
             managed_by: None,
-            client: 1,
         }
     }
 
@@ -571,13 +542,5 @@ mod tests {
         assert!(validate(&[1], &bad_key).is_err());
         let no_folder = BulkPatch { group_name: Some(String::new()), ..BulkPatch::default() };
         assert!(validate(&[1], &no_folder).is_ok(), "out of every folder");
-    }
-
-    #[test]
-    fn un_canal_d_un_autre_client_est_refuse() {
-        let owners = HashMap::from([(4, 2)]);
-        assert!(foreign_channel(&owners, 4, 1).is_some());
-        assert!(foreign_channel(&owners, 4, 2).is_none());
-        assert!(foreign_channel(&owners, 7, 1).is_none(), "an instance channel");
     }
 }

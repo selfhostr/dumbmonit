@@ -67,7 +67,7 @@ A dashboard can replace the Overview at `/`:
 - The Overview stays at `/overview`, linked from the top of the home dashboard.
 - A dashboard that is deleted, or no longer shared, stops being the home page of the accounts
   that cannot open it any more: they get the instance's home page, else the Overview.
-- An account limited by its teams or clients does not see shared dashboards: its home page is
+- An account limited by its teams does not see shared dashboards: its home page is
   one of its own dashboards, else its monitors as before.
 - The wall is not affected.
 
@@ -86,7 +86,7 @@ other pages.
 
 - Only the owner changes, shares or stops sharing their dashboard. An
   administrator may also change or delete a shared one (it keeps its owner).
-- An account limited by its teams or clients keeps its dashboards to itself:
+- An account limited by its teams keeps its dashboards to itself:
   it cannot share them and does not see the shared ones of others.
 - Deleting an account deletes its dashboards.
 

@@ -1,4 +1,4 @@
-import type { TeamGrant } from './teams-clients.js';
+import type { TeamGrant } from './teams.js';
 
 // --- Authentication ---------------------------------------------------------
 

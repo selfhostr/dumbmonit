@@ -24,7 +24,6 @@
 		restoreCve,
 		setCveSettings
 	} from '#lib/api/cves.js';
-	import { listClients } from '#lib/api/clients.js';
 	import { listTargets } from '#lib/api/index.js';
 	import type { CveComponent, CveFinding, CveReason, CveSeverity, CveSettings, CveSource, CveSummary } from '#lib/api/index.js';
 	import { auth } from '#lib/stores/auth.svelte.js';
@@ -64,7 +63,6 @@
 	/** Pivot, filters and focus: all of it lives in the URL (`?view=machine&sev=high&kev=1`). */
 	let view = $state<ViewState>(untrack(() => parseViewState(page.url.searchParams)));
 	let meta = $state<Map<number, MachineMeta>>(new Map());
-	let clientNames = $state<Map<number, string>>(new Map());
 	/** Group headers folded by the user, and cards whose findings are unfolded. */
 	let folded = $state<Record<string, boolean>>({});
 	let unfolded = $state<Record<string, boolean>>({});
@@ -89,11 +87,6 @@
 	});
 	const folders = $derived([...new Set([...meta.values()].map((x) => x.folder).filter((x) => x !== ''))].sort((a, b) => a.localeCompare(b)));
 	const hasUnfoldered = $derived([...meta.values()].some((x) => x.folder === ''));
-	const clientList = $derived(
-		[...new Set([...meta.values()].map((x) => x.client).filter((x): x is number => x !== null))]
-			.map((id) => ({ id, name: clientNames.get(id) ?? `#${id}` }))
-			.sort((a, b) => a.name.localeCompare(b.name))
-	);
 	const dense = true;
 	const filtersOn = $derived(viewFiltersActive(view));
 
@@ -108,13 +101,12 @@
 			.map(([sev, items]) => ({ key: `sev:${sev}`, title: SEVERITY[sev](), items, exploited: items.filter((g) => g.exploited && g.open).length }));
 	});
 
-	/** Machine pivot: one section per client (MSP mode) or folder; a single unnamed one hides its header. */
+	/** Machine pivot: one section per folder; a single unnamed one hides its header. */
 	const machineSections = $derived.by<Section<MachineGroup>[]>(() => {
-		const byClient = auth.mspOn;
 		const by = new Map<string, { title: string; items: MachineGroup[] }>();
 		for (const g of machineGroups) {
-			const key = byClient ? `client:${g.client ?? 0}` : `folder:${g.folder}`;
-			const title = byClient ? (g.client === null ? m.security_view_no_client() : (clientNames.get(g.client) ?? `#${g.client}`)) : g.folder || m.security_view_no_folder();
+			const key = `folder:${g.folder}`;
+			const title = g.folder || m.security_view_no_folder();
 			const entry = by.get(key) ?? { title, items: [] };
 			entry.items.push(g);
 			by.set(key, entry);
@@ -274,19 +266,13 @@
 	async function loadMeta(signal?: AbortSignal) {
 		try {
 			const targets = await listTargets(signal);
-			meta = new Map(targets.map((t) => [t.id, { folder: t.group_name ?? '', client: t.client_id ?? null }]));
+			meta = new Map(targets.map((t) => [t.id, { folder: t.group_name ?? '' }]));
 		} catch {
-			/* without it only the folder and client filters are missing */
-		}
-		if (!auth.mspOn) return;
-		try {
-			clientNames = new Map((await listClients(signal)).clients.map((c) => [c.id, c.name]));
-		} catch {
-			/* a reader may not list clients: the filter shows their numbers */
+			/* without it only the folder filter is missing */
 		}
 	}
 
-	// Devices' folders and clients feed the matching filters.
+	// Devices' folders feed the matching filter.
 	$effect(() => {
 		if (!enabled) return;
 		const controller = new AbortController();
@@ -653,12 +639,6 @@
 						{ value: '__all__', label: m.security_view_all_folders() },
 						...(hasUnfoldered ? [{ value: '', label: m.security_view_no_folder() }] : []),
 						...folders.map((f) => ({ value: f, label: f }))
-					])}
-				{/if}
-				{#if auth.mspOn && clientList.length > 1}
-					{@render selectFilter(m.security_view_filter_client(), view.client === null ? '' : String(view.client), (v) => (view.client = v ? Number(v) : null), [
-						{ value: '', label: m.security_view_all_clients() },
-						...clientList.map((c) => ({ value: String(c.id), label: c.name }))
 					])}
 				{/if}
 				{@render toggleChip(m.security_cves_filter_exploited(), view.kev, () => (view.kev = !view.kev), 'flame')}

@@ -332,18 +332,9 @@ pub(super) async fn build_public(
     });
 
     let subscribe_kinds = subscribers::available_kinds(state, page).await;
-    let brand = crate::auth::clients::branding_of_page(&state.pool, page.id).await.ok().flatten();
-    let logo_url = match (&page.logo_type, &brand) {
-        (Some(_), _) => Some(format!(
-            "/api/public/status/{}/logo?v={}",
-            page.slug,
-            version_tag(&page.updated_at)
-        )),
-        (None, Some(client)) if client.has_logo => {
-            Some(format!("/api/public/status/{}/logo?v=c{}", page.slug, client.id))
-        }
-        _ => None,
-    };
+    let logo_url = page.logo_type.as_ref().map(|_| {
+        format!("/api/public/status/{}/logo?v={}", page.slug, version_tag(&page.updated_at))
+    });
     Ok(PublicStatus {
         page: PublicPage {
             slug: page.slug.clone(),
@@ -364,7 +355,6 @@ pub(super) async fn build_public(
             footer_text: page.footer_text.clone(),
             homepage_url: page.homepage_url.clone(),
             logo_url,
-            brand_name: brand.map(|client| client.name),
             subscribe: !subscribe_kinds.is_empty(),
             subscribe_kinds,
             seo: crate::status_seo::resolve(page),

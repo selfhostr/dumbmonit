@@ -32,8 +32,7 @@
 //! - quand une alerte pourrait être l'une ou l'autre (A et B se recoupent),
 //!   la plus ancienne est la cause ;
 //! - une alerte en apprentissage ne peut pas être une cause : elle ne
-//!   notifiera pas, et ses symptômes ne seraient annoncés par personne ;
-//! - en mode MSP, une cause et ses symptômes appartiennent au même client.
+//!   notifiera pas, et ses symptômes ne seraient annoncés par personne.
 //!
 //! # Retenir le symptôme
 //!
@@ -50,7 +49,7 @@
 //! de corrélation ne concerne n'est jamais retardée, ni celle qui pourrait
 //! être elle-même la cause, ni celle qui a déjà été annoncée.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
@@ -145,8 +144,6 @@ impl CorrelationRule {
 #[derive(Debug, Clone, Default)]
 pub struct Correlations {
     pub rules: Vec<CorrelationRule>,
-    /// Mode MSP : client de chaque équipement. Vide hors mode MSP.
-    pub clients: HashMap<TargetId, i64>,
 }
 
 /// Une alerte active vue par la corrélation.
@@ -218,10 +215,6 @@ pub fn correlate(correlations: &Correlations, candidates: &[Candidate<'_>]) -> V
         (0..candidates.len()).filter(|&i| candidates[i].onset.is_some()).collect();
     order.sort_by(|&a, &b| candidates[a].rank().cmp(&candidates[b].rank()));
 
-    let client = |candidate: &Candidate<'_>| {
-        candidate.target.and_then(|target| correlations.clients.get(&target.id).copied())
-    };
-
     for rule in rules {
         let window = rule.window();
         // Clé de chaque candidat pour cette règle, calculée une fois.
@@ -251,7 +244,6 @@ pub fn correlate(correlations: &Correlations, candidates: &[Candidate<'_>]) -> V
                 .filter(|&c| c != symptom && links[c].is_none())
                 .filter(|&c| keys[c].as_ref() == Some(key))
                 .filter(|&c| !candidates[c].learning)
-                .filter(|&c| client(&candidates[c]) == client(s))
                 .filter(|&c| {
                     let start = candidates[c].onset.unwrap_or_default();
                     (start - onset).abs() <= window
@@ -393,7 +385,7 @@ mod tests {
     }
 
     fn with(rules: Vec<CorrelationRule>) -> Correlations {
-        Correlations { rules, clients: HashMap::new() }
+        Correlations { rules }
     }
 
     #[test]
@@ -600,19 +592,6 @@ mod tests {
         let mut empty = rule(1, &["ups_on_battery"], &[], CorrelationScope::Device);
         empty.symptom = ChannelMatcher::default();
         assert_eq!(correlate(&with(vec![empty]), &candidates), vec![None, None]);
-    }
-
-    #[test]
-    fn en_mode_msp_une_cause_ne_fait_pas_taire_un_autre_client() {
-        let a = node(1, &[("site", "dc1")]);
-        let b = node(2, &[("site", "dc1")]);
-        let candidates =
-            [candidate("ups@1", "ups_on_battery", &a, 0), candidate("http@2", "http_down", &b, 1)];
-        let correlation = Correlations {
-            rules: vec![rule(1, &["ups_on_battery"], &["http_down"], CorrelationScope::Site)],
-            clients: HashMap::from([(1, 10), (2, 20)]),
-        };
-        assert_eq!(correlate(&correlation, &candidates), vec![None, None]);
     }
 
     #[test]

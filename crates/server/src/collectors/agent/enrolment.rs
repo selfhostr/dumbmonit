@@ -956,14 +956,12 @@ fn message(
     }
 }
 
-/// Envoie les notifications sur les canaux actifs de l'instance (pas ceux
-/// d'un client en mode MSP, ni les canaux d'astreinte ou de tickets, qui
-/// attendent des alertes). Renvoie le nombre d'envois réussis.
+/// Envoie les notifications sur les canaux actifs de l'instance (pas les
+/// canaux d'astreinte ou de tickets, qui attendent des alertes). Renvoie le
+/// nombre d'envois réussis.
 async fn deliver(state: &AppState, notices: &[Notice], http: &reqwest::Client) -> Result<usize> {
-    use crate::auth::clients;
     let pool = &state.pool;
     let channels = crate::db::alerts::list_channels(pool, &state.cipher).await?;
-    let owners = clients::owners(pool, clients::Kind::Channel).await?;
     let global = crate::notify::policy_store::load_global(pool).await?;
     let env_url = crate::config::env_var("DUMBMONIT_PUBLIC_URL");
     let public_url = global.public_url(env_url.as_deref());
@@ -976,7 +974,6 @@ async fn deliver(state: &AppState, notices: &[Notice], http: &reqwest::Client) -
             config.enabled
                 && config.kind != crate::oncall::CHANNEL_KIND
                 && !crate::notify::tickets::is_ticket_kind(&config.kind)
-                && owners.get(&config.id).is_none_or(|client| *client == clients::DEFAULT_CLIENT)
         }) {
             let report = crate::notify::deliver_stored(store, http, config, &message).await;
             if report.is_success() {

@@ -13,7 +13,7 @@
 //! viennent des routes existantes (`/metrics/query*`, `/targets`, `/locations`,
 //! `/overview/widgets`, `/alerts`, `/deadlines`…), filtrées pour celui qui
 //! regarde. Partager un tableau ne partage donc jamais une donnée que l'autre
-//! ne voit pas déjà, et un compte limité par ses équipes ou ses clients ne voit
+//! ne voit pas déjà, et un compte limité par ses équipes ne voit
 //! dans ces panneaux que ses moniteurs.
 //!
 //! L'API est dans `dumbmonit-api` (`api/dashboards.rs`), le stockage dans

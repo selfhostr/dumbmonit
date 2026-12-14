@@ -1,17 +1,16 @@
 <script lang="ts">
 	/**
-	 * The logo at the top of an SLA report: automatic (the client's, else the
-	 * status page's), the client's, the status page's, one uploaded for
-	 * reports, or none. Under the choice, the logo that will be used, or what
-	 * is missing and where to add it (a client without a logo gets one on the
-	 * Clients page, a status page in its editor). The uploaded logo goes
-	 * through `PUT /api/reports/logo`, the same base64 upload as the logos of
-	 * clients and status pages; PNG or JPEG only, the images a PDF embeds.
+	 * The logo at the top of an SLA report: automatic (the status page's), the
+	 * status page's, one uploaded for reports, or none. Under the choice, the
+	 * logo that will be used, or what is missing and where to add it (a status
+	 * page gets one in its editor). The uploaded logo goes through
+	 * `PUT /api/reports/logo`, the same base64 upload as the logos of status
+	 * pages; PNG or JPEG only, the images a PDF embeds.
 	 */
 	import { m } from '#lib/paraglide/messages.js';
 	import { withBase } from '#lib/paths.js';
 	import { auth } from '#lib/stores/auth.svelte.js';
-	import { clientLogoUrl, statusPageLogoUrl, type StatusPage } from '#lib/api/index.js';
+	import { statusPageLogoUrl, type StatusPage } from '#lib/api/index.js';
 	import { deleteReportLogo, reportLogoUrl, uploadReportLogo, type ReportLogo } from '#lib/api/reports.js';
 	import { Button, ErrorNotice, Field } from '#lib/ui/index.js';
 
@@ -19,8 +18,6 @@
 		/** Bindable. */
 		value: ReportLogo;
 		idPrefix: string;
-		/** The report's client: an id, `null` for none, `undefined` when it is set elsewhere (a scheduled report's assignment). */
-		clientId?: number | null;
 		/** The status page chosen to brand the report, or `null`. */
 		pageId: number | null;
 		pages: StatusPage[];
@@ -30,24 +27,19 @@
 		onlogochanged?: () => void;
 	}
 
-	let { value = $bindable(), idPrefix, clientId, pageId, pages, disabled = false, onchange, onlogochanged }: Props = $props();
+	let { value = $bindable(), idPrefix, pageId, pages, disabled = false, onchange, onlogochanged }: Props = $props();
 
 	/** Logos above this size are refused by the server. */
 	const MAX_LOGO_BYTES = 256 * 1024;
 
-	const clients = $derived(auth.mspOn ? (auth.msp?.clients ?? []) : []);
-	const client = $derived(clientId == null ? null : (clients.find((c) => c.id === clientId) ?? null));
 	const page = $derived(pageId === null ? null : (pages.find((p) => p.id === pageId) ?? null));
 
-	const OPTIONS = $derived(
-		[
-			{ value: 'auto' as const, label: m.reports_logo_auto() },
-			...(clients.length > 0 ? [{ value: 'client' as const, label: m.reports_logo_client() }] : []),
-			{ value: 'page' as const, label: m.reports_logo_page() },
-			{ value: 'custom' as const, label: m.reports_logo_custom() },
-			{ value: 'none' as const, label: m.reports_logo_none() }
-		]
-	);
+	const OPTIONS = [
+		{ value: 'auto' as const, label: m.reports_logo_auto() },
+		{ value: 'page' as const, label: m.reports_logo_page() },
+		{ value: 'custom' as const, label: m.reports_logo_custom() },
+		{ value: 'none' as const, label: m.reports_logo_none() }
+	];
 
 	function choose(next: string) {
 		const logo = (OPTIONS.find((o) => o.value === next)?.value ?? 'auto') as ReportLogo;
@@ -118,18 +110,7 @@
 	</Field>
 
 	<div class="flex min-h-12 flex-wrap items-center gap-3 text-[0.8125rem] text-ink-2" aria-live="polite">
-		{#if value === 'client'}
-			{#if clientId === undefined}
-				<span>{m.reports_logo_client_assigned()}</span>
-			{:else if client === null}
-				<span>{m.reports_logo_client_pick()}</span>
-			{:else if client.has_logo}
-				<img src={clientLogoUrl(client.id)} alt={m.settings_clients_logo_alt({ name: client.name })} class={thumb} />
-			{:else}
-				<span>{m.reports_logo_client_missing({ name: client.name })}</span>
-				{#if auth.isAdmin}<a href={withBase('/clients')} class={linkClass}>{m.reports_logo_client_add()}</a>{/if}
-			{/if}
-		{:else if value === 'page'}
+		{#if value === 'page'}
 			{#if page === null}
 				<span>{m.reports_logo_page_pick()}</span>
 			{:else if page.logo_type === null}

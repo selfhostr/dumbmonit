@@ -252,7 +252,6 @@ pub(super) async fn run(
             multisite: None,
             credential: None,
             cve_scan: None,
-            client_id: None,
         };
         let input = match payload.validate(state, None) {
             Ok(input) => input,

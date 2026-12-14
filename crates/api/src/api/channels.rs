@@ -20,8 +20,7 @@ use crate::alerting::silence::Schedule;
 use crate::api::{ApiError, ApiResult};
 use crate::auth::client_ip::ClientIp;
 use crate::auth::middleware::CurrentPrincipal;
-use crate::auth::teams::TeamAccess;
-use crate::auth::{audit, clients};
+use crate::auth::audit;
 use crate::db;
 use crate::db::Db;
 use crate::notify::policy_store;
@@ -153,22 +152,8 @@ pub async fn kinds() -> Json<Vec<notify::catalog::KindInfo>> {
     Json(notify::catalog::all())
 }
 
-pub async fn list(
-    TeamAccess(access): TeamAccess,
-    State(state): State<AppState>,
-) -> ApiResult<Json<Vec<ChannelSummary>>> {
-    let mut channels = summaries(&state.pool, None).await?;
-    // Vue d'un client (mode MSP) : ses canaux et ceux de l'instance.
-    clients::retain_visible(
-        &state.pool,
-        &access,
-        clients::Kind::Channel,
-        &mut channels,
-        |c| c.id,
-        true,
-    )
-    .await?;
-    Ok(Json(channels))
+pub async fn list(State(state): State<AppState>) -> ApiResult<Json<Vec<ChannelSummary>>> {
+    Ok(Json(summaries(&state.pool, None).await?))
 }
 
 /// Identifiants des canaux existants, pour valider les destinataires d'une règle.
@@ -247,7 +232,6 @@ async fn summary(pool: &Db, id: i64) -> ApiResult<ChannelSummary> {
 // --------------------------------------------------------------------------
 
 pub async fn create(
-    TeamAccess(access): TeamAccess,
     State(state): State<AppState>,
     Extension(CurrentPrincipal(principal)): Extension<CurrentPrincipal>,
     ClientIp(ip): ClientIp,
@@ -262,7 +246,6 @@ pub async fn create(
         .await
         .map_err(duplicate_name_to_conflict)?;
     policy_store::save_channel_policy(&state.pool, id, &policy).await?;
-    clients::adopt(&state.pool, &access, clients::Kind::Channel, id).await?;
     super::chat_actions::sync_telegram_webhook(&state, id, false).await;
     crate::first_run::record(&state.pool, crate::first_run::Milestone::FirstChannel).await;
     // Le nom et le type seulement : jamais les réglages, qui portent des secrets.

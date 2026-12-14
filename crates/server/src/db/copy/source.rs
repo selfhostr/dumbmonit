@@ -12,11 +12,11 @@ use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 
 use super::ident;
 
-/// Relations sans clé étrangère côté SQLite, gardées par un déclencheur
-/// (`targets.client_id`, ajoutée par `ALTER TABLE` avec une valeur par défaut) :
+/// Relations sans clé étrangère côté SQLite, gardées par un déclencheur :
 /// `(table, colonne, table parente, colonne parente)`. Elles comptent dans
-/// l'ordre de copie et sont vérifiées comme des clés étrangères.
-const TRIGGER_RELATIONS: &[(&str, &str, &str, &str)] = &[("targets", "client_id", "clients", "id")];
+/// l'ordre de copie et sont vérifiées comme des clés étrangères. Aucune
+/// aujourd'hui (`targets.client_id` est partie avec le mode multi-clients).
+const TRIGGER_RELATIONS: &[(&str, &str, &str, &str)] = &[];
 
 /// Une table à copier.
 #[derive(Debug, Clone)]

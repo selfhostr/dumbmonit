@@ -62,7 +62,7 @@ async fn le_compte_demo_se_connecte_et_lit_le_parc() {
     assert!(names.contains(&"nextcloud.home.arpa"), "{names:?}");
     assert!(names.contains(&"docker01.home.arpa"), "l'agent simulé s'est enregistré : {names:?}");
     // Tout est fictif : des noms en `.home.arpa`, les domaines surveillés, la
-    // zone Cloudflare et les domaines publics des deux clients.
+    // zone Cloudflare et les domaines publics des deux parcs.
     assert!(
         names.iter().all(|name| {
             name.contains("home.arpa")
@@ -166,9 +166,7 @@ async fn chaque_page_cle_a_des_donnees() {
         ("/api/oncall/people", None, 4),
         ("/api/runbooks", None, 4),
         ("/api/reports/schedules", None, 2),
-        ("/api/teams", Some("teams"), 1),
-        ("/api/clients", Some("clients"), 2),
-        ("/api/clients/overview", None, 2),
+        ("/api/teams", Some("teams"), 2),
         ("/api/locations", Some("locations"), 3),
         ("/api/relays", None, 3),
         ("/api/security/cves", Some("findings"), 4),
@@ -181,11 +179,6 @@ async fn chaque_page_cle_a_des_donnees() {
         let found = count(&reply.body, *key);
         assert!(found >= *minimum, "{uri} : {found} < {minimum} : {}", reply.body);
     }
-
-    // Le mode MSP est allumé, avec l entrepôt comme second client.
-    let clients = app.get("/api/clients", Some(&cookie)).await;
-    assert_eq!(clients.body["settings"]["enabled"], true, "{}", clients.body);
-    assert!(clients.body.to_string().contains(demo::workspace::OFFICE_CLIENT));
 
     // Le relais du bureau sert les sondes du site, qui passent par lui.
     let relays = app.get("/api/relays", Some(&cookie)).await;

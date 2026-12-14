@@ -36,10 +36,8 @@
 	/** Longest period the server builds (a leap year). */
 	const MAX_DAYS = 366;
 
-	const clients = $derived(auth.mspOn ? (auth.msp?.clients ?? []) : []);
-	const mspAdmin = $derived(auth.msp?.admin === true);
-	/** An administrator, or in MSP mode a member of a client (who reads that client's report). */
-	const allowed = $derived(auth.isAdmin || clients.length > 0);
+	/** The report is for administrators. */
+	const allowed = $derived(auth.isAdmin);
 
 	const browserZone = (() => {
 		try {
@@ -67,15 +65,9 @@
 	let timezone = $state(asked.tz ?? browserZone);
 	let objective = $state(asked.objective === undefined ? '' : String(asked.objective));
 	let pageId = $state(asked.page === undefined ? '' : String(asked.page));
-	let clientId = $state(
-		asked.client !== undefined ? String(asked.client) : untrack(() => (auth.currentClient === null ? '' : String(auth.currentClient)))
-	);
 	let layout = $state<ReportLayout>(asked.layout ?? defaultReportLayout());
 	let scope = $state<ReportScope>(asked.scope ?? emptyScope());
 	let scopeEmpty = $state(false);
-
-	// A member of several clients has to pick one; an MSP administrator may leave "all clients".
-	const clientValue = $derived(clientId !== '' ? clientId : mspAdmin || auth.isAdmin ? '' : String(clients[0]?.id ?? ''));
 
 	let pages = $state<StatusPage[]>([]);
 	$effect(() => {
@@ -107,7 +99,6 @@
 		format: 'json',
 		objective: objective.trim() !== '' && !objectiveError ? goal : undefined,
 		page: pageId === '' ? undefined : Number(pageId),
-		client: clientValue === '' ? undefined : Number(clientValue),
 		layout,
 		scope
 	});
@@ -237,14 +228,6 @@
 
 			<Panel title={m.reports_sla_monitors_title()}>
 				<div class="grid gap-4">
-					{#if clients.length > 0}
-						<Field label={m.reports_sla_client()} for="sla-client" help={m.reports_sla_client_help()}>
-							<select id="sla-client" class="input" bind:value={clientId}>
-								{#if mspAdmin || auth.isAdmin}<option value="">{m.reports_sla_client_all()}</option>{/if}
-								{#each clients as client (client.id)}<option value={String(client.id)}>{client.name}</option>{/each}
-							</select>
-						</Field>
-					{/if}
 					<MonitorPicker bind:scope bind:empty={scopeEmpty} idPrefix="sla" />
 				</div>
 			</Panel>
@@ -265,7 +248,6 @@
 						idPrefix="sla"
 						pageId={pageId === '' ? null : Number(pageId)}
 						{pages}
-						clientId={clientValue === '' ? null : Number(clientValue)}
 						wide={false}
 					/>
 				</div>

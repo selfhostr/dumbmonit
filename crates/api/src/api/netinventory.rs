@@ -437,7 +437,6 @@ async fn add_one(
         multisite: None,
         credential: None,
         cve_scan: None,
-        client_id: None,
     };
     let body =
         super::targets_bulk::WithChannels { target: payload, channels: None, relay_group_id: None };

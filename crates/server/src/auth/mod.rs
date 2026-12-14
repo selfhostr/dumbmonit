@@ -21,7 +21,6 @@
 pub mod account_mail;
 pub mod audit;
 pub mod client_ip;
-pub mod clients;
 pub mod cookie;
 pub mod cors;
 pub mod custom_roles;

@@ -33,14 +33,10 @@ pub async fn list_rules(
             }
         });
     }
-    // Mode MSP : les règles de l'instance et celles de ses clients seulement.
-    clients::retain_visible(&state.pool, &access, clients::Kind::Rule, &mut views, |v| v.id, true)
-        .await?;
     Ok(Json(views))
 }
 
 pub async fn create_rule(
-    TeamAccess(access): TeamAccess,
     State(state): State<AppState>,
     Identity(who): Identity,
     ClientIp(ip): ClientIp,
@@ -51,8 +47,6 @@ pub async fn create_rule(
     let mut rule = payload.validate(&state, None, &existing).await?;
     rule.id = db::alerts::upsert_rule(&state.pool, &rule).await?;
     store_condition(&state.pool, rule.id, condition.as_ref()).await?;
-    // Créée dans la vue d'un client : elle lui appartient.
-    clients::adopt(&state.pool, &access, clients::Kind::Rule, rule.id).await?;
     audit::record(&state.pool, Some(&who.label()), "alert_rule.created", Some(&rule.uid), ip).await;
     Ok((StatusCode::CREATED, Json(view_with_overrides(&state.pool, rule).await?)))
 }

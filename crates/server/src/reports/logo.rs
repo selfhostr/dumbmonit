@@ -1,5 +1,5 @@
-//! Logo du rapport SLA préparé pour le PDF (client en mode MSP, page de
-//! statut, ou logo téléversé pour les rapports — table `report_logo`).
+//! Logo du rapport SLA préparé pour le PDF (page de statut, ou logo
+//! téléversé pour les rapports — table `report_logo`).
 //!
 //! JPEG : incorporé tel quel, seules ses dimensions sont lues. PNG 8 bits non
 //! entrelacé (gris, RVB, palette, avec ou sans alpha) : décompressé, défiltré,

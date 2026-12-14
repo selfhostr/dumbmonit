@@ -10,7 +10,6 @@ use crate::api::pin_probe;
 use crate::api::{ApiError, ApiResult};
 use crate::auth::audit;
 use crate::auth::client_ip::ClientIp;
-use crate::auth::clients;
 use crate::auth::middleware::{AdminIdentity, Authenticated};
 use crate::collectors::agent;
 use crate::db;
@@ -107,26 +106,18 @@ pub struct RelayRoute {
     pub agent_version: String,
 }
 
-/// Résout le passage par `relay` : un agent en mode relais, du client donné
-/// (`None` : sans contrôle, lecture seule), avec l'adresse de sa passerelle.
+/// Résout le passage par `relay` : un agent en mode relais, avec l'adresse de
+/// sa passerelle.
 pub async fn relay_route(
     state: &AppState,
     relay: TargetId,
     host: Option<&str>,
-    client: Option<i64>,
 ) -> ApiResult<RelayRoute> {
     let not_relay = || ApiError::BadRequest(format!("Monitor {relay} is not a relay agent."));
     let info = agent::host(&state.pool, relay).await?.ok_or_else(not_relay)?;
     if !(info.relay || info.relay_wanted) {
         return Err(ApiError::BadRequest(
             "This agent is not a relay: switch relay mode on for it first.".into(),
-        ));
-    }
-    if let Some(client) = client
-        && clients::target_client(&state.pool, relay).await? != Some(client)
-    {
-        return Err(ApiError::BadRequest(
-            "This relay belongs to another client: pick a relay of the same client.".into(),
         ));
     }
     let typed = agent::clean_gateway_host(host).map_err(|e| ApiError::BadRequest(e.into()))?;
@@ -395,7 +386,7 @@ pub async fn install_params(
     Query(query): Query<InstallQuery>,
 ) -> ApiResult<Json<InstallParams>> {
     let route = match query.relay_id {
-        Some(relay) => Some(relay_route(&state, relay, query.relay_host.as_deref(), None).await?),
+        Some(relay) => Some(relay_route(&state, relay, query.relay_host.as_deref()).await?),
         None => None,
     };
     Ok(Json(

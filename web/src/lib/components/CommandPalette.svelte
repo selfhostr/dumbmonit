@@ -14,7 +14,6 @@
 	import {
 		Activity,
 		Bell,
-		Building2,
 		Compass,
 		LayoutDashboard,
 		LayoutTemplate,
@@ -60,7 +59,6 @@
 	import { searchIndex } from '#lib/components/settings/tabs.js';
 	import { Led } from '#lib/ui/index.js';
 	import { kindIcon } from '#lib/components/device-form/kinds.js';
-	import { CLIENTS_ENTRY, visible } from '#lib/components/shell/nav.js';
 
 	type Group = 'recent' | 'pages' | 'actions' | 'devices';
 	const GROUP_LABEL: Record<Group, () => string> = {
@@ -83,7 +81,7 @@
 		href?: string;
 		/** Admin-only action: left out for other roles. */
 		admin?: boolean;
-		/** Left out for accounts limited by their teams or clients (the server refuses the page's API). */
+		/** Left out for accounts limited by their teams (the server refuses the page's API). */
 		unscoped?: boolean;
 		/** Left out while that optional module is off (Settings → System → Modules). */
 		module?: keyof Features;
@@ -121,11 +119,8 @@
 		{ id: 'page:/settings#security-score', group: 'pages', label: m.misc_palette_security_score(), detail: m.misc_palette_security_score_detail(), keywords: 'security score grade pingcastle secure score checks audit', icon: ShieldCheck, href: '/settings/monitoring#security-score', run: go('/settings/monitoring#security-score') },
 		{ id: 'page:/status', module: 'status_pages', group: 'pages', label: m.misc_palette_status_pages(), detail: m.misc_palette_status_detail(), keywords: 'public incidents maintenance announcements uptime', icon: Globe, href: '/status', run: go('/status') },
 		{ id: 'page:/status?tab=reports', module: 'sla_reports', group: 'pages', admin: true, label: m.reports_page_title(), detail: m.reports_palette_detail(), keywords: 'reports scheduled email history digest', icon: FileText, href: '/status?tab=reports', run: go('/status?tab=reports') },
-		{ id: 'page:/status?tab=sla', module: 'sla_reports', group: 'pages', admin: true, label: m.reports_sla_page_title(), detail: m.reports_sla_palette_detail(), keywords: 'sla availability uptime report export pdf csv print client', icon: FileText, href: '/status?tab=sla', run: go('/status?tab=sla') },
+		{ id: 'page:/status?tab=sla', module: 'sla_reports', group: 'pages', admin: true, label: m.reports_sla_page_title(), detail: m.reports_sla_palette_detail(), keywords: 'sla availability uptime report export pdf csv print', icon: FileText, href: '/status?tab=sla', run: go('/status?tab=sla') },
 		{ id: 'page:/targets?tab=logs', group: 'pages', admin: true, label: m.logsearch_title(), keywords: 'logs search logsql victorialogs errors', icon: ScrollText, href: '/targets?tab=logs', run: go('/targets?tab=logs') },
-		...(visible(CLIENTS_ENTRY)
-			? [{ id: 'page:/clients', group: 'pages' as Group, label: m.msp_nav_clients(), keywords: 'msp clients customers tenants', icon: Building2, href: '/clients', run: go('/clients') }]
-			: []),
 		{ id: 'page:/settings', group: 'pages', label: m.misc_nav_settings(), keywords: 'preferences account language password users sso agents tokens assistant appearance theme backup about', icon: Settings, href: '/settings', run: go('/settings') },
 		{ id: 'page:/wall', module: 'wall', group: 'pages', unscoped: true, label: m.misc_nav_wall(), detail: m.misc_palette_wall_detail(), keywords: 'kiosk tv screen', icon: Tv, href: '/wall', run: go('/wall') },
 		{ id: 'page:docs', group: 'pages', label: m.misc_palette_documentation(), keywords: 'docs help manual notifications channels', icon: BookOpen, run: () => window.open('https://dumbmonit.selfhostr.io/docs/', '_blank', 'noopener') },

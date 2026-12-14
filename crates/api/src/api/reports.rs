@@ -13,9 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::api::status_pages::branding;
 use crate::api::{ApiError, ApiResult};
-use crate::auth::clients;
 use crate::auth::middleware::{AdminIdentity, Identity};
-use crate::auth::teams::TeamAccess;
 use crate::db;
 use crate::reports::layout::{Layout, LogoSource, Objectives, Paper, Scope, Sections, Template};
 use crate::reports::schedule::{self, Frequency, Period, parse_timezone};
@@ -113,7 +111,7 @@ pub struct SchedulePayload {
     pub objective: Option<f64>,
     /// Mise en page du PDF SLA ; absente, le rapport détaillé en A4.
     pub layout: Layout,
-    /// Périmètre ; absent, toute l'instance (ou tout le client).
+    /// Périmètre ; absent, toute l'instance.
     pub scope: Scope,
 }
 
@@ -241,20 +239,9 @@ fn not_found() -> ApiError {
 pub async fn list(
     State(state): State<AppState>,
     _admin: AdminIdentity,
-    TeamAccess(access): TeamAccess,
 ) -> ApiResult<Json<Vec<ScheduleView>>> {
     let now = Utc::now();
-    let mut schedules = store::list(&state.pool).await?;
-    // Vue d'un client (mode MSP) : ses calendriers et ceux de l'instance.
-    clients::retain_visible(
-        &state.pool,
-        &access,
-        clients::Kind::Report,
-        &mut schedules,
-        |s| s.id,
-        true,
-    )
-    .await?;
+    let schedules = store::list(&state.pool).await?;
     Ok(Json(schedules.iter().map(|stored| view(stored, now)).collect()))
 }
 
@@ -270,7 +257,6 @@ pub async fn get_one(
 pub async fn create(
     State(state): State<AppState>,
     _admin: AdminIdentity,
-    TeamAccess(access): TeamAccess,
     Json(payload): Json<SchedulePayload>,
 ) -> ApiResult<(StatusCode, Json<ScheduleView>)> {
     let input = payload.validate(&state).await?;
@@ -281,8 +267,6 @@ pub async fn create(
     }
     let now = Utc::now();
     let id = store::insert(&state.pool, &input, now).await?;
-    // Créé dans la vue d'un client : il ne rapporte que sur ce client.
-    clients::adopt(&state.pool, &access, clients::Kind::Report, id).await?;
     let stored = store::get(&state.pool, id).await?.ok_or_else(not_found)?;
     Ok((StatusCode::CREATED, Json(view(&stored, now))))
 }
@@ -478,9 +462,6 @@ pub struct SlaQuery {
     pub page: Option<i64>,
     /// Titre du rapport (nom affiché sous l'en-tête).
     pub title: Option<String>,
-    /// Mode MSP : le client dont on veut le rapport (ses équipements seuls, son
-    /// nom et son logo). Obligatoire pour un membre de plusieurs clients.
-    pub client: Option<i64>,
     /// `detailed` (défaut) ou `summary`.
     pub template: Option<String>,
     /// `a4` (défaut) ou `letter`.
@@ -489,8 +470,7 @@ pub struct SlaQuery {
     pub sections: Option<String>,
     /// Notes libres, imprimées dans la section « Notes ».
     pub notes: Option<String>,
-    /// Origine du logo : `auto` (défaut), `client`, `page`, `custom` ou
-    /// `none` ; `true` et `false` (anciennes adresses) valent `auto` et `none`.
+    /// Origine du logo : `auto` (défaut), `page`, `custom` ou `none` ; `true` et `false` (anciennes adresses) valent `auto` et `none`.
     pub logo: Option<String>,
     /// Périmètre en JSON : `{"targets":[1,2],"groups":["Edge"]}`.
     pub scope: Option<String>,
@@ -521,7 +501,7 @@ impl SlaQuery {
             .map_err(ApiError::BadRequest)?;
         let logo = LogoSource::parse(self.logo.as_deref().unwrap_or("")).ok_or_else(|| {
             ApiError::BadRequest(
-                "The logo must be \"auto\", \"client\", \"page\", \"custom\" or \"none\".".into(),
+                "The logo must be \"auto\", \"page\", \"custom\" or \"none\".".into(),
             )
         })?;
         let layout = Layout {
@@ -572,40 +552,14 @@ fn parse_day(label: &str, raw: &str) -> ApiResult<chrono::NaiveDate> {
 pub async fn download_sla(
     State(state): State<AppState>,
     Identity(who): Identity,
-    TeamAccess(access): TeamAccess,
     Query(query): Query<SlaQuery>,
 ) -> ApiResult<Response> {
     use crate::reports::{collect, sla};
-    // Mode MSP : un membre d'un client lit le rapport de ses clients, et de
-    // rien d'autre ; hors de ce cas, le rapport reste à l'administrateur.
-    let client = match (access.clients(), query.client) {
-        // L'administrateur MSP, même dans la vue d'un client, lit tout client.
-        (_, Some(client)) if who.is_admin() => {
-            if !clients::exists(&state.pool, client).await? {
-                return Err(ApiError::NotFound("Client not found.".into()));
-            }
-            Some(client)
-        }
-        (Some(allowed), Some(client)) if allowed.contains(&client) => Some(client),
-        (Some(_), Some(_)) => return Err(ApiError::NotFound("Client not found.".into())),
-        (Some([only]), None) => Some(*only),
-        (Some(_), None) => {
-            return Err(ApiError::BadRequest("Choose the client of the report.".into()));
-        }
-        (None, client) => {
-            if !who.is_admin() {
-                return Err(ApiError::Forbidden(
-                    "The availability report is reserved to administrators.".into(),
-                ));
-            }
-            if let Some(client) = client
-                && !clients::exists(&state.pool, client).await?
-            {
-                return Err(ApiError::NotFound("Client not found.".into()));
-            }
-            client
-        }
-    };
+    if !who.is_admin() {
+        return Err(ApiError::Forbidden(
+            "The availability report is reserved to administrators.".into(),
+        ));
+    }
     if query.page.is_some() && !who.is_admin() {
         return Err(ApiError::Forbidden("Only an administrator can brand by status page.".into()));
     }
@@ -672,11 +626,11 @@ pub async fn download_sla(
     }
 
     let mut data =
-        collect::collect_scoped(&state, name, Frequency::Monthly, period, now, client, &scope)
+        collect::collect_scoped(&state, name, Frequency::Monthly, period, now, &scope)
             .await
             .map_err(|error| ApiError::Internal(error.context("collecte du rapport SLA")))?;
     data.apply_objectives(&layout.objectives);
-    let options = reports::sla_options(&state, query.page, client, objective, layout, now).await;
+    let options = reports::sla_options(&state, query.page, objective, layout, now).await;
     if format == "json" {
         return Ok(Json(sla_view(&data, tz, tz_name, &options)).into_response());
     }

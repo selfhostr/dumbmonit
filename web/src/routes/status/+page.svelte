@@ -27,7 +27,7 @@
 			id: 'sla',
 			label: m.shell_nav_sla(),
 			icon: FileCheck,
-			hidden: !featuresStore.on('sla_reports') || !(auth.isAdmin || (auth.mspOn && (auth.msp?.clients.length ?? 0) > 0))
+			hidden: !featuresStore.on('sla_reports') || !auth.isAdmin
 		},
 		// Team-restricted accounts see the SLOs made of their own monitors.
 		{ id: 'slo', label: m.status_tab_slos(), icon: Gauge, hidden: !featuresStore.on('slo') },

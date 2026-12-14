@@ -160,7 +160,6 @@ pub async fn reconcile(
             credential: None,
             cve_scan: None,
             multisite: None,
-            client_id: None,
         };
         let input = match payload.validate(state, None) {
             Ok(input) => input,
@@ -195,13 +194,7 @@ pub async fn reconcile(
         }
 
         match db::targets::find_by_address(&state.pool, &input.kind, &input.address).await? {
-            // Mode MSP : les étiquettes d'un agent n'adoptent jamais un moniteur
-            // d'un autre client.
-            Some((id, None))
-                if item.adopt
-                    && crate::auth::clients::target_client(&state.pool, id).await?
-                        == crate::auth::clients::target_client(&state.pool, agent).await? =>
-            {
+            Some((id, None)) if item.adopt => {
                 db::targets::update(&state.pool, &state.cipher, id, &input).await?;
                 db::targets::set_managed(&state.pool, id, agent, &key).await?;
                 outcome.adopted += 1;

@@ -14011,7 +14011,7 @@ paths:
       summary: Dashboards of this account, then the shared ones
       description: >-
         The account's own dashboards first, then those other accounts share, by name. An
-        account limited by its teams or clients only gets its own. Session only.
+        account limited by its teams only gets its own. Session only.
       security: [{ cookieAuth: [] }]
       x-token-scope: none
       responses:
@@ -18994,8 +18994,7 @@ components:
             accent: { type: string }
             footer_text: { type: string }
             homepage_url: { type: string }
-            logo_url: { type: [string, "null"], description: "The page logo, or in MSP mode the logo of the page's client." }
-            brand_name: { type: string, description: "MSP mode: name of the page's client. Absent otherwise." }
+            logo_url: { type: [string, "null"], description: "The page logo." }
             subscribe: { type: boolean, description: The page offers at least one subscription. }
             subscribe_kinds:
               type: array
