@@ -400,7 +400,7 @@ mod tests {
         ]
     }
 
-    fn borrow(vars: &[(&'static str, String)]) -> Vec<(&'static str, &str)> {
+    fn borrow<'a>(vars: &'a [(&'static str, String)]) -> Vec<(&'static str, &'a str)> {
         vars.iter().map(|(name, value)| (*name, value.as_str())).collect()
     }
 
@@ -514,10 +514,10 @@ team_id = "TEAM123456"
             ("FCM_SERVICE_ACCOUNT_FILE", "/f.json"),
             ("FCM_URL", "http://127.0.0.1:9000"),
         ];
-        let config = config(&vars).unwrap();
-        assert_eq!(config.apps[0].id, "other");
-        assert_eq!(config.apps[0].payload, PayloadStyle::DumbMonit);
-        let fcm = config.apps[0].fcm.as_ref().unwrap();
+        let cfg = config(&vars).unwrap();
+        assert_eq!(cfg.apps[0].id, "other");
+        assert_eq!(cfg.apps[0].payload, PayloadStyle::DumbMonit);
+        let fcm = cfg.apps[0].fcm.as_ref().unwrap();
         assert_eq!(fcm.base_url.as_deref(), Some("http://127.0.0.1:9000"));
         // Les deux noms de la clé APNs doivent dire la même chose.
         let both = [
