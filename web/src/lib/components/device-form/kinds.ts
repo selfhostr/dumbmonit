@@ -266,7 +266,7 @@ const KIND_KEYWORDS: Record<string, string> = {
 	node_exporter: 'linux host prometheus exporter cpu memory disk filesystem load server',
 	meraki: 'cisco cloud dashboard switch access point wifi firewall sd-wan uplink license',
 	paloalto: 'firewall pan-os palo alto networks ngfw ha vpn gateway license',
-	sonicwall: 'firewall sonicos gateway vpn interfaces'
+	sonicwall: 'firewall sonicos gateway vpn interfaces',
 	hyperv: 'microsoft hyper-v hyperv windows server hypervisor virtual machine vm checkpoint snapshot replica replication integration services winrm wmi',
 	vsphere: 'vmware esxi vcenter hypervisor virtual machine vm datastore',
 	xcpng: 'xcp-ng xcpng xen xenserver citrix hypervisor xapi xen orchestra pool virtual machine vm storage repository sr',
