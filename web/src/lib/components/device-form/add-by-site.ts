@@ -170,7 +170,7 @@ export function discoveredFor(
 }
 
 /** Kinds never probed through a relay (pushed, or checked on the server); mirrors `relayable` in `api/relay.ts`. */
-const NEVER_RELAYED = new Set(['agent', 'agent_service', 'agent_script', 'push', 'website', 'webchange']);
+const NEVER_RELAYED = new Set(['agent', 'agent_service', 'agent_script', 'push']);
 
 /** Payload that creates a discovered device with the site's defaults. */
 export function payloadFor(found: Discovered, defaults: SiteDefaults): TargetPayload {

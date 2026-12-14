@@ -294,23 +294,20 @@ pub(super) fn rules() -> Vec<Rule> {
             repeat_interval: Some(Duration::from_secs(24 * 3600)),
             ..base("dns_answer_changed", "DNS answer changed", RuleKind::Threshold, "changes_prometheus(dumbmonit_probe_dns_answer_fingerprint[1h])")
         },
-        // Contenu d'un site modifié (`webchange`) : la jauge vaut le nombre de
-        // changements (page modifiée, apparue ou disparue) trouvés par la
-        // dernière vérification. Une seule série, donc une seule alerte, par
-        // surveillance : tant qu'elle reste active, le moteur annonce chaque
-        // nouvelle vérification qui trouve des changements (voir
-        // `cycle::Occurrence`), en citant les pages lues en base. Elle se
-        // résout à la première vérification sans changement. Pas de rappel :
-        // le changement est un fait, pas une panne en cours.
+        // Contenu d'une page modifié (sonde `http`, option `alert_on_change`) :
+        // même mécanique que la réponse DNS, l'empreinte du texte visible ne
+        // change que si ce texte change. L'alerte se résout d'elle-même une
+        // heure plus tard. Pas de rappel : le changement est un fait, pas une
+        // panne en cours.
         Rule {
-            description: "A check of a watched website found pages that changed, appeared or disappeared. Every such check is notified, naming the pages, until a check finds nothing new; the device page shows each change before and after."
+            description: "The visible text of a web page watched with \"Alert when the content changes\" changed."
                 .to_string(),
             operator: Operator::Gt,
             threshold: 0.0,
-            for_duration: Duration::from_secs(30),
+            for_duration: Duration::from_secs(60),
             severity: Severity::Info,
             repeat_interval: None,
-            ..base("webchange_detected", "Website changed", RuleKind::Threshold, "dumbmonit_webchange_last_check_changes")
+            ..base("http_content_changed", "Page content changed", RuleKind::Threshold, "changes_prometheus(dumbmonit_probe_http_content_fingerprint[1h])")
         },
         // --- Sauvegarde des configurations réseau (`netconfig`) ---
         //
@@ -341,130 +338,6 @@ pub(super) fn rules() -> Vec<Rule> {
             for_duration: Duration::from_secs(60),
             severity: Severity::Critical,
             ..base("netconfig_host_key_changed", "SSH host key changed", RuleKind::Threshold, "dumbmonit_netconfig_host_key_changed")
-        },
-        // --- Santé et référencement d'un site (`website`) ---
-        //
-        // Un site injoignable (réseau, délai, certificat refusé, boucle de
-        // redirections) relève de « Monitor unreachable » : la sonde échoue.
-        // `website_up` couvre le site qui répond, mais par une erreur.
-        Rule {
-            description: "The website answers with an error (4xx or 5xx) after following its redirects.".to_string(),
-            operator: Operator::Lt,
-            threshold: 1.0,
-            for_duration: Duration::from_secs(3 * 60),
-            severity: Severity::Critical,
-            ..base("website_down", "Website down", RuleKind::Threshold, "dumbmonit_website_up")
-        },
-        Rule {
-            description: "The website answers, but its page shows almost no text: a broken theme, a failed database or an empty template.".to_string(),
-            operator: Operator::Gt,
-            threshold: 0.0,
-            for_duration: Duration::from_secs(3 * 60),
-            severity: Severity::Critical,
-            ..base("website_blank", "Website page blank", RuleKind::Threshold, "dumbmonit_website_blank")
-        },
-        Rule {
-            description: "The text the page must show (option \"Expected text\") is missing.".to_string(),
-            operator: Operator::Gt,
-            threshold: 0.0,
-            for_duration: Duration::from_secs(3 * 60),
-            severity: Severity::Warning,
-            ..base("website_expected_text_missing", "Website expected text missing", RuleKind::Threshold, "dumbmonit_website_expect_text_missing")
-        },
-        // Les deux règles suivantes sortent le site des moteurs de recherche :
-        // critiques, mais lentes à prouver un préjudice, d'où un rappel par jour.
-        Rule {
-            description: "The page asks search engines not to index it (noindex in a robots meta tag or an X-Robots-Tag header).".to_string(),
-            operator: Operator::Gt,
-            threshold: 0.0,
-            for_duration: Duration::from_secs(10 * 60),
-            severity: Severity::Critical,
-            repeat_interval: Some(Duration::from_secs(24 * 3600)),
-            ..base("website_noindex", "Website not indexable", RuleKind::Threshold, "dumbmonit_website_noindex")
-        },
-        Rule {
-            description: "The site's robots.txt forbids search engines to crawl anything.".to_string(),
-            operator: Operator::Gt,
-            threshold: 0.0,
-            for_duration: Duration::from_secs(10 * 60),
-            severity: Severity::Critical,
-            repeat_interval: Some(Duration::from_secs(24 * 3600)),
-            ..base("website_robots_blocks_all", "Website blocked by robots.txt", RuleKind::Threshold, "dumbmonit_website_robots_blocks_all")
-        },
-        // Changements confirmés (vus deux sondes de suite) : la jauge vaut 1
-        // pendant 24 heures. Pas de rappel : c'est un fait, pas une panne.
-        Rule {
-            description: "The canonical URL of the page changed, confirmed on two checks in a row. Search engines may move the page's ranking to the new address.".to_string(),
-            operator: Operator::Gt,
-            threshold: 0.0,
-            for_duration: Duration::from_secs(30),
-            severity: Severity::Warning,
-            repeat_interval: None,
-            ..base("website_canonical_changed", "Website canonical URL changed", RuleKind::Threshold, "dumbmonit_website_canonical_changed")
-        },
-        Rule {
-            description: "After its redirects, the website now lands on another host or path, confirmed on two checks in a row (a move, a parked domain, a hijack). Going from http to https or to www. is not a change.".to_string(),
-            operator: Operator::Gt,
-            threshold: 0.0,
-            for_duration: Duration::from_secs(30),
-            severity: Severity::Warning,
-            repeat_interval: None,
-            ..base("website_final_url_changed", "Website address changed", RuleKind::Threshold, "dumbmonit_website_final_url_changed")
-        },
-        Rule {
-            description: "The title or the meta description that search engines show changed, confirmed on two checks in a row.".to_string(),
-            operator: Operator::Gt,
-            threshold: 0.0,
-            for_duration: Duration::from_secs(30),
-            severity: Severity::Info,
-            repeat_interval: None,
-            ..base(
-                "website_metadata_changed",
-                "Website title or description changed",
-                RuleKind::Threshold,
-                "dumbmonit_website_title_changed + dumbmonit_website_description_changed",
-            )
-        },
-        Rule {
-            description: "The visible text of the page fell far below its usual size (option \"Near-empty page: text drop\"), confirmed on several checks in a row: a page that is no longer blank, but almost.".to_string(),
-            operator: Operator::Gt,
-            threshold: 0.0,
-            for_duration: Duration::from_secs(3 * 60),
-            severity: Severity::Warning,
-            ..base("website_text_dropped", "Website page nearly empty", RuleKind::Threshold, "dumbmonit_website_text_dropped")
-        },
-        Rule {
-            description: "The Google site verification tag (google-site-verification) changed or disappeared, confirmed on several checks in a row. Losing it can cut access to Search Console.".to_string(),
-            operator: Operator::Gt,
-            threshold: 0.0,
-            for_duration: Duration::from_secs(30),
-            severity: Severity::Warning,
-            repeat_interval: None,
-            ..base("website_google_verification_changed", "Website Google verification changed", RuleKind::Threshold, "dumbmonit_website_google_verification_changed")
-        },
-        Rule {
-            description: "The robots directives, Open Graph tags, page language, h1 count or hreflang alternates of the page changed, confirmed on several checks in a row.".to_string(),
-            operator: Operator::Gt,
-            threshold: 0.0,
-            for_duration: Duration::from_secs(30),
-            severity: Severity::Info,
-            repeat_interval: None,
-            ..base(
-                "website_seo_markup_changed",
-                "Website SEO markup changed",
-                RuleKind::Threshold,
-                "dumbmonit_website_robots_changed + dumbmonit_website_open_graph_changed + dumbmonit_website_lang_changed + dumbmonit_website_h1_changed + dumbmonit_website_hreflang_changed",
-            )
-        },
-        Rule {
-            description: "The website takes more than five seconds to answer, redirects included.".to_string(),
-            operator: Operator::Gt,
-            threshold: 5.0,
-            for_duration: Duration::from_secs(10 * 60),
-            severity: Severity::Warning,
-            unit: "s".to_string(),
-            repeat_interval: Some(Duration::from_secs(6 * 3600)),
-            ..base("website_slow", "Website slow", RuleKind::Threshold, "dumbmonit_website_response_seconds")
         },
         // --- Active Directory (`collectors/activedirectory`) ---
         //

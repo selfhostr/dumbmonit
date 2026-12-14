@@ -81,8 +81,6 @@ const WORD: Record<string, () => string> = {
 	ip_blacklist: () => m.devices_kindtag_blocklist(),
 	mail_blacklist: () => m.devices_kindtag_reputation(),
 	netconfig: () => m.devices_kindtag_netconfig(),
-	website: () => m.devices_kindtag_website(),
-	webchange: () => m.devices_kindtag_webchange(),
 	dummy: () => m.devices_kindtag_demo()
 };
 

@@ -201,10 +201,6 @@ tags:
     description: >-
       Run, try and read the results of a `browser` monitor, played by the
       browser sidecar.
-  - name: Website changes
-    description: Pages, changes and line diffs of a `webchange` device.
-  - name: Websites
-    description: Last reading, tracked SEO metadata and confirmed changes of a `website` device.
   - name: Network configuration backups
     description: Stored configuration versions, line diffs and the SSH host key of a `netconfig` device.
   - name: Integrations
@@ -3802,16 +3798,12 @@ paths:
       tags: [Devices]
       summary: Import websites from a CSV
       description: >-
-        Creates one `website` device per CSV row. Body: `text/csv`, or JSON
+        Creates one `http` device per CSV row. Body: `text/csv`, or JSON
         `{"csv": "..."}`. A header row is required; columns are `url`
         (required), `name`, `folder`, `tags` (`k=v;k=v`), `interval`
-        (`300`, `5m`, `1h`), `expect_text` and `category` (free text, stored
-        as the `category` option). At most 1000 rows. Without `folder`, the
-        folder is `Websites/<category>` (the given category, else one guessed
-        from the page: E-commerce, Blog, Web app, Showcase), otherwise
-        `Websites/<platform>` (platform detected by one GET per site, 4 at a
-        time, 10 s each) or `Websites/Other`. Rows
-        already monitored are skipped and reported. With `dry_run=true`
+        (`300`, `5m`, `1h`) and `expect_text` (stored as the `keyword`
+        option). At most 1000 rows. Without `folder`, the folder is
+        `Websites`. Rows already monitored are skipped and reported. With `dry_run=true`
         nothing is created and rows come back with status `ok`. Admin only.
       x-token-scope: write
       x-permissions: [monitors.manage]
@@ -3856,7 +3848,7 @@ paths:
         `sysName` / `sysDescr`; any other kind runs its ordinary probe. A failed
         probe is a `200` with `ok: false` and the probe's message. Kinds without
         an active probe (agent, push, OTLP, Telegraf, script checks, business
-        services, configuration backups, website crawls) are a `400`, and the
+        services, configuration backups) are a `400`, and the
         test is not available through a relay.
       x-token-scope: write
       x-permissions: [monitors.manage]
@@ -9151,121 +9143,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
-  # ---------------------------------------------------- changements d'un site
-  /api/targets/{id}/webchange/pages:
-    parameters:
-      - $ref: "#/components/parameters/TargetId"
-    get:
-      operationId: listWebchangePages
-      tags: [Website changes]
-      summary: Pages followed by a website watch
-      description: >-
-        Every page seen by the checks of a `webchange` device, removed pages
-        included (with their last error). `404` when the device is not a website watch.
-      x-token-scope: read
-      responses:
-        "200":
-          description: The pages.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/WebchangePages" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
-  /api/targets/{id}/webchange/changes:
-    parameters:
-      - $ref: "#/components/parameters/TargetId"
-    get:
-      operationId: listWebchangeChanges
-      tags: [Website changes]
-      summary: Changes found on a watched website, newest first
-      description: The last hundred changes are kept per device.
-      x-token-scope: read
-      parameters:
-        - name: url
-          in: query
-          required: false
-          description: Only the changes of this exact page address.
-          schema: { type: string }
-        - name: kind
-          in: query
-          required: false
-          description: Only this kind of change.
-          schema: { type: string, enum: [changed, new_page, removed_page] }
-        - name: before
-          in: query
-          required: false
-          description: Only the changes older than the one with this id (the last one received), to read the list page by page.
-          schema: { type: integer, format: int64 }
-        - name: limit
-          in: query
-          required: false
-          description: How many changes to return, 1 to 200.
-          schema: { type: integer, default: 50, minimum: 1, maximum: 200 }
-      responses:
-        "200":
-          description: The changes.
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/WebchangeChange" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
-  /api/targets/{id}/webchange/changes/{change_id}:
-    parameters:
-      - $ref: "#/components/parameters/TargetId"
-      - name: change_id
-        in: path
-        required: true
-        schema: { type: integer, format: int64 }
-    get:
-      operationId: getWebchangeChange
-      tags: [Website changes]
-      summary: One change, with both versions and the line diff
-      description: >-
-        The diff keeps three lines of context around each modification; longer
-        unchanged runs are collapsed into one `skip` line whose `count` says how
-        many lines it hides.
-      x-token-scope: read
-      responses:
-        "200":
-          description: The change.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/WebchangeChangeDetail" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
-  /api/targets/{id}/webchange/check:
-    parameters:
-      - $ref: "#/components/parameters/TargetId"
-    post:
-      operationId: checkWebchangeNow
-      tags: [Website changes]
-      summary: Check a watched website now
-      description: >-
-        Starts a check in the background and answers at once. `started` is
-        false when a check is already running: that one stands for this request.
-      x-token-scope: write
-      responses:
-        "202":
-          description: The check is running.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [started]
-                properties:
-                  started: { type: boolean }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
   /api/targets/{id}/browser/run:
     parameters:
       - $ref: "#/components/parameters/TargetId"
@@ -9562,59 +9439,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
-
-  /api/targets/{id}/website:
-    parameters:
-      - $ref: "#/components/parameters/TargetId"
-    get:
-      operationId: getWebsiteOverview
-      tags: [Websites]
-      summary: Last reading of a website, its tracked metadata and their state
-      description: >-
-        The last reading of a `website` device (final address, redirect chain,
-        status, platform, SEO metadata) and, for every tracked field, its
-        confirmed value, a different value seen once and waiting for the next
-        check (`pending`), and the date of its last confirmed change. Every
-        field is null or empty before the first reading. `404` when the device
-        is not a `website`.
-      x-token-scope: read
-      responses:
-        "200":
-          description: The reading.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/WebsiteOverview" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
-  /api/targets/{id}/website/changes:
-    parameters:
-      - $ref: "#/components/parameters/TargetId"
-    get:
-      operationId: listWebsiteChanges
-      tags: [Websites]
-      summary: Confirmed metadata changes of a website, newest first
-      description: >-
-        A change is recorded once two checks in a row have seen the new value.
-        The last two hundred changes are kept per device.
-      x-token-scope: read
-      parameters:
-        - name: limit
-          in: query
-          required: false
-          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
-      responses:
-        "200":
-          description: The changes.
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/WebsiteChange" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
 
   # ------------------------------------------------------------ sauvegarde
   /api/logs:
@@ -17682,8 +17506,6 @@ components:
               url: { type: string }
               name: { type: string }
               folder: { type: string }
-              platform: { type: [string, "null"] }
-              category: { type: [string, "null"], description: "Category from the CSV column, else guessed from the page." }
               status: { type: string, enum: [ok, created, skipped, error] }
               message: { type: [string, "null"] }
               id: { type: [integer, "null"], format: int64 }
@@ -19963,146 +19785,7 @@ components:
           items: { $ref: "#/components/schemas/PushRun" }
         next_before: { type: [integer, "null"], format: int64, description: "Pass as `before` for the next page; `null` on the last one." }
 
-    WebsiteOverview:
-      type: object
-      required: [checked_at, error, probe, platform_label, fields, changes_checked_at, robots_checked_at, robots_blocks_all, sitemap_ok]
-      properties:
-        checked_at: { type: [string, "null"], description: "Last reading, successful or not. UTC, without suffix." }
-        error: { type: [string, "null"], description: "Why the last reading failed (unreachable, certificate refused, redirect loop…); `probe` then stays the last successful one." }
-        probe:
-          oneOf:
-            - { $ref: "#/components/schemas/WebsiteProbe" }
-            - { type: "null" }
-        platform_label: { type: [string, "null"], description: "Display name of `probe.platform`, e.g. Next.js." }
-        fields:
-          type: array
-          items: { $ref: "#/components/schemas/WebsiteField" }
-        changes_checked_at: { type: [string, "null"], description: "Last comparison of the metadata with the reference. It only happens every change_check_minutes (6 hours by default); a pending value is checked again at the next probe. UTC, without suffix." }
-        robots_checked_at: { type: [string, "null"], description: "robots.txt and the sitemap are read at change checks, at most once an hour. UTC, without suffix." }
-        robots_blocks_all: { type: [boolean, "null"], description: "robots.txt forbids Googlebot (or *) to crawl /." }
-        sitemap_ok: { type: [boolean, "null"], description: "The sitemap announced by robots.txt, or /sitemap.xml, answers 200 and reads as a sitemap." }
-
-    WebsiteProbe:
-      type: object
-      required: [requested_url, final_url, status, response_ms, redirects, platform, category, content_type, text_chars, blank, expect_text_found, metadata]
-      properties:
-        requested_url: { type: string }
-        final_url: { type: string, description: "Where the redirects lead." }
-        status: { type: integer, description: "HTTP status of the final answer." }
-        response_ms: { type: integer, description: "Total time, redirects included." }
-        redirects:
-          type: array
-          description: "Redirects followed, in order; the last one leads to `final_url`. Empty without redirect."
-          items:
-            type: object
-            required: [url, status]
-            properties:
-              url: { type: string }
-              status: { type: integer }
-        platform: { $ref: "#/components/schemas/WebsitePlatform" }
-        category: { type: [string, "null"], description: "The `category` option, else a guess (`ecommerce`, `blog`, `app`, `showcase`); null when unclear." }
-        content_type: { type: string }
-        text_chars: { type: [integer, "null"], description: "Characters of visible text; null unless the final answer is 2xx." }
-        blank: { type: [boolean, "null"], description: "Visible text below `min_text_chars`." }
-        expect_text_found: { type: [boolean, "null"], description: "Null without the `expect_text` option." }
-        metadata:
-          oneOf:
-            - { $ref: "#/components/schemas/WebsiteMetadata" }
-            - { type: "null" }
-
-    WebsiteMetadata:
-      type: object
-      required: [title, description, canonical, robots, og_title, og_description, lang, h1_count, hreflang_count, hreflang, google_verification, og_type, noindex, nofollow]
-      properties:
-        title: { type: [string, "null"] }
-        description: { type: [string, "null"] }
-        canonical: { type: [string, "null"], description: "Resolved against the final address." }
-        robots: { type: [string, "null"], description: "Robots meta tags and X-Robots-Tag headers, joined." }
-        og_title: { type: [string, "null"] }
-        og_description: { type: [string, "null"] }
-        lang: { type: [string, "null"], description: "`<html lang>`." }
-        h1_count: { type: integer }
-        hreflang_count: { type: integer }
-        hreflang: { type: array, items: { type: string }, description: Languages of the hreflang alternates, sorted. }
-        google_verification: { type: array, items: { type: string }, description: "`google-site-verification` tokens, sorted." }
-        og_type: { type: [string, "null"] }
-        noindex: { type: boolean }
-        nofollow: { type: boolean }
-
-    WebsitePlatform:
-      type: string
-      description: "Platform guessed from the generator meta tag, headers and markup; also the `platform` label of `dumbmonit_website_info`."
-      enum: [wordpress, shopify, wix, squarespace, webflow, ghost, drupal, joomla, prestashop, magento, nextjs, nuxt, gatsby, hugo, jekyll, other]
-
-    WebsiteField:
-      type: object
-      required: [field, value, pending, changed_at, recently_changed]
-      properties:
-        field: { type: string, enum: [final_url, title, description, canonical, robots, og_title, og_description, lang, h1_count, hreflang_count, hreflang, google_verification] }
-        value: { type: [string, "null"], description: "Confirmed value; empty string when the page has none." }
-        pending: { type: [string, "null"], description: "A different value seen once, confirmed if the next check sees it again." }
-        changed_at: { type: [string, "null"], description: "Last confirmed change. UTC, without suffix." }
-        recently_changed: { type: boolean, description: "Changed less than 24 hours ago." }
-
-    WebsiteChange:
-      type: object
-      required: [id, detected_at, field, before, after]
-      properties:
-        id: { type: integer, format: int64 }
-        detected_at: { type: string, description: "UTC, without suffix." }
-        field: { type: string }
-        before: { type: string }
-        after: { type: string }
-
-    WebchangePages:
-      type: object
-      required: [found, pages]
-      properties:
-        found:
-          type: [integer, "null"]
-          description: "Pages found (read and still queued) when **Max pages** stopped the last crawl; null when the crawl was not stopped by it, or when the last check failed."
-        pages:
-          type: array
-          items: { $ref: "#/components/schemas/WebchangePage" }
-
-    WebchangePage:
-      type: object
-      required: [url, title, status, error, last_checked, last_changed, changes, latest_snapshot]
-      properties:
-        url: { type: string }
-        title: { type: [string, "null"] }
-        status: { type: [integer, "null"], description: "HTTP status of the last read; always 404 for a removed page, 410 or no longer linked included." }
-        error: { type: [string, "null"], description: "Why the last read failed, or why the page counts as removed." }
-        last_checked: { type: [string, "null"], description: "UTC, without suffix." }
-        last_changed: { type: [string, "null"], description: "UTC, without suffix." }
-        changes: { type: integer, description: Changes kept for this page. }
-        latest_snapshot: { type: [integer, "null"], format: int64 }
-
-    WebchangeChange:
-      type: object
-      required: [id, url, kind, detected_at, added, removed, before, after, signature]
-      properties:
-        id: { type: integer, format: int64 }
-        url: { type: string }
-        kind: { type: string, enum: [changed, new_page, removed_page] }
-        detected_at: { type: string, description: "UTC, without suffix." }
-        added: { type: integer, description: Lines added. }
-        removed: { type: integer, description: Lines removed. }
-        before: { type: [integer, "null"], format: int64, description: Snapshot before the change. }
-        after: { type: [integer, "null"], format: int64, description: Snapshot after the change. }
-        signature:
-          type: [string, "null"]
-          description: "Same value for the same edit (the same lines removed and added) made on several pages, so that it can be shown once; null for a new or removed page."
-
-    WebchangeSnapshot:
-      type: object
-      required: [id, fetched_at, title]
-      properties:
-        id: { type: integer, format: int64 }
-        fetched_at: { type: string, description: "UTC, without suffix." }
-        title: { type: [string, "null"] }
-
-    WebchangeDiffLine:
+    ConfigDiffLine:
       type: object
       required: [op, text, count]
       properties:
@@ -20168,25 +19851,7 @@ components:
         removed: { type: integer }
         diff:
           type: array
-          items: { $ref: "#/components/schemas/WebchangeDiffLine" }
-
-    WebchangeChangeDetail:
-      allOf:
-        - $ref: "#/components/schemas/WebchangeChange"
-        - type: object
-          required: [before_snapshot, after_snapshot, diff]
-          properties:
-            before_snapshot:
-              oneOf:
-                - $ref: "#/components/schemas/WebchangeSnapshot"
-                - type: "null"
-            after_snapshot:
-              oneOf:
-                - $ref: "#/components/schemas/WebchangeSnapshot"
-                - type: "null"
-            diff:
-              type: array
-              items: { $ref: "#/components/schemas/WebchangeDiffLine" }
+          items: { $ref: "#/components/schemas/ConfigDiffLine" }
 
     # ------------------------------------------------------------- sauvegarde
     LogsOverview:

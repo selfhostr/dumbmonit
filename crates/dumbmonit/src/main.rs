@@ -157,9 +157,6 @@ async fn run(mut config: Config, startup: Startup) -> Result<()> {
     if !config.uses_postgres() {
         info!(database = %config.database_path().display(), "database ready");
     }
-    // Les captures d'écran des sites surveillés ont été retirées : leurs
-    // fichiers ne servent plus.
-    dumbmonit_server::webchange::store::remove_legacy_screenshots(&config.data_dir).await;
     // Journaux du serveur : fichiers quotidiens dans `/data/logs` et
     // destinations configurées. Ce qui a été émis depuis le démarrage attendait
     // en file et y est écrit en premier.
@@ -271,9 +268,8 @@ async fn run(mut config: Config, startup: Startup) -> Result<()> {
         None
     };
 
-    // Une vérification de site interrompue par un arrêt du serveur a laissé son
-    // verrou : il est levé avant que le collecteur ne reprenne.
-    dumbmonit_server::webchange::store::release_all(&pool).await?;
+    // Un relevé de configuration interrompu par un arrêt du serveur a laissé
+    // son verrou : il est levé avant que le collecteur ne reprenne.
     dumbmonit_server::netconfig::store::release_all(&pool).await?;
 
     // Le registre écarte des étiquettes les options des types compilés, que

@@ -10,8 +10,8 @@
 	 * recorded in the audit log). A changed host key stops backups until an
 	 * administrator compares and accepts the new fingerprint.
 	 *
-	 * Diff rows reuse the website-changes view: a `+`/`−` gutter next to the
-	 * colour, so a change never reads by colour alone.
+	 * Diff rows carry a `+`/`−` gutter next to the colour, so a change never
+	 * reads by colour alone.
 	 */
 	import { untrack } from 'svelte';
 	import {
@@ -32,7 +32,7 @@
 	import { Button, Confirm, ErrorNotice, Panel, Plate, Skeleton, Toggle } from '#lib/ui/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { Download, KeyRound, RefreshCw, ShieldAlert } from 'lucide-svelte';
-	import DiffView from '../webchange/DiffView.svelte';
+	import DiffView from './DiffView.svelte';
 	import { startPolling } from '#lib/poll.js';
 
 	interface Props {

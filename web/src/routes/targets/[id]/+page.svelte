@@ -753,8 +753,8 @@
 		<LastBrowserRun targetId={target.id} refreshKey={target.last_probe_at} />
 	{/if}
 
-	<!-- Instruments: a website-change watcher already says everything in its own panel -->
-	{#if target.kind !== 'webchange' && !(idle && noMeasurements)}
+	<!-- Instruments -->
+	{#if !(idle && noMeasurements)}
 	<section class="mt-8" aria-labelledby="device-metrics">
 		<div class="mb-4 flex min-w-0 flex-wrap items-center justify-between gap-3">
 			<h2 id="device-metrics" class="text-base font-semibold tracking-tight text-ink">

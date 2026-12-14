@@ -93,7 +93,7 @@ pub use push::PushCollector;
 /// collecteur ajouté là est connu du serveur sans autre retouche. Ne sont
 /// remplacés ici que les collecteurs qui gardent un historique en base (même
 /// type, `register` écrase), et ne sont ajoutés que ceux qui lisent la base du
-/// serveur : agents, moniteurs en poussée, changements de site, scénarios de
+/// serveur : agents, moniteurs en poussée, scénarios de
 /// navigateur, démonstration. Les intégrations déclarées en YAML
 /// (`dumbmonit_pack::builtin`) en font partie, comme sur l'agent relais.
 pub fn builtin(pool: &Db, config: &crate::config::Config) -> Registry {
@@ -136,10 +136,6 @@ pub fn builtin(pool: &Db, config: &crate::config::Config) -> Registry {
     registry.register(Arc::new(AgentScriptCollector::new(pool.clone())));
     // Moniteurs en poussée (heartbeat) : le travail surveillé appelle une URL.
     registry.register(Arc::new(PushCollector::new(pool.clone())));
-    // Changements du contenu d'un site : texte et instantanés, gardés en base.
-    registry.register(Arc::new(crate::webchange::WebchangeCollector::new(
-        crate::webchange::Context { pool: pool.clone() },
-    )));
     // Scénarios de navigateur : joués par le conteneur `dumbmonit-browser`,
     // dernier passage et capture du dernier échec gardés en base.
     registry.register(Arc::new(crate::browser::BrowserCollector::new(crate::browser::Context {
@@ -149,12 +145,6 @@ pub fn builtin(pool: &Db, config: &crate::config::Config) -> Registry {
     // Sauvegarde des configurations réseau : le collecteur relit l'état en
     // base, les relevés tournent en tâche de fond (`netconfig::spawn`).
     registry.register(Arc::new(crate::netconfig::NetconfigCollector::new(pool.clone())));
-    // Santé et référencement d'un site : référence des métadonnées et
-    // historique des changements gardés en base.
-    registry.register(Arc::new(
-        crate::website::WebsiteCollector::new(pool.clone())
-            .with_change_check(config.website.change_check),
-    ));
     // Collecteur de démonstration : des graphes sans matériel, le temps de
     // configurer un premier équipement réel.
     registry.register(Arc::new(otlp::OtlpCollector));

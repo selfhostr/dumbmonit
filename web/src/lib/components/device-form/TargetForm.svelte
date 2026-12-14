@@ -390,8 +390,8 @@
 	);
 
 	// --- Reached through (relay agents) --------------------------------------
-	// Agents push their metrics, heartbeats are called, website checks run on the
-	// server: only the kinds a relay knows are offered (`GET /relays/kinds`). A
+	// Agents push their metrics and heartbeats are called: only the kinds a
+	// relay knows are offered (`GET /relays/kinds`). A
 	// relay already set on an edited monitor stays visible.
 	let relayKinds = $state<string[] | null>(null);
 	$effect(() => {

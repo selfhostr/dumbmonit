@@ -52,6 +52,7 @@
 //! | `probe_http_first_byte_seconds` | http | Délai jusqu'aux en-têtes de réponse. |
 //! | `probe_http_phase_seconds` | http | Phases de la requête mesurée ; étiquette `phase` : dns, connect, tls, processing, transfer. |
 //! | `probe_http_content_bytes` | http | Taille du corps. |
+//! | `probe_http_content_fingerprint` | http | 32 bits de l'empreinte du texte visible (voir `alert_on_change`). |
 //! | `probe_connect_seconds` | toutes sauf dns, ping, ntp, udp | Établissement de la connexion. |
 //! | `probe_tls_handshake_seconds` | tls, http, smtp, mqtt, websocket, imap, pop3 | Négociation TLS seule. |
 //! | `probe_tls_version_info` | tls, http, smtp, mqtt, websocket, imap, pop3 | Présence ; étiquette `version`. |

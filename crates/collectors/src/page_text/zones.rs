@@ -1,16 +1,15 @@
 //! Les zones d'une page que la comparaison lit.
 //!
 //! Le menu, l'en-tête et le pied de page sont les mêmes sur toutes les pages
-//! d'un site : un lien ajouté au menu ferait signaler chaque page comme
-//! modifiée, en une seule vérification. Ils sont donc écartés par défaut, avec
+//! d'un site : un lien ajouté au menu ferait signaler la page comme modifiée
+//! sans que son contenu ait bougé. Ils sont donc écartés par défaut, avec
 //! les mêmes règles que les rôles implicites du HTML : `nav` partout, `header`
 //! et `footer` hors d'un contenu de section (`article`, `aside`, `main`,
 //! `nav`, `section`), `aside` hors d'un `article` ou d'un `main`, et tout
 //! élément de rôle `navigation`, `banner`, `contentinfo` ou `search`.
 //!
-//! L'utilisateur peut aussi désigner la zone à lire (`content_selector`, par
-//! exemple `main` ou `#content`) et d'autres zones à écarter
-//! (`exclude_selector`, par exemple `.cookie-banner`). Les sélecteurs sont
+//! L'utilisateur peut aussi désigner la zone à lire (`content_selector` de la
+//! sonde HTTP, par exemple `main` ou `#content`). Les sélecteurs sont
 //! volontairement simples, sans combinateur : un nom de balise, un `#id`, des
 //! `.classes` et des `[attributs]` ou `[attributs=valeur]`, combinés dans un
 //! même sélecteur (`div.notice[role=alert]`) et séparés par des virgules.
@@ -182,8 +181,7 @@ pub struct Zones {
 }
 
 impl Zones {
-    /// Toute la page, rien d'écarté : la lecture telle qu'avant les zones, que
-    /// gardent les autres lecteurs (santé et référencement d'un site).
+    /// Toute la page, rien d'écarté.
     pub fn everything() -> Self {
         Self { content: Vec::new(), exclude: Vec::new(), drop_chrome: false }
     }

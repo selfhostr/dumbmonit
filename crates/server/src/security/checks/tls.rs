@@ -1,6 +1,5 @@
-//! Sites web : certificat présenté (sondes `tls` et `http`), HTTPS et
-//! en-têtes de sécurité de la réponse (sonde `http` en https, et type
-//! `website` « santé et référencement »).
+//! Sites web : certificat présenté (sondes `tls` et `http`) et en-têtes de
+//! sécurité de la réponse (sonde `http` en https).
 //!
 //! La sonde négocie avec rustls, qui refuse tout ce qui est antérieur à
 //! TLS 1.2 : un serveur limité à TLS 1.0/1.1 apparaît comme une sonde en
@@ -45,16 +44,6 @@ pub const TLS13: CheckDef = CheckDef {
                   Mozilla's \"intermediate\" profile offers TLS 1.2 and 1.3).",
 };
 
-pub const HTTPS: CheckDef = CheckDef {
-    id: "web.https",
-    title: "Served over HTTPS",
-    category: Category::Encryption,
-    severity: Severity::High,
-    reference: "https://developer.mozilla.org/en-US/docs/Web/Security/Practical_implementation_guides/TLS",
-    remediation: "Serve the site over HTTPS and redirect every plain HTTP request to it \
-                  (a free ACME certificate from Let's Encrypt is enough).",
-};
-
 pub const HSTS: CheckDef = CheckDef {
     id: "web.header.hsts",
     title: "Strict-Transport-Security header",
@@ -94,8 +83,7 @@ pub const CSP: CheckDef = CheckDef {
                   scripts and styles may load from.",
 };
 
-pub const DEFS: &[&CheckDef] =
-    &[&EXPIRY, &TRUSTED, &TLS13, &HTTPS, &HSTS, &NOSNIFF, &FRAMING, &CSP];
+pub const DEFS: &[&CheckDef] = &[&EXPIRY, &TRUSTED, &TLS13, &HSTS, &NOSNIFF, &FRAMING, &CSP];
 
 /// Par où commencer sur un site web.
 pub const WEBSITE_GUIDE: Guide = Guide {
@@ -109,16 +97,14 @@ pub const WEBSITE_GUIDE: Guide = Guide {
     ],
 };
 
-/// Métrique des en-têtes, selon le type.
-fn header_metric(kind: &str) -> &'static str {
-    if kind == "website" { "website_security_header" } else { "probe_http_security_header" }
-}
+/// Métrique des en-têtes, publiée par la sonde `http`.
+const HEADER_METRIC: &str = "probe_http_security_header";
 
 pub struct Website;
 
 impl SecurityProvider for Website {
     fn kinds(&self) -> &'static [&'static str] {
-        &["http", "tls", "website"]
+        &["http", "tls"]
     }
 
     fn metrics(&self) -> &'static [&'static str] {
@@ -127,8 +113,6 @@ impl SecurityProvider for Website {
             "probe_ssl_cert_valid",
             "probe_tls_version_info",
             "probe_http_security_header",
-            "website_https",
-            "website_security_header",
         ]
     }
 
@@ -142,21 +126,9 @@ impl SecurityProvider for Website {
     }
 
     fn evaluate(&self, kind: &str, facts: &Facts) -> Vec<Check> {
-        let mut checks = if kind == "website" {
-            // Le type `website` ne lit pas le certificat : seule l'adresse
-            // finale dit si le site est en https.
-            vec![match facts.max("website_https") {
-                None => HTTPS.unknown("Not checked yet."),
-                Some(v) => HTTPS.verdict(
-                    v >= 1.0,
-                    if v >= 1.0 { "Final address is https" } else { "Final address is plain http" },
-                ),
-            }]
-        } else {
-            certificate(facts)
-        };
+        let mut checks = certificate(facts);
         if kind != "tls" {
-            checks.extend(headers(facts, header_metric(kind)));
+            checks.extend(headers(facts, HEADER_METRIC));
         }
         checks
     }
@@ -267,56 +239,37 @@ mod tests {
             "x-frame-options" => &[("header", "x-frame-options")],
             _ => &[("header", "frame-ancestors")],
         };
-        ("website_security_header", labels, value)
+        ("probe_http_security_header", labels, value)
     }
 
     #[test]
     fn un_site_en_https_sans_en_tetes() {
         let facts = Facts::from_pairs(&[
-            ("website_https", &[], 1.0),
             header("strict-transport-security", 0.0),
             header("x-content-type-options", 1.0),
             header("content-security-policy", 0.0),
             header("x-frame-options", 0.0),
             header("frame-ancestors", 0.0),
         ]);
-        let checks = Website.evaluate("website", &facts);
-        let ids: Vec<&str> = checks.iter().map(|c| c.id.as_str()).collect();
+        let checks = Website.evaluate("http", &facts);
+        let ids: Vec<&str> = checks.iter().skip(3).map(|c| c.id.as_str()).collect();
         assert_eq!(
             ids,
-            [
-                "web.https",
-                "web.header.hsts",
-                "web.header.nosniff",
-                "web.header.framing",
-                "web.header.csp"
-            ]
+            ["web.header.hsts", "web.header.nosniff", "web.header.framing", "web.header.csp"]
         );
-        let results: Vec<Outcome> = checks.iter().map(|c| c.result).collect();
-        assert_eq!(
-            results,
-            [Outcome::Pass, Outcome::Fail, Outcome::Pass, Outcome::Fail, Outcome::Fail]
-        );
+        let results: Vec<Outcome> = checks.iter().skip(3).map(|c| c.result).collect();
+        assert_eq!(results, [Outcome::Fail, Outcome::Pass, Outcome::Fail, Outcome::Fail]);
     }
 
     #[test]
     fn frame_ancestors_suffit_contre_le_clickjacking() {
-        let facts =
-            Facts::from_pairs(&[("website_https", &[], 1.0), header("frame-ancestors", 1.0)]);
-        let checks = Website.evaluate("website", &facts);
+        let facts = Facts::from_pairs(&[header("frame-ancestors", 1.0)]);
+        let checks = Website.evaluate("http", &facts);
         let framing = checks.iter().find(|c| c.id == "web.header.framing").unwrap();
         assert_eq!(
             (framing.result, framing.evidence.as_str()),
             (Outcome::Pass, "CSP frame-ancestors")
         );
-    }
-
-    #[test]
-    fn un_site_en_clair_echoue_sur_https_sans_controle_d_en_tete() {
-        let facts = Facts::from_pairs(&[("website_https", &[], 0.0)]);
-        let checks = Website.evaluate("website", &facts);
-        assert_eq!(checks.len(), 1);
-        assert_eq!(checks[0].result, Outcome::Fail);
     }
 
     #[test]

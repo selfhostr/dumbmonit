@@ -1139,11 +1139,11 @@ mod tests {
 
     #[test]
     fn chaque_fait_nouveau_reparle_sous_la_meme_alerte() {
-        let web = rule("webchange_detected", RuleKind::Threshold, 0.0, 30);
+        let web = rule("push_failed", RuleKind::Threshold, 0.0, 30);
         let mut baselines = BaselineStore::default();
         let occurrence = |at_s: i64, value: f64, detail: &str| {
             HashMap::from([(
-                ("webchange_detected".to_string(), 1),
+                ("push_failed".to_string(), 1),
                 Occurrence { at: at(at_s), value, detail: Some(detail.to_string()) },
             )])
         };

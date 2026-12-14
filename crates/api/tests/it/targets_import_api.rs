@@ -1,18 +1,13 @@
-//! Import CSV de sites (`POST /api/targets/import`) de bout en bout : droits,
-//! aperçu, erreurs par ligne, doublons, dossiers explicites ou déduits de la
-//! plateforme (lue sur un faux site servi en local).
+//! Import CSV de sites en moniteurs HTTP (`POST /api/targets/import`) de bout
+//! en bout : droits, aperçu, erreurs par ligne, doublons, dossiers.
 
 use crate::common;
 
 use std::sync::Arc;
 
-use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
-use axum::response::Html;
-use axum::routing::get;
 use dumbmonit_server::collectors;
-use dumbmonit_server::website::WebsiteCollector;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -32,54 +27,11 @@ async fn lab() -> Lab {
     let pool = crate::common::open_db(&config.database_path()).await;
     let mut registry = collectors::Registry::new();
     registry.register(Arc::new(collectors::DummyCollector));
-    registry.register(Arc::new(WebsiteCollector::new(pool.clone())));
+    registry.register(Arc::new(collectors::HttpCollector::new()));
     let app = common::build_with_registry(dir, config, pool, registry).await;
     app.create_admin().await;
     let admin = app.admin_cookie().await;
     Lab { app, admin }
-}
-
-/// Faux sites : `/wp` annonce WordPress par `generator`, `/wc` par `wp-content`,
-/// `/plain` n'annonce rien.
-async fn fake_sites() -> String {
-    let router = Router::new()
-        .route(
-            "/wp",
-            get(|| async {
-                Html(
-                    "<html><head><meta name=\"generator\" content=\"WordPress 6.6.2\">\
-                     <title>Blog</title></head><body>Bonjour</body></html>",
-                )
-            }),
-        )
-        .route(
-            "/wc",
-            get(|| async {
-                Html(
-                    "<html><head><link rel=\"stylesheet\" href=\"/wp-content/themes/x/style.css\">\
-                     <title>Boutique</title></head><body>Bonjour</body></html>",
-                )
-            }),
-        )
-        .route(
-            "/shop",
-            get(|| async {
-                Html(
-                    "<html><head><meta property=\"og:type\" content=\"product\">\
-                     <title>Boutique</title></head><body>Bonjour</body></html>",
-                )
-            }),
-        )
-        .route(
-            "/plain",
-            get(|| async {
-                Html("<html><head><title>Simple</title></head><body>Salut</body></html>")
-            }),
-        );
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("port libre");
-    let address = listener.local_addr().expect("adresse");
-    tokio::spawn(async move { axum::serve(listener, router).await.expect("faux sites") });
-    format!("http://{address}")
 }
 
 /// Envoie un corps brut (`text/csv` ou autre type) à l'import.
@@ -194,20 +146,20 @@ async fn les_colonnes_deviennent_les_options_du_site() {
     let id = rows[0]["id"].as_i64().expect("id");
     let cible = lab.app.get(&format!("/api/targets/{id}"), Some(&lab.admin)).await;
     assert_eq!(cible.status, StatusCode::OK, "{}", cible.body);
-    assert_eq!(cible.body["kind"], json!("website"));
+    assert_eq!(cible.body["kind"], json!("http"));
     assert_eq!(cible.body["name"], json!("Alpha"));
     assert_eq!(cible.body["group_name"], json!("Lab/Sites"));
     assert_eq!(cible.body["interval_secs"], json!(300));
     assert_eq!(cible.body["tags"]["env"], json!("prod"));
     assert_eq!(cible.body["tags"]["team"], json!("ops"));
-    assert_eq!(cible.body["tags"]["expect_text"], json!("Bienvenue"));
+    assert_eq!(cible.body["tags"]["keyword"], json!("Bienvenue"), "texte attendu : mot-clé");
 
     // Sans nom, c'est l'hôte ; l'intervalle en secondes nues est accepté.
     let id = rows[1]["id"].as_i64().expect("id");
     let cible = lab.app.get(&format!("/api/targets/{id}"), Some(&lab.admin)).await;
     assert_eq!(cible.body["name"], json!("b.example.com"));
     assert_eq!(cible.body["interval_secs"], json!(90));
-    assert_eq!(cible.body["kind"], json!("website"));
+    assert_eq!(cible.body["kind"], json!("http"));
 }
 
 #[tokio::test]
@@ -275,7 +227,7 @@ async fn les_doublons_sont_ignores_et_signales() {
             json!({
                 "name": "Déjà là",
                 "address": "https://www.deja.example.com/",
-                "kind": "website"
+                "kind": "http"
             }),
             Some(&lab.admin),
         )
@@ -302,63 +254,16 @@ async fn les_doublons_sont_ignores_et_signales() {
 }
 
 #[tokio::test]
-async fn sans_dossier_la_plateforme_decide_du_dossier() {
+async fn sans_dossier_le_site_va_dans_websites() {
     let lab = lab().await;
-    let base = fake_sites().await;
-    let csv = format!("url,name\n{base}/wp,Blog\n{base}/wc,Boutique\n{base}/plain,Simple\n");
-    let reply = import_csv(&lab, &csv).await;
+    let reply = import_csv(&lab, "url,name\nhttps://blog.example.com,Blog\n").await;
     assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
-    assert_eq!(reply.body["created"], json!(3), "{}", reply.body);
-    let rows = reply.body["rows"].as_array().unwrap();
-    assert_eq!(rows[0]["folder"], json!("Websites/WordPress"), "{}", rows[0]);
-    assert_eq!(rows[0]["platform"], json!("WordPress"));
-    assert_eq!(rows[1]["folder"], json!("Websites/WordPress"), "{}", rows[1]);
-    assert_eq!(rows[2]["folder"], json!("Websites/Other"), "{}", rows[2]);
-
-    let id = rows[0]["id"].as_i64().expect("id");
+    let row = &reply.body["rows"][0];
+    assert_eq!(row["folder"], json!("Websites"), "{row}");
+    let id = row["id"].as_i64().expect("id");
     let cible = lab.app.get(&format!("/api/targets/{id}"), Some(&lab.admin)).await;
-    assert_eq!(cible.body["group_name"], json!("Websites/WordPress"));
-    assert_eq!(cible.body["kind"], json!("website"));
-
-    // Un site injoignable retombe aussi dans « Other ».
-    let mort = import_csv(&lab, "url\nhttp://127.0.0.1:1/\n").await;
-    assert_eq!(mort.body["rows"][0]["folder"], json!("Websites/Other"), "{}", mort.body);
-}
-
-#[tokio::test]
-async fn la_categorie_donnee_ou_devinee_range_le_site() {
-    let lab = lab().await;
-    let base = fake_sites().await;
-    let csv = format!("url,category\n{base}/shop,\n{base}/wp,Clients\n{base}/plain,\n");
-    let reply = import_csv(&lab, &csv).await;
-    assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
-    let rows = reply.body["rows"].as_array().unwrap();
-    assert_eq!(rows[0]["folder"], json!("Websites/E-commerce"), "{}", rows[0]);
-    assert_eq!(rows[0]["category"], json!("E-commerce"));
-    assert_eq!(rows[1]["folder"], json!("Websites/Clients"), "catégorie donnée : elle prime");
-    assert_eq!(rows[2]["folder"], json!("Websites/Other"), "trop incertain : plateforme");
-    assert!(rows[2]["category"].is_null());
-
-    let id = rows[0]["id"].as_i64().expect("id");
-    let cible = lab.app.get(&format!("/api/targets/{id}"), Some(&lab.admin)).await;
-    assert_eq!(cible.body["tags"]["category"], json!("ecommerce"), "{}", cible.body);
-    let id = rows[1]["id"].as_i64().expect("id");
-    let cible = lab.app.get(&format!("/api/targets/{id}"), Some(&lab.admin)).await;
-    assert_eq!(cible.body["tags"]["category"], json!("Clients"));
-
-    let invalide = import_csv(&lab, &format!("url,category\n{base}/wp,a/b\n")).await;
-    assert_eq!(invalide.body["errors"], json!(1), "{}", invalide.body);
-}
-
-#[tokio::test]
-async fn un_dossier_explicite_evite_la_detection() {
-    let lab = lab().await;
-    let base = fake_sites().await;
-    let csv = format!("url,folder\n{base}/wp,Clients\n");
-    let reply = import_csv(&lab, &csv).await;
-    assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
-    assert_eq!(reply.body["rows"][0]["folder"], json!("Clients"));
-    assert!(reply.body["rows"][0]["platform"].is_null(), "{}", reply.body);
+    assert_eq!(cible.body["group_name"], json!("Websites"));
+    assert_eq!(cible.body["kind"], json!("http"));
 }
 
 #[tokio::test]

@@ -59,6 +59,7 @@ pub mod opnsense;
 pub mod oracle;
 pub mod outbound;
 pub mod ovh;
+pub mod page_text;
 pub mod pbs;
 pub mod pdm;
 pub mod pfsense;

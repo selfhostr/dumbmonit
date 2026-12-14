@@ -8196,12 +8196,13 @@
   {
     "kind": "http",
     "label": "Website or web API (HTTP)",
-    "summary": "A page or API answers with the right status and content, over a valid certificate.",
+    "summary": "A page or API answers with the right status and content, over a valid certificate, and optionally tells you when the page content changes.",
     "examples": [
       "Website",
       "Application health page",
       "REST API",
-      "Self-hosted service interface"
+      "Self-hosted service interface",
+      "Pricing, terms or maintenance notice page"
     ],
     "credential_types": [
       "none",
@@ -8265,7 +8266,8 @@
         "In the address, paste the full URL of the page to monitor.",
         "Prefer a light page such as \"/health\" or \"/status\" over the home page.",
         "If the page needs a login, choose a credential: username and password (basic) or a token (Bearer).",
-        "Optionally require a keyword in the page or a value in a JSON response, in the options."
+        "Optionally require a keyword in the page or a value in a JSON response, in the options.",
+        "To be told when the text of the page changes, turn on \"Alert when the content changes\"."
       ],
       "ports": [
         {
@@ -8369,6 +8371,39 @@
         "label": "Expected JSON value",
         "help": "Value the JSON path above must have, for example \"ok\" or \"true\".",
         "placeholder": "ok",
+        "default": "",
+        "required": false,
+        "input": "text",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "alert_on_change",
+        "label": "Alert when the content changes",
+        "help": "Records a fingerprint of the visible text of the page (menus, header, footer and markup left out) and alerts whenever it changes: a price, terms, a supplier's maintenance notice.",
+        "placeholder": "",
+        "default": "false",
+        "required": false,
+        "input": "boolean",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "content_selector",
+        "label": "Watched area",
+        "help": "With \"Alert when the content changes\": compare only the text inside these elements, a tag, #id, .class or [attribute=value], several separated by commas. Empty, or not found: the whole page.",
+        "placeholder": "main, #content",
+        "default": "",
+        "required": false,
+        "input": "text",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "content_ignore",
+        "label": "Ignore lines",
+        "help": "With \"Alert when the content changes\": regular expressions, joined with |, whose matching text lines are left out of the comparison. For clocks, counters and \"last updated\" lines.",
+        "placeholder": "Updated \\d+ minutes ago|Visitors: \\d+",
         "default": "",
         "required": false,
         "input": "text",
@@ -8578,6 +8613,11 @@
         "name": "probe_http_content_bytes",
         "label": "Body size",
         "unit": "B",
+        "kind": "gauge"
+      },
+      {
+        "name": "probe_http_content_fingerprint",
+        "label": "Content fingerprint",
         "kind": "gauge"
       },
       {
@@ -35417,478 +35457,6 @@
         "metrics": [
           "vsphere_datastore_used_percent"
         ]
-      }
-    ]
-  },
-  {
-    "kind": "webchange",
-    "label": "Website changes",
-    "summary": "Be told when the content of a page, or of a whole site, changes, with a before/after view of each change.",
-    "examples": [
-      "Pricing or terms page",
-      "Documentation site",
-      "Supplier's status or maintenance notice",
-      "Public announcement page",
-      "Your own site after a deployment"
-    ],
-    "credential_types": [
-      "none"
-    ],
-    "credentials": [
-      {
-        "kind": "none",
-        "label": "No authentication",
-        "help": "Nothing is sent: the monitor answers without credentials.",
-        "fields": []
-      }
-    ],
-    "address_hint": "https://example.com/pricing",
-    "default_port": 443,
-    "setup": {
-      "title": "Watch a website for changes",
-      "steps": [
-        "In the address, paste the page to watch, with http:// or https://.",
-        "To follow a whole site or section, set \"Scope\" to \"site\".",
-        "List lines that change at every visit (a clock, a counter) in \"Ignore lines\", as regular expressions."
-      ],
-      "ports": [
-        {
-          "port": 443,
-          "protocol": "tcp",
-          "direction": "to_device",
-          "purpose": "Page fetch over HTTPS (default port)",
-          "optional": false
-        },
-        {
-          "port": 80,
-          "protocol": "tcp",
-          "direction": "to_device",
-          "purpose": "Only with an http:// address (default port)",
-          "optional": true
-        }
-      ],
-      "warning": "Only the text the server sends is compared: pages drawn by JavaScript or behind a login are not followed.",
-      "doc_url": "https://dumbmonit.selfhostr.io/docs/devices/webchange/"
-    },
-    "options": [
-      {
-        "key": "scope",
-        "label": "Scope",
-        "help": "Page: only the address above. Site: every page under the same folder, found through the site's sitemap or by following its links.",
-        "placeholder": "",
-        "default": "page",
-        "required": false,
-        "input": "select",
-        "choices": [
-          "page",
-          "site"
-        ],
-        "group": ""
-      },
-      {
-        "key": "max_pages",
-        "label": "Max pages",
-        "help": "Site scope only: pages read at most on each check, from 1 to 200.",
-        "placeholder": "25",
-        "default": "25",
-        "required": false,
-        "input": "number",
-        "choices": [],
-        "group": ""
-      },
-      {
-        "key": "path_prefix",
-        "label": "Path prefix",
-        "help": "Site scope only: follow only the pages whose path starts with this, for example /docs/. Empty: the folder of the address above.",
-        "placeholder": "/docs/",
-        "default": "",
-        "required": false,
-        "input": "text",
-        "choices": [],
-        "group": ""
-      },
-      {
-        "key": "ignore",
-        "label": "Ignore lines",
-        "help": "Regular expressions, one per line or joined with |: the text lines they match are left out of the comparison. For clocks, counters and \"last updated\" lines.",
-        "placeholder": "Updated \\d+ minutes ago|Visitors: \\d+",
-        "default": "",
-        "required": false,
-        "input": "text",
-        "choices": [],
-        "group": ""
-      },
-      {
-        "key": "content_selector",
-        "label": "Watched area",
-        "help": "Compare only the text inside these elements: a tag, #id, .class or [attribute=value], several separated by commas, for example main or #content. Empty, or not found on a page: the whole page.",
-        "placeholder": "main, #content",
-        "default": "",
-        "required": false,
-        "input": "text",
-        "choices": [],
-        "group": ""
-      },
-      {
-        "key": "exclude_selector",
-        "label": "Excluded areas",
-        "help": "Leave the text of these elements out, same syntax: a cookie banner, a \"latest posts\" box, an ad slot. For example .cookie-banner, #sidebar.",
-        "placeholder": ".cookie-banner, #sidebar",
-        "default": "",
-        "required": false,
-        "input": "text",
-        "choices": [],
-        "group": ""
-      },
-      {
-        "key": "keep_page_chrome",
-        "label": "Compare menus, header and footer",
-        "help": "Off by default: the site's navigation, header, footer and sidebars are the same on every page, so a new menu entry would mark every page as changed. Their links are still followed.",
-        "placeholder": "",
-        "default": "false",
-        "required": false,
-        "input": "boolean",
-        "choices": [],
-        "group": ""
-      },
-      {
-        "key": "ignore_query",
-        "label": "Ignore query strings",
-        "help": "Site scope: addresses that differ only by their ?… part are one page. Tracking parameters (utm_…, fbclid, gclid…) are always left out.",
-        "placeholder": "",
-        "default": "false",
-        "required": false,
-        "input": "boolean",
-        "choices": [],
-        "group": ""
-      },
-      {
-        "key": "user_agent",
-        "label": "User agent",
-        "help": "Sent instead of DumbMonit's own, for a site that turns robots away. Empty: DumbMonit/<version>.",
-        "placeholder": "Mozilla/5.0 (compatible; DumbMonit)",
-        "default": "",
-        "required": false,
-        "input": "text",
-        "choices": [],
-        "group": ""
-      },
-      {
-        "key": "check_interval_minutes",
-        "label": "Check every (minutes)",
-        "help": "How often the pages are read and compared, from 5 to 10080 (a week). An unreachable start page is retried at every polling interval.",
-        "placeholder": "60",
-        "default": "60",
-        "required": false,
-        "input": "number",
-        "choices": [],
-        "group": ""
-      },
-      {
-        "key": "insecure_tls",
-        "label": "Accept an unverifiable certificate",
-        "help": "For a site of your own behind a self-signed certificate. Never for someone else's site.",
-        "placeholder": "",
-        "default": "false",
-        "required": false,
-        "input": "boolean",
-        "choices": [],
-        "group": ""
-      },
-      {
-        "key": "allow_private_targets",
-        "label": "Allow loopback and link-local targets",
-        "help": "By default the check refuses addresses only the DumbMonit host itself can reach (127.0.0.1, ::1, 169.254.x.x). Enable this to monitor a service running on the DumbMonit host. Private LAN addresses (10.x, 192.168.x) are always allowed.",
-        "placeholder": "",
-        "default": "false",
-        "required": false,
-        "input": "boolean",
-        "choices": [],
-        "group": ""
-      }
-    ]
-  },
-  {
-    "kind": "website",
-    "label": "Website health & SEO",
-    "summary": "Know when a website breaks, goes blank, drops out of search engines or changes its title, description or canonical address, for one site or hundreds.",
-    "examples": [
-      "Company website",
-      "Online shop",
-      "Customer sites you host",
-      "Landing pages",
-      "Blog or documentation"
-    ],
-    "credential_types": [
-      "none"
-    ],
-    "credentials": [
-      {
-        "kind": "none",
-        "label": "No authentication",
-        "help": "Nothing is sent: the monitor answers without credentials.",
-        "fields": []
-      }
-    ],
-    "address_hint": "https://example.com",
-    "default_port": 443,
-    "setup": {
-      "title": "Watch a website",
-      "steps": [
-        "In the address, paste the page to check, usually the home page.",
-        "Optionally fill in \"Expected text\" with a phrase the page must always show.",
-        "To add many sites at once, import a CSV file from the monitor list."
-      ],
-      "ports": [
-        {
-          "port": 443,
-          "protocol": "tcp",
-          "direction": "to_device",
-          "purpose": "Page fetch over HTTPS (default port)",
-          "optional": false
-        },
-        {
-          "port": 80,
-          "protocol": "tcp",
-          "direction": "to_device",
-          "purpose": "Only with an http:// address (default port)",
-          "optional": true
-        }
-      ],
-      "warning": "Only what the server sends is read: for a page drawn by JavaScript, set \"Blank page below\" to 0.",
-      "doc_url": "https://dumbmonit.selfhostr.io/docs/devices/website/"
-    },
-    "options": [
-      {
-        "key": "expect_text",
-        "label": "Expected text",
-        "help": "A phrase the page must show, such as your company name or \"Add to cart\". Case and spacing do not matter. Empty: not checked.",
-        "placeholder": "Add to cart",
-        "default": "",
-        "required": false,
-        "input": "text",
-        "choices": [],
-        "group": ""
-      },
-      {
-        "key": "min_text_chars",
-        "label": "Blank page below (characters)",
-        "help": "Visible text shorter than this counts as a blank page (20 by default, so short legitimate pages pass), from 0 to 100000. 0 turns the check off.",
-        "placeholder": "20",
-        "default": "20",
-        "required": false,
-        "input": "number",
-        "choices": [],
-        "group": ""
-      },
-      {
-        "key": "max_redirects",
-        "label": "Max redirects",
-        "help": "Redirects followed at most, from 0 to 30. Going from http to https or from example.com to www.example.com is normal and never an error; a loop or more redirects than this is.",
-        "placeholder": "10",
-        "default": "10",
-        "required": false,
-        "input": "number",
-        "choices": [],
-        "group": ""
-      },
-      {
-        "key": "category",
-        "label": "Category",
-        "help": "A label of your own (Shop, Blog, Client: Acme…), shown with the site and in its metrics. Set by the CSV import, which also guesses one (E-commerce, Blog, Web app, Showcase) when the page gives a clear sign. Empty: none.",
-        "placeholder": "Shop",
-        "default": "",
-        "required": false,
-        "input": "text",
-        "choices": [],
-        "group": ""
-      },
-      {
-        "key": "user_agent",
-        "label": "User agent",
-        "help": "Sent instead of DumbMonit's own, for a site that serves robots differently. Empty: DumbMonit/<version>.",
-        "placeholder": "Mozilla/5.0 (compatible; DumbMonit)",
-        "default": "",
-        "required": false,
-        "input": "text",
-        "choices": [],
-        "group": ""
-      },
-      {
-        "key": "ignore_query",
-        "label": "Ignore query strings",
-        "help": "Leave ?utm_source=… and other URL parameters out when comparing the final address and the canonical URL.",
-        "placeholder": "",
-        "default": "true",
-        "required": false,
-        "input": "boolean",
-        "choices": [],
-        "group": ""
-      },
-      {
-        "key": "change_check_minutes",
-        "label": "Check for changes every (minutes)",
-        "help": "How often the title, description, canonical URL, final address and robots.txt are compared with the reference, from 0 to 10080 (a week). Up/down, blank page and expected text are checked at every polling interval regardless. A value seen once is confirmed at the next poll. Empty: the server default, 360 (DUMBMONIT_WEBSITE_CHANGE_CHECK_MINUTES). 0: at every poll.",
-        "placeholder": "360",
-        "default": "360",
-        "required": false,
-        "input": "number",
-        "choices": [],
-        "group": "Pacing"
-      },
-      {
-        "key": "confirm_checks",
-        "label": "Confirm a change after (checks)",
-        "help": "A different title, description, canonical URL or other watched value is only reported once it was read this many times in a row, from 1 to 10. Keeps A/B tests and flaky caches quiet. Also applies to the sharp drop of the page text.",
-        "placeholder": "2",
-        "default": "2",
-        "required": false,
-        "input": "number",
-        "choices": [],
-        "group": "Change detection"
-      },
-      {
-        "key": "text_drop_percent",
-        "label": "Near-empty page: text drop (%)",
-        "help": "Reports a page whose visible text falls by more than this percentage below its usual size (a 200+ character reference is needed), from 0 to 99, confirmed like any change. Catches a page that is no longer blank but almost. 0 turns the check off.",
-        "placeholder": "80",
-        "default": "80",
-        "required": false,
-        "input": "number",
-        "choices": [],
-        "group": "Change detection"
-      },
-      {
-        "key": "watch_final_url",
-        "label": "Watch the final address",
-        "help": "Report when, after its redirects, the site lands somewhere else (another host or path). http to https, www and trailing slashes never count.",
-        "placeholder": "",
-        "default": "true",
-        "required": false,
-        "input": "boolean",
-        "choices": [],
-        "group": "Watched metadata"
-      },
-      {
-        "key": "watch_title",
-        "label": "Watch the title",
-        "help": "Report a changed or missing <title>.",
-        "placeholder": "",
-        "default": "true",
-        "required": false,
-        "input": "boolean",
-        "choices": [],
-        "group": "Watched metadata"
-      },
-      {
-        "key": "watch_description",
-        "label": "Watch the meta description",
-        "help": "Report a changed or missing meta description.",
-        "placeholder": "",
-        "default": "true",
-        "required": false,
-        "input": "boolean",
-        "choices": [],
-        "group": "Watched metadata"
-      },
-      {
-        "key": "watch_canonical",
-        "label": "Watch the canonical URL",
-        "help": "Report a changed or missing canonical link.",
-        "placeholder": "",
-        "default": "true",
-        "required": false,
-        "input": "boolean",
-        "choices": [],
-        "group": "Watched metadata"
-      },
-      {
-        "key": "watch_robots",
-        "label": "Watch the robots directives",
-        "help": "Report a changed robots meta tag or X-Robots-Tag header (noindex, nofollow…).",
-        "placeholder": "",
-        "default": "true",
-        "required": false,
-        "input": "boolean",
-        "choices": [],
-        "group": "Watched metadata"
-      },
-      {
-        "key": "watch_open_graph",
-        "label": "Watch Open Graph",
-        "help": "Report a changed og:title or og:description.",
-        "placeholder": "",
-        "default": "true",
-        "required": false,
-        "input": "boolean",
-        "choices": [],
-        "group": "Watched metadata"
-      },
-      {
-        "key": "watch_lang",
-        "label": "Watch the page language",
-        "help": "Report a changed <html lang>.",
-        "placeholder": "",
-        "default": "true",
-        "required": false,
-        "input": "boolean",
-        "choices": [],
-        "group": "Watched metadata"
-      },
-      {
-        "key": "watch_h1",
-        "label": "Watch the h1 count",
-        "help": "Report a different number of <h1> headings.",
-        "placeholder": "",
-        "default": "true",
-        "required": false,
-        "input": "boolean",
-        "choices": [],
-        "group": "Watched metadata"
-      },
-      {
-        "key": "watch_hreflang",
-        "label": "Watch hreflang",
-        "help": "Report a changed set of hreflang language alternates.",
-        "placeholder": "",
-        "default": "true",
-        "required": false,
-        "input": "boolean",
-        "choices": [],
-        "group": "Watched metadata"
-      },
-      {
-        "key": "watch_google_verification",
-        "label": "Watch the Google verification tag",
-        "help": "Report a changed or missing google-site-verification meta tag (losing it can cut access to Search Console).",
-        "placeholder": "",
-        "default": "true",
-        "required": false,
-        "input": "boolean",
-        "choices": [],
-        "group": "Watched metadata"
-      },
-      {
-        "key": "host_spacing_seconds",
-        "label": "Wait before the next request to this domain (seconds)",
-        "help": "Minimum gap after this site's check before any other check of a site on the same domain (www.example.com and shop.example.com share one), from 0 to 3600. Keeps a firewall or CDN from mistaking a list of sites for an attack. Empty: the server default, 2 (DUMBMONIT_WEBSITE_HOST_SPACING_SECS).",
-        "placeholder": "2",
-        "default": "2",
-        "required": false,
-        "input": "number",
-        "choices": [],
-        "group": "Pacing"
-      },
-      {
-        "key": "allow_private_targets",
-        "label": "Allow loopback and link-local targets",
-        "help": "By default the check refuses addresses only the DumbMonit host itself can reach (127.0.0.1, ::1, 169.254.x.x). Enable this to monitor a service running on the DumbMonit host. Private LAN addresses (10.x, 192.168.x) are always allowed.",
-        "placeholder": "",
-        "default": "false",
-        "required": false,
-        "input": "boolean",
-        "choices": [],
-        "group": ""
       }
     ]
   },

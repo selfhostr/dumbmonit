@@ -550,8 +550,7 @@ mod tests {
                 "pbs",
                 "proxmox",
                 "synology",
-                "tls",
-                "website"
+                "tls"
             ]
         );
     }

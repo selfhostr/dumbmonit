@@ -50,7 +50,9 @@ One toolbar holds everything:
   floating bar at the bottom with the bulk actions (**Edit**, enable, disable,
   silence for 1 hour to 7 days, move to a folder, delete, and under **More**
   location, relay and CVE check); **Done** or Escape leaves the mode;
-- **⋯** (more actions): the topology **Map**, **Import websites (CSV)** and
+- **⋯** (more actions): the topology **Map**, **Import websites (CSV)** (one
+  HTTP monitor per row: `url`, `name`, `folder`, `tags`, `interval`,
+  `expect_text` as the expected keyword) and
   **Import from Uptime Kuma**;
 - **Add a monitor**, the primary action.
 

@@ -1,24 +1,20 @@
-//! Import en masse de sites web (`POST /api/targets/import`).
+//! Import en masse de sites web en moniteurs HTTP (`POST /api/targets/import`).
 //!
 //! Le corps est un CSV (`text/csv`) ou `{"csv": "..."}`. Colonnes : `url`
 //! (obligatoire), `name`, `folder`, `tags` (`k=v;k=v`), `interval`,
-//! `expect_text`, `category`. Chaque ligne est validée comme une création ordinaire ; les
-//! doublons sont ignorés et signalés. Sans `folder`, le dossier est
-//! `Websites/<catégorie>` (celle de la colonne `category`, sinon celle que la
-//! page laisse deviner : e-commerce, blog…), à défaut `Websites/<plateforme>`.
-//! La page est lue par un GET au moment de l'import (4 à la fois, 10 s au plus
-//! chacun). La catégorie devient l'option `category` de la cible.
+//! `expect_text` (devient le mot-clé attendu, `keyword`). Chaque ligne est
+//! validée comme une création ordinaire ; les doublons sont ignorés et
+//! signalés. Sans `folder`, le dossier est `Websites`. Aucune page n'est lue
+//! au moment de l'import.
 //!
 //! `?dry_run=true` rend le même rapport sans rien créer.
 
 use std::collections::{BTreeMap, HashSet};
-use std::time::{Duration, Instant};
 
 use axum::Json;
 use axum::body::Bytes;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
-use futures::StreamExt;
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
 
@@ -28,15 +24,9 @@ use crate::db;
 use crate::state::AppState;
 
 /// Type de cible créé par l'import.
-const KIND: &str = "website";
+const KIND: &str = "http";
 const MAX_ROWS: usize = 1000;
-const FETCH_TIMEOUT: Duration = Duration::from_secs(10);
-const FETCH_CONCURRENCY: usize = 4;
-/// Au-delà, les lignes restantes ne sont plus visitées : elles vont dans `Other`.
-const DETECT_BUDGET: Duration = Duration::from_secs(90);
-const MAX_HTML_BYTES: usize = 512 * 1024;
 const DEFAULT_FOLDER: &str = "Websites";
-const OTHER_PLATFORM: &str = "Other";
 
 #[derive(Deserialize)]
 pub struct ImportQuery {
@@ -51,8 +41,6 @@ pub struct RowReport {
     url: String,
     name: String,
     folder: String,
-    platform: Option<String>,
-    category: Option<String>,
     /// `ok` (aperçu), `created`, `skipped` ou `error`.
     status: &'static str,
     message: Option<String>,
@@ -111,44 +99,16 @@ pub async fn import(
         rows.push(Row { line: *line, raw_url, parsed });
     }
 
-    // Deuxième passage : plateforme et URL finale des lignes sans dossier.
-    let existing = existing_addresses(&state).await?;
-    let client = detection_client();
-    let started = Instant::now();
-    let jobs: Vec<Option<String>> = rows
-        .iter()
-        .map(|row| match &row.parsed {
-            Ok(p) if p.folder.is_none() => Some(p.url.clone()),
-            _ => None,
-        })
-        .collect();
-    let detections: Vec<Option<Detection>> = futures::stream::iter(jobs.into_iter().map(|url| {
-        let client = client.clone();
-        async move {
-            match (url, client) {
-                (Some(url), Some(client)) if started.elapsed() < DETECT_BUDGET => {
-                    Some(detect(&client, &url).await)
-                }
-                _ => None,
-            }
-        }
-    }))
-    .buffered(FETCH_CONCURRENCY)
-    .collect()
-    .await;
-
-    // Troisième passage : doublons, validation commune, création.
-    let mut seen: HashSet<String> = existing;
+    // Deuxième passage : doublons, validation commune, création.
+    let mut seen: HashSet<String> = existing_addresses(&state).await?;
     let mut reports = Vec::with_capacity(rows.len());
     let (mut created, mut skipped, mut errors) = (0, 0, 0);
-    for (row, detection) in rows.into_iter().zip(detections) {
+    for row in rows {
         let mut report = RowReport {
             row: row.line,
             url: row.raw_url.clone(),
             name: String::new(),
             folder: String::new(),
-            platform: None,
-            category: None,
             status: "error",
             message: None,
             id: None,
@@ -164,40 +124,13 @@ pub async fn import(
         };
         report.url = parsed.url.clone();
         report.name = parsed.name.clone();
-        let (platform, detected, final_url) = match detection {
-            Some(d) => (Some(d.platform), d.category, d.final_url),
-            None => (None, None, None),
-        };
-        // La catégorie donnée prime ; sinon celle que la page laisse deviner.
-        let category = parsed.category.clone().or_else(|| detected.map(|c| c.label().to_string()));
-        let folder = match (&parsed.folder, &category, &platform) {
-            (Some(folder), ..) => folder.clone(),
-            (None, Some(category), _) => format!("{DEFAULT_FOLDER}/{category}"),
-            (None, None, Some(platform)) => format!("{DEFAULT_FOLDER}/{platform}"),
-            (None, None, None) => format!("{DEFAULT_FOLDER}/{OTHER_PLATFORM}"),
-        };
+        let folder = parsed.folder.clone().unwrap_or_else(|| DEFAULT_FOLDER.to_string());
         report.folder = folder.clone();
-        report.platform = platform;
-        report.category = category.clone();
-        let mut tags = parsed.tags;
-        if let Some(category) = category {
-            let value = match parsed.category {
-                Some(_) => category,
-                None => detected.map_or(category, |c| c.as_str().to_string()),
-            };
-            tags.entry("category".into()).or_insert(value);
-        }
 
         let key = dedup_key(&parsed.url);
-        let final_key = final_url.as_deref().map(dedup_key);
-        let duplicate = if seen.contains(&key) {
-            Some(parsed.url.clone())
-        } else {
-            final_key.clone().filter(|k| seen.contains(k)).and(final_url.clone())
-        };
-        if let Some(which) = duplicate {
+        if seen.contains(&key) {
             report.status = "skipped";
-            report.message = Some(format!("Already monitored ({which})."));
+            report.message = Some(format!("Already monitored ({}).", parsed.url));
             skipped += 1;
             reports.push(report);
             continue;
@@ -212,7 +145,7 @@ pub async fn import(
             via_agent: None,
             interval_secs: parsed.interval_secs,
             enabled: None,
-            tags,
+            tags: parsed.tags,
             group_name: Some(Some(folder)),
             note: None,
             location_id: None,
@@ -231,9 +164,6 @@ pub async fn import(
             }
         };
         seen.insert(key);
-        if let Some(final_key) = final_key {
-            seen.insert(final_key);
-        }
         if query.dry_run {
             report.status = "ok";
             created += 1;
@@ -279,8 +209,6 @@ struct Parsed {
     url: String,
     name: String,
     folder: Option<String>,
-    /// Colonne `category`, texte libre.
-    category: Option<String>,
     tags: BTreeMap<String, String>,
     interval_secs: Option<u64>,
 }
@@ -324,17 +252,13 @@ fn parse_row(
     let name = Some(cell(record, "name")).filter(|n| !n.is_empty()).unwrap_or_else(|| host.into());
     let folder = Some(cell(record, "folder")).filter(|f| !f.is_empty());
     let mut tags = parse_tags(&cell(record, "tags"))?;
-    let category = Some(cell(record, "category")).filter(|c| !c.is_empty());
-    if category.as_ref().is_some_and(|c| c.contains('/') || c.chars().count() > 60) {
-        return Err("The category must be under 60 characters and cannot contain \"/\".".into());
-    }
     let expect_text = cell(record, "expect_text");
     if !expect_text.is_empty() {
-        tags.insert("expect_text".into(), expect_text);
+        tags.insert("keyword".into(), expect_text);
     }
     let interval = cell(record, "interval");
     let interval_secs = if interval.is_empty() { None } else { Some(parse_interval(&interval)?) };
-    Ok(Parsed { url: url.to_string(), name, folder, category, tags, interval_secs })
+    Ok(Parsed { url: url.to_string(), name, folder, tags, interval_secs })
 }
 
 fn parse_tags(text: &str) -> Result<BTreeMap<String, String>, String> {
@@ -384,7 +308,7 @@ async fn existing_addresses(state: &AppState) -> ApiResult<HashSet<String>> {
     let targets = db::targets::list(&state.pool, &state.cipher).await?;
     Ok(targets
         .into_iter()
-        .filter(|t| t.kind == KIND || t.kind == "webchange")
+        .filter(|t| t.kind == KIND)
         .map(|t| dedup_key(&t.address))
         .collect())
 }
@@ -440,54 +364,6 @@ pub(super) fn parse_csv(text: &str) -> Result<Vec<Vec<String>>, String> {
     // Lignes totalement vides entre les enregistrements : ignorées.
     rows.retain(|r| !(r.len() == 1 && r[0].trim().is_empty()));
     Ok(rows)
-}
-
-// ---------------------------------------------------------------- plateforme
-
-struct Detection {
-    platform: String,
-    category: Option<crate::website::platform::Category>,
-    final_url: Option<String>,
-}
-
-fn detection_client() -> Option<reqwest::Client> {
-    reqwest::Client::builder()
-        .redirect(reqwest::redirect::Policy::limited(10))
-        .connect_timeout(Duration::from_secs(5))
-        .timeout(FETCH_TIMEOUT)
-        .user_agent(concat!("DumbMonit/", env!("CARGO_PKG_VERSION"), " (import)"))
-        .build()
-        .ok()
-}
-
-async fn detect(client: &reqwest::Client, url: &str) -> Detection {
-    let (platform, category, final_url) = platform_for(client, url).await;
-    Detection { platform, category, final_url }
-}
-
-/// Une requête GET (redirections suivies) puis reconnaissance de la plateforme.
-/// Renvoie le nom du dossier et l'URL finale quand la page a répondu.
-async fn platform_for(
-    client: &reqwest::Client,
-    url: &str,
-) -> (String, Option<crate::website::platform::Category>, Option<String>) {
-    let Ok(mut response) = client.get(url).send().await else {
-        return (OTHER_PLATFORM.into(), None, None);
-    };
-    let final_url = response.url().clone();
-    let headers = response.headers().clone();
-    let mut html = Vec::new();
-    while let Ok(Some(chunk)) = response.chunk().await {
-        html.extend_from_slice(&chunk);
-        if html.len() >= MAX_HTML_BYTES {
-            break;
-        }
-    }
-    let html = String::from_utf8_lossy(&html);
-    let platform = crate::website::platform::detect_platform(&final_url, &headers, &html);
-    let og_type = crate::website::seo::extract(&final_url, &headers, &html).og_type;
-    let category = crate::website::categorize(platform, &final_url, &html, og_type.as_deref());
-    (platform.label().to_string(), category, Some(final_url.to_string()))
 }
 
 #[cfg(test)]

@@ -1,5 +1,5 @@
 /**
- * Bulk import of websites from a CSV. Mirrors
+ * Bulk import of websites from a CSV, as HTTP monitors. Mirrors
  * `crates/api/src/api/targets_import.rs`. Administrators only.
  *
  * The CSV travels in a `{"csv": "…"}` envelope so the request helper keeps its
@@ -20,10 +20,9 @@ export function importTargets(csv: string, dryRun: boolean): Promise<TargetImpor
 
 /** The template offered for download: header, one fully filled row, one minimal row. */
 export const IMPORT_TEMPLATE_CSV =
-	'url,name,folder,tags,interval,expect_text,category\n' +
-	'https://example.com,Example,Clients/Acme,env=prod;team=web,5m,Welcome,\n' +
-	'shop.example.org,,,,,,E-commerce\n' +
-	'blog.example.org,,,,,,\n';
+	'url,name,folder,tags,interval,expect_text\n' +
+	'https://example.com,Example,Clients/Acme,env=prod;team=web,5m,Welcome\n' +
+	'blog.example.org,,,,,\n';
 
 /** Largest backup accepted by the server; checked here first for a clear message. */
 export const KUMA_MAX_BYTES = 4 * 1024 * 1024;

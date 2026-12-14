@@ -2,8 +2,8 @@
 	/**
 	 * "Import websites (CSV)": a trigger button and its modal dialog.
 	 *
-	 * Paste or upload a CSV, preview it (dry run: per-row errors, folder and
-	 * detected platform), confirm, read the summary. The server does all the
+	 * Paste or upload a CSV, preview it (dry run: per-row errors and folder),
+	 * confirm, read the summary. Each row becomes an HTTP monitor. The server does all the
 	 * parsing and validation; this component only shows its report. Admin only:
 	 * the caller decides whether to render it.
 	 */

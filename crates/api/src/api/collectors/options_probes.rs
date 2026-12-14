@@ -126,6 +126,26 @@ pub(super) const HTTP_OPTIONS: &[OptionView] = &[
         "ok",
         "",
     ),
+    boolean(
+        "alert_on_change",
+        "Alert when the content changes",
+        "Records a fingerprint of the visible text of the page (menus, header, footer and markup left out) and alerts whenever it changes: a price, terms, a supplier's maintenance notice.",
+        false,
+    ),
+    text(
+        "content_selector",
+        "Watched area",
+        "With \"Alert when the content changes\": compare only the text inside these elements, a tag, #id, .class or [attribute=value], several separated by commas. Empty, or not found: the whole page.",
+        "main, #content",
+        "",
+    ),
+    text(
+        "content_ignore",
+        "Ignore lines",
+        "With \"Alert when the content changes\": regular expressions, joined with |, whose matching text lines are left out of the comparison. For clocks, counters and \"last updated\" lines.",
+        "Updated \\d+ minutes ago|Visitors: \\d+",
+        "",
+    ),
     text(
         "headers",
         "Extra headers",
@@ -1024,246 +1044,4 @@ pub(super) const NETCONFIG_OPTIONS: &[OptionView] = &[
     insecure_tls(
         "API profiles only (OPNsense, PAN-OS): for a device of your own behind a self-signed certificate.",
     ),
-];
-
-/// Options lues par `webchange/options.rs` (`Options::from_target`).
-pub(super) const WEBCHANGE_OPTIONS: &[OptionView] = &[
-    select(
-        "scope",
-        "Scope",
-        "Page: only the address above. Site: every page under the same folder, found through the site's sitemap or by following its links.",
-        "page",
-        &["page", "site"],
-    ),
-    number(
-        "max_pages",
-        "Max pages",
-        "Site scope only: pages read at most on each check, from 1 to 200.",
-        "25",
-        "25",
-    ),
-    text(
-        "path_prefix",
-        "Path prefix",
-        "Site scope only: follow only the pages whose path starts with this, for example /docs/. Empty: the folder of the address above.",
-        "/docs/",
-        "",
-    ),
-    text(
-        "ignore",
-        "Ignore lines",
-        "Regular expressions, one per line or joined with |: the text lines they match are left out of the comparison. For clocks, counters and \"last updated\" lines.",
-        "Updated \\d+ minutes ago|Visitors: \\d+",
-        "",
-    ),
-    text(
-        "content_selector",
-        "Watched area",
-        "Compare only the text inside these elements: a tag, #id, .class or [attribute=value], several separated by commas, for example main or #content. Empty, or not found on a page: the whole page.",
-        "main, #content",
-        "",
-    ),
-    text(
-        "exclude_selector",
-        "Excluded areas",
-        "Leave the text of these elements out, same syntax: a cookie banner, a \"latest posts\" box, an ad slot. For example .cookie-banner, #sidebar.",
-        ".cookie-banner, #sidebar",
-        "",
-    ),
-    boolean(
-        "keep_page_chrome",
-        "Compare menus, header and footer",
-        "Off by default: the site's navigation, header, footer and sidebars are the same on every page, so a new menu entry would mark every page as changed. Their links are still followed.",
-        false,
-    ),
-    boolean(
-        "ignore_query",
-        "Ignore query strings",
-        "Site scope: addresses that differ only by their ?… part are one page. Tracking parameters (utm_…, fbclid, gclid…) are always left out.",
-        false,
-    ),
-    text(
-        "user_agent",
-        "User agent",
-        "Sent instead of DumbMonit's own, for a site that turns robots away. Empty: DumbMonit/<version>.",
-        "Mozilla/5.0 (compatible; DumbMonit)",
-        "",
-    ),
-    number(
-        "check_interval_minutes",
-        "Check every (minutes)",
-        "How often the pages are read and compared, from 5 to 10080 (a week). An unreachable start page is retried at every polling interval.",
-        "60",
-        "60",
-    ),
-    insecure_tls(
-        "For a site of your own behind a self-signed certificate. Never for someone else's site.",
-    ),
-    ALLOW_PRIVATE_TARGETS,
-];
-
-/// Options lues par `website/options.rs` (`Options::from_target`).
-pub(super) const WEBSITE_OPTIONS: &[OptionView] = &[
-    text(
-        "expect_text",
-        "Expected text",
-        "A phrase the page must show, such as your company name or \"Add to cart\". Case and spacing do not matter. Empty: not checked.",
-        "Add to cart",
-        "",
-    ),
-    number(
-        "min_text_chars",
-        "Blank page below (characters)",
-        "Visible text shorter than this counts as a blank page (20 by default, so short legitimate pages pass), from 0 to 100000. 0 turns the check off.",
-        "20",
-        "20",
-    ),
-    number(
-        "max_redirects",
-        "Max redirects",
-        "Redirects followed at most, from 0 to 30. Going from http to https or from example.com to www.example.com is normal and never an error; a loop or more redirects than this is.",
-        "10",
-        "10",
-    ),
-    text(
-        "category",
-        "Category",
-        "A label of your own (Shop, Blog, Client: Acme…), shown with the site and in its metrics. Set by the CSV import, which also guesses one (E-commerce, Blog, Web app, Showcase) when the page gives a clear sign. Empty: none.",
-        "Shop",
-        "",
-    ),
-    text(
-        "user_agent",
-        "User agent",
-        "Sent instead of DumbMonit's own, for a site that serves robots differently. Empty: DumbMonit/<version>.",
-        "Mozilla/5.0 (compatible; DumbMonit)",
-        "",
-    ),
-    boolean(
-        "ignore_query",
-        "Ignore query strings",
-        "Leave ?utm_source=… and other URL parameters out when comparing the final address and the canonical URL.",
-        true,
-    ),
-    grouped(
-        number(
-            "change_check_minutes",
-            "Check for changes every (minutes)",
-            "How often the title, description, canonical URL, final address and robots.txt are compared with the reference, from 0 to 10080 (a week). Up/down, blank page and expected text are checked at every polling interval regardless. A value seen once is confirmed at the next poll. Empty: the server default, 360 (DUMBMONIT_WEBSITE_CHANGE_CHECK_MINUTES). 0: at every poll.",
-            "360",
-            "360",
-        ),
-        "Pacing",
-    ),
-    grouped(
-        number(
-            "confirm_checks",
-            "Confirm a change after (checks)",
-            "A different title, description, canonical URL or other watched value is only reported once it was read this many times in a row, from 1 to 10. Keeps A/B tests and flaky caches quiet. Also applies to the sharp drop of the page text.",
-            "2",
-            "2",
-        ),
-        "Change detection",
-    ),
-    grouped(
-        number(
-            "text_drop_percent",
-            "Near-empty page: text drop (%)",
-            "Reports a page whose visible text falls by more than this percentage below its usual size (a 200+ character reference is needed), from 0 to 99, confirmed like any change. Catches a page that is no longer blank but almost. 0 turns the check off.",
-            "80",
-            "80",
-        ),
-        "Change detection",
-    ),
-    grouped(
-        boolean(
-            "watch_final_url",
-            "Watch the final address",
-            "Report when, after its redirects, the site lands somewhere else (another host or path). http to https, www and trailing slashes never count.",
-            true,
-        ),
-        "Watched metadata",
-    ),
-    grouped(
-        boolean("watch_title", "Watch the title", "Report a changed or missing <title>.", true),
-        "Watched metadata",
-    ),
-    grouped(
-        boolean(
-            "watch_description",
-            "Watch the meta description",
-            "Report a changed or missing meta description.",
-            true,
-        ),
-        "Watched metadata",
-    ),
-    grouped(
-        boolean(
-            "watch_canonical",
-            "Watch the canonical URL",
-            "Report a changed or missing canonical link.",
-            true,
-        ),
-        "Watched metadata",
-    ),
-    grouped(
-        boolean(
-            "watch_robots",
-            "Watch the robots directives",
-            "Report a changed robots meta tag or X-Robots-Tag header (noindex, nofollow…).",
-            true,
-        ),
-        "Watched metadata",
-    ),
-    grouped(
-        boolean(
-            "watch_open_graph",
-            "Watch Open Graph",
-            "Report a changed og:title or og:description.",
-            true,
-        ),
-        "Watched metadata",
-    ),
-    grouped(
-        boolean("watch_lang", "Watch the page language", "Report a changed <html lang>.", true),
-        "Watched metadata",
-    ),
-    grouped(
-        boolean(
-            "watch_h1",
-            "Watch the h1 count",
-            "Report a different number of <h1> headings.",
-            true,
-        ),
-        "Watched metadata",
-    ),
-    grouped(
-        boolean(
-            "watch_hreflang",
-            "Watch hreflang",
-            "Report a changed set of hreflang language alternates.",
-            true,
-        ),
-        "Watched metadata",
-    ),
-    grouped(
-        boolean(
-            "watch_google_verification",
-            "Watch the Google verification tag",
-            "Report a changed or missing google-site-verification meta tag (losing it can cut access to Search Console).",
-            true,
-        ),
-        "Watched metadata",
-    ),
-    grouped(
-        number(
-            "host_spacing_seconds",
-            "Wait before the next request to this domain (seconds)",
-            "Minimum gap after this site's check before any other check of a site on the same domain (www.example.com and shop.example.com share one), from 0 to 3600. Keeps a firewall or CDN from mistaking a list of sites for an attack. Empty: the server default, 2 (DUMBMONIT_WEBSITE_HOST_SPACING_SECS).",
-            "2",
-            "2",
-        ),
-        "Pacing",
-    ),
-    ALLOW_PRIVATE_TARGETS,
 ];

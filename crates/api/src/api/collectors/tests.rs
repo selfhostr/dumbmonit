@@ -129,8 +129,6 @@ const KINDS_ENREGISTRES: &[&str] = &[
     "pop3",
     "provider",
     "push",
-    "webchange",
-    "website",
     "netconfig",
     "dummy",
     "snmp_oid",
@@ -204,6 +202,9 @@ fn les_options_des_sondes_reprennent_les_etiquettes_lues_par_les_collecteurs() {
                 "keyword_case_sensitive",
                 "json_path",
                 "json_expect",
+                "alert_on_change",
+                "content_selector",
+                "content_ignore",
                 "headers",
                 "body",
                 "follow_redirects",
@@ -579,23 +580,6 @@ fn les_options_des_sondes_reprennent_les_etiquettes_lues_par_les_collecteurs() {
         ("push", &["expected_interval", "grace", "schedule", "timezone", "max_duration"]),
         ("agent_script", &["agent_id", "command", "args", "format", "timeout_seconds", "env"]),
         (
-            "webchange",
-            &[
-                "scope",
-                "max_pages",
-                "path_prefix",
-                "ignore",
-                "content_selector",
-                "exclude_selector",
-                "keep_page_chrome",
-                "ignore_query",
-                "user_agent",
-                "check_interval_minutes",
-                "insecure_tls",
-                "allow_private_targets",
-            ],
-        ),
-        (
             "netconfig",
             &[
                 "profile",
@@ -604,32 +588,6 @@ fn les_options_des_sondes_reprennent_les_etiquettes_lues_par_les_collecteurs() {
                 "keep_days",
                 "fetch_timeout_seconds",
                 "insecure_tls",
-            ],
-        ),
-        (
-            "website",
-            &[
-                "expect_text",
-                "min_text_chars",
-                "max_redirects",
-                "category",
-                "user_agent",
-                "ignore_query",
-                "change_check_minutes",
-                "confirm_checks",
-                "text_drop_percent",
-                "watch_final_url",
-                "watch_title",
-                "watch_description",
-                "watch_canonical",
-                "watch_robots",
-                "watch_open_graph",
-                "watch_lang",
-                "watch_h1",
-                "watch_hreflang",
-                "watch_google_verification",
-                "host_spacing_seconds",
-                "allow_private_targets",
             ],
         ),
         (
@@ -1661,9 +1619,7 @@ fn la_documentation_reprend_les_notices_mot_pour_mot() {
         ("agent_service", include_str!("../../../../../docs/devices/agent.md")),
         ("agent_script", include_str!("../../../../../docs/devices/custom-scripts.md")),
         ("push", include_str!("../../../../../docs/devices/push.md")),
-        ("webchange", include_str!("../../../../../docs/devices/webchange.md")),
         ("netconfig", include_str!("../../../../../docs/devices/netconfig.md")),
-        ("website", include_str!("../../../../../docs/devices/website.md")),
         ("smtp", include_str!("../../../../../docs/devices/services.md")),
         ("postgres", include_str!("../../../../../docs/devices/services.md")),
         ("mysql", include_str!("../../../../../docs/devices/services.md")),
@@ -1754,84 +1710,11 @@ fn le_formulaire_des_listes_noires_suit_le_catalogue() {
     }
 }
 
-/// Les défauts affichés pour la santé des sites sont ceux que lit
-/// `website/options.rs`.
-#[test]
-fn les_defauts_website_sont_ceux_du_collecteur() {
-    use crate::website::options as o;
-    let defaut = |cle: &str| {
-        describe("website").options.iter().find(|opt| opt.key == cle).map(|opt| opt.default)
-    };
-    assert_eq!(
-        defaut(o::OPTION_MIN_TEXT_CHARS),
-        Some(o::DEFAULT_MIN_TEXT_CHARS.to_string().as_str())
-    );
-    assert_eq!(
-        defaut(o::OPTION_MAX_REDIRECTS),
-        Some(o::DEFAULT_MAX_REDIRECTS.to_string().as_str())
-    );
-    assert_eq!(defaut(o::OPTION_IGNORE_QUERY), Some("true"));
-    assert_eq!(
-        defaut(o::OPTION_CONFIRM_CHECKS),
-        Some(o::DEFAULT_CONFIRM_CHECKS.to_string().as_str())
-    );
-    assert_eq!(
-        defaut(o::OPTION_TEXT_DROP),
-        Some(o::DEFAULT_TEXT_DROP_PERCENT.to_string().as_str())
-    );
-    for (cle, _) in crate::website::changes::WATCH_GROUPS {
-        assert_eq!(defaut(cle), Some("true"), "{cle}");
-    }
-    assert_eq!(
-        defaut(o::OPTION_CHANGE_CHECK),
-        Some(o::DEFAULT_CHANGE_CHECK_MINUTES.to_string().as_str())
-    );
-    assert_eq!(
-        defaut(o::OPTION_HOST_SPACING),
-        Some(o::DEFAULT_HOST_SPACING_SECS.to_string().as_str())
-    );
-    for cle in [o::OPTION_EXPECT_TEXT, o::OPTION_USER_AGENT] {
-        assert_eq!(defaut(cle), Some(""), "{cle}");
-    }
-    assert_eq!(defaut(o::OPTION_ALLOW_PRIVATE), Some("false"));
-    assert_eq!(describe("website").credential_types, &["none"]);
-}
-
-/// Les défauts affichés pour la surveillance des sites sont ceux que lit
-/// `webchange/options.rs`.
-#[test]
-fn les_defauts_de_la_surveillance_des_sites_sont_ceux_du_collecteur() {
-    use crate::webchange::options as o;
-    let defaut = |cle: &str| {
-        describe("webchange").options.iter().find(|opt| opt.key == cle).map(|opt| opt.default)
-    };
-    assert_eq!(defaut(o::OPTION_SCOPE), Some("page"));
-    assert_eq!(defaut(o::OPTION_MAX_PAGES), Some(o::DEFAULT_MAX_PAGES.to_string().as_str()));
-    assert_eq!(
-        defaut(o::OPTION_CHECK_INTERVAL),
-        Some(o::DEFAULT_CHECK_INTERVAL_MINUTES.to_string().as_str())
-    );
-    assert_eq!(defaut(o::OPTION_KEEP_CHROME), Some("false"));
-    for cle in [
-        o::OPTION_PATH_PREFIX,
-        o::OPTION_IGNORE,
-        o::OPTION_CONTENT_SELECTOR,
-        o::OPTION_EXCLUDE_SELECTOR,
-        o::OPTION_IGNORE_QUERY,
-        o::OPTION_USER_AGENT,
-        o::OPTION_INSECURE_TLS,
-        o::OPTION_ALLOW_PRIVATE,
-    ] {
-        assert!(defaut(cle).is_some(), "option « {cle} » absente du formulaire");
-    }
-    assert_eq!(describe("webchange").credential_types, &["none"]);
-}
-
 // La sonde ICMP ouvre un socket tokio : il lui faut un runtime.
 #[tokio::test]
 async fn seuls_les_types_qui_en_ont_besoin_declarent_un_prerequis() {
     assert_eq!(requirements("ping")[0].id, "icmp");
-    for kind in ["snmp", "http", "tcp", "proxmox", "agent", "website"] {
+    for kind in ["snmp", "http", "tcp", "proxmox", "agent"] {
         assert!(requirements(kind).is_empty(), "« {kind} » n'exige rien");
     }
 }

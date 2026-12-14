@@ -31,6 +31,7 @@
 //! | `netconfig_host_key_changed` | 1 tant qu'une clé d'hôte différente attend d'être acceptée. |
 //! | `netconfig_last_success_age_seconds` | Âge du dernier relevé réussi. |
 
+pub mod diff;
 pub mod store;
 
 use std::io::{Read, Write};
@@ -51,7 +52,6 @@ use crate::crypto::Cipher;
 use crate::db;
 use crate::db::Db;
 use crate::state::AppState;
-use crate::webchange::diff;
 
 /// Type de cible, tel qu'enregistré dans `Target::kind`.
 pub const KIND: &str = fetcher::KIND;

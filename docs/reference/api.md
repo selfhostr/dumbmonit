@@ -581,10 +581,6 @@ response shapes. *read* and *write* are the token scope needed; *none* means no 
 | `POST` | `/api/targets/reorder` | write | Reorder monitors. |
 | `GET` | `/api/targets/{id}/security` | read | Security score, grade and checks of one monitor. |
 | `GET` | `/api/security/summary` | read | Security score of every rated monitor, worst first. |
-| `GET` | `/api/targets/{id}/webchange/pages` | read | Pages followed by a website watch. |
-| `GET` | `/api/targets/{id}/webchange/changes` | read | Changes found on a watched website, newest first. |
-| `GET` | `/api/targets/{id}/webchange/changes/{change_id}` | read | One change, with both versions and the line diff. |
-| `POST` | `/api/targets/{id}/webchange/check` | write | Check a watched website now. |
 | `GET` | `/api/targets/{id}/opnsense/gateways`, `/traffic`, `/health` | read | OPNsense: gateways and WAN addresses; interfaces, firewall and DHCP; system, services, tunnels and firmware. |
 | `GET` | `/api/targets/{id}/truenas/storage`, `/protection`, `/health` | read | TrueNAS: pools, datasets and disks; scrubs and data protection tasks; system, alerts and services. |
 | `GET` | `/api/targets/{id}/ad`, `/ad/findings` | read | Active Directory: domain, controllers, privileged groups and findings; the raw security findings. |

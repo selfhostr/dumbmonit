@@ -12,12 +12,13 @@ pub(super) fn view(kind: &str) -> Option<CollectorView> {
         "http" => CollectorView {
             kind: "http",
             label: "Website or web API (HTTP)",
-            summary: "A page or API answers with the right status and content, over a valid certificate.",
+            summary: "A page or API answers with the right status and content, over a valid certificate, and optionally tells you when the page content changes.",
             examples: &[
                 "Website",
                 "Application health page",
                 "REST API",
                 "Self-hosted service interface",
+                "Pricing, terms or maintenance notice page",
             ],
             credential_types: &["none", "username_password", "api_token"],
             credentials: &[NO_AUTH, HTTP_LOGIN, HTTP_TOKEN],
@@ -30,6 +31,7 @@ pub(super) fn view(kind: &str) -> Option<CollectorView> {
                     "Prefer a light page such as \"/health\" or \"/status\" over the home page.",
                     "If the page needs a login, choose a credential: username and password (basic) or a token (Bearer).",
                     "Optionally require a keyword in the page or a value in a JSON response, in the options.",
+                    "To be told when the text of the page changes, turn on \"Alert when the content changes\".",
                 ],
                 ports: &[
                     to_device!(443, "tcp", "Web page or API over HTTPS (default port)"),
@@ -604,72 +606,6 @@ pub(super) fn view(kind: &str) -> Option<CollectorView> {
                 warning: "Configurations hold secrets: they are stored encrypted, shown with their secrets masked, and only an administrator signed in can reveal or download them.",
             },
             options: NETCONFIG_OPTIONS,
-        },
-        // Changements du contenu d'un site (`webchange`) : texte comparé page à
-        // page, instantanés et captures gardés sur le serveur.
-        "webchange" => CollectorView {
-            kind: "webchange",
-            label: "Website changes",
-            summary: "Be told when the content of a page, or of a whole site, changes, with a before/after view of each change.",
-            examples: &[
-                "Pricing or terms page",
-                "Documentation site",
-                "Supplier's status or maintenance notice",
-                "Public announcement page",
-                "Your own site after a deployment",
-            ],
-            credential_types: &["none"],
-            credentials: &[NO_AUTH],
-            address_hint: "https://example.com/pricing",
-            default_port: 443,
-            setup: Setup {
-                title: "Watch a website for changes",
-                steps: &[
-                    "In the address, paste the page to watch, with http:// or https://.",
-                    "To follow a whole site or section, set \"Scope\" to \"site\".",
-                    "List lines that change at every visit (a clock, a counter) in \"Ignore lines\", as regular expressions.",
-                ],
-                ports: &[
-                    to_device!(443, "tcp", "Page fetch over HTTPS (default port)"),
-                    to_device_optional!(80, "tcp", "Only with an http:// address (default port)"),
-                ],
-                permissions: &[],
-                warning: "Only the text the server sends is compared: pages drawn by JavaScript or behind a login are not followed.",
-            },
-            options: WEBCHANGE_OPTIONS,
-        },
-        // Santé et référencement d'un site (`website`) : une lecture par
-        // sonde, redirections suivies, métadonnées comparées sur deux sondes.
-        "website" => CollectorView {
-            kind: "website",
-            label: "Website health & SEO",
-            summary: "Know when a website breaks, goes blank, drops out of search engines or changes its title, description or canonical address, for one site or hundreds.",
-            examples: &[
-                "Company website",
-                "Online shop",
-                "Customer sites you host",
-                "Landing pages",
-                "Blog or documentation",
-            ],
-            credential_types: &["none"],
-            credentials: &[NO_AUTH],
-            address_hint: "https://example.com",
-            default_port: 443,
-            setup: Setup {
-                title: "Watch a website",
-                steps: &[
-                    "In the address, paste the page to check, usually the home page.",
-                    "Optionally fill in \"Expected text\" with a phrase the page must always show.",
-                    "To add many sites at once, import a CSV file from the monitor list.",
-                ],
-                ports: &[
-                    to_device!(443, "tcp", "Page fetch over HTTPS (default port)"),
-                    to_device_optional!(80, "tcp", "Only with an http:// address (default port)"),
-                ],
-                permissions: &[],
-                warning: "Only what the server sends is read: for a page drawn by JavaScript, set \"Blank page below\" to 0.",
-            },
-            options: WEBSITE_OPTIONS,
         },
         // Moniteur en poussée : rien n'est interrogé, c'est le travail surveillé
         // qui appelle. L'adresse n'est qu'un libellé : elle doit rester unique

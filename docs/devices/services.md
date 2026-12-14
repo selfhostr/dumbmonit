@@ -127,6 +127,7 @@ to `target`, `host` and `tag_*`.
 | `probe_http_first_byte_seconds` | http | Time to the response headers. |
 | `probe_http_phase_seconds{phase}` | http | Time of the measured request split into `dns`, `connect`, `tls`, `processing` and `transfer`; the five always sum to the request time (see [Response time breakdown](#response-time-breakdown)). |
 | `probe_http_content_bytes` | http | Body size. |
+| `probe_http_content_fingerprint` | http | With "Alert when the content changes": a 32-bit fingerprint of the visible text of the page. Its value means nothing; only a change counts. |
 | `probe_http_security_header{header}` | http | 0/1 per `header` label (https only): HSTS, nosniff, CSP, X-Frame-Options, frame-ancestors. |
 | `probe_connect_seconds` | all but dns, ping, ntp and udp | Connection establishment (login included for databases). |
 | `probe_tls_handshake_seconds` | tls, http, smtp, imap, pop3, mqtt, websocket | TLS negotiation alone. |
@@ -230,6 +231,8 @@ From the DumbMonit server (or its relay agent) to the device:
 
 4. Optionally require a keyword in the page or a value in a JSON response, in the options.
 
+5. To be told when the text of the page changes, turn on "Alert when the content changes".
+
 **Required permissions**
 
 - **Read access to the monitored URL**: Only if the page requires a login
@@ -253,6 +256,9 @@ Credentials: none, username / password (basic authentication) or API token
 | `keyword_case_sensitive` | Match keyword case | `false` | By default, upper and lower case are treated the same. |
 | `json_path` | JSON path to check | *(empty)* | For a JSON response: path of the value to check. Fill it in together with the expected value, never one without the other. Example: `$.status`. |
 | `json_expect` | Expected JSON value | *(empty)* | Value the JSON path above must have, for example "ok" or "true". |
+| `alert_on_change` | Alert when the content changes | `false` | Records a fingerprint of the visible text of the page (menus, header, footer and markup left out) and alerts whenever it changes: a price, terms, a supplier's maintenance notice. |
+| `content_selector` | Watched area | *(empty)* | With "Alert when the content changes": compare only the text inside these elements, a tag, #id, .class or [attribute=value], several separated by commas. Empty, or not found: the whole page. Example: `main, #content`. |
+| `content_ignore` | Ignore lines | *(empty)* | With "Alert when the content changes": regular expressions, joined with \|, whose matching text lines are left out of the comparison. For clocks, counters and "last updated" lines. |
 | `headers` | Extra headers | *(empty)* | One or more "Name: value" headers, separated by "\|". Do not put secrets here: options are visible in the charts. |
 | `body` | Request body | *(empty)* | Content sent with the request, for methods that expect one (POST, PUT…). |
 | `follow_redirects` | Follow redirects | `true` | Disable to monitor the redirect itself, for example a 301 to HTTPS. |
@@ -263,6 +269,24 @@ Credentials: none, username / password (basic authentication) or API token
 | `max_body_bytes` | Maximum bytes read | `524288` | Beyond this, the rest of the page is not downloaded. The keyword and JSON path are only searched in this part. |
 | `user_agent` | Announced identity (User-Agent) | `DumbMonit/<version>` | Name the check gives to the server. Change it if the server filters robots. |
 | `timeout_seconds` | Timeout (seconds) | `5` | Time after which the service is reported down if it has not answered. Between 1 and 60. |
+
+### Page content changes
+
+With **Alert when the content changes**, each check reads the page (up to
+**Maximum bytes read**) and keeps its visible text: one line per block, without
+scripts, styles, the site's navigation, header, footer and sidebars, and
+without markup, so a new deployment or a reordered attribute is not a change.
+**Watched area** narrows the text to some elements (`main`, `#pricing`,
+`div.notice[role=alert]`; simple selectors only, no descendant or child
+combinators). **Ignore lines** removes the lines that change at every visit,
+such as `Updated \d+ minutes ago|Visitors: \d+`.
+
+The check publishes a fingerprint of that text, only when the status code is
+accepted, so an error page is not taken for new content. The built-in rule
+**Page content changed** (Info) fires when the fingerprint differs from the one
+before and resolves by itself an hour later. The comparison only covers the
+text the server sends: a page drawn by JavaScript or behind a login form is not
+followed (use a [browser scenario](../monitors/browser.md) for those).
 
 ### Response time breakdown
 

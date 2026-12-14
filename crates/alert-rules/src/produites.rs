@@ -388,29 +388,11 @@ pub(crate) const PRODUITES: &[&str] = &[
     "dumbmonit_blacklist_mail_auth_missing",
     // Sonde DNS, option `alert_on_change` (`uptime/dns`).
     "dumbmonit_probe_dns_answer_fingerprint",
-    // Changements d'un site web (`webchange`).
-    "dumbmonit_webchange_last_check_changes",
+    // Sonde HTTP, option `alert_on_change` (`uptime/http/content.rs`).
+    "dumbmonit_probe_http_content_fingerprint",
     // Sauvegarde des configurations réseau (`netconfig/mod.rs`).
     "dumbmonit_netconfig_config_changed",
     "dumbmonit_netconfig_host_key_changed",
-    // Santé et référencement d'un site (`website`).
-    "dumbmonit_website_up",
-    "dumbmonit_website_blank",
-    "dumbmonit_website_expect_text_missing",
-    "dumbmonit_website_noindex",
-    "dumbmonit_website_robots_blocks_all",
-    "dumbmonit_website_canonical_changed",
-    "dumbmonit_website_final_url_changed",
-    "dumbmonit_website_title_changed",
-    "dumbmonit_website_description_changed",
-    "dumbmonit_website_text_dropped",
-    "dumbmonit_website_google_verification_changed",
-    "dumbmonit_website_robots_changed",
-    "dumbmonit_website_open_graph_changed",
-    "dumbmonit_website_lang_changed",
-    "dumbmonit_website_h1_changed",
-    "dumbmonit_website_hreflang_changed",
-    "dumbmonit_website_response_seconds",
     // Appareils clients, générique (`collectors/client_devices.rs`).
     "dumbmonit_client_device_stale_seconds",
     // Active Directory (`collectors/activedirectory/metrics.rs`).
