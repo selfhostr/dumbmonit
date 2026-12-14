@@ -31,7 +31,6 @@ export * from './types/remediation-deadlines.js';
 export * from './types/overview.js';
 export type { BackupRun } from './types/settings.js';
 export * from './types/telegraf.js';
-export * from './types/business.js';
 export * from './types/calculated.js';
 export * from './types/auto-children.js';
 

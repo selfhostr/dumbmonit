@@ -47,7 +47,7 @@ their own.
 
 ## Optional modules
 
-Wall mode, SLA reports, status pages and SLOs are optional
+Wall mode, SLA reports and status pages are optional
 modules, **off on a new installation** and switched on in *Settings → System →
 Modules* (or in the setup wizard). A module that is off disappears from the
 navigation and its API answers `404`; its data is kept. An instance that is
@@ -70,7 +70,7 @@ time from **Settings → General → Run the setup wizard**.
    add one by hand.
 4. **Agent**: the install command for a machine to watch.
 5. **Modules**: tick the optional modules you want (wall mode, SLA reports,
-   status pages, SLOs). All start off.
+   status pages). All start off.
 6. Two optional steps: **single sign-on and teams** and **retention**.
 
 Every step can be skipped, and **Skip setup** ends the wizard at once. The

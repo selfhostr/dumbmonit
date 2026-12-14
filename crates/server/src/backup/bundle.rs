@@ -221,10 +221,6 @@ pub struct Bundle {
     /// logo propre aux rapports, et l'instance restaurée garde le sien.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub report_logo: Option<BundleReportLogo>,
-    /// Objectifs de niveau de service (migration 0260), leur périmètre
-    /// désigné par référence comme celui des rapports SLA.
-    #[serde(default)]
-    pub slos: Vec<BundleSlo>,
     /// Repères de changement (migration 0288), moniteurs désignés par référence.
     #[serde(default)]
     pub annotations: Vec<crate::backup::annotations::BundleAnnotation>,
@@ -235,10 +231,6 @@ pub struct Bundle {
     /// (migration 0340, clé `telegraf` de `settings`).
     #[serde(default)]
     pub telegraf: crate::backup::telegraf::BundleTelegraf,
-    /// Services métier (migration 0460) : règle d'agrégation et composants,
-    /// désignés par référence ; la cible du service est dans `targets`.
-    #[serde(default)]
-    pub business_services: Vec<crate::backup::business::BundleBusinessService>,
     /// Politique d'authentification : second facteur exigé des administrateurs
     /// et des opérateurs (clé `auth.policy` de `settings`). Absente tant
     /// qu'elle n'a jamais été réglée.
@@ -329,13 +321,11 @@ impl Bundle {
             ("netscan_schedules".to_string(), self.netscan_schedules.len()),
             ("lun_links".to_string(), self.lun_links.len()),
             ("upgrade_notes_closed".to_string(), self.upgrade_notes_closed.len()),
-            ("slos".to_string(), self.slos.len()),
             ("monitor_templates".to_string(), self.monitor_templates.len()),
             ("target_channels".to_string(), self.target_channels.len()),
             ("annotations".to_string(), self.annotations.len()),
             ("calculated_metrics".to_string(), self.calculated_metrics.len()),
             ("telegraf".to_string(), self.telegraf.count()),
-            ("business_services".to_string(), self.business_services.len()),
             ("backup_destinations".to_string(), self.backup_destinations.len()),
             ("invitations".to_string(), self.accounts.invitations.len()),
             ("notification_prefs".to_string(), self.accounts.notification_prefs.len()),
@@ -849,22 +839,6 @@ pub struct BundlePostmortem {
     pub actions: Vec<crate::db::status_pages::ActionItem>,
     pub published: bool,
     pub published_at: Option<String>,
-}
-
-/// Un SLO : son périmètre désigne les moniteurs par référence (`kind|address`).
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct BundleSlo {
-    pub name: String,
-    #[serde(default)]
-    pub description: String,
-    pub objective: f64,
-    pub window_days: u32,
-    #[serde(default = "yes")]
-    pub enabled: bool,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub scope_targets: Vec<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub scope_groups: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

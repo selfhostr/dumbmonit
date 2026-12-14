@@ -156,7 +156,6 @@ pub async fn run(
         wall: true,
         sla_reports: true,
         status_pages: true,
-        slo: true,
         mcp_write: false,
     };
     crate::features::save(pool, &all).await?;

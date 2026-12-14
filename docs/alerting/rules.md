@@ -30,7 +30,6 @@ below is shipped enabled on every instance.
 
 | Rule | What | Default threshold | Hold | Severity | Reminder |
 |---|---|---|---|---|---|
-| Error budget burning | An [SLO](../using/slos.md) spends its error budget too fast: 6× the sustainable rate over 6 h and 30 min (slow burn, value 1), or 14.4× over 1 h and 5 min (fast burn, value 2, raised to Warning). One alert per SLO, attached to no monitor. | ≥ 1 | 1 min | Advisory (`warning`), Warning (`critical`) on a fast burn | 6 h |
 
 ### UPS
 
@@ -1204,7 +1203,7 @@ The test stays quick on large instances, and says so when a limit applied:
 - past 100 series, only the 100 most often over the threshold are replayed;
 - the metrics read gives up after 20 seconds: try a shorter window.
 
-Anomaly, log pattern, forecast, drift and error budget rules cannot be replayed:
+Anomaly, log pattern, forecast and drift rules cannot be replayed:
 they depend on learned baselines, log lines or values computed at evaluation
 time. The panel says so instead of a result.
 

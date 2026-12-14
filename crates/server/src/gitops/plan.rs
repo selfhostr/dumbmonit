@@ -83,11 +83,7 @@ async fn foreign_targets(pool: &Db) -> Result<(HashSet<String>, HashMap<String, 
         let reference =
             target_ref(&row.try_get::<String, _>("kind")?, &row.try_get::<String, _>("address")?);
         let by: Option<String> = row.try_get("managed_by")?;
-        let business = row.try_get::<String, _>("kind")? == crate::business::KIND;
-        if business
-            || discovered.contains(&id)
-            || by.as_deref().is_some_and(|by| by != MANAGED_BY_FILE)
-        {
+        if discovered.contains(&id) || by.as_deref().is_some_and(|by| by != MANAGED_BY_FILE) {
             foreign.insert(reference.clone());
         }
         managed.insert(reference, by);

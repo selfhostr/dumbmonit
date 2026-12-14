@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * Settings → System → Modules: the optional parts of the console (wall
-	 * mode, SLA reports, status pages, SLO). Each is a switch that
+	 * mode, SLA reports, status pages). Each is a switch that
 	 * saves on its own. Off, a module keeps its data but disappears from the
 	 * navigation, the settings and the pages, and its API answers "not found".
 	 */
@@ -15,7 +15,6 @@
 		{ key: 'wall', title: () => m.settings_modules_wall_title(), text: () => m.settings_modules_wall_text() },
 		{ key: 'sla_reports', title: () => m.settings_modules_sla_title(), text: () => m.settings_modules_sla_text() },
 		{ key: 'status_pages', title: () => m.settings_modules_status_title(), text: () => m.settings_modules_status_text() },
-		{ key: 'slo', title: () => m.settings_modules_slo_title(), text: () => m.settings_modules_slo_text() },
 		{ key: 'mcp_write', title: () => m.settings_modules_mcp_write_title(), text: () => m.settings_modules_mcp_write_text() }
 	];
 

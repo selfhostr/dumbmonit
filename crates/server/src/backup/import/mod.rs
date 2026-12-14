@@ -156,7 +156,6 @@ pub async fn restore(
     report.push(restore_status_pages(&mut tx, bundle, &refs).await?);
     report.push(restore_report_schedules(&mut tx, bundle, &channels, &refs).await?);
     report.push(restore_report_logo(&mut tx, bundle).await?);
-    report.push(restore_slos(&mut tx, bundle, &refs).await?);
     report.push(templates::restore_templates(&mut tx, &bundle.monitor_templates, &channels).await?);
     report.push(
         templates::restore_target_channels(&mut tx, &bundle.target_channels, &refs, &channels)
@@ -167,7 +166,6 @@ pub async fn restore(
     let auto_children = &bundle.auto_children;
     report.push(crate::backup::auto_children::restore(&mut tx, auto_children, &refs).await?);
     report.push(crate::backup::telegraf::restore(&mut tx, &bundle.telegraf, &refs).await?);
-    report.push(crate::backup::business::restore(&mut tx, &bundle.business_services, &refs).await?);
     // Après les comptes, à qui les tableaux appartiennent.
     report.push(crate::backup::dashboards::restore(&mut tx, &bundle.dashboards).await?);
     let homes = &bundle.dashboard_homes;

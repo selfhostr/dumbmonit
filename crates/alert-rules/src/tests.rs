@@ -700,11 +700,6 @@ fn les_regles_derivees_sont_livrees_avec_des_reglages_senses() {
         dumbmonit_alerting_model::capacity::Selection::Families(ref all) if all.len() > 20
     ));
 
-    let burn = rules.iter().find(|r| r.uid == RULE_SLO_BURN).unwrap();
-    assert_eq!(burn.kind, RuleKind::SloBurn);
-    assert_eq!((burn.operator, burn.threshold), (Operator::Ge, 1.0), "slow burn opens it");
-    assert_eq!(burn.severity, Severity::Warning, "slow burn: an advisory on screen");
-
     for uid in ["latency_drift", "http_5xx_drift"] {
         let drift = rules.iter().find(|r| r.uid == uid).unwrap();
         assert_eq!(drift.kind, RuleKind::Drift);

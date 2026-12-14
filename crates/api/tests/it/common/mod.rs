@@ -138,7 +138,6 @@ pub async fn build_with_registry(
             wall: true,
             sla_reports: true,
             status_pages: true,
-            slo: true,
             mcp_write: true,
         },
     )

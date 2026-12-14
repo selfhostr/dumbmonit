@@ -33,7 +33,6 @@ browser, like the time format and the density.
 | Wall mode | The full-screen room monitor, the Wall display tab and wall display accounts ([Wall mode](wall.md)) |
 | SLA reports | Scheduled reports and the monthly availability report, in the Status page |
 | Status pages | Public status pages, incidents and maintenance announcements |
-| SLOs | Availability targets and their error budget, in the Status page |
 
 A module that is off keeps its data. It disappears from the navigation, the
 settings, the command palette and the overview; its page tells administrators
@@ -42,7 +41,7 @@ and a public status page answers `404` while Status pages is off. Wall display
 accounts are refused while Wall mode is off.
 
 When you upgrade an existing instance, each module that is already in use is
-switched on: Status pages when a page exists, SLOs when one is defined, SLA
+switched on: Status pages when a page exists, SLA
 reports when a report schedule exists, Wall mode when a wall display account or a
 wall music link exists. The choice
 is part of the [backup](#backup). `GET /api/settings/features` reads it,
@@ -242,7 +241,7 @@ ones; choosing one replaces the built-in role of that account.
 |---|---|
 | **View** | Everything a viewer reads. Always part of a custom role. |
 | **Handle alerts** | What an operator does: acknowledge, ignore and silence alerts, add change markers, run remediation actions already defined. |
-| **Manage monitors** | Create, edit, import and delete monitors, monitor templates, alert rules and SLOs, run a probe. Device credentials can be entered, never read back: options that look like secrets still read as `***`, and sending `***` back keeps the stored value. |
+| **Manage monitors** | Create, edit, import and delete monitors, monitor templates, alert rules, run a probe. Device credentials can be entered, never read back: options that look like secrets still read as `***`, and sending `***` back keeps the stored value. |
 | **Manage notifications** | Notification channels, the notification policy and message templates. Not the email server. |
 | **Manage status pages** | Status pages and incidents. Not the page password, nor the subscribers. |
 | **Manage maintenance** | Maintenance windows. |

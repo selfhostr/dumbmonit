@@ -122,7 +122,6 @@
 		api_tokens: m.settings_backup_section_api_tokens,
 		push_monitors: m.settings_backup_section_push_monitors,
 		netscan_schedules: m.settings_backup_section_netscan_schedules,
-		slos: m.settings_backup_section_slos,
 		backup_destinations: m.w5backups_section_destinations,
 		accounts: m.w6accounts_backup_section_accounts,
 		variables: m.settings_backup_section_variables,

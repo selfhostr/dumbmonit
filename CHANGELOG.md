@@ -38,6 +38,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Removed
 
+- **Business services and SLOs are removed.** Group alerts with parent/child dependencies and
+  correlation rules, and read availability in the SLA reports; their data, monitors of type
+  `business` and the *Error budget burning* rule are deleted at upgrade.
 - **Community packs and the Zabbix/snmp_exporter/LibreNMS template imports are removed; Meraki,
   Palo Alto, SonicWall, UniFi Protect, node-exporter, Shelly plug and Speedtest Tracker are built
   in again.** Their monitor types are `meraki`, `paloalto`, `sonicwall`, `unifiprotect`,

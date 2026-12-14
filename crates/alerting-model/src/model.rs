@@ -42,11 +42,6 @@ pub fn host_down_threshold(threshold: f64, interval_secs: u64) -> f64 {
 /// elle n'en est pas moins indisponible, et ses descendants avec elle.
 pub const RULE_SERVICE_DOWN: &str = "service_down";
 
-/// `uid` de la règle livrée qui surveille la consommation des budgets d'erreur
-/// des SLO. Défini ici pour que les règles livrées le connaissent sans dépendre
-/// du serveur, qui le réexporte sous `slo::RULE_SLO_BURN`.
-pub const RULE_SLO_BURN: &str = "slo_burn_rate";
-
 /// Étiquettes candidates pour rattacher une série à une cible, par ordre de
 /// confiance décroissante.
 ///
@@ -56,11 +51,6 @@ pub const RULE_SLO_BURN: &str = "slo_burn_rate";
 pub const TARGET_ID_LABELS: [&str; 2] = ["target", "target_id"];
 pub const TARGET_NAME_LABELS: [&str; 2] = ["host", "hostname"];
 pub const TARGET_ADDRESS_LABELS: [&str; 2] = ["instance", "address"];
-
-/// Étiquette qui porte le nom d'un SLO sur les séries de la règle de
-/// consommation (voir `slo` du serveur). Elle ne rattache la série à aucune
-/// cible : elle donne seulement un nom à afficher à la place de l'équipement.
-pub const SLO_LABEL: &str = "slo";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -128,11 +118,6 @@ pub enum RuleKind {
     /// `alerting::drift` (serveur). La valeur comparée au seuil est le rapport
     /// entre la mesure et sa normale.
     Drift,
-    /// Consommation du budget d'erreur des SLO, calculée par `slo` (serveur) :
-    /// une série par SLO, de valeur 0 (rien), 1 (consommation lente) ou 2
-    /// (consommation rapide). La requête n'est pas lue.
-    #[serde(rename = "slo_burn")]
-    SloBurn,
 }
 
 impl RuleKind {
@@ -144,7 +129,6 @@ impl RuleKind {
             Self::LogPattern => "log_pattern",
             Self::Forecast => "forecast",
             Self::Drift => "drift",
-            Self::SloBurn => "slo_burn",
         }
     }
 
@@ -155,7 +139,6 @@ impl RuleKind {
             "log_pattern" => Self::LogPattern,
             "forecast" => Self::Forecast,
             "drift" => Self::Drift,
-            "slo_burn" => Self::SloBurn,
             _ => Self::Threshold,
         }
     }

@@ -251,7 +251,6 @@ fn candidates(
             let target_name = target
                 .map(|t| t.name.clone())
                 .or_else(|| TARGET_NAME_LABELS.iter().find_map(|l| range.labels.get(*l).cloned()))
-                .or_else(|| range.labels.get(model::SLO_LABEL).cloned())
                 .unwrap_or_else(|| UNKNOWN_TARGET.to_string());
             candidates.push(Candidate {
                 series_key: model::series_key(&range.labels),

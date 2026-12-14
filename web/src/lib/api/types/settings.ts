@@ -222,8 +222,6 @@ export interface Features {
 	sla_reports: boolean;
 	/** Status pages and their incidents, public pages included. */
 	status_pages: boolean;
-	/** Service level objectives. */
-	slo: boolean;
 	/** MCP write tools (create, change, delete): off unless an administrator allows them. */
 	mcp_write: boolean;
 }

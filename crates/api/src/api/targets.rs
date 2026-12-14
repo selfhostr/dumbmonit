@@ -1028,14 +1028,13 @@ pub struct TestReport {
 }
 
 /// Types sans sonde active à essayer : données poussées (agent, heartbeat,
-/// OTLP, Telegraf, scripts) ou calculées (service métier).
+/// OTLP, Telegraf, scripts).
 const UNTESTABLE_KINDS: &[&str] = &[
     "agent",
     crate::collectors::push::KIND,
     crate::collectors::otlp::KIND,
     crate::collectors::telegraf::KIND,
     crate::collectors::agent::scripts::KIND,
-    crate::business::KIND,
 ];
 
 /// Identifiant jetable d'un essai depuis le formulaire : négatif et décroissant,
@@ -1429,12 +1428,6 @@ pub async fn probe_now(
         std::slice::from_mut(&mut target),
     )
     .await;
-
-    // Un service métier se calcule depuis la base : pas de collecteur à interroger.
-    if target.kind == crate::business::KIND {
-        crate::business::engine::probe(&state, &target).await;
-        return Ok(Json(ProbeReport { sample_count: 0, series: Vec::new() }));
-    }
 
     if let Some(config) = db::multisite::get(&state.pool, id).await?
         && crate::multisite::supports(&target.kind)

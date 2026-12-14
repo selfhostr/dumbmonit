@@ -91,9 +91,8 @@ export function alertDetail(alert: Alert, rule: AlertRule | undefined): string {
 		if (!isDistinctiveLabel(key)) continue;
 		parts.push(value);
 	}
-	// An SLO burn alert is worth 1 or 2 (slow or fast burn): a level, not a measurement.
 	// An on/off rule is worth 1 when it fires: the value says nothing more.
-	if (alert.value !== null && Number.isFinite(alert.value) && rule?.kind !== 'slo_burn' && !isFlagUnit(rule?.unit)) {
+	if (alert.value !== null && Number.isFinite(alert.value) && !isFlagUnit(rule?.unit)) {
 		parts.push(formatAlertValue(alert.value, rule?.unit));
 	}
 	return parts.join(' · ');

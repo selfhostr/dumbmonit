@@ -39,7 +39,7 @@ export const NAV: NavEntry[] = [
 	{ href: '/', label: () => m.misc_nav_overview(), icon: House, exact: true, also: ['/overview'], unscoped: true },
 	{ href: '/targets', label: () => m.misc_nav_devices(), icon: Activity, also: ['/map', '/logs'], tour: 'nav-devices' },
 	{ href: '/alerts', label: () => m.misc_nav_alerts(), icon: Bell, badge: true, also: ['/actions', '/runbooks'], tour: 'nav-alerts' },
-	{ href: '/status', label: () => m.shell_nav_status(), icon: Globe, also: ['/reports', '/sla'], modules: ['status_pages', 'sla_reports', 'slo'] },
+	{ href: '/status', label: () => m.shell_nav_status(), icon: Globe, also: ['/reports', '/sla'], modules: ['status_pages', 'sla_reports'] },
 	{ href: '/settings', label: () => m.misc_nav_settings(), icon: Settings, tour: 'nav-settings', foot: true }
 ];
 

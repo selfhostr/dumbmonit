@@ -183,22 +183,6 @@ pub(super) fn rules() -> Vec<Rule> {
             },
             ..base("http_5xx_drift", "5xx errors drifting", RuleKind::Drift, HTTP_5XX_PERCENT)
         },
-        // Consommation du budget d'erreur des SLO (voir `slo` du serveur) : 14,4×
-        // sur une heure et cinq minutes, critique (« Warning » à l'écran) ; 6×
-        // sur six heures et trente minutes, `warning` (« Advisory »). Sans SLO
-        // défini, la règle ne rend aucune série.
-        Rule {
-            description: "A service level objective is spending its error budget too fast: \
-                          14.4 times the sustainable rate over the last hour and 5 minutes \
-                          (warning), or 6 times over the last 6 hours and 30 minutes \
-                          (advisory)."
-                .to_string(),
-            operator: Operator::Ge,
-            threshold: 1.0,
-            for_duration: Duration::from_secs(60),
-            severity: Severity::Warning,
-            ..base(RULE_SLO_BURN, "Error budget burning", RuleKind::SloBurn, "*")
-        },
         // Batterie d'onduleur en fin de vie ou déchargée. Distincte de « sur
         // batterie » : une coupure brève est normale, une batterie basse annonce un
         // arrêt brutal des équipements alimentés.
