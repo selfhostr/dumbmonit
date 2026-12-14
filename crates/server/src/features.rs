@@ -44,7 +44,6 @@ pub struct FeaturesPatch {
     #[serde(default)]
     pub status_pages: Option<bool>,
     #[serde(default)]
-    #[serde(default)]
     pub mcp_write: Option<bool>,
 }
 
