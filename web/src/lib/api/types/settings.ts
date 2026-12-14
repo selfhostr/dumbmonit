@@ -224,6 +224,8 @@ export interface Features {
 	status_pages: boolean;
 	/** Service level objectives. */
 	slo: boolean;
+	/** MCP write tools (create, change, delete): off unless an administrator allows them. */
+	mcp_write: boolean;
 }
 
 /** `PUT /api/settings/features`: an omitted field keeps its value. */

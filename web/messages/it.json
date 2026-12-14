@@ -7243,6 +7243,8 @@
 	"settings_mail_username": "Nome utente",
 	"settings_mail_username_help": "Lascia vuoto se il server accetta e-mail senza accesso.",
 	"settings_modules_search_kw": "moduli funzioni opzionale attivare disattivare parete sla stato slo minacce mappa",
+	"settings_modules_mcp_write_text": "Consente agli assistenti IA collegati via MCP di creare, modificare ed eliminare con un token di scrittura. Disattivato per impostazione predefinita.",
+	"settings_modules_mcp_write_title": "Strumenti di scrittura MCP",
 	"settings_modules_sla_text": "Report pianificati e report mensile di disponibilità.",
 	"settings_modules_sla_title": "Report SLA",
 	"settings_modules_slo_text": "Obiettivi di disponibilità e relativo budget di errore.",

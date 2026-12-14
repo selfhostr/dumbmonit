@@ -370,7 +370,7 @@ async fn enrol(
             }
         }
     }
-    let origin = agent::EnrolOrigin::network(ip);
+    let origin = agent::EnrolOrigin::network(ip).with_public_key(&public_key);
     let enrolled =
         agent::enrol(&state.pool, &state.cipher, bearer, secret, &request.identity, &origin).await;
     let registration = match enrolled {

@@ -100,6 +100,7 @@ async fn harness() -> Harness {
             sla_reports: true,
             status_pages: true,
             slo: true,
+            mcp_write: false,
         },
     )
     .await

@@ -52,6 +52,13 @@ async fn setup() -> TestApp {
     let cipher = db::init_cipher(&pool, "secret-de-test-suffisamment-long")
         .await
         .expect("initialisation du chiffrement");
+    // Les outils d'écriture sont coupés par défaut : les tests des outils les veulent.
+    dumbmonit_server::features::save(
+        &pool.db(),
+        &dumbmonit_server::features::Features { mcp_write: true, ..Default::default() },
+    )
+    .await
+    .expect("réglage MCP");
 
     let victoria = tsdb::Victoria::new(UNREACHABLE_VICTORIA).expect("client");
     let sink = tsdb::spawn_writer(victoria.clone(), std::time::Duration::from_secs(60));
@@ -479,6 +486,24 @@ async fn get_status_reads_the_bulletin_with_one_device() {
     let result = app.call_tool(&secret, "get_device", json!({ "name": "printer" })).await;
     assert_eq!(result["isError"], true);
     assert!(text_of(&result).contains("No device matches"), "{}", text_of(&result));
+}
+
+#[tokio::test]
+async fn write_tools_are_refused_while_the_instance_setting_is_off() {
+    let app = setup().await;
+    app.create_dummy_device("nas").await;
+    let (writer, _) = app.create_token("writer", "write").await;
+    let reply = app
+        .request("PUT", "/api/settings/features", Some(json!({ "mcp_write": false })), None)
+        .await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    let result = app
+        .call_tool(&writer, "silence_device", json!({ "device": "nas", "hours": 2 }))
+        .await;
+    assert_eq!(result["isError"], true);
+    assert!(text_of(&result).contains("turned off"), "{}", text_of(&result));
+    let silences = app.call_tool(&writer, "list_silences", json!({})).await;
+    assert_eq!(silences["structuredContent"]["silences"].as_array().unwrap().len(), 0);
 }
 
 #[tokio::test]

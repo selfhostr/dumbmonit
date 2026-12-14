@@ -500,6 +500,16 @@ async fn call_tool(state: &AppState, token: &ApiToken, params: Value) -> Result<
         return Ok(tool_failure(message));
     }
 
+    // Les outils d'écriture sont un réglage de l'instance, coupé par défaut :
+    // un jeton `write` ne suffit pas.
+    if write && !crate::features::load(&state.pool).await.mcp_write {
+        return Ok(tool_failure(
+            "MCP write tools are turned off on this instance. An administrator can turn them on \
+             in Settings."
+                .to_string(),
+        ));
+    }
+
     match tools::call(state, token, name, arguments).await {
         Ok(output) => {
             let mut result = json!({

@@ -7243,6 +7243,8 @@
 	"settings_mail_username": "Username",
 	"settings_mail_username_help": "Leave empty if the server accepts emails without signing in.",
 	"settings_modules_search_kw": "modules features optional enable disable wall sla status slo",
+	"settings_modules_mcp_write_text": "Let AI assistants connected over MCP create, change and delete things with a write token. Off by default.",
+	"settings_modules_mcp_write_title": "MCP write tools",
 	"settings_modules_sla_text": "Scheduled reports and the monthly availability report.",
 	"settings_modules_sla_title": "SLA reports",
 	"settings_modules_slo_text": "Availability targets and their error budget.",

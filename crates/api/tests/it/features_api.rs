@@ -18,7 +18,7 @@ async fn un_module_coupe_repond_404_et_rallume_son_api() {
     let viewer = app.viewer_cookie(&admin).await;
 
     // Les tests partent avec tout actif : on coupe tout d'abord.
-    let off = json!({ "wall": false, "sla_reports": false, "status_pages": false, "slo": false });
+    let off = json!({ "wall": false, "sla_reports": false, "status_pages": false, "slo": false, "mcp_write": false });
     let reply = app.put("/api/settings/features", off.clone(), Some(&admin)).await;
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
     assert_eq!(reply.body, off);

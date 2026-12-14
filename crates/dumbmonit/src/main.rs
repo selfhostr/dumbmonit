@@ -534,8 +534,22 @@ async fn resolve_secret(config: &Config) -> Result<String> {
 }
 
 async fn write_secret_file(path: &std::path::Path, secret: &str) -> Result<()> {
-    tokio::fs::write(path, secret).await.with_context(|| format!("writing {}", path.display()))?;
+    use tokio::io::AsyncWriteExt;
 
+    // Créé d'emblée en 0600 : jamais lisible par d'autres, même un instant (un
+    // `chmod` après coup laisse une fenêtre sous l'umask du processus).
+    let mut options = tokio::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    options.mode(0o600);
+    let mut file =
+        options.open(path).await.with_context(|| format!("writing {}", path.display()))?;
+    file.write_all(secret.as_bytes())
+        .await
+        .with_context(|| format!("writing {}", path.display()))?;
+    file.flush().await.with_context(|| format!("writing {}", path.display()))?;
+
+    // Un fichier déjà présent garde ses droits à l'ouverture : on les resserre.
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;

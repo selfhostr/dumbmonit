@@ -30,6 +30,10 @@ pub struct Features {
     pub status_pages: bool,
     #[serde(default)]
     pub slo: bool,
+    /// Outils d'écriture du serveur MCP (créer, modifier, supprimer) : coupés
+    /// par défaut, même pour un jeton `write`.
+    #[serde(default)]
+    pub mcp_write: bool,
 }
 
 /// Modification partielle : chaque champ absent garde sa valeur.
@@ -43,6 +47,8 @@ pub struct FeaturesPatch {
     pub status_pages: Option<bool>,
     #[serde(default)]
     pub slo: Option<bool>,
+    #[serde(default)]
+    pub mcp_write: Option<bool>,
 }
 
 impl Features {
@@ -54,6 +60,7 @@ impl Features {
             ("sla_reports", &mut self.sla_reports, patch.sla_reports),
             ("status_pages", &mut self.status_pages, patch.status_pages),
             ("slo", &mut self.slo, patch.slo),
+            ("mcp_write", &mut self.mcp_write, patch.mcp_write),
         ] {
             if let Some(value) = value {
                 if *slot != value {
@@ -138,6 +145,14 @@ mod tests {
     fn a_new_install_has_every_module_off() {
         assert_eq!(Features::default(), serde_json::from_str::<Features>("{}").unwrap());
         assert!(!Features::default().wall);
+    }
+
+    #[test]
+    fn mcp_write_is_off_by_default_and_survives_a_round_trip() {
+        assert!(!Features::default().mcp_write);
+        let on = Features { mcp_write: true, ..Features::default() };
+        let back: Features = serde_json::from_str(&serde_json::to_string(&on).unwrap()).unwrap();
+        assert!(back.mcp_write);
     }
 
     #[test]
