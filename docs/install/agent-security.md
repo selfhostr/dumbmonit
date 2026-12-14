@@ -111,10 +111,6 @@ The design keeps the security of the direct channel:
 - **An authenticated relay.** A tunnel is an HTTP upgrade on
   `/api/agent/relay/tunnel` under the relay's *own* client certificate, and
   only an agent in relay mode gets one. Tunnels cannot be nested.
-- **One client per relay.** In MSP mode, a relay only carries machines of its
-  own client: an enrolment whose token belongs to another client is refused
-  (`403`), and so is any request of an agent of another client through it. The
-  server also refuses to prepare an install through a relay of another client.
 - **Not an open proxy.** The destination is always the server the relay is
   enrolled with; nothing in an incoming connection can choose another one.
   Besides TLS, the gateway answers only `GET /install.sh`, `/install.ps1` and
@@ -214,7 +210,7 @@ A request that its machine stopped renewing is forgotten after 7 days.
 ### Enrolment alerts and rate limit
 
 Every enrolment, accepted or waiting, is announced on the notification channels
-of the instance (not those of MSP clients, nor ticket channels). The
+of the instance (not ticket channels). The
 server sends at most one message per minute, with the number of machines and the
 first five names, never one message per machine.
 

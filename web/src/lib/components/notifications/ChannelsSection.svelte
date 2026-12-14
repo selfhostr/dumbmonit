@@ -4,7 +4,6 @@
 	 * opens above it. The kind catalogue and the list load together: without
 	 * the catalogue we could neither name a kind nor build the form.
 	 */
-	import ClientAssign from '#lib/components/ClientAssign.svelte';
 	import { BellRing, EllipsisVertical, Plus, Search } from 'lucide-svelte';
 	import { deleteChannel, listChannelKinds, listChannels, testChannel, toApiError, updateChannel, type Channel } from '#lib/api/index.js';
 	import { formatDateTime, formatRelative, pad2 } from '#lib/format.js';
@@ -299,7 +298,6 @@
 								</div>
 								{#if auth.can('notifications.manage')}
 									<div class="flex flex-wrap items-center gap-1.5">
-										<ClientAssign kind="channel" id={channel.id} />
 										{#key `${channel.id}-${toggleNonce}`}
 											<Toggle
 												id={`channel-toggle-${channel.id}`}

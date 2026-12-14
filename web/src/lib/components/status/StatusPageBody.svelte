@@ -131,12 +131,9 @@
 <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
 	<div class="flex min-w-0 items-center gap-3">
 		{#if status.page.logo_url}
-			<img src={status.page.logo_url} alt={status.page.brand_name ?? ''} class="size-9 shrink-0 rounded-md object-contain" />
+			<img src={status.page.logo_url} alt="" class="size-9 shrink-0 rounded-md object-contain" />
 		{/if}
 		<div class="min-w-0">
-			{#if status.page.brand_name && status.page.brand_name !== status.page.title}
-				<p class="text-xs font-semibold text-ink-2 [overflow-wrap:anywhere]">{status.page.brand_name}</p>
-			{/if}
 			<h1 class="text-lg font-semibold tracking-tight break-words text-ink sm:text-xl">{status.page.title}</h1>
 		</div>
 	</div>

@@ -1113,15 +1113,15 @@ on its device page, none exists by default. See
 
 ## Backup servers {#backup-servers}
 
-With a [standby server](../install/high-availability.md), list it after the
-primary: the agent moves to it when the primary stops answering, and comes
-back to the primary on its own.
+With a second server that shares the agent authority (restored from a backup
+of the first one), list it after the primary: the agent moves to it when the
+primary stops answering, and comes back to the primary on its own.
 
 ```yaml
 server_url: https://monitor-a.lan:8080
 server_urls:
   - https://monitor-b.lan:8080
-  # When the standby's agent channel is on another host or port:
+  # When the backup's agent channel is on another host or port:
   # - url: https://monitor-b.lan:8080
   #   tls_url: https://agents-b.example.com:443
 ```
@@ -1136,15 +1136,14 @@ server_urls:
   is its own host on the port of the primary's channel (8443 by default),
   unless `tls_url` gives another one.
 - On a backup, the agent tries the primary every two minutes and goes back as
-  soon as it answers as an active server. A standby answers nothing: while no
-  server is active, the agent keeps its measurements and tries the addresses
-  in turn.
+  soon as it answers. While no server answers, the agent keeps its
+  measurements and tries the addresses in turn.
 - The machine page shows **Server: primary**, or **Backup** with the address
   in use, since when, and the last error seen on the primary.
 - An agent that goes through the WebSocket of the web address
   (`transport: websocket`, or `auto` after a fallback) follows the server in
   use: the WebSocket moves to the backup's address, and the primary is tried
-  through its own WebSocket, which a standby does not open.
+  through its own WebSocket.
 - Only `https://` addresses (or the loopback) are accepted.
 
 ## Outbound proxy {#outbound-proxy}

@@ -584,24 +584,11 @@ pub async fn collect_period(
     period: Period,
     now: DateTime<Utc>,
 ) -> Result<ReportData> {
-    collect_period_for(state, name, frequency, period, now, None).await
+    collect_scoped(state, name, frequency, period, now, &Scope::default()).await
 }
 
-/// Comme [`collect_period`], limité aux équipements d'un client (mode MSP) :
-/// ni ses moniteurs, ni ses incidents, ni ses comptes ne citent un autre client.
-pub async fn collect_period_for(
-    state: &AppState,
-    name: &str,
-    frequency: Frequency,
-    period: Period,
-    now: DateTime<Utc>,
-    client: Option<i64>,
-) -> Result<ReportData> {
-    collect_scoped(state, name, frequency, period, now, client, &Scope::default()).await
-}
-
-/// Comme [`collect_period_for`], limité en plus au périmètre choisi (moniteurs
-/// et groupes) : les incidents et les maintenances des autres moniteurs n'y
+/// Comme [`collect_period`], limité au périmètre choisi (moniteurs et
+/// groupes) : les incidents et les maintenances des autres moniteurs n'y
 /// figurent pas.
 pub async fn collect_scoped(
     state: &AppState,
@@ -609,22 +596,16 @@ pub async fn collect_scoped(
     frequency: Frequency,
     period: Period,
     now: DateTime<Utc>,
-    client: Option<i64>,
     scope: &Scope,
 ) -> Result<ReportData> {
-    let owned = match client {
-        Some(client) => Some(crate::auth::clients::targets_of(&state.pool, client).await?),
-        None => None,
-    };
     let targets: Vec<Target> = db::targets::list(&state.pool, &state.cipher)
         .await?
         .into_iter()
         .filter(|target| target.enabled)
-        .filter(|target| owned.as_ref().is_none_or(|owned| owned.contains(&target.id)))
         .filter(|target| scope.keeps(target.id, &target.group_name))
         .collect();
-    // Rapport restreint (client ou périmètre) : seuls ses moniteurs comptent.
-    let restricted: Option<HashSet<i64>> = if owned.is_some() || !scope.is_empty() {
+    // Rapport restreint à un périmètre : seuls ses moniteurs comptent.
+    let restricted: Option<HashSet<i64>> = if !scope.is_empty() {
         Some(targets.iter().map(|t| t.id).collect())
     } else {
         None
@@ -645,8 +626,8 @@ pub async fn collect_scoped(
     // remonte une semaine plus tôt que la période précédente.
     let mut rows = history(state, period.previous_start - TimeDelta::days(7)).await?;
     if let Some(kept) = &restricted {
-        // Un incident sans équipement, ou d'un autre client, ou hors du
-        // périmètre, n'a rien à faire dans un rapport restreint.
+        // Un incident sans équipement, ou hors du périmètre, n'a rien à faire
+        // dans un rapport restreint.
         rows.retain(|row| row.target_id.is_some_and(|id| kept.contains(&id)));
     }
     let incidents = build_incidents(&rows);
@@ -676,7 +657,7 @@ pub async fn collect_scoped(
     match db::alerts::list_maintenance_silences(&state.pool).await {
         Ok(mut silences) => {
             if let Some(kept) = &restricted {
-                // Une fenêtre sans moniteur précis pourrait nommer un autre client.
+                // Une fenêtre sans moniteur précis déborderait du périmètre.
                 silences.retain(|s| s.target_id.is_some_and(|id| kept.contains(&id)));
             }
             let names: HashMap<i64, String> =

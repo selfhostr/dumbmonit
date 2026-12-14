@@ -44,8 +44,6 @@
 				return m.settings_https_finding_ldap_plain();
 			case 'ldap_unverified':
 				return m.settings_https_finding_ldap_unverified();
-			case 'saml_http':
-				return m.settings_https_finding_saml_http();
 			case 'tls_unverified':
 				return m.settings_https_finding_tls_unverified({ subject });
 			case 'snmp_community':

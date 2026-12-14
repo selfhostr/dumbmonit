@@ -6,7 +6,7 @@
 //! déconnecter) : toute autre route d'API lui répond `403` avec le code
 //! [`TOTP_SETUP_REQUIRED`], et l'interface l'emmène à l'enrôlement.
 //!
-//! Exemptées : les sessions ouvertes par le SSO (OIDC, SAML) ou l'annuaire
+//! Exemptées : les sessions ouvertes par le SSO (OIDC) ou l'annuaire
 //! (LDAP) — c'est le fournisseur d'identité qui porte la MFA — et par une clé
 //! d'accès, qui vaut à elle seule possession et vérification de l'utilisateur.
 //! Un compte sans mot de passe local ne peut d'ailleurs pas enrôler de TOTP.

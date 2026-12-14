@@ -101,7 +101,7 @@ mod tests {
     ///   le binaire de l'agent et le serveur, authentifié par un jeton
     ///   d'enregistrement ou un certificat, que nul client n'a à appeler ;
     /// - les redirections de la connexion OIDC (`/api/auth/oidc/start` et
-    ///   `/callback`) et SAML (`/api/auth/saml/start`, `/acs`, `/complete`) :
+    ///   `/callback`) :
     ///   des pages qu'un navigateur traverse, pas une API ;
     /// - la distribution de l'agent (`/install.sh`, `/install.ps1`,
     ///   `/download/{name}`) : des fichiers, pas du JSON ;
@@ -120,9 +120,6 @@ mod tests {
         "/api/agent/ws",
         "/api/auth/oidc/start",
         "/api/auth/oidc/callback",
-        "/api/auth/saml/start",
-        "/api/auth/saml/acs",
-        "/api/auth/saml/complete",
         "/install.sh",
         "/install.ps1",
         "/download/{name}",
@@ -151,7 +148,6 @@ mod tests {
                 | "/api/auth/password-reset/complete"
                 | "/api/auth/invitations/check"
                 | "/api/auth/invitations/accept"
-                | "/api/auth/saml/metadata"
                 | "/api/auth/passkey/login/begin"
                 | "/api/auth/passkey/login/finish"
                 | "/api/auth/mobile/complete"
@@ -165,13 +161,11 @@ mod tests {
     }
 
     /// Routes fermées à tout jeton d'API : celles du garde, plus les sauvegardes
-    /// (refusées par leur gestionnaire, qui exige une session), et le
-    /// provisionnement SCIM, qui n'accepte que le jeton dédié du fournisseur d'identité.
+    /// (refusées par leur gestionnaire, qui exige une session).
     fn is_session_only(path: &str) -> bool {
         let Some(rest) = path.strip_prefix("/api") else { return false };
         const BY_HANDLER: &[&str] = &[
             "/backup",
-            "/scim",
             // Réception Telegraf : seul le jeton de réception `dmi_…` y vaut.
             "/telegraf/write",
             "/telegraf/api",

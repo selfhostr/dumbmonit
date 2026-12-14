@@ -31,8 +31,6 @@
 		/** Status page branding the report (for the logo choice). */
 		pageId: number | null;
 		pages: StatusPage[];
-		/** The report's client; `undefined` when set elsewhere (a scheduled report's assignment). */
-		clientId?: number | null;
 		disabled?: boolean;
 		/** Two columns from the small breakpoint on; off in a narrow side panel. */
 		wide?: boolean;
@@ -40,7 +38,7 @@
 		onlogochanged?: () => void;
 	}
 
-	let { layout = $bindable(), idPrefix, pageId, pages, clientId, disabled = false, wide = true, onlogochanged }: Props = $props();
+	let { layout = $bindable(), idPrefix, pageId, pages, disabled = false, wide = true, onlogochanged }: Props = $props();
 
 	const TEMPLATES = [
 		{ value: 'detailed', label: m.reports_layout_template_detailed() },
@@ -147,7 +145,6 @@
 		<ReportLogoField
 			value={layout.show_logo ? layout.logo : 'none'}
 			idPrefix={idPrefix}
-			{clientId}
 			{pageId}
 			{pages}
 			{disabled}

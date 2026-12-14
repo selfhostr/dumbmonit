@@ -26,7 +26,6 @@ use crate::agent_tls::AgentCert;
 use crate::api::{ApiError, ApiResult};
 use crate::auth::audit;
 use crate::auth::client_ip::ClientIp;
-use crate::auth::clients;
 use crate::auth::middleware::{AdminIdentity, Authenticated};
 use crate::collectors::agent;
 use crate::state::AppState;
@@ -294,8 +293,6 @@ pub struct TokenView {
     pub relay_site: Option<String>,
     /// Jeton de flotte Active Directory : domaine auquel il est limité.
     pub ad_domain: Option<String>,
-    /// Mode MSP : le client chez lequel ce jeton enrôle.
-    pub client_id: i64,
     /// Jeton de flotte en veille faute d'enrôlement récent : il n'enrôle plus
     /// tant qu'on ne le remet pas en service. `null` : en service.
     pub dormant_at: Option<String>,
@@ -316,7 +313,6 @@ impl From<agent::TokenRecord> for TokenView {
             relay: record.relay,
             relay_site: record.relay_site,
             ad_domain: record.ad_domain,
-            client_id: clients::DEFAULT_CLIENT,
             dormant_at: None,
         }
     }
@@ -376,10 +372,6 @@ pub struct TokenPayload {
     /// Site de ce relais (« Agence de Lyon »). Ignoré sans `relay`.
     #[serde(default)]
     pub site: Option<String>,
-    /// Mode MSP : le client chez lequel le jeton enrôle. Absent : le client par
-    /// défaut.
-    #[serde(default)]
-    pub client_id: Option<i64>,
     /// Installation à travers un agent relais (site derrière un pare-feu) : les
     /// commandes visent sa passerelle, que le serveur ouvre au besoin.
     #[serde(default)]
@@ -428,16 +420,13 @@ pub async fn list_tokens(
     State(state): State<AppState>,
 ) -> ApiResult<Json<Vec<TokenView>>> {
     let tokens = agent::list_tokens(&state.pool).await?;
-    let owners = clients::owners(&state.pool, clients::Kind::AgentToken).await?;
     let dormant = agent::enrolment::dormant_tokens(&state.pool).await?;
     Ok(Json(
         tokens
             .into_iter()
             .map(|record| {
-                let client = owners.get(&record.id).copied();
                 let asleep = dormant.get(&record.id).cloned();
                 let mut view = TokenView::from(record);
-                view.client_id = client.unwrap_or(clients::DEFAULT_CLIENT);
                 view.dormant_at = asleep;
                 view
             })
@@ -457,10 +446,6 @@ pub async fn create_token(
     if site.as_ref().is_some_and(|s| s.chars().count() > max) {
         return Err(ApiError::BadRequest(format!("Site name is limited to {max} characters.")));
     }
-    let client = payload.client_id.unwrap_or(clients::DEFAULT_CLIENT);
-    if !clients::exists(&state.pool, client).await? {
-        return Err(ApiError::BadRequest("This client does not exist.".into()));
-    }
     if payload.relay && payload.relay_id.is_some() {
         return Err(ApiError::BadRequest(
             "A relay connects to the server directly: it cannot be installed through another relay."
@@ -468,9 +453,7 @@ pub async fn create_token(
         ));
     }
     let route = match payload.relay_id {
-        Some(relay) => {
-            Some(relay_route(&state, relay, payload.relay_host.as_deref(), Some(client)).await?)
-        }
+        Some(relay) => Some(relay_route(&state, relay, payload.relay_host.as_deref()).await?),
         None => None,
     };
     let policy = payload.policy()?;
@@ -483,9 +466,6 @@ pub async fn create_token(
         state.relay().nudge(route.relay_id);
     }
     let (mut record, secret) = agent::create_token(&state.pool, policy).await?;
-    clients::assign(&state.pool, clients::Kind::AgentToken, &[record.id], Some(client))
-        .await
-        .map_err(super::clients::api_error)?;
     if payload.relay {
         agent::set_token_relay(&state.pool, record.id, site.as_deref()).await?;
         record.relay = true;
@@ -510,8 +490,7 @@ pub async fn create_token(
     // port sur son pare-feu, au seul sous-réseau local.
     params.open_gateway = payload.relay;
 
-    let mut token = TokenView::from(record);
-    token.client_id = client;
+    let token = TokenView::from(record);
     Ok((
         StatusCode::CREATED,
         Json(CreatedToken {

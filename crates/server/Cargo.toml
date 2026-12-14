@@ -89,16 +89,6 @@ sha1 = "0.11"
 subtle.workspace = true
 jsonwebtoken.workspace = true
 base64.workspace = true
-# Connexion SAML 2.0 (`auth::saml`), DumbMonit fournisseur de service. Rust pur,
-# sans libxml2 ni xmlsec1 : XML-DSig, canonicalisation exclusive et défenses
-# contre l'enveloppement de signature (XSW) par `bergshamra`, parseur borné qui
-# refuse le DOCTYPE. `crypto-aws-lc` : le moteur que rustls compile déjà (musl
-# statique compris) ; le moteur RustCrypto par défaut tirerait la crate `rsa`,
-# sujette à RUSTSEC-2023-0071 (Marvin) sans correctif amont. Alternatives
-# écartées : `samael` (libxml2 + xmlsec1 en C), `xml-sec` (déclarée non prête
-# pour la production par ses auteurs), une vérification XML-DSig maison
-# (canonicalisation et XSW sont précisément ce qu'il ne faut pas réécrire).
-saml-rs = { version = "0.6", default-features = false, features = ["crypto-aws-lc"] }
 ldap3.workspace = true
 
 regex.workspace = true

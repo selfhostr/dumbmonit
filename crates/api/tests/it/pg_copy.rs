@@ -64,7 +64,6 @@ pub(crate) async fn seeded() -> (TestApp, SqlitePool, PathBuf) {
 
     for sql in [
         "INSERT INTO clients (id, name, logo, sla_objective) VALUES (2, 'Acme', x'89504e470d0a1a0a00ff', 99.95)",
-        "UPDATE targets SET client_id = 2 WHERE name = 'NAS'",
         // Une cible rattachée à une cible créée après elle.
         "UPDATE targets SET parent_id = (SELECT id FROM targets WHERE name = 'Proxmox') \
          WHERE name = 'Switch'",
@@ -193,19 +192,18 @@ async fn check(path: &Path, pg: &PgPool, report: &db::copy::Report) {
         sqlx::query_as("SELECT salt, canary FROM instance").fetch_one(pg).await.unwrap();
     let cipher = Cipher::derive(SECRET, &salt).unwrap();
     cipher.verify_canary(&canary).unwrap();
-    let sql = "SELECT id, name, client_id, parent_id, credential_enc FROM targets ORDER BY id";
-    type TargetRow = (i64, String, i64, Option<i64>, Option<Vec<u8>>);
+    let sql = "SELECT id, name, parent_id, credential_enc FROM targets ORDER BY id";
+    type TargetRow = (i64, String, Option<i64>, Option<Vec<u8>>);
     let from: Vec<TargetRow> = sqlx::query_as(sql).fetch_all(&sqlite).await.unwrap();
     let to: Vec<TargetRow> = sqlx::query_as(sql).fetch_all(pg).await.unwrap();
     assert_eq!(from, to);
     assert_eq!(from.len(), 3);
     let nas = to.iter().find(|t| t.1 == "NAS").unwrap();
-    assert_eq!(nas.2, 2, "client de la cible");
-    let plain = cipher.decrypt(nas.4.as_deref().unwrap()).unwrap();
+    let plain = cipher.decrypt(nas.3.as_deref().unwrap()).unwrap();
     assert!(String::from_utf8_lossy(&plain).contains("s3cr3t-NAS"));
     let switch = to.iter().find(|t| t.1 == "Switch").unwrap();
     let proxmox = to.iter().find(|t| t.1 == "Proxmox").unwrap();
-    assert_eq!(switch.3, Some(proxmox.0), "rattachement à une cible créée après");
+    assert_eq!(switch.2, Some(proxmox.0), "rattachement à une cible créée après");
 
     for sql in [
         "SELECT CAST(id AS TEXT), logo FROM clients",
@@ -228,10 +226,6 @@ async fn check(path: &Path, pg: &PgPool, report: &db::copy::Report) {
     let from: Vec<(String, f64, String)> = sqlx::query_as(sql).fetch_all(&sqlite).await.unwrap();
     let to: Vec<(String, f64, String)> = sqlx::query_as(sql).fetch_all(pg).await.unwrap();
     assert_eq!(from, to, "réels et texte à l'identique");
-    let sql = "SELECT client_id, user_id, source FROM client_members ORDER BY 1, 2";
-    let from: Vec<(i64, i64, String)> = sqlx::query_as(sql).fetch_all(&sqlite).await.unwrap();
-    let to: Vec<(i64, i64, String)> = sqlx::query_as(sql).fetch_all(pg).await.unwrap();
-    assert_eq!(from, to, "aucune ligne ajoutée par un déclencheur");
 
     // Identités : la suivante vient après la plus grande, ou après le
     // plancher `AUTOINCREMENT` de la cible supprimée.

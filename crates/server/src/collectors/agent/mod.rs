@@ -47,7 +47,7 @@ pub use enrolment::EnrolOrigin;
 pub use modules::AgentServiceCollector;
 pub use policy::spawn_policy_scheduler;
 pub use receive::{
-    AGENT_TOO_OLD, BINDING_MISMATCH, IngestError, NOT_BOUND, enrol, ingest, token_client_of,
+    AGENT_TOO_OLD, BINDING_MISMATCH, IngestError, NOT_BOUND, enrol, ingest,
 };
 pub use scripts::AgentScriptCollector;
 pub use store::{

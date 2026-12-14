@@ -1,4 +1,4 @@
-import type { TeamGrant } from './teams-clients.js';
+import type { TeamGrant } from './teams.js';
 
 // --- Authentication ---------------------------------------------------------
 
@@ -9,7 +9,7 @@ import type { TeamGrant } from './teams-clients.js';
 export type Role = 'admin' | 'operator' | 'viewer' | 'wall';
 
 /** How an account signs in: a local password, the LDAP / AD directory, or the identity provider. */
-export type AuthMethod = 'password' | 'ldap' | 'oidc' | 'saml';
+export type AuthMethod = 'password' | 'ldap' | 'oidc';
 
 /** An account, as returned by `/api/users` and `/api/auth/me`. Never carries a hash. */
 export interface User {
@@ -109,12 +109,6 @@ export interface OidcStatus {
 	login_url: string;
 }
 
-/** SAML sign-in availability, read without a session for the sign-in screen. */
-export interface SamlStatus {
-	enabled: boolean;
-	label: string;
-}
-
 /** What the sign-in screen needs to know about the directory, without a session. */
 export interface LdapStatus {
 	enabled: boolean;
@@ -131,7 +125,6 @@ export interface AuthStatus {
 	oidc?: OidcStatus;
 	/** LDAP / Active Directory sign-in: usernames without a local password go to the directory. */
 	ldap?: LdapStatus;
-	saml?: SamlStatus;
 	/** At least one passkey is registered: the sign-in screen offers to use one. */
 	passkeys?: boolean;
 	/** Public demo mode: sign in with demo / demo; every change answers 403 `{ demo: true }`. */
@@ -180,7 +173,7 @@ export interface TotpEnrolment {
 }
 
 /** How a session was opened. Mirrors `auth::session::Via`; `mobile` is the paired mobile app. */
-export type SessionVia = 'password' | 'passkey' | 'ldap' | 'oidc' | 'saml' | 'mobile';
+export type SessionVia = 'password' | 'passkey' | 'ldap' | 'oidc' | 'mobile';
 
 /** What a session accepts as proof. Mirrors `auth::session::Credential`. */
 export type SessionCredential = 'cookie' | 'device_key';

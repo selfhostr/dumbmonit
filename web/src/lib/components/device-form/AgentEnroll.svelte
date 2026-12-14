@@ -24,7 +24,6 @@
 	import { listRelays } from '#lib/api/relay.js';
 	import { listLocations } from '#lib/api/locations.js';
 	import type { AgentTransportWish, MapLocation } from '#lib/api/types.js';
-	import { auth } from '#lib/stores/auth.svelte.js';
 	import { Button, ClickSpark, CopyBlock, DocLink, ErrorNotice, Field, Led, Plate } from '#lib/ui/index.js';
 	import AgentChecksums from './AgentChecksums.svelte';
 	import AgentChannelCheck from './AgentChannelCheck.svelte';
@@ -80,7 +79,7 @@
 
 	// --- Route: direct, or through a relay of a remote site ------------------
 
-	/** Relay agents this machine may go through (same client in MSP mode). */
+	/** Relay agents this machine may go through. */
 	let relays = $state<RelayAgent[]>([]);
 	$effect(() => {
 		const controller = new AbortController();
@@ -88,7 +87,6 @@
 			.then((list) => {
 				relays = list
 					.filter((r) => r.relay)
-					.filter((r) => !auth.mspOn || auth.currentClient === null || r.client_id == null || r.client_id === auth.currentClient)
 					.sort((a, b) => a.name.localeCompare(b.name));
 			})
 			.catch(() => (relays = []));
@@ -145,9 +143,7 @@
 				transport: wish,
 				...(relay ? { relay: true, site: siteLabel } : {}),
 				...(reusable && !relay ? { reusable: true } : {}),
-				...(throughRelay && chosenRelay ? { relay_id: chosenRelay.id, relay_host: relayHost.trim() || null } : {}),
-				// MSP mode: the machine enters the client picked in the header.
-				...(auth.mspOn && auth.currentClient !== null ? { client_id: auth.currentClient } : {})
+				...(throughRelay && chosenRelay ? { relay_id: chosenRelay.id, relay_host: relayHost.trim() || null } : {})
 			});
 			transport = wish;
 			watch(token.id);

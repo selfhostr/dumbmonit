@@ -2620,7 +2620,6 @@ mod tests {
                 window_secs: 300,
                 hold_secs: 0,
             }],
-            clients: HashMap::new(),
         };
         (ups, http, correlations)
     }

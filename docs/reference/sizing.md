@@ -27,7 +27,7 @@ writes many more). Raw data is kept 12 months, the 5-minute aggregates 730 days.
 
 The embedded VictoriaMetrics sizes its own memory at startup from the number of monitors (64 MB of caches under 50, 128 MB under 500, 256 MB beyond), so a small homelab needs well under the figures above.
 
-Past roughly **5 000 monitors**, or when you need high availability, use an
+Past roughly **5 000 monitors**, use an
 [external VictoriaMetrics](external-victoriametrics.md).
 
 ## Disk

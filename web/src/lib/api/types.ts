@@ -25,7 +25,7 @@ export * from './types/updates-websites.js';
 export * from './types/discovery.js';
 export * from './types/logs.js';
 export * from './types/inventory.js';
-export * from './types/teams-clients.js';
+export * from './types/teams.js';
 export * from './types/storage-metrics.js';
 export * from './types/remediation-deadlines.js';
 export * from './types/overview.js';

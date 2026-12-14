@@ -12,13 +12,13 @@ export type ReportTemplate = 'detailed' | 'summary';
 export type ReportPaper = 'a4' | 'letter';
 
 /**
- * Where the logo at the top comes from. `auto`: the client's (MSP mode), else
- * the status page's; `custom`: the logo uploaded for reports. Mirrors
+ * Where the logo at the top comes from. `auto`: the status page's;
+ * `custom`: the logo uploaded for reports. Mirrors
  * `reports::layout::LogoSource`.
  */
-export type ReportLogo = 'auto' | 'client' | 'page' | 'custom' | 'none';
+export type ReportLogo = 'auto' | 'page' | 'custom' | 'none';
 
-export const REPORT_LOGOS: ReportLogo[] = ['auto', 'client', 'page', 'custom', 'none'];
+export const REPORT_LOGOS: ReportLogo[] = ['auto', 'page', 'custom', 'none'];
 
 const readLogo = (raw: unknown): ReportLogo | null =>
 	raw === 'false' ? 'none' : raw === 'true' ? 'auto' : REPORT_LOGOS.includes(raw as ReportLogo) ? (raw as ReportLogo) : null;
@@ -168,8 +168,6 @@ export interface SlaRequest {
 	objective?: number;
 	/** Status page whose title heads the report. */
 	page?: number;
-	/** MSP mode: the client reported on (its targets, name and logo). */
-	client?: number;
 	/** `inline`: the server marks the file to be shown by the browser, not saved. */
 	disposition?: 'inline' | 'attachment';
 	/** PDF layout and scope; omitted: the detailed report of everything. */
@@ -265,7 +263,6 @@ export function slaRequestFrom(params: URLSearchParams): SlaRequest {
 		format: 'json',
 		objective: number('objective'),
 		page: number('page'),
-		client: number('client'),
 		layout,
 		scope
 	};

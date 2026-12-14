@@ -211,7 +211,7 @@ why it matters:
 |---|---|
 | Web | The certificate is self-signed. |
 | Storage | `DUMBMONIT_VM_URL` or `DUMBMONIT_VM_LONG_URL` is `http://` to another host. |
-| Sign-in | The OIDC issuer or the SAML sign-in page is `http://`; LDAP is `ldap://` without StartTLS, or its certificate is not verified. |
+| Sign-in | The OIDC issuer is `http://`; LDAP is `ldap://` without StartTLS, or its certificate is not verified. |
 | Monitors | TLS verification is off (`insecure_tls`); SNMP v1/v2c, or SNMP v3 without privacy; credentials sent to an `http://` API. |
 | Notifications | SMTP with `security: none`; a webhook or service URL in `http://`. |
 | Logs | Syslog over UDP/TCP, GELF without TLS, or an `http://` Loki, Elasticsearch or VictoriaLogs; TLS verification off. |
@@ -224,8 +224,7 @@ are not reported.
 Defaults are already strict where it costs nothing: SMTP requires STARTTLS
 unless `none` is chosen, LDAP refuses `ldap://` without StartTLS unless
 `DUMBMONIT_LDAP_ALLOW_PLAIN` is set, OIDC refuses `http://` unless
-`DUMBMONIT_OIDC_ALLOW_HTTP` is set, the SAML sign-in URL must be `https://`
-(loopback excepted), and every collector verifies TLS certificates unless told
+`DUMBMONIT_OIDC_ALLOW_HTTP` is set, and every collector verifies TLS certificates unless told
 otherwise.
 
 ## Settings

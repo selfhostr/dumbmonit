@@ -114,8 +114,8 @@ input, results in three groups.
 ## Navigation {#navigation}
 
 A slim **icon rail** on the left lists the destinations: Overview, Monitors,
-Alerts (with the count of what needs you), Status pages and Settings (plus
-Clients in [multi-client mode](msp.md)). The topology map, Security and Logs are
+Alerts (with the count of what needs you), Status pages and Settings. The
+topology map, Security and Logs are
 reached from the Monitors page, Reports from Status pages. The
 [metrics explorer](dashboards.md) opens from the command palette. At its foot sit the
 documentation, GitHub and your account. The header shows where you are, the

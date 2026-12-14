@@ -518,10 +518,8 @@ export interface PublicStatus {
 		show_latency?: boolean;
 		footer_text: string;
 		homepage_url: string;
-		/** Versioned relative URL of the logo (in MSP mode, the client's logo when the page has none), `null` without one. */
+		/** Versioned relative URL of the logo, `null` without one. */
 		logo_url: string | null;
-		/** MSP mode: name of the page's client. */
-		brand_name?: string;
 		/** The page offers at least one subscription. */
 		subscribe: boolean;
 		/** Subscriptions offered. */

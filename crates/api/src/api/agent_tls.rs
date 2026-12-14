@@ -108,7 +108,7 @@ async fn check(
 ) -> ApiResult<Json<ChannelCheck>> {
     let route = match payload.relay_id {
         Some(relay) => Some(
-            super::ingest::relay_route(&state, relay, payload.relay_host.as_deref(), None).await?,
+            super::ingest::relay_route(&state, relay, payload.relay_host.as_deref()).await?,
         ),
         None => None,
     };

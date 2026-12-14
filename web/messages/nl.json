@@ -803,12 +803,8 @@
 	"auth_login_sso_disabled_title": "Dit account is uitgeschakeld.",
 	"auth_login_sso_exchange_detail": "Meestal een verkeerd client secret of redirect-URI. Controleer de instellingen voor single sign-on.",
 	"auth_login_sso_exchange_title": "De provider heeft de aanmeldcode geweigerd.",
-	"auth_login_sso_expired_detail": "Controleer of de klokken van DumbMonit en van de identiteitsprovider kloppen en probeer het opnieuw.",
-	"auth_login_sso_expired_title": "Dit aanmeldantwoord is verlopen.",
 	"auth_login_sso_internal_detail": "Bekijk de serverlogs voor details.",
 	"auth_login_sso_internal_title": "Er ging iets mis op de server.",
-	"auth_login_sso_invalid_response_detail": "Controleer het ondertekeningscertificaat, de entiteits-ID's en de URL's in de SAML-instellingen. De serverlogs geven de exacte reden.",
-	"auth_login_sso_invalid_response_title": "Het antwoord van de identiteitsprovider kon niet worden geverifieerd.",
 	"auth_login_sso_invalid_token_detail": "Controleer de issuer-URL en het client-ID in de instellingen voor single sign-on.",
 	"auth_login_sso_invalid_token_title": "Het identiteitstoken kon niet worden geverifieerd.",
 	"auth_login_sso_no_account_detail": "Vraag een beheerder om een gebruiker aan te maken met je gebruikersnaam of e-mailadres, of om automatische accounts in te schakelen.",
@@ -817,12 +813,8 @@
 	"auth_login_sso_not_configured_title": "Single sign-on is niet ingesteld.",
 	"auth_login_sso_provider_unreachable_detail": "Controleer of hij draait en bereikbaar is vanaf de DumbMonit-server en probeer het opnieuw.",
 	"auth_login_sso_provider_unreachable_title": "De identiteitsprovider heeft niet geantwoord.",
-	"auth_login_sso_replay_detail": "Begin opnieuw vanaf deze pagina.",
-	"auth_login_sso_replay_title": "Dit aanmeldantwoord is al gebruikt.",
 	"auth_login_sso_state_detail": "Begin opnieuw vanaf deze pagina. Pogingen zijn tien minuten geldig.",
 	"auth_login_sso_state_title": "Deze aanmeldpoging is verlopen.",
-	"auth_login_sso_unsolicited_detail": "Aanmelden vanuit het portaal van de identiteitsprovider is uitgeschakeld. Gebruik de knop op deze pagina.",
-	"auth_login_sso_unsolicited_title": "Aanmelden moet beginnen bij DumbMonit.",
 	"auth_login_start_again": "Opnieuw beginnen.",
 	"auth_login_step_intro": "Voer de zescijferige code uit je authenticator-app in, of een van je herstelcodes.",
 	"auth_login_step_title": "Nog één stap.",
@@ -1387,7 +1379,6 @@
 	"database_password": "Je wachtwoord",
 	"database_password_help": "Voer je wachtwoord in om te bevestigen.",
 	"database_read_error": "De databasestatus kon niet worden gelezen",
-	"database_reason_ha": "hoge beschikbaarheid het vereist",
 	"database_reason_lock_contention": "schrijfacties wachten op elkaar",
 	"database_reason_monitors": "er zijn veel monitors",
 	"database_reason_separator": ", ",
@@ -1662,10 +1653,6 @@
 	"deviceform_form_address_port": "Voeg :poort toe om een andere poort dan {port} te gebruiken.",
 	"deviceform_form_address_required": "Voer het adres in om hem te bereiken.",
 	"deviceform_form_cancel": "Annuleren",
-	"deviceform_form_client_default": "Standaard voor deze weergave",
-	"deviceform_form_client_help": "De klant waartoe dit apparaat behoort. Alleen zijn leden zien het.",
-	"deviceform_form_client_help_edit": "Een apparaat naar een andere klant verplaatsen neemt de apparaten die ervan afhangen mee.",
-	"deviceform_form_client_label": "Klant",
 	"deviceform_form_enabled_help": "Een gepauzeerde monitor wordt niet gecontroleerd en geeft geen alerts.",
 	"deviceform_form_enabled_label": "Ingeschakeld",
 	"deviceform_form_folder_help": "Groepeert deze monitor onder een inklapbaar onderdeel op de monitorpagina. Leeg: geen map.",
@@ -5599,135 +5586,6 @@
 	"monitor_steps_title": "Laatste run",
 	"monitor_steps_untitled": "Stap {number}",
 	"monitors_tabs_label": "Monitorweergaven",
-	"msp_assign_label": "Klant",
-	"msp_assign_shared": "Elke klant",
-	"msp_nav_clients": "Klanten",
-	"msp_overview_critical": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} kritiek",
-				"countPlural=other": "{count} kritiek"
-			}
-		}
-	],
-	"msp_overview_description_admin": "Elke klant in één oogopslag. Open er een om alleen zijn apparaten, alerts en pagina's te zien.",
-	"msp_overview_description_member": "De klanten voor wie je werkt, en hun beschikbaarheidsrapport van vorige maand.",
-	"msp_overview_empty_body": "Maak klanten aan in Instellingen en geef elk zijn apparaten en leden.",
-	"msp_overview_empty_title": "Nog geen klant",
-	"msp_overview_load_error": "Kan de klanten niet laden.",
-	"msp_overview_none_body": "Vraag je MSP-beheerder om je account aan een klant toe te voegen.",
-	"msp_overview_none_title": "Je behoort tot geen enkele klant",
-	"msp_overview_off_action": "Klantinstellingen openen",
-	"msp_overview_off_body": "Zet het aan in Instellingen om de apparaten, alerts en rapporten van elke klant gescheiden te houden.",
-	"msp_overview_off_title": "De multiklantmodus staat uit",
-	"msp_overview_open": "Openen",
-	"msp_overview_paused": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} gepauzeerd",
-				"countPlural=other": "{count} gepauzeerd"
-			}
-		}
-	],
-	"msp_overview_quota_label": "Gebruikte doelquota",
-	"msp_overview_report": "Vorige maand (PDF)",
-	"msp_overview_report_error": "Kan het rapport niet opstellen.",
-	"msp_overview_report_title": "Het beschikbaarheidsrapport van vorige maand downloaden",
-	"msp_overview_state_critical": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} apparaat in kritieke toestand",
-				"countPlural=other": "{count} apparaten in kritieke toestand"
-			}
-		}
-	],
-	"msp_overview_state_empty": "Nog geen apparaat",
-	"msp_overview_state_ok": "Alles in orde",
-	"msp_overview_state_warning": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} apparaat geeft een alert",
-				"countPlural=other": "{count} apparaten geven een alert"
-			}
-		}
-	],
-	"msp_overview_targets": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} apparaat",
-				"countPlural=other": "{count} apparaten"
-			}
-		}
-	],
-	"msp_overview_targets_quota": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} van {quota} apparaat",
-				"countPlural=other": "{count} van {quota} apparaten"
-			}
-		}
-	],
-	"msp_overview_title": "Klanten",
-	"msp_overview_warning": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} waarschuwing",
-				"countPlural=other": "{count} waarschuwingen"
-			}
-		}
-	],
-	"msp_switcher_all": "Alle klanten",
-	"msp_switcher_label": "Getoonde klant",
-	"msp_switcher_title": "De pagina's van één klant tonen",
 	"netmap_add_label": "Een apparaat toevoegen",
 	"netmap_add_many": "Nog {count} toevoegen",
 	"netmap_add_none": "Geen apparaat komt overeen.",
@@ -6367,11 +6225,6 @@
 	"reports_layout_title_placeholder": "Beschikbaarheidsrapport",
 	"reports_logo_auto": "Automatisch: dat van de klant, anders dat van de statuspagina",
 	"reports_logo_auto_help": "Bij een gekozen klant zijn logo; anders het logo van de hierboven gekozen statuspagina.",
-	"reports_logo_client": "Het logo van de klant",
-	"reports_logo_client_add": "Voeg er een toe op de pagina Klanten",
-	"reports_logo_client_assigned": "Het logo van de klant aan wie dit rapport is toegewezen.",
-	"reports_logo_client_missing": "{name} heeft nog geen logo.",
-	"reports_logo_client_pick": "Kies de klant van het rapport om zijn logo te gebruiken.",
 	"reports_logo_custom": "Een voor rapporten geüpload logo",
 	"reports_logo_custom_alt": "Voor rapporten geüpload logo",
 	"reports_logo_custom_missing": "Nog geen logo geüpload.",
@@ -6483,9 +6336,6 @@
 	"reports_scope_none_selected": "Geen monitor geselecteerd: vink er minstens één aan.",
 	"reports_scope_none_shown_aria": "De getoonde monitors wissen",
 	"reports_scope_some_selected": "{count} van {total} monitors",
-	"reports_sla_client": "Klant",
-	"reports_sla_client_all": "Alle klanten",
-	"reports_sla_client_help": "Alleen de monitors van die klant, met zijn naam en logo.",
 	"reports_sla_csv": "CSV",
 	"reports_sla_layout_title": "Opmaak",
 	"reports_sla_monitors_title": "Monitors",
@@ -6698,7 +6548,6 @@
 	"settings_agents_ad_validity_never_warning": "Behandel het script als een wachtwoord; trek het token in via Instellingen › Agents zodra alle servers binnen zijn.",
 	"settings_agents_ad_waiting": "Wachten op de eerste server",
 	"settings_agents_add_elsewhere": "Machines worden toegevoegd vanuit de monitorlijst, waar de installatieopdracht voor je wordt gemaakt.",
-	"settings_agents_client_badge": "Klant: {name}",
 	"settings_agents_copy_command": "Opdracht kopiëren",
 	"settings_agents_create_error": "Kan het token niet aanmaken",
 	"settings_agents_created_at": "Aangemaakt {when}",
@@ -7088,108 +6937,6 @@
 	"settings_backup_without_key": "Zonder de sleutel",
 	"settings_backup_write_error": "Kan de back-up niet schrijven",
 	"settings_block_connection": "Verbinding",
-	"settings_clients_add": "Een klant toevoegen",
-	"settings_clients_contacts": "Contacten",
-	"settings_clients_contacts_help": "E-mailadressen die het maandelijkse beschikbaarheidsrapport ontvangen, één per regel.",
-	"settings_clients_create": "De klant aanmaken",
-	"settings_clients_delete_confirm": "Deze klant verwijderen",
-	"settings_clients_delete_error": "Kan de klant niet verwijderen.",
-	"settings_clients_description": "Multiklantmodus (MSP): houd de apparaten, alerts, pagina's en rapporten van elke klant gescheiden.",
-	"settings_clients_description_label": "Beschrijving",
-	"settings_clients_edit_title": "{name} bewerken",
-	"settings_clients_empty_body": "Voeg een klant toe en verplaats daarna zijn apparaten ernaartoe.",
-	"settings_clients_empty_title": "Nog geen klant",
-	"settings_clients_err_name": "Voer een klantnaam in.",
-	"settings_clients_err_quota": "Voer een geheel getal in, of laat leeg voor geen limiet.",
-	"settings_clients_idp_groups": "Groepen van de identiteitsprovider",
-	"settings_clients_idp_groups_help": "Leden van deze SSO-groepen (OIDC, LDAP, SAML) worden bij het aanmelden lid van de klant. Scheid met komma's.",
-	"settings_clients_load_error": "Kan de klanten niet laden.",
-	"settings_clients_logo": "Logo",
-	"settings_clients_logo_alt": "Logo van {name}",
-	"settings_clients_logo_error": "Kan het logo niet opslaan.",
-	"settings_clients_logo_remove": "Verwijderen",
-	"settings_clients_logo_replace": "Het logo vervangen",
-	"settings_clients_logo_too_big": "Dit bestand is groter dan 256 KiB.",
-	"settings_clients_logo_upload": "Een logo uploaden",
-	"settings_clients_members": "Leden",
-	"settings_clients_members_help": "Leden zien alleen deze klant, binnen de grenzen van hun rol en teams. Beheerders zien elke klant.",
-	"settings_clients_mode": "Multiklantmodus",
-	"settings_clients_name": "Naam",
-	"settings_clients_new_title": "Nieuwe klant",
-	"settings_clients_objective": "Beschikbaarheidsdoelstelling (%)",
-	"settings_clients_objective_help": "Optioneel. Elk apparaat wordt gemarkeerd als het die haalt of niet.",
-	"settings_clients_quota": "Apparaatquota",
-	"settings_clients_quota_help": "Maximaal aantal apparaten dat de klant mag hebben, agents inbegrepen.",
-	"settings_clients_quota_none": "Geen limiet",
-	"settings_clients_report_failing": "Maandelijks rapport mislukt",
-	"settings_clients_report_last": "Laatste rapport verzonden: {month}.",
-	"settings_clients_report_legend": "Maandelijks beschikbaarheidsrapport",
-	"settings_clients_report_on": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "Maandelijks rapport aan {count} contact",
-				"countPlural=other": "Maandelijks rapport aan {count} contacten"
-			}
-		}
-	],
-	"settings_clients_report_toggle": "Het naar de contacten e-mailen",
-	"settings_clients_save": "Opslaan",
-	"settings_clients_save_error": "Kan niet opslaan.",
-	"settings_clients_search_kw": "msp tenant customer client isolation quota logo klant klanten isolatie",
-	"settings_clients_targets": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} apparaat",
-				"countPlural=other": "{count} apparaten"
-			}
-		}
-	],
-	"settings_clients_targets_quota": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} van {quota} apparaat",
-				"countPlural=other": "{count} van {quota} apparaten"
-			}
-		}
-	],
-	"settings_clients_timezone": "Tijdzone",
-	"settings_clients_title": "Klanten",
-	"settings_clients_unassigned": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} account zonder klant ziet niets:",
-				"countPlural=other": "{count} accounts zonder klant zien niets:"
-			}
-		}
-	],
 	"settings_config_action_create": "Aanmaken",
 	"settings_config_action_delete": "Verwijderen",
 	"settings_config_action_update": "Bijwerken",
@@ -7258,7 +7005,6 @@
 	"settings_https_finding_local_backup": "Lokale back-ups ({subject}) bewaren de database en secret.key naast elkaar: houd die map even privé als /data.",
 	"settings_https_finding_log_plain": "{subject}: logs worden zonder TLS verzonden.",
 	"settings_https_finding_oidc_http": "De OpenID Connect-provider wordt via gewoon HTTP benaderd.",
-	"settings_https_finding_saml_http": "De aanmeldpagina van SAML staat op gewoon HTTP.",
 	"settings_https_finding_self_signed": "Het certificaat is zelfondertekend: browsers waarschuwen, en alleen de vingerafdruk bewijst dat het deze server is.",
 	"settings_https_finding_smtp_plain": "{subject}: SMTP zonder TLS, berichten en het wachtwoord reizen onversleuteld.",
 	"settings_https_finding_snmp_community": "{subject}: SNMP v1/v2c stuurt zijn community onversleuteld. Geef de voorkeur aan SNMP v3 met privacy (authPriv).",
@@ -7732,88 +7478,6 @@
 	"settings_reports_read_more": "Meer lezen",
 	"settings_reports_setup": "Een rapport instellen",
 	"settings_reports_title": "Rapporten",
-	"settings_saml_acs_url": "URL van de Assertion Consumer Service (ACS)",
-	"settings_saml_admin_groups": "Beheerdersgroepen",
-	"settings_saml_attr_email": "E-mailattribuut",
-	"settings_saml_attr_groups": "Groepenattribuut",
-	"settings_saml_attr_name": "Attribuut voor weergavenaam",
-	"settings_saml_auto_create": "Accounts aanmaken bij het eerste aanmelden",
-	"settings_saml_auto_create_help": "Uit: alleen bestaande accounts kunnen zich via SAML aanmelden.",
-	"settings_saml_button_label": "Knoplabel",
-	"settings_saml_button_label_help": "Getoond als \"Doorgaan met …\" op de aanmeldpagina.",
-	"settings_saml_certificates": "Ondertekeningscertificaten (PEM)",
-	"settings_saml_certificates_help": "Een of meerdere certificaten; bewaar beide terwijl de provider zijn sleutel roteert.",
-	"settings_saml_copy_acs": "ACS-URL kopiëren",
-	"settings_saml_copy_entity": "Entiteits-ID kopiëren",
-	"settings_saml_copy_metadata": "Metadata-URL kopiëren",
-	"settings_saml_description": "Laat mensen zich aanmelden met een identiteitsprovider die SAML 2.0 spreekt (Entra ID, Okta, ADFS, Keycloak…).",
-	"settings_saml_enable": "Aanmelden via SAML inschakelen",
-	"settings_saml_enable_help": "Voegt een knop toe aan de aanmeldpagina.",
-	"settings_saml_err_certificate": "Voeg minstens één PEM-certificaat toe (-----BEGIN CERTIFICATE-----).",
-	"settings_saml_err_entity": "Voer de entiteits-ID van de provider in.",
-	"settings_saml_err_sso_url": "Voer de aanmeld-URL van de provider in (https://…).",
-	"settings_saml_groups_help": "Gescheiden door komma's. Leden van een beheerdersgroep worden beheerders; de anderen zijn kijkers.",
-	"settings_saml_idp_entity": "Entiteits-ID van de provider",
-	"settings_saml_idp_heading": "Je identiteitsprovider",
-	"settings_saml_idp_initiated": "Aanmelden toestaan dat bij de provider begint",
-	"settings_saml_idp_initiated_help": "Minder veilig tegen vervalste verzoeken; zet het alleen aan als je gebruikers vanuit het portaal van de provider beginnen.",
-	"settings_saml_idp_sso_url": "Aanmeld-URL van de provider",
-	"settings_saml_import_button": "Metadata lezen",
-	"settings_saml_import_error": "Kan de metadata niet lezen",
-	"settings_saml_import_file": "Een XML-bestand laden",
-	"settings_saml_import_help": "Plak de metadata-XML van de provider of laad zijn bestand: de velden hieronder worden ingevuld, er wordt niets opgeslagen totdat je op Opslaan drukt.",
-	"settings_saml_import_label": "Providermetadata (XML)",
-	"settings_saml_imported": "Velden ingevuld",
-	"settings_saml_load_error": "Kan de SAML-instellingen niet laden",
-	"settings_saml_metadata_url": "Metadata-URL van de service provider",
-	"settings_saml_more": "Meer opties",
-	"settings_saml_off": "SAML uit",
-	"settings_saml_on": "SAML aan",
-	"settings_saml_operator_groups": "Operatorgroepen",
-	"settings_saml_save": "SAML-instellingen opslaan",
-	"settings_saml_save_error": "Kan de SAML-instellingen niet opslaan",
-	"settings_saml_saved": "Opgeslagen",
-	"settings_saml_search_kw": "saml sso single sign-on entra okta adfs keycloak metadata certificate certificaat",
-	"settings_saml_sp_entity": "Entiteits-ID",
-	"settings_saml_sp_entity_edit": "Onze entiteits-ID",
-	"settings_saml_sp_entity_edit_help": "Laat de standaard staan tenzij je provider al een andere verwacht.",
-	"settings_saml_sp_heading": "Geef deze door aan je provider",
-	"settings_saml_sp_help": "De meeste providers accepteren de metadata-URL; voer anders de entiteits-ID en de ACS-URL met de hand in.",
-	"settings_saml_title": "Aanmelden via SAML",
-	"settings_saml_trust_email": "E-mailkenmerk vertrouwen",
-	"settings_saml_trust_email_help": "Ook een account koppelen dat zich al aanmeldt met een wachtwoord of via de directory wanneer de gebruikersnaam overeenkomt met het e-mailadres van de identiteitsprovider. Laat uit als gebruikers daar hun e-mailadres kunnen wijzigen.",
-	"settings_saml_wall_groups": "Groepen voor wandschermen",
-	"settings_saml_wall_groups_help": "Gescheiden door komma's. Leden van geen enkele beheerders- of operatorgroep worden wandschermen: ze zien alleen de wandmodus.",
-	"settings_scim_action_error": "De SCIM-wijziging is mislukt",
-	"settings_scim_base_url": "SCIM-basis-URL",
-	"settings_scim_base_url_help": "Voer hem bij je provider in als tenant- of connector-URL, met het token hieronder als geheim.",
-	"settings_scim_copy_token": "Token kopiëren",
-	"settings_scim_copy_url": "SCIM-URL kopiëren",
-	"settings_scim_default_role": "Rol van geprovisioneerde accounts",
-	"settings_scim_default_role_help": "Beheerders worden nooit op deze manier aangemaakt.",
-	"settings_scim_description": "Laat je identiteitsprovider zelf accounts aanmaken, bijwerken en uitschakelen en teamlidmaatschappen invullen.",
-	"settings_scim_enable": "SCIM inschakelen",
-	"settings_scim_enable_help": "Uit: het endpoint antwoordt niets, zelfs met een geldig token.",
-	"settings_scim_generate": "Token genereren",
-	"settings_scim_load_error": "Kan de SCIM-instellingen niet laden",
-	"settings_scim_off": "SCIM uit",
-	"settings_scim_on": "SCIM aan",
-	"settings_scim_revoke": "Intrekken",
-	"settings_scim_revoke_confirm": "Provisioning stoppen?",
-	"settings_scim_role_operator": "Operator",
-	"settings_scim_role_viewer": "Kijker",
-	"settings_scim_rotate": "Een nieuw token genereren",
-	"settings_scim_rotate_confirm": "Het huidige token vervangen?",
-	"settings_scim_save": "SCIM-instellingen opslaan",
-	"settings_scim_saved": "Opgeslagen",
-	"settings_scim_search_kw": "scim provisioning users token identity provider sync gebruikers identiteitsprovider",
-	"settings_scim_title": "SCIM-provisioning",
-	"settings_scim_token": "Bearer-token",
-	"settings_scim_token_created": "Aangemaakt {date}. De waarde wordt niet meer getoond.",
-	"settings_scim_token_help": "Genereer een token zodat je provider zich kan authenticeren. Het wordt eenmalig getoond.",
-	"settings_scim_token_none": "Geen token",
-	"settings_scim_token_once": "Kopieer dit token nu. Het wordt niet meer getoond.",
-	"settings_scim_token_set": "Token actief",
 	"settings_search_kw_about": "version update health database victoriametrics versie gezondheid",
 	"settings_search_kw_agents": "agent token enrol install relay registreren installeren",
 	"settings_search_kw_appearance": "language theme dark light night day taal thema donker licht nacht dag",
@@ -8077,7 +7741,6 @@
 	"settings_teams_source_idp": "IdP-groep",
 	"settings_teams_source_managed": "Beheerd door de identiteitsprovider; verwijder het daar.",
 	"settings_teams_source_manual": "Handmatig",
-	"settings_teams_source_scim": "SCIM",
 	"settings_teams_title": "Teams",
 	"settings_teams_unassigned_all": "Alles",
 	"settings_teams_unassigned_help": "Beheerders zien altijd alles. Zodra een account lid van een team wordt, gelden alleen de mappen van zijn teams.",
@@ -9572,7 +9235,6 @@
 	"w2ops_about_cfg_data_dir": "Gegevensmap",
 	"w2ops_about_cfg_db_pool_size": "Databaseverbindingen",
 	"w2ops_about_cfg_demo": "Demomodus",
-	"w2ops_about_cfg_high_availability": "Hoge beschikbaarheid",
 	"w2ops_about_cfg_log_filter": "Logniveau",
 	"w2ops_about_cfg_max_concurrent_probes": "Gelijktijdige probes (max.)",
 	"w2ops_about_cfg_metrics_public": "Openbare metrics",
@@ -9645,12 +9307,6 @@
 	"w2ops_audit_action_channel_created": "Meldingskanaal aangemaakt",
 	"w2ops_audit_action_channel_deleted": "Meldingskanaal verwijderd",
 	"w2ops_audit_action_channel_updated": "Meldingskanaal gewijzigd",
-	"w2ops_audit_action_client_assigned": "Items aan een klant toegewezen",
-	"w2ops_audit_action_client_created": "Klant aangemaakt",
-	"w2ops_audit_action_client_deleted": "Klant verwijderd",
-	"w2ops_audit_action_client_logo": "Klantlogo gewijzigd",
-	"w2ops_audit_action_client_settings": "Klantinstellingen gewijzigd",
-	"w2ops_audit_action_client_updated": "Klant gewijzigd",
 	"w2ops_audit_action_config_applied": "Configuratiebestanden toegepast",
 	"w2ops_audit_action_config_released": "Items vrijgemaakt van configuratiebestanden",
 	"w2ops_audit_action_dashboard_created": "Dashboard aangemaakt",
@@ -9701,29 +9357,12 @@
 	"w2ops_audit_action_runbook_created": "Runbook aangemaakt",
 	"w2ops_audit_action_runbook_deleted": "Runbook verwijderd",
 	"w2ops_audit_action_runbook_updated": "Runbook gewijzigd",
-	"w2ops_audit_action_scim_disabled": "SCIM-provisioning uitgeschakeld",
-	"w2ops_audit_action_scim_enabled": "SCIM-provisioning ingeschakeld",
-	"w2ops_audit_action_scim_group_created": "Team aangemaakt door SCIM",
-	"w2ops_audit_action_scim_group_deleted": "Team verwijderd door SCIM",
-	"w2ops_audit_action_scim_group_linked": "Team gekoppeld door SCIM",
-	"w2ops_audit_action_scim_group_unlinked": "Team ontkoppeld door SCIM",
-	"w2ops_audit_action_scim_group_updated": "Team gewijzigd door SCIM",
-	"w2ops_audit_action_scim_settings_updated": "SCIM-instellingen gewijzigd",
-	"w2ops_audit_action_scim_token_created": "SCIM-token aangemaakt",
-	"w2ops_audit_action_scim_token_revoked": "SCIM-token ingetrokken",
-	"w2ops_audit_action_scim_user_created": "Gebruiker aangemaakt door SCIM",
-	"w2ops_audit_action_scim_user_deleted": "Gebruiker verwijderd door SCIM",
-	"w2ops_audit_action_scim_user_disabled": "Gebruiker uitgeschakeld door SCIM",
-	"w2ops_audit_action_scim_user_enabled": "Gebruiker ingeschakeld door SCIM",
-	"w2ops_audit_action_scim_user_linked": "Gebruiker gekoppeld door SCIM",
-	"w2ops_audit_action_scim_user_updated": "Gebruiker gewijzigd door SCIM",
 	"w2ops_audit_action_server_restart": "Herstart van de server aangevraagd",
 	"w2ops_audit_action_settings_backup": "Back-upschema gewijzigd",
 	"w2ops_audit_action_settings_ldap": "LDAP-instellingen gewijzigd",
 	"w2ops_audit_action_settings_ldap_cleared": "LDAP-instellingen gewist",
 	"w2ops_audit_action_settings_oidc": "Instellingen voor single sign-on (OIDC) gewijzigd",
 	"w2ops_audit_action_settings_oidc_cleared": "Instellingen voor single sign-on (OIDC) gewist",
-	"w2ops_audit_action_settings_saml": "SAML-instellingen gewijzigd",
 	"w2ops_audit_action_setup_failed": "Installatiepoging geweigerd",
 	"w2ops_audit_action_storage_settings": "Opslaginstellingen gewijzigd",
 	"w2ops_audit_action_targets_bulk_update": "Monitors in bulk bewerkt",

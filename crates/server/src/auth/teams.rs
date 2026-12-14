@@ -168,15 +168,6 @@ pub struct Scope {
     pub grants: Vec<Grant>,
     /// Noms de ses équipes, pour l'interface.
     pub teams: Vec<String>,
-    /// Mode MSP : les clients dont il voit les équipements. `None` : aucune
-    /// restriction de client (mode coupé, ou administrateur). Le niveau client
-    /// passe avant le niveau dossier : un dossier ouvert par une équipe ne
-    /// montre jamais les équipements d'un autre client.
-    pub clients: Option<Vec<i64>>,
-    /// Vue d'un administrateur limitée à un client par le sélecteur de l'en-tête
-    /// : un filtre d'affichage, pas une barrière. Le garde de routes ne
-    /// s'applique pas et les écritures restent celles d'un administrateur.
-    pub admin_view: bool,
 }
 
 impl Scope {
@@ -191,43 +182,17 @@ impl Scope {
             .map(|level| level.min(self.ceiling))
     }
 
-    /// Vrai si le client `client` est visible.
-    pub fn sees_client(&self, client: i64) -> bool {
-        self.clients.as_ref().is_none_or(|clients| clients.contains(&client))
-    }
-
-    /// Niveau effectif sur un équipement du client `client`, rangé dans
-    /// `folder` : le client d'abord, le dossier ensuite.
-    pub fn level_for_target(&self, client: i64, folder: &str) -> Option<Level> {
-        if !self.sees_client(client) {
-            return None;
-        }
-        self.level_for(folder)
-    }
-
     /// Droits qui ne laissent rien voir : la valeur par défaut quand on ne sait
     /// pas qui parle.
     pub fn nothing(ceiling: Level) -> Self {
-        Self { ceiling, grants: Vec::new(), teams: Vec::new(), clients: None, admin_view: false }
+        Self { ceiling, grants: Vec::new(), teams: Vec::new() }
     }
 }
 
 impl Access {
-    /// Vrai si le compte est restreint (équipes ou clients). La vue d'un
-    /// administrateur limitée à un client ne compte pas : elle filtre les
-    /// listes, elle n'interdit rien.
+    /// Vrai si le compte est restreint par ses équipes.
     pub fn is_scoped(&self) -> bool {
-        matches!(self, Self::Scoped(scope) if !scope.admin_view)
-    }
-
-    /// Les clients visibles, `None` sans restriction de client.
-    pub fn clients(&self) -> Option<&[i64]> {
-        self.scope().and_then(|scope| scope.clients.as_deref())
-    }
-
-    /// Vrai si le client `client` est visible.
-    pub fn sees_client(&self, client: i64) -> bool {
-        self.scope().is_none_or(|scope| scope.sees_client(client))
+        matches!(self, Self::Scoped(_))
     }
 
     pub fn scope(&self) -> Option<&Scope> {
@@ -246,7 +211,7 @@ impl Access {
     /// restriction d'équipe.
     pub async fn targets_at(&self, pool: &Db, level: Level) -> Result<Option<HashSet<i64>>> {
         let Self::Scoped(scope) = self else { return Ok(None) };
-        let rows = db::query("SELECT id, group_name, client_id FROM targets")
+        let rows = db::query("SELECT id, group_name FROM targets")
             .fetch_all(pool)
             .await
             .context("lecture des dossiers des équipements")?;
@@ -254,8 +219,7 @@ impl Access {
         for row in rows {
             let id: i64 = row.try_get("id")?;
             let folder: String = row.try_get("group_name")?;
-            let client: i64 = row.try_get("client_id")?;
-            if scope.level_for_target(client, &folder).is_some_and(|have| have >= level) {
+            if scope.level_for(&folder).is_some_and(|have| have >= level) {
                 visible.insert(id);
             }
         }
@@ -271,13 +235,13 @@ impl Access {
     /// est invisible ou n'existe pas.
     pub async fn target_level(&self, pool: &Db, target_id: i64) -> Result<Option<Level>> {
         let Self::Scoped(scope) = self else { return Ok(Some(Level::Manage)) };
-        let row: Option<(String, i64)> =
-            db::query_as("SELECT group_name, client_id FROM targets WHERE id = ?")
+        let folder: Option<String> =
+            db::query_scalar("SELECT group_name FROM targets WHERE id = ?")
                 .bind(target_id)
                 .fetch_optional(pool)
                 .await
                 .context("lecture du dossier d'un équipement")?;
-        Ok(row.and_then(|(folder, client)| scope.level_for_target(client, &folder)))
+        Ok(folder.and_then(|folder| scope.level_for(&folder)))
     }
 
     /// Niveau sur un dossier (pour une création ou un déplacement).
@@ -312,15 +276,8 @@ fn insufficient(level: Level) -> AuthError {
     })
 }
 
-/// Droits d'un compte : ceux de ses équipes, puis le niveau client du mode MSP
-/// (voir [`crate::auth::clients::restrict`]).
+/// Droits d'un compte : ceux de ses équipes.
 pub async fn access_for_user(pool: &Db, user: &User) -> Result<Access> {
-    let teams = team_access_for_user(pool, user).await?;
-    crate::auth::clients::restrict(pool, user, teams).await
-}
-
-/// Droits d'équipe d'un compte, sans le niveau client.
-async fn team_access_for_user(pool: &Db, user: &User) -> Result<Access> {
     if user.role.is_admin() {
         return Ok(Access::All);
     }
@@ -364,8 +321,6 @@ async fn team_access_for_user(pool: &Db, user: &User) -> Result<Access> {
         ceiling: crate::auth::permissions::team_ceiling(user),
         grants,
         teams,
-        clients: None,
-        admin_view: false,
     })))
 }
 
@@ -497,10 +452,6 @@ pub const SCOPED_ROUTES: &[(&str, &str, RouteRule)] = &[
     ("GET", "/inventory", RouteRule::Open),
     ("GET", "/inventory/changes", RouteRule::Open),
     ("GET", "/inventory/export.csv", RouteRule::Open),
-    // Mode MSP : le rapport SLA et le logo de ses propres clients (le
-    // gestionnaire vérifie le client demandé).
-    ("GET", "/reports/sla", RouteRule::Open),
-    ("GET", "/clients/*/logo", RouteRule::Open),
     // Traitement d'une alerte précise : contrôlé ici.
     ("POST", "/alerts/*/ack", RouteRule::AlertFingerprint),
     ("DELETE", "/alerts/*/ack", RouteRule::AlertFingerprint),
@@ -670,7 +621,7 @@ pub struct Member {
     pub username: String,
     pub display_name: String,
     pub role: Role,
-    /// `manual`, `idp` ou `scim`.
+    /// `manual` ou `idp`.
     pub source: String,
 }
 
@@ -691,8 +642,8 @@ pub struct TeamInput {
     pub name: Option<String>,
     pub description: Option<String>,
     pub idp_groups: Option<Vec<String>>,
-    /// Comptes inscrits à la main ; ceux venus d'un fournisseur ou de SCIM
-    /// sont conservés.
+    /// Comptes inscrits à la main ; ceux venus d'un fournisseur sont
+    /// conservés.
     pub members: Option<Vec<i64>>,
     pub grants: Option<Vec<Grant>>,
 }
@@ -934,7 +885,7 @@ async fn apply(tx: &mut db::Tx, id: i64, input: &TeamInput) -> Result<(), TeamEr
             }
         }
         // Les inscriptions manuelles suivent la liste ; celles d'un
-        // fournisseur ou de SCIM restent (elles se resynchronisent seules).
+        // fournisseur restent (elles se resynchronisent seules).
         let current: Vec<(i64, String)> =
             db::query_as("SELECT user_id, source FROM team_members WHERE team_id = ?")
                 .bind(id)
@@ -1012,11 +963,11 @@ pub fn group_matches(wanted: &str, actual: &str) -> bool {
 }
 
 /// Synchronise les équipes d'un compte avec les groupes annoncés par son
-/// fournisseur d'identité, à chaque connexion OIDC, LDAP ou SAML.
+/// fournisseur d'identité, à chaque connexion OIDC ou LDAP.
 ///
 /// Seules les équipes qui listent des groupes sont concernées. Un compte y entre
 /// (source `idp`) s'il est dans l'un de leurs groupes, et en sort sinon — sauf
-/// s'il y a été inscrit à la main ou par SCIM.
+/// s'il y a été inscrit à la main.
 pub async fn sync_idp_groups(pool: &Db, user_id: i64, groups: &[String]) -> Result<()> {
     let rows = db::query("SELECT id, idp_groups FROM teams WHERE idp_groups <> '[]'")
         .fetch_all(pool)
@@ -1066,8 +1017,6 @@ mod tests {
                 .map(|(folder, level)| Grant { folder: folder.to_string(), level: *level })
                 .collect(),
             teams: vec!["A".into()],
-            clients: None,
-            admin_view: false,
         }
     }
 

@@ -92,10 +92,6 @@ pub struct User {
     pub ldap_dn: Option<String>,
     /// Désactivé par la connexion LDAP (groupes perdus), pas par un administrateur.
     pub disabled_by_ldap: bool,
-    /// Identité SAML : `NameID` persistant et `entityID` de l'IdP qui l'a émis
-    /// (voir [`crate::auth::saml`]).
-    pub saml_subject: Option<String>,
-    pub saml_issuer: Option<String>,
     /// Adresse électronique facultative, pour savoir qui joindre. Jamais un
     /// moyen de se connecter.
     pub email: Option<String>,
@@ -111,15 +107,12 @@ impl User {
     }
 
     /// Méthode de connexion annoncée à l'interface : « password » dès qu'un mot
-    /// de passe existe, « ldap » pour un compte de l'annuaire, « saml » pour un
-    /// compte lié à un IdP SAML seulement, « oidc » sinon.
+    /// de passe existe, « ldap » pour un compte de l'annuaire, « oidc » sinon.
     pub fn auth_method(&self) -> &'static str {
         if self.password_hash.is_some() {
             "password"
         } else if self.ldap_id.is_some() {
             "ldap"
-        } else if self.saml_subject.is_some() && self.oidc_subject.is_none() {
-            "saml"
         } else {
             "oidc"
         }
@@ -137,8 +130,7 @@ macro_rules! select_users {
                     u.created_at AS created_at, u.last_login_at AS last_login_at,
                     u.disabled AS disabled, u.totp_secret AS totp_secret,
                     u.totp_enabled AS totp_enabled, u.ldap_id AS ldap_id, u.ldap_dn AS ldap_dn,
-                    u.disabled_by_ldap AS disabled_by_ldap, u.saml_subject AS saml_subject,
-                    u.saml_issuer AS saml_issuer, u.email AS email,
+                    u.disabled_by_ldap AS disabled_by_ldap, u.email AS email,
                     r.id AS custom_role_id, r.name AS custom_role_name,
                     r.permissions AS custom_role_permissions
              FROM users u LEFT JOIN custom_roles r ON r.id = u.custom_role_id ",
@@ -178,8 +170,6 @@ fn read(row: db::Row) -> Result<User> {
         ldap_id: row.try_get("ldap_id")?,
         ldap_dn: row.try_get("ldap_dn")?,
         disabled_by_ldap: row.try_get::<i64, _>("disabled_by_ldap")? != 0,
-        saml_subject: row.try_get("saml_subject")?,
-        saml_issuer: row.try_get("saml_issuer")?,
         email: row.try_get("email")?,
         custom_role,
     })
@@ -227,54 +217,6 @@ pub async fn by_oidc(pool: &Db, issuer: &str, subject: &str) -> Result<Option<Us
         .await
         .context("recherche du compte par identité OIDC")?;
     row.map(read).transpose()
-}
-
-pub async fn by_saml(pool: &Db, issuer: &str, subject: &str) -> Result<Option<User>> {
-    let row = db::query(select_users!("WHERE u.saml_issuer = ? AND u.saml_subject = ?"))
-        .bind(issuer)
-        .bind(subject)
-        .fetch_optional(pool)
-        .await
-        .context("recherche du compte par identité SAML")?;
-    row.map(read).transpose()
-}
-
-/// Rattache un compte existant à une identité SAML.
-pub async fn link_saml(pool: &Db, id: i64, issuer: &str, subject: &str) -> Result<()> {
-    db::query("UPDATE users SET saml_issuer = ?, saml_subject = ? WHERE id = ?")
-        .bind(issuer)
-        .bind(subject)
-        .bind(id)
-        .execute(pool)
-        .await
-        .context("rattachement SAML")?;
-    Ok(())
-}
-
-/// Crée un compte sans mot de passe, lié d'emblée à son identité SAML quand
-/// elle est stable (`subject`). `None` si l'identifiant est déjà pris.
-pub async fn insert_saml(
-    pool: &Db,
-    username: &str,
-    display_name: &str,
-    role: Role,
-    identity: Option<(&str, &str)>,
-) -> Result<Option<i64>> {
-    let (issuer, subject) = identity.unzip();
-    db::query_scalar(
-        "INSERT INTO users (username, display_name, role, saml_issuer, saml_subject)
-         VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT(username) DO NOTHING
-         RETURNING id",
-    )
-    .bind(username)
-    .bind(display_name)
-    .bind(role.as_str())
-    .bind(issuer)
-    .bind(subject)
-    .fetch_optional(pool)
-    .await
-    .context("création du compte SAML")
 }
 
 pub async fn by_ldap(pool: &Db, ldap_id: &str) -> Result<Option<User>> {

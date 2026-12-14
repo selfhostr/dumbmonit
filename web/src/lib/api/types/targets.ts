@@ -141,8 +141,6 @@ export interface Target {
 	kind: string;
 	profile_id: string | null;
 	parent_id: TargetId | null;
-	/** MSP mode: the client of the target (the default client, `1`, otherwise). Older servers omit it. */
-	client_id?: number;
 	/** Agent that probes this device from its own network; `null` when the server does. */
 	via_agent: TargetId | null;
 	/** Relay group that probes this device instead of a single relay; `null`: none. Absent on an older server. */
@@ -250,8 +248,6 @@ export interface TargetPayload {
 	kind: string;
 	profile_id?: string | null;
 	parent_id?: TargetId | null;
-	/** MSP mode: the client of the target. Absent: the header's client, the account's only client, or the default one. */
-	client_id?: number;
 	via_agent?: TargetId | null;
 	/** Relay group probing the device; absent on edit keeps it, `null` removes it. Exclusive with `via_agent` and `multisite`. */
 	relay_group_id?: number | null;

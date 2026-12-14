@@ -39,7 +39,6 @@ export async function getAuthStatus(signal?: AbortSignal): Promise<AuthState> {
 			user: status?.user ?? null,
 			oidc: status?.oidc ?? NO_OIDC,
 			ldap: { enabled: Boolean(status?.ldap?.enabled) },
-			saml: { enabled: Boolean(status?.saml?.enabled), label: status?.saml?.label || 'SAML' },
 			passkeys: Boolean(status?.passkeys),
 			demo: Boolean(status?.demo),
 			https: status?.https ?? null,
@@ -49,7 +48,7 @@ export async function getAuthStatus(signal?: AbortSignal): Promise<AuthState> {
 	} catch (cause) {
 		if (cause instanceof DOMException && cause.name === 'AbortError') throw cause;
 		if (cause instanceof ApiError && cause.missing) {
-			return { available: false, configured: false, authenticated: true, user: null, oidc: NO_OIDC, ldap: { enabled: false }, saml: { enabled: false, label: 'SAML' }, passkeys: false, demo: false, https: null, totpSetupRequired: false };
+			return { available: false, configured: false, authenticated: true, user: null, oidc: NO_OIDC, ldap: { enabled: false }, passkeys: false, demo: false, https: null, totpSetupRequired: false };
 		}
 		throw cause;
 	}

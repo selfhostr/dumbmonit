@@ -784,12 +784,8 @@
 	"auth_login_sso_disabled_title": "此账户已被停用。",
 	"auth_login_sso_exchange_detail": "通常是 client secret 或重定向 URI 有误。请检查单点登录设置。",
 	"auth_login_sso_exchange_title": "提供商拒绝了登录授权码。",
-	"auth_login_sso_expired_detail": "请检查 DumbMonit 和身份提供商的时钟是否准确，然后重试。",
-	"auth_login_sso_expired_title": "此登录响应已过期。",
 	"auth_login_sso_internal_detail": "详情请查看服务器日志。",
 	"auth_login_sso_internal_title": "服务器出了点问题。",
-	"auth_login_sso_invalid_response_detail": "请检查 SAML 设置中的签名证书、实体 ID 和 URL。服务器日志会给出确切原因。",
-	"auth_login_sso_invalid_response_title": "无法验证身份提供商的响应。",
 	"auth_login_sso_invalid_token_detail": "请检查单点登录设置中的颁发者 (issuer) URL 和 client id。",
 	"auth_login_sso_invalid_token_title": "无法验证身份令牌。",
 	"auth_login_sso_no_account_detail": "请管理员使用你的用户名或邮箱创建用户，或启用自动创建账户。",
@@ -798,12 +794,8 @@
 	"auth_login_sso_not_configured_title": "尚未配置单点登录。",
 	"auth_login_sso_provider_unreachable_detail": "请确认它正在运行，并且可从 DumbMonit 服务器访问，然后重试。",
 	"auth_login_sso_provider_unreachable_title": "身份提供商没有响应。",
-	"auth_login_sso_replay_detail": "请从此页面重新开始。",
-	"auth_login_sso_replay_title": "此登录响应已被使用过。",
 	"auth_login_sso_state_detail": "请从此页面重新开始。登录尝试的有效期为十分钟。",
 	"auth_login_sso_state_title": "此次登录尝试已过期。",
-	"auth_login_sso_unsolicited_detail": "已禁用从身份提供商门户发起的登录。请使用此页面上的按钮。",
-	"auth_login_sso_unsolicited_title": "登录必须从 DumbMonit 发起。",
 	"auth_login_start_again": "重新开始。",
 	"auth_login_step_intro": "请输入验证器应用中的六位验证码，或使用一个恢复码。",
 	"auth_login_step_title": "只差最后一步。",
@@ -1356,7 +1348,6 @@
 	"database_password": "你的密码",
 	"database_password_help": "输入密码以确认。",
 	"database_read_error": "无法读取数据库状态",
-	"database_reason_ha": "高可用需要它",
 	"database_reason_lock_contention": "写入操作在互相等待",
 	"database_reason_monitors": "监控项很多",
 	"database_reason_separator": "，",
@@ -1631,10 +1622,6 @@
 	"deviceform_form_address_port": "如需使用 {port} 以外的端口，请加上 :端口。",
 	"deviceform_form_address_required": "请输入用于访问它的地址。",
 	"deviceform_form_cancel": "取消",
-	"deviceform_form_client_default": "此视图的默认值",
-	"deviceform_form_client_help": "此设备所属的客户。只有该客户的成员能看到它。",
-	"deviceform_form_client_help_edit": "将设备移到另一个客户时，依赖它的设备也会一起移动。",
-	"deviceform_form_client_label": "客户",
 	"deviceform_form_enabled_help": "已暂停的监控项不会被检查，也不会触发告警。",
 	"deviceform_form_enabled_label": "已启用",
 	"deviceform_form_folder_help": "在监控项页面中将此监控项归入一个可折叠的分组。留空：不使用文件夹。",
@@ -5545,135 +5532,6 @@
 	"monitor_steps_title": "最近一次运行",
 	"monitor_steps_untitled": "步骤 {number}",
 	"monitors_tabs_label": "监控项视图",
-	"msp_assign_label": "客户",
-	"msp_assign_shared": "所有客户",
-	"msp_nav_clients": "客户",
-	"msp_overview_critical": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} 个严重",
-				"countPlural=other": "{count} 个严重"
-			}
-		}
-	],
-	"msp_overview_description_admin": "一览所有客户。打开一个客户即可只看它的设备、告警和页面。",
-	"msp_overview_description_member": "你服务的客户，以及他们上个月的可用性报告。",
-	"msp_overview_empty_body": "在设置中创建客户，然后为每个客户分配设备和成员。",
-	"msp_overview_empty_title": "还没有客户",
-	"msp_overview_load_error": "无法加载客户。",
-	"msp_overview_none_body": "请让你的 MSP 管理员把你的账户加入某个客户。",
-	"msp_overview_none_title": "你不属于任何客户",
-	"msp_overview_off_action": "打开客户设置",
-	"msp_overview_off_body": "在设置中开启，即可隔离每个客户的设备、告警和报告。",
-	"msp_overview_off_title": "多客户模式已关闭",
-	"msp_overview_open": "打开",
-	"msp_overview_paused": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} 个已暂停",
-				"countPlural=other": "{count} 个已暂停"
-			}
-		}
-	],
-	"msp_overview_quota_label": "已用设备配额",
-	"msp_overview_report": "上个月（PDF）",
-	"msp_overview_report_error": "无法生成报告。",
-	"msp_overview_report_title": "下载上个月的可用性报告",
-	"msp_overview_state_critical": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} 台设备处于严重状态",
-				"countPlural=other": "{count} 台设备处于严重状态"
-			}
-		}
-	],
-	"msp_overview_state_empty": "还没有设备",
-	"msp_overview_state_ok": "一切正常",
-	"msp_overview_state_warning": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} 台设备有告警",
-				"countPlural=other": "{count} 台设备有告警"
-			}
-		}
-	],
-	"msp_overview_targets": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} 台设备",
-				"countPlural=other": "{count} 台设备"
-			}
-		}
-	],
-	"msp_overview_targets_quota": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} / {quota} 台设备",
-				"countPlural=other": "{count} / {quota} 台设备"
-			}
-		}
-	],
-	"msp_overview_title": "客户",
-	"msp_overview_warning": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} 个警告",
-				"countPlural=other": "{count} 个警告"
-			}
-		}
-	],
-	"msp_switcher_all": "所有客户",
-	"msp_switcher_label": "显示的客户",
-	"msp_switcher_title": "只显示一个客户的页面",
 	"netmap_add_label": "添加设备",
 	"netmap_add_many": "再添加 {count} 个",
 	"netmap_add_none": "没有匹配的设备。",
@@ -6300,11 +6158,6 @@
 	"reports_layout_title_placeholder": "Availability report",
 	"reports_logo_auto": "自动：客户的徽标，否则使用状态页的徽标",
 	"reports_logo_auto_help": "选择了客户时使用其徽标，否则使用上方所选状态页的徽标。",
-	"reports_logo_client": "客户的徽标",
-	"reports_logo_client_add": "在“客户”页面添加",
-	"reports_logo_client_assigned": "此报告所属客户的徽标。",
-	"reports_logo_client_missing": "{name} 还没有徽标。",
-	"reports_logo_client_pick": "请选择报告的客户以使用其徽标。",
 	"reports_logo_custom": "为报告上传的徽标",
 	"reports_logo_custom_alt": "为报告上传的徽标",
 	"reports_logo_custom_missing": "尚未上传徽标。",
@@ -6416,9 +6269,6 @@
 	"reports_scope_none_selected": "未选择任何监控项：请至少勾选一个。",
 	"reports_scope_none_shown_aria": "取消选择所显示的监控项",
 	"reports_scope_some_selected": "{total} 个监控项中的 {count} 个",
-	"reports_sla_client": "客户",
-	"reports_sla_client_all": "所有客户",
-	"reports_sla_client_help": "仅包含该客户的监控项，并带有其名称和徽标。",
 	"reports_sla_csv": "CSV",
 	"reports_sla_layout_title": "版式",
 	"reports_sla_monitors_title": "监控项",
@@ -6630,7 +6480,6 @@
 	"settings_agents_ad_validity_never_warning": "请像保管密码一样保管该脚本；所有服务器加入后，请在 设置 › 代理 中吊销令牌。",
 	"settings_agents_ad_waiting": "正在等待第一台服务器",
 	"settings_agents_add_elsewhere": "机器从监控列表中添加，安装命令会在那里为你生成。",
-	"settings_agents_client_badge": "客户：{name}",
 	"settings_agents_copy_command": "复制命令",
 	"settings_agents_create_error": "无法创建令牌",
 	"settings_agents_created_at": "创建于 {when}",
@@ -7018,108 +6867,6 @@
 	"settings_backup_without_key": "不含密钥",
 	"settings_backup_write_error": "无法写入备份",
 	"settings_block_connection": "连接",
-	"settings_clients_add": "添加客户",
-	"settings_clients_contacts": "联系人",
-	"settings_clients_contacts_help": "接收每月可用性报告的邮箱地址，每行一个。",
-	"settings_clients_create": "创建客户",
-	"settings_clients_delete_confirm": "删除此客户",
-	"settings_clients_delete_error": "无法删除客户。",
-	"settings_clients_description": "多客户（MSP）模式：隔离每个客户的设备、告警、页面和报告。",
-	"settings_clients_description_label": "描述",
-	"settings_clients_edit_title": "编辑 {name}",
-	"settings_clients_empty_body": "添加客户，然后把它的设备移过去。",
-	"settings_clients_empty_title": "还没有客户",
-	"settings_clients_err_name": "请输入客户名称。",
-	"settings_clients_err_quota": "请输入整数，留空表示不限。",
-	"settings_clients_idp_groups": "身份提供方组",
-	"settings_clients_idp_groups_help": "这些 SSO 组（OIDC、LDAP、SAML）的成员登录时加入该客户。用逗号分隔。",
-	"settings_clients_load_error": "无法加载客户。",
-	"settings_clients_logo": "标志",
-	"settings_clients_logo_alt": "{name} 的标志",
-	"settings_clients_logo_error": "无法保存标志。",
-	"settings_clients_logo_remove": "移除",
-	"settings_clients_logo_replace": "替换标志",
-	"settings_clients_logo_too_big": "该文件超过 256 KiB。",
-	"settings_clients_logo_upload": "上传标志",
-	"settings_clients_members": "成员",
-	"settings_clients_members_help": "成员只能看到此客户，且受其角色和团队限制。管理员可看到所有客户。",
-	"settings_clients_mode": "多客户模式",
-	"settings_clients_name": "名称",
-	"settings_clients_new_title": "新客户",
-	"settings_clients_objective": "可用性目标（%）",
-	"settings_clients_objective_help": "可选。每台设备都会标注是否达标。",
-	"settings_clients_quota": "设备配额",
-	"settings_clients_quota_help": "客户最多可拥有的设备数，包括代理。",
-	"settings_clients_quota_none": "不限",
-	"settings_clients_report_failing": "每月报告失败",
-	"settings_clients_report_last": "最近发送的报告：{month}。",
-	"settings_clients_report_legend": "每月可用性报告",
-	"settings_clients_report_on": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "每月报告发送给 {count} 位联系人",
-				"countPlural=other": "每月报告发送给 {count} 位联系人"
-			}
-		}
-	],
-	"settings_clients_report_toggle": "发送给联系人",
-	"settings_clients_save": "保存",
-	"settings_clients_save_error": "无法保存。",
-	"settings_clients_search_kw": "msp 租户 客户 隔离 配额 标志",
-	"settings_clients_targets": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} 台设备",
-				"countPlural=other": "{count} 台设备"
-			}
-		}
-	],
-	"settings_clients_targets_quota": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} / {quota} 台设备",
-				"countPlural=other": "{count} / {quota} 台设备"
-			}
-		}
-	],
-	"settings_clients_timezone": "时区",
-	"settings_clients_title": "客户",
-	"settings_clients_unassigned": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} 个没有客户的账户什么也看不到：",
-				"countPlural=other": "{count} 个没有客户的账户什么也看不到："
-			}
-		}
-	],
 	"settings_config_action_create": "创建",
 	"settings_config_action_delete": "删除",
 	"settings_config_action_update": "更新",
@@ -7188,7 +6935,6 @@
 	"settings_https_finding_local_backup": "本地备份（{subject}）将数据库和 secret.key 放在一起：请像保护 /data 一样保护该文件夹。",
 	"settings_https_finding_log_plain": "{subject}：日志在无 TLS 的情况下发送。",
 	"settings_https_finding_oidc_http": "OpenID Connect 提供方通过明文 HTTP 访问。",
-	"settings_https_finding_saml_http": "SAML 登录页面使用明文 HTTP。",
 	"settings_https_finding_self_signed": "证书是自签名的：浏览器会警告，只有指纹能证明这是本服务器。",
 	"settings_https_finding_smtp_plain": "{subject}：SMTP 未使用 TLS，邮件和密码以明文传输。",
 	"settings_https_finding_snmp_community": "{subject}：SNMP v1/v2c 以明文发送 community。建议使用带加密的 SNMP v3（authPriv）。",
@@ -7660,88 +7406,6 @@
 	"settings_reports_read_more": "了解更多",
 	"settings_reports_setup": "设置报告",
 	"settings_reports_title": "报告",
-	"settings_saml_acs_url": "断言消费服务（ACS）URL",
-	"settings_saml_admin_groups": "管理员组",
-	"settings_saml_attr_email": "邮箱属性",
-	"settings_saml_attr_groups": "组属性",
-	"settings_saml_attr_name": "显示名称属性",
-	"settings_saml_auto_create": "首次登录时创建账户",
-	"settings_saml_auto_create_help": "关闭：只有已存在的账户才能通过 SAML 登录。",
-	"settings_saml_button_label": "按钮文字",
-	"settings_saml_button_label_help": "在登录页显示为“使用 … 继续”。",
-	"settings_saml_certificates": "签名证书（PEM）",
-	"settings_saml_certificates_help": "一个或多个证书；在提供商轮换密钥期间请同时保留新旧证书。",
-	"settings_saml_copy_acs": "复制 ACS URL",
-	"settings_saml_copy_entity": "复制 Entity ID",
-	"settings_saml_copy_metadata": "复制元数据 URL",
-	"settings_saml_description": "允许通过支持 SAML 2.0 的身份提供商登录（Entra ID、Okta、ADFS、Keycloak 等）。",
-	"settings_saml_enable": "启用 SAML 登录",
-	"settings_saml_enable_help": "在登录页添加一个按钮。",
-	"settings_saml_err_certificate": "请至少添加一个 PEM 证书（-----BEGIN CERTIFICATE-----）。",
-	"settings_saml_err_entity": "请输入提供商的 Entity ID。",
-	"settings_saml_err_sso_url": "请输入提供商的登录 URL（https://…）。",
-	"settings_saml_groups_help": "以逗号分隔。管理员组成员成为管理员，其余为查看者。",
-	"settings_saml_idp_entity": "提供商 Entity ID",
-	"settings_saml_idp_heading": "您的身份提供商",
-	"settings_saml_idp_initiated": "允许由提供商发起登录",
-	"settings_saml_idp_initiated_help": "对伪造请求的防护较弱；仅当用户从提供商门户发起时才启用。",
-	"settings_saml_idp_sso_url": "提供商登录 URL",
-	"settings_saml_import_button": "读取元数据",
-	"settings_saml_import_error": "无法读取元数据",
-	"settings_saml_import_file": "加载 XML 文件",
-	"settings_saml_import_help": "粘贴提供商的元数据 XML 或加载其文件：下方字段将被填充，点击“保存”前不会保存任何内容。",
-	"settings_saml_import_label": "提供商元数据（XML）",
-	"settings_saml_imported": "字段已填充",
-	"settings_saml_load_error": "无法加载 SAML 设置",
-	"settings_saml_metadata_url": "服务提供商元数据 URL",
-	"settings_saml_more": "更多选项",
-	"settings_saml_off": "SAML 未启用",
-	"settings_saml_on": "SAML 已启用",
-	"settings_saml_operator_groups": "操作员组",
-	"settings_saml_save": "保存 SAML 设置",
-	"settings_saml_save_error": "无法保存 SAML 设置",
-	"settings_saml_saved": "已保存",
-	"settings_saml_search_kw": "saml sso 单点登录 entra okta adfs keycloak 元数据 证书",
-	"settings_saml_sp_entity": "Entity ID",
-	"settings_saml_sp_entity_edit": "本系统 Entity ID",
-	"settings_saml_sp_entity_edit_help": "除非提供商已指定其他值，否则请保留默认值。",
-	"settings_saml_sp_heading": "提供给您的身份提供商",
-	"settings_saml_sp_help": "大多数提供商接受元数据 URL；否则请手动填写 Entity ID 和 ACS URL。",
-	"settings_saml_title": "SAML 登录",
-	"settings_saml_trust_email": "信任电子邮件属性",
-	"settings_saml_trust_email_help": "当用户名与身份提供方发送的电子邮件一致时，也关联已通过密码或目录登录的账户。如果用户可以在那里修改电子邮件，请保持关闭。",
-	"settings_saml_wall_groups": "墙面显示屏组",
-	"settings_saml_wall_groups_help": "以逗号分隔。不属于任何管理员组或操作员组的成员成为墙面显示屏：只能看到墙屏模式。",
-	"settings_scim_action_error": "SCIM 更改失败",
-	"settings_scim_base_url": "SCIM 基础 URL",
-	"settings_scim_base_url_help": "在提供商处将其填为租户或连接器 URL，并将下方令牌作为密钥。",
-	"settings_scim_copy_token": "复制令牌",
-	"settings_scim_copy_url": "复制 SCIM URL",
-	"settings_scim_default_role": "配置账户的角色",
-	"settings_scim_default_role_help": "管理员不会通过此方式创建。",
-	"settings_scim_description": "让身份提供商自动创建、更新和停用账户并填充团队成员。",
-	"settings_scim_enable": "启用 SCIM",
-	"settings_scim_enable_help": "关闭：即使令牌有效，该端点也不会响应。",
-	"settings_scim_generate": "生成令牌",
-	"settings_scim_load_error": "无法加载 SCIM 设置",
-	"settings_scim_off": "SCIM 未启用",
-	"settings_scim_on": "SCIM 已启用",
-	"settings_scim_revoke": "撤销",
-	"settings_scim_revoke_confirm": "停止配置？",
-	"settings_scim_role_operator": "操作员",
-	"settings_scim_role_viewer": "查看者",
-	"settings_scim_rotate": "生成新令牌",
-	"settings_scim_rotate_confirm": "替换当前令牌？",
-	"settings_scim_save": "保存 SCIM 设置",
-	"settings_scim_saved": "已保存",
-	"settings_scim_search_kw": "scim 用户配置 令牌 身份提供商 同步",
-	"settings_scim_title": "SCIM 用户配置",
-	"settings_scim_token": "访问令牌",
-	"settings_scim_token_created": "创建于 {date}。该值不再显示。",
-	"settings_scim_token_help": "生成令牌供提供商认证。令牌仅显示一次。",
-	"settings_scim_token_none": "无令牌",
-	"settings_scim_token_once": "请立即复制此令牌，之后将不再显示。",
-	"settings_scim_token_set": "令牌有效",
 	"settings_search_kw_about": "版本 更新 健康 数据库 victoriametrics",
 	"settings_search_kw_agents": "代理 令牌 注册 安装 中继",
 	"settings_search_kw_appearance": "语言 主题 深色 浅色 夜间 日间 外观",
@@ -8004,7 +7668,6 @@
 	"settings_teams_source_idp": "IdP 组",
 	"settings_teams_source_managed": "由身份提供商管理，请在那里移除。",
 	"settings_teams_source_manual": "手动",
-	"settings_teams_source_scim": "SCIM",
 	"settings_teams_title": "团队",
 	"settings_teams_unassigned_all": "全部",
 	"settings_teams_unassigned_help": "管理员始终可见全部内容。账户加入团队后，仅适用其团队的文件夹。",
@@ -9494,7 +9157,6 @@
 	"w2ops_about_cfg_data_dir": "数据目录",
 	"w2ops_about_cfg_db_pool_size": "数据库连接数",
 	"w2ops_about_cfg_demo": "演示模式",
-	"w2ops_about_cfg_high_availability": "高可用",
 	"w2ops_about_cfg_log_filter": "日志级别",
 	"w2ops_about_cfg_max_concurrent_probes": "并发探测上限",
 	"w2ops_about_cfg_metrics_public": "公开指标",
@@ -9567,12 +9229,6 @@
 	"w2ops_audit_action_channel_created": "通知渠道已创建",
 	"w2ops_audit_action_channel_deleted": "通知渠道已删除",
 	"w2ops_audit_action_channel_updated": "通知渠道已修改",
-	"w2ops_audit_action_client_assigned": "项目已分配给客户",
-	"w2ops_audit_action_client_created": "客户已创建",
-	"w2ops_audit_action_client_deleted": "客户已删除",
-	"w2ops_audit_action_client_logo": "客户标志已更改",
-	"w2ops_audit_action_client_settings": "客户设置已更改",
-	"w2ops_audit_action_client_updated": "客户已修改",
 	"w2ops_audit_action_config_applied": "配置文件已应用",
 	"w2ops_audit_action_config_released": "项目已从配置文件中释放",
 	"w2ops_audit_action_dashboard_created": "仪表板已创建",
@@ -9623,29 +9279,12 @@
 	"w2ops_audit_action_runbook_created": "处置手册已创建",
 	"w2ops_audit_action_runbook_deleted": "处置手册已删除",
 	"w2ops_audit_action_runbook_updated": "处置手册已修改",
-	"w2ops_audit_action_scim_disabled": "SCIM 用户配置已禁用",
-	"w2ops_audit_action_scim_enabled": "SCIM 用户配置已启用",
-	"w2ops_audit_action_scim_group_created": "SCIM 创建了团队",
-	"w2ops_audit_action_scim_group_deleted": "SCIM 删除了团队",
-	"w2ops_audit_action_scim_group_linked": "SCIM 关联了团队",
-	"w2ops_audit_action_scim_group_unlinked": "SCIM 取消关联了团队",
-	"w2ops_audit_action_scim_group_updated": "SCIM 修改了团队",
-	"w2ops_audit_action_scim_settings_updated": "SCIM 设置已更改",
-	"w2ops_audit_action_scim_token_created": "SCIM 令牌已创建",
-	"w2ops_audit_action_scim_token_revoked": "SCIM 令牌已吊销",
-	"w2ops_audit_action_scim_user_created": "SCIM 创建了用户",
-	"w2ops_audit_action_scim_user_deleted": "SCIM 删除了用户",
-	"w2ops_audit_action_scim_user_disabled": "SCIM 禁用了用户",
-	"w2ops_audit_action_scim_user_enabled": "SCIM 启用了用户",
-	"w2ops_audit_action_scim_user_linked": "SCIM 关联了用户",
-	"w2ops_audit_action_scim_user_updated": "SCIM 修改了用户",
 	"w2ops_audit_action_server_restart": "已请求重启服务器",
 	"w2ops_audit_action_settings_backup": "备份计划已更改",
 	"w2ops_audit_action_settings_ldap": "LDAP 设置已更改",
 	"w2ops_audit_action_settings_ldap_cleared": "LDAP 设置已清除",
 	"w2ops_audit_action_settings_oidc": "单点登录（OIDC）设置已更改",
 	"w2ops_audit_action_settings_oidc_cleared": "单点登录（OIDC）设置已清除",
-	"w2ops_audit_action_settings_saml": "SAML 设置已更改",
 	"w2ops_audit_action_setup_failed": "初始设置被拒绝",
 	"w2ops_audit_action_storage_settings": "存储设置已更改",
 	"w2ops_audit_action_targets_bulk_update": "已批量编辑监控",

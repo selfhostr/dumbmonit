@@ -53,8 +53,7 @@
 
 	/** Single sign-on buttons, as on the sign-in screen. */
 	const providers = $derived([
-		...(auth.oidc.enabled ? [{ label: auth.oidc.provider_name, href: auth.oidc.login_url }] : []),
-		...(auth.saml.enabled ? [{ label: auth.saml.label, href: '/api/auth/saml/start' }] : [])
+		...(auth.oidc.enabled ? [{ label: auth.oidc.provider_name, href: auth.oidc.login_url }] : [])
 	]);
 
 	onMount(() => {

@@ -206,8 +206,7 @@
 		return () => controller.abort();
 	});
 
-	// The logo the page will have once saved: the new one, none, the stored one,
-	// or (MSP mode) the logo of its client.
+	// The logo the page will have once saved: the new one, none, or the stored one.
 	const previewLogo = $derived(
 		pendingLogo ?? (removeLogo ? null : hasStoredLogo ? storedLogoUrl : (base?.page.logo_url ?? null))
 	);

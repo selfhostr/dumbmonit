@@ -6,8 +6,7 @@ for most installations: nothing to run or back up besides `/data`.
 
 PostgreSQL is optional. It suits you when you already run and back up a
 PostgreSQL server, when you want the database on another machine than the
-server, or for [high availability](high-availability.md) without the file
-replica. Metrics stay in VictoriaMetrics with either database.
+server. Metrics stay in VictoriaMetrics with either database.
 
 ## Requirements
 
@@ -88,7 +87,6 @@ measured reason:
 | Database size | the SQLite file and its write-ahead log exceed 2 GiB |
 | Monitors | more than 500 monitors |
 | Lock contention | 50 or more SQLite lock waits given up (`database is locked`, after five seconds) since the server started |
-| High availability | high availability is configured: with PostgreSQL both servers use the same database instead of a file replica |
 
 Below these, SQLite is the better choice.
 
@@ -135,8 +133,7 @@ Things to know:
   the database: the page says so and offers no switch, and a switch
   scheduled earlier is marked as failed at the next start. To go back to
   the web interface's choice, remove the variable.
-- Not available with [high availability](high-availability.md) or in the
-  public demo: use `dumbmonit db copy` on the active node instead.
+- Not available in the public demo.
 - A large database takes a while to copy; the web interface is unavailable
   until the server has started.
 - **Backups.** `/data/database.json` describes where this installation's
@@ -161,9 +158,6 @@ Before copying, it refuses to start when:
   containers on the same host; it cannot see a server on another machine
   sharing the file over the network, so never run the copy while such a server
   is up;
-- high availability is on and this node is not the one holding the lease, or
-  still holds it (a clean `docker compose stop` releases it). Run the copy on
-  the active node, after stopping it;
 - the database is not migrated exactly to the version of the binary: start
   this release of the server once, stop it, then copy (or use the release
   that matches the database);
@@ -282,12 +276,9 @@ database and works the same.
 - The storage view (Settings, Storage) no longer lists the database: it does
   not live on the data volume. The database size shown in self-monitoring
   comes from `pg_database_size()`.
-- [High availability](high-availability.md) keeps the lease but publishes no
-  replica: both servers use the same database.
 - The public demo mode empties all tables at start-up instead of deleting the
   file.
 - Still one active server at a time: the scheduler, the alerting engine and
   the agents' connections live in the server's memory. Two servers started
-  against the same database without high availability would both probe and
-  alert.
+  against the same database would both probe and alert.
 - Importing an Uptime Kuma database still reads an uploaded SQLite file.

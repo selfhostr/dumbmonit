@@ -40,22 +40,9 @@ export function memberIds(location: MapLocation): Set<number> {
 	return new Set(location.members.map((member) => member.target_id));
 }
 
-/**
- * Locations to offer. In MSP mode (a client is in view) a location stays when
- * one of its devices belongs to that client, or when it holds none at all
- * (brand new); the other clients' sites are not shown.
- */
-export function visibleLocations(locations: MapLocation[], targets: Target[], client: number | null): MapLocation[] {
-	const sorted = [...locations].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
-	if (client === null) return sorted;
-	const owner = new Map(targets.map((t) => [t.id, t.client_id]));
-	return sorted.filter((location) => {
-		if (location.members.length === 0) return true;
-		return location.members.some((member) => {
-			const id = owner.get(member.target_id);
-			return id === undefined || id === client;
-		});
-	});
+/** Locations to offer, by name. */
+export function visibleLocations(locations: MapLocation[]): MapLocation[] {
+	return [...locations].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
 }
 
 /** Relay agents that probe for a location: declared for its site, or already used by its devices. Busiest first. */

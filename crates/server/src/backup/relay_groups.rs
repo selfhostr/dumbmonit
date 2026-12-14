@@ -4,7 +4,7 @@
 //!
 //! Le relais que chaque groupe a choisi pour un moniteur n'y est pas : c'est
 //! un état du moment, recalculé par le serveur restauré dès que ses relais se
-//! manifestent. Un groupe déjà présent (même client, même nom) garde ses
+//! manifestent. Un groupe déjà présent (même nom) garde ses
 //! relais et ses moniteurs ; ceux du lot s'y ajoutent.
 
 use std::collections::HashMap;
@@ -19,9 +19,6 @@ use crate::db::{self, Db};
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct BundleRelayGroup {
     pub name: String,
-    /// Mode MSP : nom du client ; `None` : le client par défaut.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub client: Option<String>,
     pub failover_delay_secs: u64,
     /// Références des agents relais du groupe.
     #[serde(default)]
@@ -36,21 +33,10 @@ pub async fn collect(pool: &Db, refs: &HashMap<i64, String>) -> Result<Vec<Bundl
     if groups.is_empty() {
         return Ok(Vec::new());
     }
-    let clients: HashMap<i64, String> =
-        db::query_as::<(i64, String)>("SELECT id, name FROM clients")
-            .fetch_all(pool)
-            .await
-            .context("lecture des clients")?
-            .into_iter()
-            .collect();
     let monitors = db::relay_groups::targets(pool).await?;
     Ok(groups
         .into_iter()
         .map(|group| BundleRelayGroup {
-            client: clients
-                .get(&group.client_id)
-                .filter(|_| group.client_id != crate::auth::clients::DEFAULT_CLIENT)
-                .cloned(),
             failover_delay_secs: group.failover_delay_secs,
             relays: group.members.iter().filter_map(|id| refs.get(id).cloned()).collect(),
             monitors: monitors
@@ -64,8 +50,7 @@ pub async fn collect(pool: &Db, refs: &HashMap<i64, String>) -> Result<Vec<Bundl
 }
 
 /// Fichier de configuration (GitOps) : le groupe de relais de chaque
-/// équipement déclaré, désigné par son nom (`relay_group`) parmi les groupes
-/// de son client. Déclaratif : un équipement sans `relay_group` quitte son
+/// équipement déclaré, désigné par son nom (`relay_group`). Déclaratif : un équipement sans `relay_group` quitte son
 /// groupe. Un groupe inconnu, ou un groupe et un relais à la fois, est une
 /// note — donc un refus du fichier entier. Les groupes eux-mêmes se créent
 /// dans l'interface ou par l'API ; le relais que le groupe choisit reste
@@ -76,15 +61,14 @@ pub(crate) async fn restore_target_groups(
 ) -> Result<SectionReport> {
     let mut report = SectionReport::new("target_relay_groups");
     for target in targets {
-        let row = db::query("SELECT id, client_id FROM targets WHERE kind = ? AND address = ?")
-            .bind(&target.kind)
-            .bind(&target.address)
-            .fetch_optional(&mut **tx)
-            .await
-            .context("recherche de l'équipement")?;
-        let Some(row) = row else { continue };
-        let id: i64 = row.try_get("id")?;
-        let client: i64 = row.try_get("client_id")?;
+        let id: Option<i64> =
+            db::query_scalar("SELECT id FROM targets WHERE kind = ? AND address = ?")
+                .bind(&target.kind)
+                .bind(&target.address)
+                .fetch_optional(&mut **tx)
+                .await
+                .context("recherche de l'équipement")?;
+        let Some(id) = id else { continue };
         let Some(name) = target.relay_group.as_deref().map(str::trim) else {
             let gone = db::query("DELETE FROM relay_group_targets WHERE target_id = ?")
                 .bind(id)
@@ -101,13 +85,11 @@ pub(crate) async fn restore_target_groups(
             report.notes.push(format!("{what}: choose either via_agent or relay_group, not both."));
             continue;
         }
-        let group: Option<i64> =
-            db::query_scalar("SELECT id FROM relay_groups WHERE client_id = ? AND name = ?")
-                .bind(client)
-                .bind(name)
-                .fetch_optional(&mut **tx)
-                .await
-                .context("recherche du groupe de relais")?;
+        let group: Option<i64> = db::query_scalar("SELECT id FROM relay_groups WHERE name = ?")
+            .bind(name)
+            .fetch_optional(&mut **tx)
+            .await
+            .context("recherche du groupe de relais")?;
         let Some(group) = group else {
             report.notes.push(format!(
                 "{what}: no relay group named \"{name}\" (create it in Settings first)."
@@ -152,32 +134,12 @@ pub(crate) async fn restore(
             report.notes.push(format!("{what}: invalid name or failover delay, skipped."));
             continue;
         }
-        let client = match &group.client {
-            None => crate::auth::clients::DEFAULT_CLIENT,
-            Some(client) => {
-                let found: Option<i64> = db::query_scalar("SELECT id FROM clients WHERE name = ?")
-                    .bind(client)
-                    .fetch_optional(&mut **tx)
-                    .await
-                    .context("recherche du client d'un groupe de relais")?;
-                match found {
-                    Some(id) => id,
-                    None => {
-                        report.skipped += 1;
-                        report.notes.push(format!("{what}: client \"{client}\" not found."));
-                        continue;
-                    }
-                }
-            }
-        };
-        let existing: Option<(i64, i64)> = db::query_as(
-            "SELECT id, failover_delay_secs FROM relay_groups WHERE client_id = ? AND name = ?",
-        )
-        .bind(client)
-        .bind(name)
-        .fetch_optional(&mut **tx)
-        .await
-        .context("recherche d'un groupe de relais")?;
+        let existing: Option<(i64, i64)> =
+            db::query_as("SELECT id, failover_delay_secs FROM relay_groups WHERE name = ?")
+                .bind(name)
+                .fetch_optional(&mut **tx)
+                .await
+                .context("recherche d'un groupe de relais")?;
         let delay = i64::try_from(group.failover_delay_secs).unwrap_or(i64::MAX);
         let mut changed = false;
         let (id, created) = match existing {
@@ -196,11 +158,10 @@ pub(crate) async fn restore(
             None => {
                 tx.savepoint().await?;
                 let result = db::query_scalar::<i64>(
-                    "INSERT INTO relay_groups (name, client_id, failover_delay_secs, created_at)
-                     VALUES (?, ?, ?, ?) RETURNING id",
+                    "INSERT INTO relay_groups (name, failover_delay_secs, created_at)
+                     VALUES (?, ?, ?) RETURNING id",
                 )
                 .bind(name)
-                .bind(client)
                 .bind(delay)
                 .bind(db::now())
                 .fetch_one(&mut **tx)

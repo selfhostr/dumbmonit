@@ -275,14 +275,13 @@ pub struct InvitationCheck {
     pub suggested_username: String,
     pub invited_by: String,
     pub expires_at: String,
-    /// Le SSO (OIDC ou SAML) est actif : la page propose de s'en servir.
+    /// Le SSO (OIDC) est actif : la page propose de s'en servir.
     pub sso: bool,
 }
 
 async fn sso_enabled(state: &AppState) -> AuthResult<bool> {
     let oidc = crate::auth::oidc::resolve(&state.pool, &state.cipher, &state.config.oidc).await?;
-    let saml = crate::auth::saml::load(&state.pool).await?;
-    Ok(oidc.config.enabled() || saml.usable())
+    Ok(oidc.config.enabled())
 }
 
 /// `POST /api/auth/invitations/check` — publique.

@@ -163,7 +163,6 @@ pub enum Via {
     Passkey,
     Ldap,
     Oidc,
-    Saml,
     /// Application mobile appairée par un code à usage unique, depuis une
     /// session déjà ouverte (`api::mobile`).
     Mobile,
@@ -176,7 +175,6 @@ impl Via {
             Self::Passkey => "passkey",
             Self::Ldap => "ldap",
             Self::Oidc => "oidc",
-            Self::Saml => "saml",
             Self::Mobile => "mobile",
         }
     }
@@ -187,14 +185,13 @@ impl Via {
             "passkey" => Some(Self::Passkey),
             "ldap" => Some(Self::Ldap),
             "oidc" => Some(Self::Oidc),
-            "saml" => Some(Self::Saml),
             "mobile" => Some(Self::Mobile),
             _ => None,
         }
     }
 
     /// Vrai quand le second facteur se joue ailleurs que dans notre TOTP : chez
-    /// le fournisseur d'identité (OIDC, SAML, annuaire), ou dans la clé d'accès
+    /// le fournisseur d'identité (OIDC, annuaire), ou dans la clé d'accès
     /// elle-même (possession et vérification de l'utilisateur). La politique
     /// « 2FA obligatoire » ne vise que les connexions par mot de passe local —
     /// et l'application mobile, qui ne prouve que la session qui l'a appairée :
@@ -847,13 +844,12 @@ mod tests {
 
     #[test]
     fn sign_in_methods_round_trip_and_only_passwords_fall_under_the_policy() {
-        for via in [Via::Password, Via::Passkey, Via::Ldap, Via::Oidc, Via::Saml, Via::Mobile] {
+        for via in [Via::Password, Via::Passkey, Via::Ldap, Via::Oidc, Via::Mobile] {
             assert_eq!(Via::parse(via.as_str()), Some(via));
         }
         assert!(!Via::Password.exempt_from_totp_policy());
         assert!(!Via::Mobile.exempt_from_totp_policy());
         assert!(Via::Oidc.exempt_from_totp_policy());
-        assert!(Via::Saml.exempt_from_totp_policy());
         assert!(Via::Ldap.exempt_from_totp_policy());
         assert!(Via::Passkey.exempt_from_totp_policy());
     }

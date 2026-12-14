@@ -20,16 +20,9 @@ pub async fn list_silences(
 /// Les silences que ce compte a le droit de voir.
 pub(crate) async fn visible_silences(access: &Access, state: &AppState) -> ApiResult<Vec<Silence>> {
     let mut silences = db::alerts::list_silences(&state.pool).await?;
-    // Compte restreint : seulement les silences posés sur ses équipements. La
-    // vue d'un client par l'administrateur montre aussi les silences sans
-    // équipement de ce client.
+    // Compte restreint : seulement les silences posés sur ses équipements.
     if let Some(visible) = access.visible_targets(&state.pool).await? {
-        let owners = clients::owners(&state.pool, clients::Kind::Silence).await?;
-        let admin_view = !access.is_scoped();
-        silences.retain(|s| match s.target_id {
-            Some(id) => visible.contains(&id),
-            None => admin_view && owners.get(&s.id).is_some_and(|c| access.sees_client(*c)),
-        });
+        silences.retain(|s| s.target_id.is_some_and(|id| visible.contains(&id)));
     }
     Ok(silences)
 }
@@ -44,17 +37,6 @@ pub async fn create_silence(
     check_team_silence(&state, &access, payload.target_id).await?;
     let mut silence = payload.validate(&state).await?;
     silence.id = db::alerts::create_silence(&state.pool, &silence).await?;
-    // Mode MSP : un silence sur un équipement suit son client ; sans
-    // équipement, il appartient au client de la vue (sinon à l'instance).
-    match silence.target_id {
-        Some(target) => {
-            let client = clients::target_client(&state.pool, target).await?;
-            clients::assign(&state.pool, clients::Kind::Silence, &[silence.id], client)
-                .await
-                .map_err(crate::api::clients::api_error)?;
-        }
-        None => clients::adopt(&state.pool, &access, clients::Kind::Silence, silence.id).await?,
-    }
     Ok((StatusCode::CREATED, Json(SilenceView::new(silence, Utc::now()))))
 }
 
@@ -106,14 +88,6 @@ pub async fn update_silence(
     silence.id = id;
     if !db::alerts::update_silence(&state.pool, &silence).await? {
         return Err(ApiError::NotFound(format!("Maintenance window {id} not found.")));
-    }
-    if silence.target_id != existing.target_id
-        && let Some(target) = silence.target_id
-    {
-        let client = clients::target_client(&state.pool, target).await?;
-        clients::assign(&state.pool, clients::Kind::Silence, &[silence.id], client)
-            .await
-            .map_err(crate::api::clients::api_error)?;
     }
     Ok(Json(SilenceView::new(silence, Utc::now())))
 }

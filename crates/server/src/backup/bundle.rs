@@ -180,17 +180,6 @@ pub struct Bundle {
     /// SLO). Absent d'un lot ancien : l'instance garde les siens.
     #[serde(default)]
     pub features: Option<crate::features::Features>,
-    /// Mode MSP : clients, leurs membres et leur marque (migration 0185).
-    #[serde(default)]
-    pub clients: Vec<BundleClient>,
-    /// Réglage du mode MSP (clé `msp` de `settings`).
-    #[serde(default)]
-    pub msp_settings: Option<Value>,
-    /// Rattachement des objets aux clients, par clé naturelle : un objet
-    /// absent de la liste reste au client par défaut (équipements, pages,
-    /// jetons d'agent) ou à l'instance (le reste).
-    #[serde(default, deserialize_with = "lenient_assignments")]
-    pub client_assignments: Vec<BundleAssignment>,
     /// Scans de découverte planifiés et appareils connus ou ignorés de leur
     /// inventaire (migrations 0082 et 0211). Les appareils encore « nouveaux »
     /// n'y sont pas : sans décision, ils se signalent de nouveau.
@@ -337,7 +326,6 @@ impl Bundle {
             ("runbooks".to_string(), self.runbooks.len()),
             ("remediation_actions".to_string(), self.remediation_actions.len()),
             ("remediation_policies".to_string(), self.remediation_policies.len()),
-            ("clients".to_string(), self.clients.len()),
             ("netscan_schedules".to_string(), self.netscan_schedules.len()),
             ("lun_links".to_string(), self.lun_links.len()),
             ("upgrade_notes_closed".to_string(), self.upgrade_notes_closed.len()),
@@ -386,7 +374,7 @@ pub struct BundleTarget {
     /// Référence de l'agent relais qui interroge cet équipement.
     #[serde(default)]
     pub via_agent: Option<String>,
-    /// Nom du groupe de relais auquel l'équipement est confié (même client).
+    /// Nom du groupe de relais auquel l'équipement est confié.
     /// Informatif dans une sauvegarde, où la section `relay_groups` fait foi ;
     /// appliqué par un fichier de configuration (GitOps), où il remplace
     /// `via_agent`.
@@ -543,21 +531,12 @@ pub struct BundleTeam {
     pub members: Vec<BundleTeamMember>,
     #[serde(default)]
     pub grants: Vec<crate::auth::teams::Grant>,
-    /// Rattachement au provisionnement SCIM, pour que le fournisseur retrouve
-    /// l'équipe après une restauration.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub scim_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub scim_external_id: Option<String>,
-    /// Créée par SCIM (et non rattachée).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub scim_created: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BundleTeamMember {
     pub username: String,
-    /// `manual`, `idp` ou `scim`.
+    /// `manual` ou `idp`.
     #[serde(default = "manual_source")]
     pub source: String,
 }
@@ -566,58 +545,8 @@ fn manual_source() -> String {
     "manual".to_string()
 }
 
-/// Un client (mode MSP), désigné par son nom (unique sans casse).
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct BundleClient {
-    pub name: String,
-    #[serde(default)]
-    pub description: String,
-    #[serde(default)]
-    pub contacts: Vec<String>,
-    #[serde(default)]
-    pub monitor_quota: Option<i64>,
-    #[serde(default)]
-    pub idp_groups: Vec<String>,
-    #[serde(default)]
-    pub members: Vec<BundleTeamMember>,
-    /// Logo en base64, avec son type MIME.
-    #[serde(default)]
-    pub logo: Option<String>,
-    #[serde(default)]
-    pub logo_type: Option<String>,
-    #[serde(default)]
-    pub sla_report: bool,
-    #[serde(default)]
-    pub sla_objective: Option<f64>,
-    #[serde(default = "utc")]
-    pub report_timezone: String,
-}
-
 fn utc() -> String {
     "UTC".to_string()
-}
-
-/// Relit les rattachements en ignorant ceux d'une sorte d'objet disparue : les
-/// sauvegardes d'avant le retrait des tableaux de bord personnalisés portent
-/// des rattachements `dashboard` (la table `dashboards` est conservée, mais plus
-/// lue ni restaurée), et ils ne doivent pas faire échouer toute la restauration.
-fn lenient_assignments<'de, D>(deserializer: D) -> Result<Vec<BundleAssignment>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    let raw = Vec::<Value>::deserialize(deserializer)?;
-    Ok(raw.into_iter().filter_map(|entry| serde_json::from_value(entry).ok()).collect())
-}
-
-/// Un objet rattaché à un client. `key` : `kind|address` pour un équipement
-/// (comme [`target_ref`]), le `slug` d'une page, l'empreinte d'un jeton d'agent,
-/// le nom d'un canal ou d'un rapport, l'`uid` d'une règle, et pour un silence
-/// son nom puis, après un saut de ligne, la référence de son équipement.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct BundleAssignment {
-    pub kind: crate::auth::clients::Kind,
-    pub key: String,
-    pub client: String,
 }
 
 /// Un emplacement de la carte du monde, désigné par son nom (unique sans casse).
@@ -957,11 +886,6 @@ pub struct BundleUser {
     pub oidc_subject: Option<String>,
     #[serde(default)]
     pub oidc_issuer: Option<String>,
-    /// Identité SAML (`NameID` persistant et IdP émetteur).
-    #[serde(default)]
-    pub saml_subject: Option<String>,
-    #[serde(default)]
-    pub saml_issuer: Option<String>,
     #[serde(default)]
     pub created_at: Option<String>,
     /// Empreinte Argon2 du mot de passe, présente seulement si l'opérateur a
@@ -976,18 +900,6 @@ pub struct BundleUser {
     /// Empreintes des codes de secours restants, base64.
     #[serde(default)]
     pub recovery_codes: Vec<String>,
-    /// Rattachement au provisionnement SCIM : identifiant SCIM, identifiant
-    /// chez le fournisseur, courriel annoncé. Le jeton SCIM, lui, ne fait jamais
-    /// partie d'une sauvegarde.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub scim_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub scim_external_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub scim_email: Option<String>,
-    /// Désactivé par le fournisseur (SCIM), pas par un administrateur.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub disabled_by_scim: bool,
     /// Adresse électronique facultative du compte (migration 0275).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub email: Option<String>,

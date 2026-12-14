@@ -20,7 +20,6 @@
 	import { listRelays } from '#lib/api/relay.js';
 	import { listNetscanInventory, listNetscanSchedules } from '#lib/api/discovery.js';
 	import type { CollectorInfo, MapLocation, NetscanDevice, NetscanSchedule, RelayAgent, Target } from '#lib/api/types.js';
-	import { auth } from '#lib/stores/auth.svelte.js';
 	import { Button, ErrorNotice, Plate } from '#lib/ui/index.js';
 	import KindIcon from '#lib/components/KindIcon.svelte';
 	import { kindLabel } from '#lib/kind-label.js';
@@ -95,7 +94,7 @@
 		return () => controller.abort();
 	});
 
-	const shown = $derived(visibleLocations(locations, targets, auth.mspOn ? auth.currentClient : null));
+	const shown = $derived(visibleLocations(locations));
 	const current = $derived(site === null || site === NO_SITE ? null : (shown.find((l) => String(l.id) === site) ?? null));
 	/** A site that is asked for but unknown (deleted, other client) counts as not asked. */
 	const asked = $derived(site === NO_SITE || current !== null);

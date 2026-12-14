@@ -146,7 +146,7 @@ jobs:
   # oldest supported release (15) and one for the latest, so the wall-clock
   # time stays that of a single job. Like the SQLite job, a PR into dev only
   # runs the `pg_` tests (schema comparison, copy tool, start-up checks,
-  # restore, high availability lock); the full suite runs on both releases
+  # restore); the full suite runs on both releases
   # for every other PR, on the push to dev and on the dev -> main PR.
   rust-postgres:
     name: Rust (PostgreSQL ${{ matrix.postgres }})

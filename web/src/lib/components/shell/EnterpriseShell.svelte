@@ -10,7 +10,7 @@
 	 * Settings, wall mode, the docs, GitHub and the account share the foot of
 	 * the rail. Above the page a header: the pigeon with one line of status
 	 * (asleep, watching or on alert, like the network), the breadcrumb, LIVE,
-	 * the client picker in MSP mode, the time range on the Overview and the
+	 * the time range on the Overview and the
 	 * command palette (Ctrl/⌘ K).
 	 *
 	 * Phones get the same five destinations as a bottom tab bar and the account
@@ -36,7 +36,6 @@
 	import UserMenu from '#lib/components/UserMenu.svelte';
 	import GithubMark from '#lib/components/GithubMark.svelte';
 	import Logo from '#lib/components/Logo.svelte';
-	import ClientSwitcher from '#lib/components/ClientSwitcher.svelte';
 	import VersionTag from '#lib/components/VersionTag.svelte';
 	import { isTypingTarget } from '#lib/palette/logic.js';
 	import PigeonStatus from './PigeonStatus.svelte';
@@ -122,9 +121,7 @@
 			? m.explore_title()
 			: path === '/dashboards' || path.startsWith('/dashboards/')
 				? m.dashboards_title()
-				: path === '/clients'
-					? m.msp_nav_clients()
-					: null
+				: null
 	);
 
 	/** The third crumb: the monitor's name on its own page. */
@@ -316,8 +313,6 @@
 			{/if}
 
 			<div class="ms-auto flex min-w-0 items-center gap-2">
-				<!-- MSP mode: which client every page shows (hidden when there is nothing to pick). -->
-				<div class="empty:hidden max-sm:hidden"><ClientSwitcher id="client-switcher-console" /></div>
 				{#if onOverview}
 					<div role="group" aria-label={m.console_range()} class="flex h-10 overflow-hidden rounded-lg border border-line max-md:hidden">
 						{#each CONSOLE_RANGES as range (range)}
@@ -344,8 +339,6 @@
 				<div class="sm:hidden"><UserMenu /></div>
 			</div>
 		</header>
-		<!-- Phones: the client picker gets a strip of its own under the header. -->
-		<div class="empty:hidden border-b border-line px-4 py-2 sm:hidden"><ClientSwitcher wide id="client-switcher-phone" /></div>
 
 		<main id="main" tabindex="-1" class="flex min-w-0 flex-1 flex-col px-4 pt-4 pb-[calc(var(--tabbar-h)+1rem+var(--safe-bottom))] outline-none sm:px-6 sm:pt-5 sm:pb-8">
 			{@render children()}

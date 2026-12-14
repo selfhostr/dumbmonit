@@ -32,7 +32,7 @@ async fn relay_groups_are_restored_with_their_relays_and_monitors() {
     .execute(&source)
     .await
     .unwrap();
-    let group = db::relay_groups::create(&source, "Lyon", 1, 300).await.unwrap();
+    let group = db::relay_groups::create(&source, "Lyon", 300).await.unwrap();
     db::relay_groups::set_members(&source, group, &[2, 3]).await.unwrap();
     db::relay_groups::set_target_group(&source, 1, Some(group)).await.unwrap();
     db::relay_groups::save_assignments(&source, &[(1, 2)]).await.unwrap();
@@ -44,7 +44,6 @@ async fn relay_groups_are_restored_with_their_relays_and_monitors() {
     assert_eq!(exported.failover_delay_secs, 300);
     assert_eq!(exported.relays.len(), 2);
     assert_eq!(exported.monitors.len(), 1);
-    assert_eq!(exported.client, None);
 
     let target_dir = tempfile::tempdir().unwrap();
     let (pool, cipher) = instance(&target_dir).await;

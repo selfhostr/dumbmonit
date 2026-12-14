@@ -131,7 +131,6 @@ mod tests {
             severity: Severity::Info,
             items: Vec::new(),
             channels,
-            client_id: None,
             at: Utc::now(),
         }
     }

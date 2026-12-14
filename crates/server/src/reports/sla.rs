@@ -10,8 +10,8 @@
 //! Le PDF est écrit par [`super::pdf`] (texte et tableaux, polices standard,
 //! sans dépendance), en deux gabarits ([`Template`]) : détaillé (tout) ou
 //! synthèse (une à deux pages). Les sections, le papier (A4 ou Letter), le
-//! titre et les notes suivent [`Layout`]. Le logo du client (mode MSP) ou de
-//! la page de statut est incorporé en tête quand il est en JPEG ou en PNG
+//! titre et les notes suivent [`Layout`]. Le logo de la page de statut (ou
+//! celui téléversé pour les rapports) est incorporé en tête quand il est en JPEG ou en PNG
 //! (voir [`super::logo`]) ; sinon le nom en tient lieu.
 
 use chrono::{DateTime, Datelike, TimeDelta, Utc};
@@ -34,8 +34,8 @@ pub struct Options {
     pub objective: Option<f64>,
     /// Instant de génération, écrit dans le pied de page et les métadonnées.
     pub generated: DateTime<Utc>,
-    /// Logo en tête à droite, selon [`Layout::logo`] : celui du client (mode
-    /// MSP), de la page de statut choisie ou le logo téléversé des rapports.
+    /// Logo en tête à droite, selon [`Layout::logo`] : celui de la page de
+    /// statut choisie ou le logo téléversé des rapports.
     pub logo: Option<pdf::Image>,
     /// Adresse (relative à `/api`) du même logo, pour l'aperçu à l'écran ;
     /// `None` quand le PDF n'en a pas.

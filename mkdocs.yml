@@ -83,9 +83,8 @@ nav:
       - Agent channel security: install/agent-security.md
       - Agents behind a proxy: install/agents-behind-proxy.md
       - Backup and restore: install/backup.md
-      - High availability: install/high-availability.md
       - PostgreSQL database: install/postgresql.md
-      - Running resiliently: operating/high-availability.md
+      - Running resiliently: operating/resilience.md
       - Watching DumbMonit itself: install/self-monitoring.md
       - Sentinel mode: install/sentinel.md
       - Server logs: install/logs.md
@@ -245,10 +244,7 @@ nav:
       - Configuration files (GitOps): using/config-files.md
       - LDAP / Active Directory: using/ldap.md
       - Single sign-on (OIDC): using/sso.md
-      - SAML 2.0: using/saml.md
-      - SCIM provisioning: using/scim.md
       - Teams and permissions: using/teams.md
-      - Multi-client (MSP): using/msp.md
       - Passkeys: using/passkeys.md
       - Push notifications (PWA): using/push-notifications.md
       - Mobile app: using/mobile-app.md

@@ -325,8 +325,6 @@ mod tests {
             ldap_id: None,
             ldap_dn: None,
             disabled_by_ldap: false,
-            saml_subject: None,
-            saml_issuer: None,
             email: None,
             custom_role: permissions.map(|permissions| Assigned {
                 id: 7,

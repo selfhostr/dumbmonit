@@ -18,8 +18,6 @@ fn user(role: Role, password: bool, email: bool, disabled: bool) -> User {
         ldap_id: None,
         ldap_dn: None,
         disabled_by_ldap: false,
-        saml_subject: None,
-        saml_issuer: None,
         email: email.then(|| "jane@example.org".to_string()),
         custom_role: None,
     }

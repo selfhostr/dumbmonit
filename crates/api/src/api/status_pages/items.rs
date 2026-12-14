@@ -62,20 +62,6 @@ pub async fn set_items(
         items.push(PageItemInput { target_id: entry.target_id, label, group_name });
     }
 
-    // Mode MSP : la page d'un client ne montre que des équipements de ce client.
-    if let Some(Some(client)) =
-        crate::auth::clients::owner_of(&state.pool, crate::auth::clients::Kind::StatusPage, id)
-            .await?
-    {
-        let own = crate::auth::clients::targets_of(&state.pool, client).await?;
-        if let Some(foreign) = items.iter().find(|item| !own.contains(&item.target_id)) {
-            return Err(ApiError::BadRequest(format!(
-                "Monitor {} belongs to another client than this status page.",
-                foreign.target_id
-            )));
-        }
-    }
-
     db::status_pages::set_items(&state.pool, id, &items).await?;
     invalidate_cache();
     Ok(Json(db::status_pages::list_items(&state.pool, id).await?))

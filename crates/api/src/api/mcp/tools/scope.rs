@@ -1,8 +1,7 @@
-//! Droits d'équipe et de client du porteur d'un appel d'outil.
+//! Droits d'équipe du porteur d'un appel d'outil.
 //!
-//! Un jeton vaut ce que vaut son propriétaire : restreint à des équipes ou, en
-//! mode MSP, à des clients, il ne voit par l'assistant que ce qu'il verrait par
-//! l'API REST. Les droits sont calculés une fois par appel ([`super::call`]) et
+//! Un jeton vaut ce que vaut son propriétaire : restreint à des équipes, il ne
+//! voit par l'assistant que ce qu'il verrait par l'API REST. Les droits sont calculés une fois par appel ([`super::call`]) et
 //! portés par une variable locale à la tâche, que lisent les outils et les
 //! gestionnaires REST qu'ils réutilisent (`TeamAccess`).
 //!
@@ -23,8 +22,8 @@ tokio::task_local! {
     static ACCESS: Access;
 }
 
-/// Outils ouverts à un compte restreint : lectures filtrées par équipe et par
-/// client, et gestes sur un équipement ou une alerte dont le niveau est vérifié.
+/// Outils ouverts à un compte restreint : lectures filtrées par équipe, et
+/// gestes sur un équipement ou une alerte dont le niveau est vérifié.
 pub(super) const SCOPED_TOOLS: &[&str] = &[
     "get_status",
     "list_devices",
@@ -65,8 +64,8 @@ pub(super) fn team_access() -> TeamAccess {
 /// Refus d'un outil qui couvre toute l'instance.
 pub(super) fn instance_wide(name: &str) -> ToolError {
     failed(format!(
-        "{name} covers the whole instance, and the owner of this token only sees some teams or \
-         clients. Ask an administrator."
+        "{name} covers the whole instance, and the owner of this token only sees some teams. \
+         Ask an administrator."
     ))
 }
 

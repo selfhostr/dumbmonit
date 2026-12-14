@@ -47,6 +47,9 @@ All notable changes to this project are documented here. The format follows
 - **On-call schedules, the CVE scan, the security score and threat map, network flows (NetFlow,
   sFlow, IPFIX), network configuration backups and the Terraform provider.** Alert reminders,
   escalation to a second channel, PagerDuty and Opsgenie stay; migration 0660 drops their tables.
+- **SCIM provisioning, SAML sign-in, the multi-client (MSP) mode and the standby server**
+  (`DUMBMONIT_HA_*`, `dumbmonit ha`). OIDC, LDAP, passkeys and TOTP stay; migration 0650 drops
+  their data.
 
 ## 0.24.0 — 2026-12-03
 

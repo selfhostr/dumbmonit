@@ -19,7 +19,6 @@ use serde::{Deserialize, Serialize};
 use crate::api::{ApiError, ApiResult};
 use crate::auth::audit;
 use crate::auth::client_ip::ClientIp;
-use crate::auth::clients;
 use crate::auth::middleware::{AdminUser, Authenticated};
 use crate::collectors::agent;
 use crate::db;
@@ -47,8 +46,8 @@ pub enum MemberStatus {
     Offline,
     /// Il n'a pas déclaré le mode relais : il ne recevra rien.
     NotRelay,
-    /// Il ne peut pas être de ce groupe (il se connecte par un autre relais,
-    /// ou appartient à un autre client) : il ne recevra rien.
+    /// Il ne peut pas être de ce groupe (il se connecte par un autre relais) :
+    /// il ne recevra rien.
     Ineligible,
 }
 
@@ -66,7 +65,6 @@ pub struct MemberView {
 pub struct RelayGroupView {
     pub id: i64,
     pub name: String,
-    pub client_id: i64,
     pub failover_delay_secs: u64,
     pub members: Vec<MemberView>,
     /// Moniteurs confiés au groupe.
@@ -83,10 +81,6 @@ pub struct RelayGroupPayload {
     pub failover_delay_secs: Option<u64>,
     #[serde(default)]
     pub members: Vec<TargetId>,
-    /// Mode MSP : client du groupe. Absent : celui de ses relais, sinon le
-    /// client par défaut.
-    #[serde(default)]
-    pub client_id: Option<i64>,
 }
 
 /// Ce qu'une demande valide donne à enregistrer.
@@ -94,14 +88,13 @@ struct Checked {
     name: String,
     delay: u64,
     members: Vec<TargetId>,
-    client: i64,
 }
 
 fn not_found(id: i64) -> ApiError {
     ApiError::NotFound(format!("Relay group {id} not found."))
 }
 
-/// Un nom déjà pris chez ce client est une erreur de saisie, pas une panne.
+/// Un nom déjà pris est une erreur de saisie, pas une panne.
 fn name_conflict(error: anyhow::Error) -> ApiError {
     if db::is_unique_violation(&error) {
         ApiError::Conflict("A relay group with this name already exists.".into())
@@ -144,9 +137,8 @@ async fn check(
         )));
     }
 
-    let mut member_client = None;
     for agent_id in &members {
-        let row = db::query("SELECT name, kind, via_agent, client_id FROM targets WHERE id = ?")
+        let row = db::query("SELECT name, kind, via_agent FROM targets WHERE id = ?")
             .bind(agent_id)
             .fetch_optional(&state.pool)
             .await?
@@ -165,16 +157,6 @@ async fn check(
                  directly, so it cannot join a relay group."
             )));
         }
-        let client: i64 = row.try_get("client_id")?;
-        match member_client {
-            None => member_client = Some(client),
-            Some(first) if first != client => {
-                return Err(ApiError::BadRequest(
-                    "The relays of a group must belong to the same client.".into(),
-                ));
-            }
-            Some(_) => {}
-        }
         if let Some(other) = db::relay_groups::group_of_member(&state.pool, *agent_id).await?
             && Some(other) != group.map(|g| g.id)
         {
@@ -186,40 +168,7 @@ async fn check(
         }
     }
 
-    let client = match (member_client, payload.client_id, group) {
-        (Some(theirs), Some(wanted), _) if theirs != wanted => {
-            return Err(ApiError::BadRequest(
-                "The relays of this group belong to another client.".into(),
-            ));
-        }
-        (Some(theirs), _, _) => theirs,
-        (None, Some(wanted), _) => wanted,
-        (None, None, Some(group)) => group.client_id,
-        (None, None, None) => clients::DEFAULT_CLIENT,
-    };
-    if !clients::exists(&state.pool, client).await? {
-        return Err(ApiError::BadRequest("This client does not exist.".into()));
-    }
-    // Les moniteurs déjà confiés au groupe restent chez leur client : un groupe
-    // ne passe pas à un autre client sous eux.
-    if let Some(group) = group
-        && group.client_id != client
-    {
-        let others: i64 = db::query_scalar(
-            "SELECT COUNT(*) FROM relay_group_targets g JOIN targets t ON t.id = g.target_id
-             WHERE g.group_id = ? AND t.client_id <> ?",
-        )
-        .bind(group.id)
-        .bind(client)
-        .fetch_one(&state.pool)
-        .await?;
-        if others > 0 {
-            return Err(ApiError::BadRequest(
-                "The monitors of this group belong to another client than these relays.".into(),
-            ));
-        }
-    }
-    Ok(Checked { name, delay, members, client })
+    Ok(Checked { name, delay, members })
 }
 
 /// Vues de tous les groupes, avec l'état de leurs relais.
@@ -297,7 +246,6 @@ async fn views(state: &AppState) -> ApiResult<Vec<RelayGroupView>> {
             RelayGroupView {
                 id: group.id,
                 name: group.name,
-                client_id: group.client_id,
                 failover_delay_secs: group.failover_delay_secs,
                 members,
                 monitors: monitors.get(&group.id).copied().unwrap_or(0),
@@ -327,7 +275,7 @@ pub async fn create(
     Json(payload): Json<RelayGroupPayload>,
 ) -> ApiResult<(StatusCode, Json<RelayGroupView>)> {
     let checked = check(&state, payload, None).await?;
-    let id = db::relay_groups::create(&state.pool, &checked.name, checked.client, checked.delay)
+    let id = db::relay_groups::create(&state.pool, &checked.name, checked.delay)
         .await
         .map_err(name_conflict)?;
     db::relay_groups::set_members(&state.pool, id, &checked.members).await?;
@@ -348,7 +296,7 @@ pub async fn update(
 ) -> ApiResult<Json<RelayGroupView>> {
     let group = db::relay_groups::get(&state.pool, id).await?.ok_or_else(|| not_found(id))?;
     let checked = check(&state, payload, Some(&group)).await?;
-    db::relay_groups::update(&state.pool, id, &checked.name, checked.client, checked.delay)
+    db::relay_groups::update(&state.pool, id, &checked.name, checked.delay)
         .await
         .map_err(name_conflict)?;
     db::relay_groups::set_members(&state.pool, id, &checked.members).await?;

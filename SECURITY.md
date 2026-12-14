@@ -84,7 +84,7 @@ In scope, roughly in order of how much we care:
 - **Authentication and sessions** — local passwords, the first-run setup code,
   the login rate limits, two-factor codes and passkeys, the session cookie and
   its idle timeout, the password confirmation of sensitive actions,
-  `DUMBMONIT_RESET_PASSWORD`, the OpenID Connect, SAML and LDAP flows (state,
+  `DUMBMONIT_RESET_PASSWORD`, the OpenID Connect and LDAP flows (state,
   nonce, PKCE, signatures, which local account an identity is linked to), the
   post-login redirect, and any way to reach `/api/*` without a session —
   including on a fresh instance, where only `/api/auth/status`,
@@ -93,7 +93,7 @@ In scope, roughly in order of how much we care:
   authorised by its own secret or limited to public data: status pages and
   their subscriptions, calendars (iCal), heartbeats (`/api/push`), alert and
   chat action links, account recovery and invitation links, the sign-in
-  routes (password, two-factor, passkeys, OIDC, SAML), SCIM, Telegraf
+  routes (password, two-factor, passkeys, OIDC), Telegraf
   ingestion, agent ingestion and the agent channel (`/api/agent/ws`), the
   install scripts and agent downloads, and `/api/health`.
 - **Secrets at rest** — the AES-256-GCM encryption of SNMP communities, API
@@ -176,9 +176,7 @@ and the agents themselves, which run on machines DumbMonit does not control.
 - With single sign-on, an identity is linked to an existing local account only
   through an e-mail matching that account's username, and never to a
   password-holding admin. With OIDC the provider must mark the address
-  verified (`email_verified`). With SAML, which has no such flag, only accounts
-  created without a password are linked, unless *Trust the email attribute* is
-  on. If you want an SSO admin, put its group in *Admin groups* rather than
+  verified (`email_verified`). If you want an SSO admin, put its group in *Admin groups* rather than
   reusing the local admin's name.
 - Turn on two-factor authentication (Settings → Account & security) on every
   password account, admins first. The TOTP secret is encrypted with the

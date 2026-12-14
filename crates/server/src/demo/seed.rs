@@ -131,7 +131,7 @@ pub async fn run(
         agents.push(SeededAgent { host, id, token, secret });
     }
     let agent_id = agents.first().map(|agent| agent.id).context("demo agent")?;
-    // Clients, comptes, astreinte, sondes du bureau par le relais… : avant les
+    // Équipes, comptes, astreinte, sondes du bureau par le relais… : avant les
     // pages de statut, qui en montrent certaines.
     super::workspace::run(pool, cipher, &mut targets).await.context("demo workspace")?;
 
@@ -428,14 +428,6 @@ async fn seed_status_pages(pool: &Db, targets: &[(TargetId, String, String)]) ->
             .fetch_optional(pool)
             .await?;
     if let Some(office) = office {
-        db::query(
-            "UPDATE status_pages SET client_id = (SELECT id FROM clients WHERE name = ?)
-             WHERE id = ?",
-        )
-        .bind(super::workspace::OFFICE_CLIENT)
-        .bind(office)
-        .execute(pool)
-        .await?;
         let started = hour_floor(Utc::now()) - chrono::Duration::days(4);
         let incident = db::status_pages::create_incident(
             pool,

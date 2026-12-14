@@ -404,7 +404,7 @@ pub async fn create_kit(
     // À travers un relais, c'est le port de sa passerelle que les serveurs
     // joignent ; la session TLS va toujours jusqu'au serveur.
     let agent_port = match payload.relay_id {
-        Some(relay) => ingest::relay_route(&state, relay, payload.relay_host.as_deref(), None)
+        Some(relay) => ingest::relay_route(&state, relay, payload.relay_host.as_deref())
             .await?
             .port
             .to_string(),

@@ -615,17 +615,10 @@ pub async fn list_pages(
         labels.entry(page_id).or_default().push(entry);
     }
     // Compte restreint par ses équipes : seulement les pages dont tous les
-    // composants sont des équipements qu'il voit. Mode MSP : en plus, les pages
-    // de ses clients seulement (celles de l'instance pour une vue
-    // d'administrateur).
-    let owners =
-        crate::auth::clients::owners(&state.pool, crate::auth::clients::Kind::StatusPage).await?;
+    // composants sont des équipements qu'il voit.
     let restricted = access.is_scoped();
     let pages: Vec<_> = pages
         .into_iter()
-        .filter(|page| {
-            crate::auth::clients::visible_owner(&access, owners.get(&page.id).copied(), !restricted)
-        })
         .filter(|page| {
             !restricted
                 || visible.as_ref().is_none_or(|visible| {
@@ -671,7 +664,6 @@ pub async fn preview_page(
 }
 
 pub async fn create_page(
-    TeamAccess(access): TeamAccess,
     State(state): State<AppState>,
     origin: super::oidc::Origin,
     Json(payload): Json<StatusPagePayload>,
@@ -680,10 +672,6 @@ pub async fn create_page(
     let id = db::status_pages::create_page(&state.pool, &input)
         .await
         .map_err(duplicate_slug_to_conflict)?;
-    // Mode MSP : créée dans la vue d'un client, la page lui appartient ; sinon
-    // elle est à l'instance.
-    crate::auth::clients::adopt(&state.pool, &access, crate::auth::clients::Kind::StatusPage, id)
-        .await?;
     let page =
         db::status_pages::get_page(&state.pool, id).await?.ok_or_else(|| page_not_found(id))?;
     invalidate_cache();

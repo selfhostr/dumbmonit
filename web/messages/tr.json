@@ -803,12 +803,8 @@
 	"auth_login_sso_disabled_title": "Bu hesap devre dışı.",
 	"auth_login_sso_exchange_detail": "Genellikle yanlış istemci gizli anahtarı veya yönlendirme URI'sidir. Çoklu oturum açma (SSO) ayarlarını denetleyin.",
 	"auth_login_sso_exchange_title": "Sağlayıcı oturum açma kodunu reddetti.",
-	"auth_login_sso_expired_detail": "DumbMonit ve kimlik sağlayıcının saatlerinin doğru olduğunu denetleyin, ardından yeniden deneyin.",
-	"auth_login_sso_expired_title": "Bu oturum açma yanıtının süresi doldu.",
 	"auth_login_sso_internal_detail": "Ayrıntılar için sunucu günlüklerine bakın.",
 	"auth_login_sso_internal_title": "Sunucuda bir sorun oluştu.",
-	"auth_login_sso_invalid_response_detail": "SAML ayarlarındaki imzalama sertifikasını, varlık kimliklerini (entity ID) ve URL'leri denetleyin. Tam nedeni sunucu günlükleri verir.",
-	"auth_login_sso_invalid_response_title": "Kimlik sağlayıcının yanıtı doğrulanamadı.",
 	"auth_login_sso_invalid_token_detail": "Çoklu oturum açma ayarlarındaki yayıncı URL'sini ve istemci kimliğini denetleyin.",
 	"auth_login_sso_invalid_token_title": "Kimlik belirteci doğrulanamadı.",
 	"auth_login_sso_no_account_detail": "Bir yöneticiden kullanıcı adınız veya e-postanızla bir kullanıcı oluşturmasını ya da otomatik hesapları etkinleştirmesini isteyin.",
@@ -817,12 +813,8 @@
 	"auth_login_sso_not_configured_title": "Çoklu oturum açma kurulmamış.",
 	"auth_login_sso_provider_unreachable_detail": "Çalıştığını ve DumbMonit sunucusundan erişilebilir olduğunu denetleyin, ardından yeniden deneyin.",
 	"auth_login_sso_provider_unreachable_title": "Kimlik sağlayıcı yanıt vermedi.",
-	"auth_login_sso_replay_detail": "Bu sayfadan yeniden başlayın.",
-	"auth_login_sso_replay_title": "Bu oturum açma yanıtı zaten kullanıldı.",
 	"auth_login_sso_state_detail": "Bu sayfadan yeniden başlayın. Denemeler on dakika geçerlidir.",
 	"auth_login_sso_state_title": "Bu oturum açma denemesinin süresi doldu.",
-	"auth_login_sso_unsolicited_detail": "Kimlik sağlayıcının portalından başlatılan oturum açma kapalı. Bu sayfadaki düğmeyi kullanın.",
-	"auth_login_sso_unsolicited_title": "Oturum açma DumbMonit'ten başlamalı.",
 	"auth_login_start_again": "Yeniden başla.",
 	"auth_login_step_intro": "Kimlik doğrulama uygulamanızdaki altı haneli kodu veya kurtarma kodlarınızdan birini girin.",
 	"auth_login_step_title": "Bir adım daha.",
@@ -1387,7 +1379,6 @@
 	"database_password": "Parolanız",
 	"database_password_help": "Onaylamak için parolanızı girin.",
 	"database_read_error": "Veritabanı durumu okunamadı",
-	"database_reason_ha": "yüksek erişilebilirlik bunu gerektiriyor",
 	"database_reason_lock_contention": "yazma işlemleri birbirini bekliyor",
 	"database_reason_monitors": "çok sayıda izleyici var",
 	"database_reason_separator": ", ",
@@ -1662,10 +1653,6 @@
 	"deviceform_form_address_port": "{port} dışında bir bağlantı noktası kullanmak için :port ekleyin.",
 	"deviceform_form_address_required": "Ulaşmak için adresi girin.",
 	"deviceform_form_cancel": "İptal",
-	"deviceform_form_client_default": "Bu görünüm için varsayılan",
-	"deviceform_form_client_help": "Bu cihazın ait olduğu müşteri. Yalnızca üyeleri görür.",
-	"deviceform_form_client_help_edit": "Bir cihazı başka bir müşteriye taşımak, ona bağlı cihazları da beraberinde götürür.",
-	"deviceform_form_client_label": "Müşteri",
 	"deviceform_form_enabled_help": "Duraklatılmış bir monitör denetlenmez ve uyarı oluşturmaz.",
 	"deviceform_form_enabled_label": "Etkin",
 	"deviceform_form_folder_help": "Bu monitörü monitörler sayfasında daraltılabilir bir bölümün altında gruplar. Boş: klasör yok.",
@@ -5599,135 +5586,6 @@
 	"monitor_steps_title": "Son çalıştırma",
 	"monitor_steps_untitled": "{number}. adım",
 	"monitors_tabs_label": "Monitör görünümleri",
-	"msp_assign_label": "Müşteri",
-	"msp_assign_shared": "Her müşteri",
-	"msp_nav_clients": "Müşteriler",
-	"msp_overview_critical": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} kritik",
-				"countPlural=other": "{count} kritik"
-			}
-		}
-	],
-	"msp_overview_description_admin": "Her müşteri bir bakışta. Yalnızca cihazlarını, uyarılarını ve sayfalarını görmek için birini açın.",
-	"msp_overview_description_member": "Çalıştığınız müşteriler ve geçen ayın erişilebilirlik raporları.",
-	"msp_overview_empty_body": "Ayarlar'da müşteriler oluşturun, ardından her birine cihazlarını ve üyelerini verin.",
-	"msp_overview_empty_title": "Henüz müşteri yok",
-	"msp_overview_load_error": "Müşteriler yüklenemedi.",
-	"msp_overview_none_body": "MSP yöneticinizden hesabınızı bir müşteriye eklemesini isteyin.",
-	"msp_overview_none_title": "Hiçbir müşteriye ait değilsiniz",
-	"msp_overview_off_action": "Müşteri ayarlarını aç",
-	"msp_overview_off_body": "Her müşterinin cihazlarını, uyarılarını ve raporlarını ayrı tutmak için Ayarlar'dan açın.",
-	"msp_overview_off_title": "Çoklu müşteri modu kapalı",
-	"msp_overview_open": "Aç",
-	"msp_overview_paused": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} duraklatıldı",
-				"countPlural=other": "{count} duraklatıldı"
-			}
-		}
-	],
-	"msp_overview_quota_label": "Kullanılan hedef kotası",
-	"msp_overview_report": "Geçen ay (PDF)",
-	"msp_overview_report_error": "Rapor oluşturulamadı.",
-	"msp_overview_report_title": "Geçen ayın erişilebilirlik raporunu indir",
-	"msp_overview_state_critical": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} cihaz kritik durumda",
-				"countPlural=other": "{count} cihaz kritik durumda"
-			}
-		}
-	],
-	"msp_overview_state_empty": "Henüz cihaz yok",
-	"msp_overview_state_ok": "Her şey yolunda",
-	"msp_overview_state_warning": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} cihaz uyarı veriyor",
-				"countPlural=other": "{count} cihaz uyarı veriyor"
-			}
-		}
-	],
-	"msp_overview_targets": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} cihaz",
-				"countPlural=other": "{count} cihaz"
-			}
-		}
-	],
-	"msp_overview_targets_quota": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{quota} cihazın {count} tanesi",
-				"countPlural=other": "{quota} cihazın {count} tanesi"
-			}
-		}
-	],
-	"msp_overview_title": "Müşteriler",
-	"msp_overview_warning": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} uyarı",
-				"countPlural=other": "{count} uyarı"
-			}
-		}
-	],
-	"msp_switcher_all": "Tüm müşteriler",
-	"msp_switcher_label": "Gösterilen müşteri",
-	"msp_switcher_title": "Bir müşterinin sayfalarını göster",
 	"netmap_add_label": "Cihaz ekle",
 	"netmap_add_many": "{count} cihaz daha ekle",
 	"netmap_add_none": "Eşleşen cihaz yok.",
@@ -6367,11 +6225,6 @@
 	"reports_layout_title_placeholder": "Erişilebilirlik raporu",
 	"reports_logo_auto": "Otomatik: müşterinin, yoksa durum sayfasının",
 	"reports_logo_auto_help": "Bir müşteri seçiliyse onun logosu; aksi halde yukarıda seçilen durum sayfasının logosu.",
-	"reports_logo_client": "Müşterinin logosu",
-	"reports_logo_client_add": "Müşteriler sayfasından bir tane ekleyin",
-	"reports_logo_client_assigned": "Bu raporun atandığı müşterinin logosu.",
-	"reports_logo_client_missing": "{name} için henüz logo yok.",
-	"reports_logo_client_pick": "Logosunu kullanmak için raporun müşterisini seçin.",
 	"reports_logo_custom": "Raporlar için yüklenen bir logo",
 	"reports_logo_custom_alt": "Raporlar için yüklenen logo",
 	"reports_logo_custom_missing": "Henüz yüklenmiş logo yok.",
@@ -6483,9 +6336,6 @@
 	"reports_scope_none_selected": "Monitör seçilmedi: en az birini işaretleyin.",
 	"reports_scope_none_shown_aria": "Gösterilen monitörlerin seçimini kaldır",
 	"reports_scope_some_selected": "{total} monitörün {count} tanesi",
-	"reports_sla_client": "Müşteri",
-	"reports_sla_client_all": "Tüm müşteriler",
-	"reports_sla_client_help": "Yalnızca o müşterinin monitörleri, adı ve logosuyla.",
 	"reports_sla_csv": "CSV",
 	"reports_sla_layout_title": "Düzen",
 	"reports_sla_monitors_title": "Monitörler",
@@ -6698,7 +6548,6 @@
 	"settings_agents_ad_validity_never_warning": "Betiği bir parola gibi saklayın; tüm sunucular içeri girince belirteci Ayarlar › Ajanlar bölümünden iptal edin.",
 	"settings_agents_ad_waiting": "İlk sunucu bekleniyor",
 	"settings_agents_add_elsewhere": "Makineler, kurulum komutunun sizin için hazırlandığı monitör listesinden eklenir.",
-	"settings_agents_client_badge": "Müşteri: {name}",
 	"settings_agents_copy_command": "Komutu kopyala",
 	"settings_agents_create_error": "Belirteç oluşturulamadı",
 	"settings_agents_created_at": "Oluşturulma {when}",
@@ -7088,108 +6937,6 @@
 	"settings_backup_without_key": "Anahtarsız",
 	"settings_backup_write_error": "Yedek yazılamadı",
 	"settings_block_connection": "Bağlantı",
-	"settings_clients_add": "Müşteri ekle",
-	"settings_clients_contacts": "Kişiler",
-	"settings_clients_contacts_help": "Aylık erişilebilirlik raporunu alan e-posta adresleri, her satıra bir tane.",
-	"settings_clients_create": "Müşteriyi oluştur",
-	"settings_clients_delete_confirm": "Bu müşteriyi sil",
-	"settings_clients_delete_error": "Müşteri silinemedi.",
-	"settings_clients_description": "Çoklu müşteri (MSP) modu: her müşterinin cihazlarını, uyarılarını, sayfalarını ve raporlarını ayrı tutun.",
-	"settings_clients_description_label": "Açıklama",
-	"settings_clients_edit_title": "{name} düzenle",
-	"settings_clients_empty_body": "Bir müşteri ekleyin, ardından cihazlarını ona taşıyın.",
-	"settings_clients_empty_title": "Henüz müşteri yok",
-	"settings_clients_err_name": "Bir müşteri adı girin.",
-	"settings_clients_err_quota": "Bir tam sayı girin veya sınır olmaması için boş bırakın.",
-	"settings_clients_idp_groups": "Kimlik sağlayıcı grupları",
-	"settings_clients_idp_groups_help": "Bu SSO gruplarının (OIDC, LDAP, SAML) üyeleri oturum açarken müşteriye katılır. Virgülle ayırın.",
-	"settings_clients_load_error": "Müşteriler yüklenemedi.",
-	"settings_clients_logo": "Logo",
-	"settings_clients_logo_alt": "{name} logosu",
-	"settings_clients_logo_error": "Logo kaydedilemedi.",
-	"settings_clients_logo_remove": "Kaldır",
-	"settings_clients_logo_replace": "Logoyu değiştir",
-	"settings_clients_logo_too_big": "Bu dosya 256 KiB'tan büyük.",
-	"settings_clients_logo_upload": "Logo yükle",
-	"settings_clients_members": "Üyeler",
-	"settings_clients_members_help": "Üyeler, rollerinin ve ekiplerinin sınırları içinde yalnızca bu müşteriyi görür. Yöneticiler her müşteriyi görür.",
-	"settings_clients_mode": "Çoklu müşteri modu",
-	"settings_clients_name": "Ad",
-	"settings_clients_new_title": "Yeni müşteri",
-	"settings_clients_objective": "Erişilebilirlik hedefi (%)",
-	"settings_clients_objective_help": "İsteğe bağlı. Her cihaz bunu karşılıyor veya karşılamıyor olarak işaretlenir.",
-	"settings_clients_quota": "Cihaz kotası",
-	"settings_clients_quota_help": "Müşterinin sahip olabileceği en fazla cihaz, ajanlar dahil.",
-	"settings_clients_quota_none": "Sınır yok",
-	"settings_clients_report_failing": "Aylık rapor başarısız",
-	"settings_clients_report_last": "Gönderilen son rapor: {month}.",
-	"settings_clients_report_legend": "Aylık erişilebilirlik raporu",
-	"settings_clients_report_on": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} kişiye aylık rapor",
-				"countPlural=other": "{count} kişiye aylık rapor"
-			}
-		}
-	],
-	"settings_clients_report_toggle": "Kişilere e-postayla gönder",
-	"settings_clients_save": "Kaydet",
-	"settings_clients_save_error": "Kaydedilemedi.",
-	"settings_clients_search_kw": "msp tenant kiracı müşteri client yalıtım izolasyon kota logo",
-	"settings_clients_targets": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} cihaz",
-				"countPlural=other": "{count} cihaz"
-			}
-		}
-	],
-	"settings_clients_targets_quota": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{quota} cihazın {count} tanesi",
-				"countPlural=other": "{quota} cihazın {count} tanesi"
-			}
-		}
-	],
-	"settings_clients_timezone": "Saat dilimi",
-	"settings_clients_title": "Müşteriler",
-	"settings_clients_unassigned": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "Hiçbir müşteride olmayan {count} hesap hiçbir şey görmüyor:",
-				"countPlural=other": "Hiçbir müşteride olmayan {count} hesap hiçbir şey görmüyor:"
-			}
-		}
-	],
 	"settings_config_action_create": "Oluştur",
 	"settings_config_action_delete": "Sil",
 	"settings_config_action_update": "Güncelle",
@@ -7258,7 +7005,6 @@
 	"settings_https_finding_local_backup": "Yerel yedekler ({subject}) veritabanını ve secret.key dosyasını yan yana tutar: o klasörü /data kadar gizli tutun.",
 	"settings_https_finding_log_plain": "{subject}: günlükler TLS olmadan gönderiliyor.",
 	"settings_https_finding_oidc_http": "OpenID Connect sağlayıcısına düz HTTP üzerinden ulaşılıyor.",
-	"settings_https_finding_saml_http": "SAML oturum açma sayfası düz HTTP üzerinde.",
 	"settings_https_finding_self_signed": "Sertifika kendinden imzalı: tarayıcılar uyarır ve bu sunucu olduğunu yalnızca parmak izi kanıtlar.",
 	"settings_https_finding_smtp_plain": "{subject}: TLS olmadan SMTP, iletiler ve parola açık metin olarak ilerliyor.",
 	"settings_https_finding_snmp_community": "{subject}: SNMP v1/v2c topluluk dizesini açık gönderir. Gizlilikli (authPriv) SNMP v3'ü tercih edin.",
@@ -7732,88 +7478,6 @@
 	"settings_reports_read_more": "Daha fazlasını oku",
 	"settings_reports_setup": "Rapor kur",
 	"settings_reports_title": "Raporlar",
-	"settings_saml_acs_url": "Assertion consumer service (ACS) URL'si",
-	"settings_saml_admin_groups": "Yönetici grupları",
-	"settings_saml_attr_email": "E-posta özniteliği",
-	"settings_saml_attr_groups": "Gruplar özniteliği",
-	"settings_saml_attr_name": "Görünen ad özniteliği",
-	"settings_saml_auto_create": "İlk oturum açmada hesap oluştur",
-	"settings_saml_auto_create_help": "Kapalı: yalnızca zaten var olan hesaplar SAML ile oturum açabilir.",
-	"settings_saml_button_label": "Düğme etiketi",
-	"settings_saml_button_label_help": "Oturum açma sayfasında \"… ile devam et\" olarak gösterilir.",
-	"settings_saml_certificates": "İmzalama sertifikaları (PEM)",
-	"settings_saml_certificates_help": "Bir veya birkaç sertifika; sağlayıcı anahtarını döndürürken ikisini de tutun.",
-	"settings_saml_copy_acs": "ACS URL'sini kopyala",
-	"settings_saml_copy_entity": "Varlık kimliğini kopyala",
-	"settings_saml_copy_metadata": "Üstveri URL'sini kopyala",
-	"settings_saml_description": "İnsanların SAML 2.0 konuşan bir kimlik sağlayıcıyla (Entra ID, Okta, ADFS, Keycloak…) oturum açmasına izin verin.",
-	"settings_saml_enable": "SAML ile oturum açmayı etkinleştir",
-	"settings_saml_enable_help": "Oturum açma sayfasına bir düğme ekler.",
-	"settings_saml_err_certificate": "En az bir PEM sertifikası ekleyin (-----BEGIN CERTIFICATE-----).",
-	"settings_saml_err_entity": "Sağlayıcının varlık kimliğini girin.",
-	"settings_saml_err_sso_url": "Sağlayıcının oturum açma URL'sini girin (https://…).",
-	"settings_saml_groups_help": "Virgülle ayrılmış. Bir yönetici grubunun üyeleri yönetici olur; diğerleri görüntüleyici.",
-	"settings_saml_idp_entity": "Sağlayıcı varlık kimliği",
-	"settings_saml_idp_heading": "Kimlik sağlayıcınız",
-	"settings_saml_idp_initiated": "Sağlayıcıdan başlatılan oturum açmaya izin ver",
-	"settings_saml_idp_initiated_help": "Sahte isteklere karşı daha az güvenli; yalnızca kullanıcılarınız sağlayıcının portalından başlıyorsa açın.",
-	"settings_saml_idp_sso_url": "Sağlayıcı oturum açma URL'si",
-	"settings_saml_import_button": "Üstveriyi oku",
-	"settings_saml_import_error": "Üstveri okunamadı",
-	"settings_saml_import_file": "XML dosyası yükle",
-	"settings_saml_import_help": "Sağlayıcının üstveri XML'ini yapıştırın veya dosyasını yükleyin: aşağıdaki alanlar doldurulur, Kaydet'e basana kadar hiçbir şey kaydedilmez.",
-	"settings_saml_import_label": "Sağlayıcı üstverisi (XML)",
-	"settings_saml_imported": "Alanlar dolduruldu",
-	"settings_saml_load_error": "SAML ayarları yüklenemedi",
-	"settings_saml_metadata_url": "Hizmet sağlayıcı üstveri URL'si",
-	"settings_saml_more": "Daha fazla seçenek",
-	"settings_saml_off": "SAML kapalı",
-	"settings_saml_on": "SAML açık",
-	"settings_saml_operator_groups": "Operatör grupları",
-	"settings_saml_save": "SAML ayarlarını kaydet",
-	"settings_saml_save_error": "SAML ayarları kaydedilemedi",
-	"settings_saml_saved": "Kaydedildi",
-	"settings_saml_search_kw": "saml sso çoklu oturum açma single sign-on entra okta adfs keycloak üstveri metadata sertifika",
-	"settings_saml_sp_entity": "Varlık kimliği",
-	"settings_saml_sp_entity_edit": "Bizim varlık kimliğimiz",
-	"settings_saml_sp_entity_edit_help": "Sağlayıcınız zaten başka birini beklemiyorsa varsayılanı bırakın.",
-	"settings_saml_sp_heading": "Bunları sağlayıcınıza verin",
-	"settings_saml_sp_help": "Çoğu sağlayıcı üstveri URL'sini kabul eder; aksi halde varlık kimliğini ve ACS URL'sini elle girin.",
-	"settings_saml_title": "SAML ile oturum açma",
-	"settings_saml_trust_email": "E-posta özniteliğine güven",
-	"settings_saml_trust_email_help": "Kullanıcı adı kimlik sağlayıcının gönderdiği e-postayla eşleştiğinde, zaten parolayla veya dizinle oturum açan bir hesabı da bağla. Kullanıcılar e-postalarını orada değiştirebiliyorsa kapalı bırakın.",
-	"settings_saml_wall_groups": "Duvar ekranı grupları",
-	"settings_saml_wall_groups_help": "Virgülle ayrılmış. Hiçbir yönetici veya operatör grubunda olmayan üyeler duvar ekranı olur: yalnızca duvar ekranı modunu görürler.",
-	"settings_scim_action_error": "SCIM değişikliği başarısız oldu",
-	"settings_scim_base_url": "SCIM temel URL'si",
-	"settings_scim_base_url_help": "Sağlayıcınıza kiracı veya bağlayıcı URL'si olarak girin; aşağıdaki belirteç gizli anahtar olarak kullanılır.",
-	"settings_scim_copy_token": "Belirteci kopyala",
-	"settings_scim_copy_url": "SCIM URL'sini kopyala",
-	"settings_scim_default_role": "Sağlanan hesapların rolü",
-	"settings_scim_default_role_help": "Yöneticiler bu şekilde asla oluşturulmaz.",
-	"settings_scim_description": "Kimlik sağlayıcınızın hesapları oluşturmasına, güncellemesine ve devre dışı bırakmasına, ekip üyeliklerini kendiliğinden doldurmasına izin verin.",
-	"settings_scim_enable": "SCIM'i etkinleştir",
-	"settings_scim_enable_help": "Kapalı: geçerli bir belirteçle bile uç nokta hiçbir şeye yanıt vermez.",
-	"settings_scim_generate": "Belirteç oluştur",
-	"settings_scim_load_error": "SCIM ayarları yüklenemedi",
-	"settings_scim_off": "SCIM kapalı",
-	"settings_scim_on": "SCIM açık",
-	"settings_scim_revoke": "İptal et",
-	"settings_scim_revoke_confirm": "Sağlama durdurulsun mu?",
-	"settings_scim_role_operator": "Operatör",
-	"settings_scim_role_viewer": "Görüntüleyici",
-	"settings_scim_rotate": "Yeni belirteç oluştur",
-	"settings_scim_rotate_confirm": "Mevcut belirteç değiştirilsin mi?",
-	"settings_scim_save": "SCIM ayarlarını kaydet",
-	"settings_scim_saved": "Kaydedildi",
-	"settings_scim_search_kw": "scim sağlama provisioning kullanıcılar belirteç kimlik sağlayıcı eşitleme",
-	"settings_scim_title": "SCIM ile sağlama",
-	"settings_scim_token": "Bearer belirteci",
-	"settings_scim_token_created": "Oluşturulma {date}. Değer artık gösterilmiyor.",
-	"settings_scim_token_help": "Sağlayıcınızın kimlik doğrulaması yapabilmesi için bir belirteç oluşturun. Bir kez gösterilir.",
-	"settings_scim_token_none": "Belirteç yok",
-	"settings_scim_token_once": "Bu belirteci şimdi kopyalayın. Bir daha gösterilmeyecek.",
-	"settings_scim_token_set": "Belirteç etkin",
 	"settings_search_kw_about": "sürüm güncelleme sağlık veritabanı version update health database victoriametrics",
 	"settings_search_kw_agents": "ajan belirteç kayıt kurulum röle agent token enrol install relay",
 	"settings_search_kw_appearance": "dil tema koyu açık gece gündüz language theme dark light night day",
@@ -8077,7 +7741,6 @@
 	"settings_teams_source_idp": "IdP grubu",
 	"settings_teams_source_managed": "Kimlik sağlayıcı tarafından yönetiliyor; oradan kaldırın.",
 	"settings_teams_source_manual": "Elle",
-	"settings_teams_source_scim": "SCIM",
 	"settings_teams_title": "Ekipler",
 	"settings_teams_unassigned_all": "Her şey",
 	"settings_teams_unassigned_help": "Yöneticiler her zaman her şeyi görür. Bir hesap bir ekibe katıldığında yalnızca ekiplerinin klasörleri geçerli olur.",
@@ -9572,7 +9235,6 @@
 	"w2ops_about_cfg_data_dir": "Veri klasörü",
 	"w2ops_about_cfg_db_pool_size": "Veritabanı bağlantıları",
 	"w2ops_about_cfg_demo": "Demo modu",
-	"w2ops_about_cfg_high_availability": "Yüksek erişilebilirlik",
 	"w2ops_about_cfg_log_filter": "Günlük düzeyi",
 	"w2ops_about_cfg_max_concurrent_probes": "Eşzamanlı yoklamalar (en fazla)",
 	"w2ops_about_cfg_metrics_public": "Herkese açık metrikler",
@@ -9645,12 +9307,6 @@
 	"w2ops_audit_action_channel_created": "Bildirim kanalı oluşturuldu",
 	"w2ops_audit_action_channel_deleted": "Bildirim kanalı silindi",
 	"w2ops_audit_action_channel_updated": "Bildirim kanalı değiştirildi",
-	"w2ops_audit_action_client_assigned": "Öğeler bir müşteriye atandı",
-	"w2ops_audit_action_client_created": "Müşteri oluşturuldu",
-	"w2ops_audit_action_client_deleted": "Müşteri silindi",
-	"w2ops_audit_action_client_logo": "Müşteri logosu değiştirildi",
-	"w2ops_audit_action_client_settings": "Müşteri ayarları değiştirildi",
-	"w2ops_audit_action_client_updated": "Müşteri değiştirildi",
 	"w2ops_audit_action_config_applied": "Yapılandırma dosyaları uygulandı",
 	"w2ops_audit_action_config_released": "Öğeler yapılandırma dosyalarından serbest bırakıldı",
 	"w2ops_audit_action_dashboard_created": "Pano oluşturuldu",
@@ -9701,29 +9357,12 @@
 	"w2ops_audit_action_runbook_created": "Çalışma kılavuzu oluşturuldu",
 	"w2ops_audit_action_runbook_deleted": "Çalışma kılavuzu silindi",
 	"w2ops_audit_action_runbook_updated": "Çalışma kılavuzu değiştirildi",
-	"w2ops_audit_action_scim_disabled": "SCIM sağlama devre dışı bırakıldı",
-	"w2ops_audit_action_scim_enabled": "SCIM sağlama etkinleştirildi",
-	"w2ops_audit_action_scim_group_created": "SCIM ile ekip oluşturuldu",
-	"w2ops_audit_action_scim_group_deleted": "SCIM ile ekip silindi",
-	"w2ops_audit_action_scim_group_linked": "SCIM ile ekip bağlandı",
-	"w2ops_audit_action_scim_group_unlinked": "SCIM ile ekibin bağlantısı kesildi",
-	"w2ops_audit_action_scim_group_updated": "SCIM ile ekip değiştirildi",
-	"w2ops_audit_action_scim_settings_updated": "SCIM ayarları değiştirildi",
-	"w2ops_audit_action_scim_token_created": "SCIM belirteci oluşturuldu",
-	"w2ops_audit_action_scim_token_revoked": "SCIM belirteci iptal edildi",
-	"w2ops_audit_action_scim_user_created": "SCIM ile kullanıcı oluşturuldu",
-	"w2ops_audit_action_scim_user_deleted": "SCIM ile kullanıcı silindi",
-	"w2ops_audit_action_scim_user_disabled": "SCIM ile kullanıcı devre dışı bırakıldı",
-	"w2ops_audit_action_scim_user_enabled": "SCIM ile kullanıcı etkinleştirildi",
-	"w2ops_audit_action_scim_user_linked": "SCIM ile kullanıcı bağlandı",
-	"w2ops_audit_action_scim_user_updated": "SCIM ile kullanıcı değiştirildi",
 	"w2ops_audit_action_server_restart": "Sunucunun yeniden başlatılması istendi",
 	"w2ops_audit_action_settings_backup": "Yedekleme zamanlaması değiştirildi",
 	"w2ops_audit_action_settings_ldap": "LDAP ayarları değiştirildi",
 	"w2ops_audit_action_settings_ldap_cleared": "LDAP ayarları temizlendi",
 	"w2ops_audit_action_settings_oidc": "Çoklu oturum açma (OIDC) ayarları değiştirildi",
 	"w2ops_audit_action_settings_oidc_cleared": "Çoklu oturum açma (OIDC) ayarları temizlendi",
-	"w2ops_audit_action_settings_saml": "SAML ayarları değiştirildi",
 	"w2ops_audit_action_setup_failed": "Kurulum denemesi reddedildi",
 	"w2ops_audit_action_storage_settings": "Depolama ayarları değiştirildi",
 	"w2ops_audit_action_targets_bulk_update": "Monitörler toplu olarak düzenlendi",

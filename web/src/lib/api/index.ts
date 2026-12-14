@@ -9,7 +9,6 @@ export * from './types';
 export * from './browser';
 export { onMutation } from './mutations';
 export * from './teams';
-export * from './clients';
 export * from './mail_server';
 export * from './channel_templates';
 export * from './features';
@@ -29,9 +28,7 @@ export {
 	TOTP_SETUP_REQUIRED,
 	REAUTH_REQUIRED,
 	setReauthHandler,
-	setDemoRefusalHandler,
-	setClientView,
-	getClientView
+	setDemoRefusalHandler
 } from './client';
 export * from './core';
 export * from './alerts_api';

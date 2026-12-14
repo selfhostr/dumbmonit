@@ -3,7 +3,7 @@
  * Administrators only, reading included: the list holds recipients' addresses.
  */
 import { m } from '#lib/paraglide/messages.js';
-import { ApiError, clientViewHeaders, request } from './client';
+import { ApiError, request } from './client';
 import { slaParams, type ReportLayout, type ReportScope, type SlaReport, type SlaRequest } from '../sla-report.js';
 
 // The layout, the scope and the report data are plain types and pure helpers,
@@ -108,7 +108,7 @@ async function fetchReportFile(path: string, fallbackName: string): Promise<{ bl
 	let response: Response;
 	try {
 		response = await fetch(`/api${path}`, {
-			headers: { 'x-requested-with': 'DumbMonit', ...clientViewHeaders() }
+			headers: { 'x-requested-with': 'DumbMonit' }
 		});
 	} catch {
 		throw new ApiError(m.api_error_unreachable(), 0);

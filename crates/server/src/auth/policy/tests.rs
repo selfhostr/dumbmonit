@@ -19,8 +19,6 @@ fn user(role: Role, totp: bool, password: bool) -> User {
         ldap_id: None,
         ldap_dn: None,
         disabled_by_ldap: false,
-        saml_subject: None,
-        saml_issuer: None,
         email: None,
         custom_role: None,
     }
@@ -36,7 +34,7 @@ fn only_staff_signing_in_by_password_without_a_second_factor_are_concerned() {
     assert!(!may_apply(&user(Role::Admin, true, true), Some(Via::Password)));
     // Sans mot de passe local (SSO, annuaire) : rien à enrôler ici.
     assert!(!may_apply(&user(Role::Admin, false, false), None));
-    for via in [Via::Oidc, Via::Saml, Via::Ldap, Via::Passkey] {
+    for via in [Via::Oidc, Via::Ldap, Via::Passkey] {
         assert!(!may_apply(&user(Role::Admin, false, true), Some(via)), "{via:?}");
     }
 }

@@ -180,7 +180,7 @@ async fn probe_results(state: &AppState) -> HashMap<TargetId, (bool, Option<Stri
 
 pub(super) async fn load_devices(state: &AppState) -> Result<Vec<Device>, ToolError> {
     let mut targets = db::targets::list(&state.pool, &state.cipher).await?;
-    // Ceux que le propriétaire du jeton voit, et eux seuls (équipes, clients).
+    // Ceux que le propriétaire du jeton voit, et eux seuls (équipes).
     if let Some(visible) = access().visible_targets(&state.pool).await? {
         targets.retain(|target| visible.contains(&target.id));
     }

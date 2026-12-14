@@ -8,7 +8,6 @@ export type DatabaseAdviceReason =
 	| 'database_size'
 	| 'monitor_count'
 	| 'lock_contention'
-	| 'high_availability'
 	| (string & {});
 
 export interface DatabaseSettings {

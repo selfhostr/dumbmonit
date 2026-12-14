@@ -163,26 +163,6 @@ const BASE = '/api';
  */
 const STATIC_DEMO = import.meta.env.VITE_STATIC_DEMO === '1';
 
-/**
- * MSP mode: the client picked in the header, sent with every request. The
- * server narrows lists to it for the MSP administrator, and never widens
- * anyone's access with it.
- */
-let clientView: number | null = null;
-
-export function setClientView(id: number | null): void {
-	clientView = id;
-}
-
-export function getClientView(): number | null {
-	return clientView;
-}
-
-/** The header carrying the picked client, to spread into a `fetch` made by hand. */
-export function clientViewHeaders(): Record<string, string> {
-	return clientView === null ? {} : { 'x-dumbmonit-client': String(clientView) };
-}
-
 /** Builds the final URL, skipping query parameters that are not set. */
 function buildUrl(path: string, query?: RequestOptions['query']): string {
 	const url = `${BASE}${path}`;
@@ -277,7 +257,6 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 		// Proof of origin for cookie-authenticated writes (anti-CSRF): a
 		// third-party page cannot add this header without CORS consent.
 		'x-requested-with': 'DumbMonit',
-		...clientViewHeaders(),
 		...(confirm === undefined ? {} : { 'x-dumbmonit-confirm': confirm }),
 		...(body === undefined
 			? {}
@@ -294,11 +273,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 		response =
 			method === 'GET' && body === undefined
 				? // The same read asked again while it is in flight costs no new request.
-					await shareFlight(
-						`${url}\n${headers['x-dumbmonit-client'] ?? ''}`,
-						(shared) => settle(url, { method, signal: shared, headers }),
-						signal
-					)
+					await shareFlight(url, (shared) => settle(url, { method, signal: shared, headers }), signal)
 				: await settle(url, {
 						method,
 						signal,

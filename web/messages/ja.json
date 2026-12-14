@@ -797,12 +797,8 @@
 	"auth_login_sso_disabled_title": "このアカウントは無効です。",
 	"auth_login_sso_exchange_detail": "多くの場合、クライアントシークレットまたはリダイレクトURIが誤っています。シングルサインオンの設定を確認してください。",
 	"auth_login_sso_exchange_title": "プロバイダーがログインコードを拒否しました。",
-	"auth_login_sso_expired_detail": "DumbMonitとIDプロバイダーの時計が正しいことを確認してから、もう一度お試しください。",
-	"auth_login_sso_expired_title": "このログイン応答は期限切れです。",
 	"auth_login_sso_internal_detail": "詳細はサーバーのログを確認してください。",
 	"auth_login_sso_internal_title": "サーバーで問題が発生しました。",
-	"auth_login_sso_invalid_response_detail": "SAML設定の署名証明書、エンティティID、URLを確認してください。正確な理由はサーバーのログに記録されています。",
-	"auth_login_sso_invalid_response_title": "IDプロバイダーの応答を検証できませんでした。",
 	"auth_login_sso_invalid_token_detail": "シングルサインオンの設定で、発行者URLとクライアントIDを確認してください。",
 	"auth_login_sso_invalid_token_title": "IDトークンを検証できませんでした。",
 	"auth_login_sso_no_account_detail": "管理者に、ユーザー名またはメールアドレスでユーザーを作成するか、アカウントの自動作成を有効にするよう依頼してください。",
@@ -811,12 +807,8 @@
 	"auth_login_sso_not_configured_title": "シングルサインオンが設定されていません。",
 	"auth_login_sso_provider_unreachable_detail": "プロバイダーが起動していて、DumbMonitサーバーから到達できることを確認してから、もう一度お試しください。",
 	"auth_login_sso_provider_unreachable_title": "IDプロバイダーが応答しませんでした。",
-	"auth_login_sso_replay_detail": "このページからやり直してください。",
-	"auth_login_sso_replay_title": "このログイン応答はすでに使用されています。",
 	"auth_login_sso_state_detail": "このページからやり直してください。試行は10分間有効です。",
 	"auth_login_sso_state_title": "このログイン試行は期限切れです。",
-	"auth_login_sso_unsolicited_detail": "IDプロバイダーのポータルから開始するログインは無効です。このページのボタンを使ってください。",
-	"auth_login_sso_unsolicited_title": "ログインはDumbMonitから開始する必要があります。",
 	"auth_login_start_again": "やり直す",
 	"auth_login_step_intro": "認証アプリの6桁のコード、またはリカバリーコードのいずれかを入力してください。",
 	"auth_login_step_title": "あと1ステップです。",
@@ -1369,7 +1361,6 @@
 	"database_password": "パスワード",
 	"database_password_help": "確認のためパスワードを入力してください。",
 	"database_read_error": "データベースの状態を読み込めませんでした",
-	"database_reason_ha": "高可用性に必要",
 	"database_reason_lock_contention": "書き込みが互いに待ち合っている",
 	"database_reason_monitors": "モニターが多い",
 	"database_reason_separator": "、",
@@ -1644,10 +1635,6 @@
 	"deviceform_form_address_port": "{port}以外のポートを使うには :ポート を追加してください。",
 	"deviceform_form_address_required": "接続先のアドレスを入力してください。",
 	"deviceform_form_cancel": "キャンセル",
-	"deviceform_form_client_default": "この表示のデフォルト",
-	"deviceform_form_client_help": "このデバイスが属するクライアント。そのメンバーだけに表示されます。",
-	"deviceform_form_client_help_edit": "デバイスを別のクライアントに移すと、それに依存するデバイスも一緒に移動します。",
-	"deviceform_form_client_label": "クライアント",
 	"deviceform_form_enabled_help": "一時停止中のモニターはチェックされず、アラートも発報されません。",
 	"deviceform_form_enabled_label": "有効",
 	"deviceform_form_folder_help": "モニターページで、このモニターを折りたたみ可能なセクションにまとめます。空欄の場合はフォルダーなし。",
@@ -5558,128 +5545,6 @@
 	"monitor_steps_title": "前回の実行",
 	"monitor_steps_untitled": "ステップ{number}",
 	"monitors_tabs_label": "モニターの表示",
-	"msp_assign_label": "クライアント",
-	"msp_assign_shared": "すべてのクライアント",
-	"msp_nav_clients": "クライアント",
-	"msp_overview_critical": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "重大{count}件"
-			}
-		}
-	],
-	"msp_overview_description_admin": "すべてのクライアントを一目で確認できます。1つ開くと、そのクライアントのデバイス、アラート、ページだけが表示されます。",
-	"msp_overview_description_member": "担当しているクライアントと、先月の稼働率レポート。",
-	"msp_overview_empty_body": "設定でクライアントを作成し、それぞれにデバイスとメンバーを割り当ててください。",
-	"msp_overview_empty_title": "クライアントはまだありません",
-	"msp_overview_load_error": "クライアントを読み込めませんでした。",
-	"msp_overview_none_body": "MSPの管理者に、あなたのアカウントをクライアントに追加するよう依頼してください。",
-	"msp_overview_none_title": "どのクライアントにも所属していません",
-	"msp_overview_off_action": "クライアント設定を開く",
-	"msp_overview_off_body": "設定でオンにすると、顧客ごとのデバイス、アラート、レポートを分けて管理できます。",
-	"msp_overview_off_title": "マルチクライアントモードはオフです",
-	"msp_overview_open": "開く",
-	"msp_overview_paused": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "一時停止{count}件"
-			}
-		}
-	],
-	"msp_overview_quota_label": "ターゲットクォータの使用状況",
-	"msp_overview_report": "先月（PDF）",
-	"msp_overview_report_error": "レポートを作成できませんでした。",
-	"msp_overview_report_title": "先月の稼働率レポートをダウンロード",
-	"msp_overview_state_critical": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "重大な状態のデバイス{count}台"
-			}
-		}
-	],
-	"msp_overview_state_empty": "デバイスはまだありません",
-	"msp_overview_state_ok": "問題なし",
-	"msp_overview_state_warning": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "アラート中のデバイス{count}台"
-			}
-		}
-	],
-	"msp_overview_targets": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "デバイス{count}台"
-			}
-		}
-	],
-	"msp_overview_targets_quota": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "デバイス{quota}台中{count}台"
-			}
-		}
-	],
-	"msp_overview_title": "クライアント",
-	"msp_overview_warning": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "警告{count}件"
-			}
-		}
-	],
-	"msp_switcher_all": "すべてのクライアント",
-	"msp_switcher_label": "表示するクライアント",
-	"msp_switcher_title": "1つのクライアントのページを表示",
 	"netmap_add_label": "機器を追加",
 	"netmap_add_many": "さらに {count} 件追加",
 	"netmap_add_none": "一致する機器がありません。",
@@ -6306,11 +6171,6 @@
 	"reports_layout_title_placeholder": "稼働率レポート",
 	"reports_logo_auto": "自動：クライアントのロゴ、なければステータスページのロゴ",
 	"reports_logo_auto_help": "クライアントを選択している場合はそのロゴ、そうでなければ上で選択したステータスページのロゴ。",
-	"reports_logo_client": "クライアントのロゴ",
-	"reports_logo_client_add": "クライアントのページで追加してください",
-	"reports_logo_client_assigned": "このレポートが割り当てられているクライアントのロゴ。",
-	"reports_logo_client_missing": "{name}にはまだロゴがありません。",
-	"reports_logo_client_pick": "ロゴを使うには、レポートのクライアントを選択してください。",
 	"reports_logo_custom": "レポート用にアップロードしたロゴ",
 	"reports_logo_custom_alt": "レポート用にアップロードしたロゴ",
 	"reports_logo_custom_missing": "アップロードされたロゴはまだありません。",
@@ -6422,9 +6282,6 @@
 	"reports_scope_none_selected": "モニターが選択されていません。1つ以上にチェックを入れてください。",
 	"reports_scope_none_shown_aria": "表示中のモニターの選択を解除",
 	"reports_scope_some_selected": "{total}件中{count}件のモニター",
-	"reports_sla_client": "クライアント",
-	"reports_sla_client_all": "すべてのクライアント",
-	"reports_sla_client_help": "そのクライアントのモニターのみ。クライアントの名前とロゴが付きます。",
 	"reports_sla_csv": "CSV",
 	"reports_sla_layout_title": "レイアウト",
 	"reports_sla_monitors_title": "モニター",
@@ -6636,7 +6493,6 @@
 	"settings_agents_ad_validity_never_warning": "スクリプトはパスワードのように保管してください。すべてのサーバーが登録されたら、設定 › エージェントでトークンを失効させてください。",
 	"settings_agents_ad_waiting": "最初のサーバーを待っています",
 	"settings_agents_add_elsewhere": "マシンはモニター一覧から追加します。そこでインストールコマンドが作成されます。",
-	"settings_agents_client_badge": "クライアント：{name}",
 	"settings_agents_copy_command": "コマンドをコピー",
 	"settings_agents_create_error": "トークンを作成できませんでした",
 	"settings_agents_created_at": "{when}に作成",
@@ -7024,104 +6880,6 @@
 	"settings_backup_without_key": "キーなし",
 	"settings_backup_write_error": "バックアップを書き込めませんでした",
 	"settings_block_connection": "接続",
-	"settings_clients_add": "クライアントを追加",
-	"settings_clients_contacts": "連絡先",
-	"settings_clients_contacts_help": "月次の稼働率レポートを受け取るメールアドレス。1行に1つ。",
-	"settings_clients_create": "クライアントを作成",
-	"settings_clients_delete_confirm": "このクライアントを削除",
-	"settings_clients_delete_error": "クライアントを削除できませんでした。",
-	"settings_clients_description": "マルチクライアント（MSP）モード：顧客ごとのデバイス、アラート、ページ、レポートを分けて管理します。",
-	"settings_clients_description_label": "説明",
-	"settings_clients_edit_title": "{name}を編集",
-	"settings_clients_empty_body": "クライアントを追加し、そのデバイスを移動してください。",
-	"settings_clients_empty_title": "クライアントはまだありません",
-	"settings_clients_err_name": "クライアント名を入力してください。",
-	"settings_clients_err_quota": "整数を入力するか、上限なしの場合は空欄にしてください。",
-	"settings_clients_idp_groups": "IDプロバイダーのグループ",
-	"settings_clients_idp_groups_help": "これらのSSOグループ（OIDC、LDAP、SAML）のメンバーは、ログイン時にクライアントに参加します。カンマで区切ります。",
-	"settings_clients_load_error": "クライアントを読み込めませんでした。",
-	"settings_clients_logo": "ロゴ",
-	"settings_clients_logo_alt": "{name}のロゴ",
-	"settings_clients_logo_error": "ロゴを保存できませんでした。",
-	"settings_clients_logo_remove": "削除",
-	"settings_clients_logo_replace": "ロゴを置き換える",
-	"settings_clients_logo_too_big": "このファイルは256 KiBを超えています。",
-	"settings_clients_logo_upload": "ロゴをアップロード",
-	"settings_clients_members": "メンバー",
-	"settings_clients_members_help": "メンバーには、ロールとチームの範囲内で、このクライアントのみが表示されます。管理者にはすべてのクライアントが表示されます。",
-	"settings_clients_mode": "マルチクライアントモード",
-	"settings_clients_name": "名前",
-	"settings_clients_new_title": "新しいクライアント",
-	"settings_clients_objective": "稼働率の目標（%）",
-	"settings_clients_objective_help": "任意。各デバイスについて、達成しているかどうかが表示されます。",
-	"settings_clients_quota": "デバイスのクォータ",
-	"settings_clients_quota_help": "クライアントが持てるデバイスの最大数（エージェントを含む）。",
-	"settings_clients_quota_none": "上限なし",
-	"settings_clients_report_failing": "月次レポートが失敗中",
-	"settings_clients_report_last": "最後に送信したレポート：{month}。",
-	"settings_clients_report_legend": "月次の稼働率レポート",
-	"settings_clients_report_on": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "月次レポートを{count}件の連絡先に送信"
-			}
-		}
-	],
-	"settings_clients_report_toggle": "連絡先にメールで送信する",
-	"settings_clients_save": "保存",
-	"settings_clients_save_error": "保存できませんでした。",
-	"settings_clients_search_kw": "msp tenant customer client isolation quota logo テナント 顧客 クライアント 分離 クォータ ロゴ",
-	"settings_clients_targets": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "デバイス{count}台"
-			}
-		}
-	],
-	"settings_clients_targets_quota": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "デバイス{quota}台中{count}台"
-			}
-		}
-	],
-	"settings_clients_timezone": "タイムゾーン",
-	"settings_clients_title": "クライアント",
-	"settings_clients_unassigned": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=other": "どのクライアントにも属さないアカウント{count}件には、何も表示されません："
-			}
-		}
-	],
 	"settings_config_action_create": "作成",
 	"settings_config_action_delete": "削除",
 	"settings_config_action_update": "更新",
@@ -7190,7 +6948,6 @@
 	"settings_https_finding_local_backup": "ローカルバックアップ（{subject}）では、データベースとsecret.keyが並んで保管されます。そのフォルダーは、/dataと同じくらい非公開にしてください。",
 	"settings_https_finding_log_plain": "{subject}：ログがTLSなしで転送されています。",
 	"settings_https_finding_oidc_http": "OpenID Connectプロバイダーに、暗号化されていないHTTPで接続しています。",
-	"settings_https_finding_saml_http": "SAMLのログインページが、暗号化されていないHTTPです。",
 	"settings_https_finding_self_signed": "証明書は自己署名です。ブラウザーは警告を表示し、このサーバーであることを示せるのはフィンガープリントだけです。",
 	"settings_https_finding_smtp_plain": "{subject}：TLSなしのSMTP。メッセージとパスワードが平文で流れます。",
 	"settings_https_finding_snmp_community": "{subject}：SNMP v1/v2cはコミュニティを平文で送信します。プライバシー付きのSNMP v3（authPriv）を推奨します。",
@@ -7662,88 +7419,6 @@
 	"settings_reports_read_more": "詳しく見る",
 	"settings_reports_setup": "レポートを設定",
 	"settings_reports_title": "レポート",
-	"settings_saml_acs_url": "アサーションコンシューマーサービス（ACS）のURL",
-	"settings_saml_admin_groups": "管理者グループ",
-	"settings_saml_attr_email": "メールの属性",
-	"settings_saml_attr_groups": "グループの属性",
-	"settings_saml_attr_name": "表示名の属性",
-	"settings_saml_auto_create": "初回ログイン時にアカウントを作成",
-	"settings_saml_auto_create_help": "オフの場合：すでに存在するアカウントのみが、SAMLでログインできます。",
-	"settings_saml_button_label": "ボタンのラベル",
-	"settings_saml_button_label_help": "ログインページに「…で続行」として表示されます。",
-	"settings_saml_certificates": "署名証明書（PEM）",
-	"settings_saml_certificates_help": "1つまたは複数の証明書。プロバイダーが鍵をローテーションする間は、両方を残してください。",
-	"settings_saml_copy_acs": "ACS URLをコピー",
-	"settings_saml_copy_entity": "エンティティIDをコピー",
-	"settings_saml_copy_metadata": "メタデータURLをコピー",
-	"settings_saml_description": "SAML 2.0に対応したIDプロバイダー（Entra ID、Okta、ADFS、Keycloakなど）でログインできるようにします。",
-	"settings_saml_enable": "SAMLログインを有効にする",
-	"settings_saml_enable_help": "ログインページにボタンを追加します。",
-	"settings_saml_err_certificate": "PEM証明書（-----BEGIN CERTIFICATE-----）を1つ以上追加してください。",
-	"settings_saml_err_entity": "プロバイダーのエンティティIDを入力してください。",
-	"settings_saml_err_sso_url": "プロバイダーのログインURL（https://…）を入力してください。",
-	"settings_saml_groups_help": "カンマ区切り。管理者グループのメンバーは管理者になり、それ以外は閲覧者になります。",
-	"settings_saml_idp_entity": "プロバイダーのエンティティID",
-	"settings_saml_idp_heading": "お使いのIDプロバイダー",
-	"settings_saml_idp_initiated": "プロバイダー起点のログインを許可",
-	"settings_saml_idp_initiated_help": "偽造されたリクエストに対する安全性が下がります。ユーザーがプロバイダーのポータルから開始する場合のみ、オンにしてください。",
-	"settings_saml_idp_sso_url": "プロバイダーのログインURL",
-	"settings_saml_import_button": "メタデータを読み取る",
-	"settings_saml_import_error": "メタデータを読み取れませんでした",
-	"settings_saml_import_file": "XMLファイルを読み込む",
-	"settings_saml_import_help": "プロバイダーのメタデータXMLを貼り付けるか、そのファイルを読み込んでください。下の項目が入力されますが、保存を押すまで何も保存されません。",
-	"settings_saml_import_label": "プロバイダーのメタデータ（XML）",
-	"settings_saml_imported": "項目を入力しました",
-	"settings_saml_load_error": "SAML設定を読み込めませんでした",
-	"settings_saml_metadata_url": "サービスプロバイダーのメタデータURL",
-	"settings_saml_more": "その他のオプション",
-	"settings_saml_off": "SAMLオフ",
-	"settings_saml_on": "SAMLオン",
-	"settings_saml_operator_groups": "オペレーターグループ",
-	"settings_saml_save": "SAML設定を保存",
-	"settings_saml_save_error": "SAML設定を保存できませんでした",
-	"settings_saml_saved": "保存しました",
-	"settings_saml_search_kw": "saml sso single sign-on entra okta adfs keycloak metadata certificate シングルサインオン メタデータ 証明書",
-	"settings_saml_sp_entity": "エンティティID",
-	"settings_saml_sp_entity_edit": "こちらのエンティティID",
-	"settings_saml_sp_entity_edit_help": "プロバイダーがすでに別のIDを想定している場合を除き、デフォルトのままにしてください。",
-	"settings_saml_sp_heading": "これらをプロバイダーに渡してください",
-	"settings_saml_sp_help": "ほとんどのプロバイダーはメタデータURLを受け付けます。それ以外の場合は、エンティティIDとACS URLを手動で入力してください。",
-	"settings_saml_title": "SAMLログイン",
-	"settings_saml_trust_email": "メール属性を信頼する",
-	"settings_saml_trust_email_help": "ユーザー名が ID プロバイダーから送られたメールと一致する場合、パスワードまたはディレクトリで既にサインインしているアカウントもリンクします。ユーザーがそこでメールを変更できる場合はオフのままにしてください。",
-	"settings_saml_wall_groups": "ウォールディスプレイのグループ",
-	"settings_saml_wall_groups_help": "カンマ区切り。管理者グループにもオペレーターグループにも属さないメンバーは、ウォールディスプレイになります。ウォールモードのみが表示されます。",
-	"settings_scim_action_error": "SCIMの変更に失敗しました",
-	"settings_scim_base_url": "SCIMのベースURL",
-	"settings_scim_base_url_help": "プロバイダーに、テナントまたはコネクターのURLとして入力してください。下のトークンをシークレットとして使います。",
-	"settings_scim_copy_token": "トークンをコピー",
-	"settings_scim_copy_url": "SCIM URLをコピー",
-	"settings_scim_default_role": "プロビジョニングされたアカウントのロール",
-	"settings_scim_default_role_help": "この方法で管理者が作成されることはありません。",
-	"settings_scim_description": "IDプロバイダーが、アカウントの作成、更新、無効化を行い、チームのメンバーシップも自動で設定できるようにします。",
-	"settings_scim_enable": "SCIMを有効にする",
-	"settings_scim_enable_help": "オフの場合：有効なトークンがあっても、エンドポイントは何も応答しません。",
-	"settings_scim_generate": "トークンを生成",
-	"settings_scim_load_error": "SCIM設定を読み込めませんでした",
-	"settings_scim_off": "SCIMオフ",
-	"settings_scim_on": "SCIMオン",
-	"settings_scim_revoke": "失効",
-	"settings_scim_revoke_confirm": "プロビジョニングを停止しますか？",
-	"settings_scim_role_operator": "オペレーター",
-	"settings_scim_role_viewer": "閲覧者",
-	"settings_scim_rotate": "新しいトークンを生成",
-	"settings_scim_rotate_confirm": "現在のトークンを置き換えますか？",
-	"settings_scim_save": "SCIM設定を保存",
-	"settings_scim_saved": "保存しました",
-	"settings_scim_search_kw": "scim provisioning users token identity provider sync プロビジョニング ユーザー トークン 同期",
-	"settings_scim_title": "SCIMプロビジョニング",
-	"settings_scim_token": "Bearerトークン",
-	"settings_scim_token_created": "{date}に作成。値は再表示されません。",
-	"settings_scim_token_help": "プロバイダーが認証できるように、トークンを生成します。一度だけ表示されます。",
-	"settings_scim_token_none": "トークンなし",
-	"settings_scim_token_once": "このトークンを今すぐコピーしてください。再表示されません。",
-	"settings_scim_token_set": "トークン有効",
 	"settings_search_kw_about": "version update health database victoriametrics バージョン 更新 概要 データベース",
 	"settings_search_kw_agents": "agent token enrol install relay エージェント トークン 登録 インストール リレー",
 	"settings_search_kw_appearance": "language theme dark light night day 言語 テーマ ダーク ライト 外観",
@@ -8003,7 +7678,6 @@
 	"settings_teams_source_idp": "IdPグループ",
 	"settings_teams_source_managed": "IDプロバイダーで管理されています。そちらで削除してください。",
 	"settings_teams_source_manual": "手動",
-	"settings_teams_source_scim": "SCIM",
 	"settings_teams_title": "チーム",
 	"settings_teams_unassigned_all": "すべて",
 	"settings_teams_unassigned_help": "管理者には常にすべてが表示されます。アカウントがチームに参加すると、そのチームのフォルダーだけが適用されます。",
@@ -9493,7 +9167,6 @@
 	"w2ops_about_cfg_data_dir": "データディレクトリ",
 	"w2ops_about_cfg_db_pool_size": "データベース接続数",
 	"w2ops_about_cfg_demo": "デモモード",
-	"w2ops_about_cfg_high_availability": "高可用性",
 	"w2ops_about_cfg_log_filter": "ログレベル",
 	"w2ops_about_cfg_max_concurrent_probes": "同時プローブ数（最大）",
 	"w2ops_about_cfg_metrics_public": "公開メトリクス",
@@ -9566,12 +9239,6 @@
 	"w2ops_audit_action_channel_created": "通知チャンネルを作成",
 	"w2ops_audit_action_channel_deleted": "通知チャンネルを削除",
 	"w2ops_audit_action_channel_updated": "通知チャンネルを変更",
-	"w2ops_audit_action_client_assigned": "項目をクライアントに割り当て",
-	"w2ops_audit_action_client_created": "クライアントを作成",
-	"w2ops_audit_action_client_deleted": "クライアントを削除",
-	"w2ops_audit_action_client_logo": "クライアントのロゴを変更",
-	"w2ops_audit_action_client_settings": "クライアント設定を変更",
-	"w2ops_audit_action_client_updated": "クライアントを変更",
 	"w2ops_audit_action_config_applied": "設定ファイルを適用",
 	"w2ops_audit_action_config_released": "設定ファイルから項目を解放",
 	"w2ops_audit_action_dashboard_created": "ダッシュボードを作成",
@@ -9622,29 +9289,12 @@
 	"w2ops_audit_action_runbook_created": "ランブックを作成",
 	"w2ops_audit_action_runbook_deleted": "ランブックを削除",
 	"w2ops_audit_action_runbook_updated": "ランブックを変更",
-	"w2ops_audit_action_scim_disabled": "SCIMプロビジョニングを無効化",
-	"w2ops_audit_action_scim_enabled": "SCIMプロビジョニングを有効化",
-	"w2ops_audit_action_scim_group_created": "SCIMがチームを作成",
-	"w2ops_audit_action_scim_group_deleted": "SCIMがチームを削除",
-	"w2ops_audit_action_scim_group_linked": "SCIMがチームを紐付け",
-	"w2ops_audit_action_scim_group_unlinked": "SCIMがチームの紐付けを解除",
-	"w2ops_audit_action_scim_group_updated": "SCIMがチームを変更",
-	"w2ops_audit_action_scim_settings_updated": "SCIM設定を変更",
-	"w2ops_audit_action_scim_token_created": "SCIMトークンを作成",
-	"w2ops_audit_action_scim_token_revoked": "SCIMトークンを失効",
-	"w2ops_audit_action_scim_user_created": "SCIMがユーザーを作成",
-	"w2ops_audit_action_scim_user_deleted": "SCIMがユーザーを削除",
-	"w2ops_audit_action_scim_user_disabled": "SCIMがユーザーを無効化",
-	"w2ops_audit_action_scim_user_enabled": "SCIMがユーザーを有効化",
-	"w2ops_audit_action_scim_user_linked": "SCIMがユーザーを紐付け",
-	"w2ops_audit_action_scim_user_updated": "SCIMがユーザーを変更",
 	"w2ops_audit_action_server_restart": "サーバーの再起動を要求",
 	"w2ops_audit_action_settings_backup": "バックアップのスケジュールを変更",
 	"w2ops_audit_action_settings_ldap": "LDAP設定を変更",
 	"w2ops_audit_action_settings_ldap_cleared": "LDAP設定を消去",
 	"w2ops_audit_action_settings_oidc": "シングルサインオン（OIDC）設定を変更",
 	"w2ops_audit_action_settings_oidc_cleared": "シングルサインオン（OIDC）設定を消去",
-	"w2ops_audit_action_settings_saml": "SAML設定を変更",
 	"w2ops_audit_action_setup_failed": "セットアップの試行を拒否",
 	"w2ops_audit_action_storage_settings": "ストレージ設定を変更",
 	"w2ops_audit_action_targets_bulk_update": "モニターを一括編集しました",

@@ -159,11 +159,6 @@ pub struct Config {
     /// Annuaire LDAP / Active Directory décrit par l'environnement
     /// (`DUMBMONIT_LDAP_*`). Un réglage enregistré depuis l'interface l'emporte.
     pub ldap: LdapEnv,
-    /// Horloge et identifiant de requête figés pour les tests de la connexion
-    /// SAML. Jamais lus dans l'environnement : seul le code qui monte le
-    /// serveur peut les poser (voir [`crate::auth::saml::TestHooks`]).
-    #[doc(hidden)]
-    pub saml_hooks: crate::auth::saml::TestHooks,
     /// Accepte un annuaire en `ldap://` sans StartTLS (`DUMBMONIT_LDAP_ALLOW_PLAIN`).
     ///
     /// Les mots de passe des utilisateurs passeraient en clair sur le réseau ;
@@ -235,9 +230,6 @@ pub struct Config {
     /// séparés par des virgules), en plus de `localhost`, de la boucle locale,
     /// du nom d'hôte et de l'hôte de `DUMBMONIT_PUBLIC_URL`.
     pub tls_names: Vec<String>,
-    /// Serveur de secours (`DUMBMONIT_HA_*`, voir [`crate::ha`]). `None` : un
-    /// serveur seul, comme toujours.
-    pub ha: Option<crate::ha::HaConfig>,
 }
 
 /// Une valeur de la configuration effective, telle que l'interface et
@@ -334,7 +326,6 @@ impl Config {
                 self.config_dir.as_ref().map_or_else(|| "-".into(), |d| d.display().to_string()),
                 Some("DUMBMONIT_CONFIG_DIR"),
             ),
-            set("high_availability", toggle(self.ha.is_some()), None),
             set("demo", toggle(self.demo), Some("DUMBMONIT_DEMO")),
         ]
     }
@@ -458,7 +449,6 @@ impl Config {
                 .map(PathBuf::from),
             oidc: OidcEnv::from_env(),
             ldap: LdapEnv::from_env(),
-            saml_hooks: Default::default(),
             ldap_allow_plain: env_flag("DUMBMONIT_LDAP_ALLOW_PLAIN"),
             browser: crate::browser::Settings::from_env()?,
             agent_listen,
@@ -488,7 +478,6 @@ impl Config {
             tls_cert: env_path("DUMBMONIT_TLS_CERT"),
             tls_key: env_path("DUMBMONIT_TLS_KEY"),
             tls_names: parse_tls_names(&env_or("DUMBMONIT_TLS_NAMES", "")),
-            ha: crate::ha::HaConfig::from_env()?,
         })
     }
 

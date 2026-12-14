@@ -18,7 +18,7 @@ dumbmonit watches servers, network gear, hypervisors, storage, applications and 
 - **One notification instead of thirty.** When a switch dies, everything behind it is held back. Maintenance windows and silences included, 38 notification channels.
 - **Something to put on the wall.** A full-screen room monitor, plus public status pages for your users or family.
 - **Agents for Linux, Windows, macOS and FreeBSD,** deployable to a whole Windows domain with one group policy. Encrypted channel.
-- **Yours.** Data stays in your volume. Sign in with TOTP, passkeys, OIDC, SAML or LDAP. API and MCP server included. Native mobile apps are coming soon; the console is an installable PWA today.
+- **Yours.** Data stays in your volume. Sign in with TOTP, passkeys, OIDC or LDAP. API and MCP server included. Native mobile apps are coming soon; the console is an installable PWA today.
 
 <p align="center">
 <img src="docs/assets/readme/wall.webp" alt="Wall mode on a spare screen" width="900">

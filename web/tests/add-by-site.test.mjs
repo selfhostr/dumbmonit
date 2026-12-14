@@ -13,7 +13,7 @@ import {
 } from '../src/lib/components/device-form/add-by-site.ts';
 
 const collectors = ['http', 'ping', 'tcp', 'snmp', 'proxmox', 'agent'].map((kind) => ({ kind, label: kind }));
-const target = (id, o = {}) => ({ id, name: `t${id}`, address: `10.0.0.${id}`, kind: 'ping', group_name: '', via_agent: null, client_id: 1, ...o });
+const target = (id, o = {}) => ({ id, name: `t${id}`, address: `10.0.0.${id}`, kind: 'ping', group_name: '', via_agent: null, ...o });
 const location = (id, o = {}) => ({ id, name: `L${id}`, site: '', members: [], ...o });
 const relay = (id, o = {}) => ({ id, name: `relay${id}`, site: null, relay: true, relayed: 0, ...o });
 const device = (id, ip, o = {}) => ({ id, schedule_id: 1, ip, hostname: null, vendor: null, known: false, ports: [], ...o });
@@ -35,13 +35,10 @@ test('defaults: location, busiest relay and the folder most used on the site', (
 	assert.deepEqual(defaultsParams(defaultsFor(null, [], [])), {});
 });
 
-test('MSP: sites of other clients are hidden, empty ones stay', () => {
-	const a = location(1, { members: [{ target_id: 1, source: 'assigned' }] });
-	const b = location(2, { members: [{ target_id: 2, source: 'assigned' }] });
-	const empty = location(3);
-	const targets = [target(1, { client_id: 1 }), target(2, { client_id: 2 })];
-	assert.deepEqual(visibleLocations([a, b, empty], targets, 1).map((l) => l.id), [1, 3]);
-	assert.equal(visibleLocations([a, b, empty], targets, null).length, 3);
+test('locations are offered by name', () => {
+	const a = location(1, { name: 'b-site' });
+	const b = location(2, { name: 'A-site' });
+	assert.deepEqual(visibleLocations([a, b]).map((l) => l.id), [2, 1]);
 });
 
 test('kinds: the site\'s own first, then the common ones, only known kinds', () => {

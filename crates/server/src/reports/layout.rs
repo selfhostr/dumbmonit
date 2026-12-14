@@ -75,12 +75,11 @@ impl Paper {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum LogoSource {
-    /// Celui du client du rapport (mode MSP), sinon celui de la page de statut
-    /// choisie : le comportement d'avant ce choix.
+    /// Celui de la page de statut choisie : le comportement d'avant ce choix.
+    /// `client` (mode multi-clients retiré) se lit comme lui.
     #[default]
+    #[serde(alias = "client")]
     Auto,
-    /// Le logo du client du rapport seulement.
-    Client,
     /// Le logo de la page de statut choisie seulement.
     Page,
     /// Le logo téléversé pour les rapports (`report_logo`, migration 0247).
@@ -91,12 +90,11 @@ pub enum LogoSource {
 }
 
 impl LogoSource {
-    /// Valeur du paramètre `logo` de l'API : `auto` (ou `true`), `client`,
-    /// `page`, `custom`, `none` (ou `false`).
+    /// Valeur du paramètre `logo` de l'API : `auto` (ou `true`), `page`,
+    /// `custom`, `none` (ou `false`).
     pub fn parse(raw: &str) -> Option<Self> {
         match raw.trim().to_ascii_lowercase().as_str() {
             "" | "auto" | "true" => Some(Self::Auto),
-            "client" => Some(Self::Client),
             "page" => Some(Self::Page),
             "custom" => Some(Self::Custom),
             "none" | "false" => Some(Self::Hidden),
@@ -251,7 +249,7 @@ pub struct Layout {
     pub title: Option<String>,
     /// Notes libres, imprimées dans la section « Notes ».
     pub notes: String,
-    /// Faux : pas de logo, même si le client ou la page de statut en a un.
+    /// Faux : pas de logo, même si la page de statut en a un.
     /// Gardé pour les mises en page enregistrées avant [`LogoSource`] ;
     /// toujours égal à `logo != none` après [`Layout::validate`].
     pub show_logo: bool,
@@ -325,7 +323,7 @@ impl Layout {
 }
 
 /// Périmètre : les moniteurs nommés et ceux des groupes nommés (union). Vide :
-/// tout ce que voit le rapport (l'instance, ou le client en mode MSP).
+/// toute l'instance.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Scope {
@@ -496,7 +494,6 @@ mod tests {
         assert_eq!(shown.validate().expect("valid").logo, LogoSource::Hidden);
         assert_eq!(LogoSource::parse("false"), Some(LogoSource::Hidden));
         assert_eq!(LogoSource::parse("true"), Some(LogoSource::Auto));
-        assert_eq!(LogoSource::parse("Client"), Some(LogoSource::Client));
         assert_eq!(LogoSource::parse("svg"), None);
         let json = serde_json::to_string(&LogoSource::Hidden).expect("json");
         assert_eq!(json, "\"none\"");

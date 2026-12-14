@@ -748,46 +748,6 @@ async fn the_install_files_are_read_over_tls_directly_or_through_a_relay() {
 }
 
 #[tokio::test]
-async fn a_relay_cannot_enrol_a_machine_for_another_client() {
-    let (lab, admin) = lab().await;
-    let relay = enrolled(&lab, &relay_token(&lab.app, &admin).await, "id-relais", None).await;
-    let through = gateway(&lab, &relay).await;
-
-    let other: i64 = db::query_scalar("INSERT INTO clients (name) VALUES ('Autre') RETURNING id")
-        .fetch_one(&lab.state.pool)
-        .await
-        .expect("client");
-    let reply = lab
-        .app
-        .post("/api/agent/tokens", json!({ "name": "autre", "client_id": other }), Some(&admin))
-        .await;
-    assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
-    let foreign = reply.body["secret"].as_str().unwrap().to_string();
-
-    let (response, _) = enrol_through(&lab, through, &foreign, "id-intrus").await;
-    assert_eq!(response.status(), StatusCode::FORBIDDEN);
-    let count: i64 =
-        db::query_scalar("SELECT COUNT(*) FROM agent_hosts WHERE hostname = 'id-intrus'")
-            .fetch_one(&lab.state.pool)
-            .await
-            .unwrap();
-    assert_eq!(count, 0, "rien n'est enrôlé");
-
-    // Le serveur refuse aussi de préparer une installation à travers ce relais
-    // pour l'autre client.
-    let relay_id = target_of(&lab, "id-relais").await;
-    let reply = lab
-        .app
-        .post(
-            "/api/agent/tokens",
-            json!({ "name": "x", "client_id": other, "relay_id": relay_id }),
-            Some(&admin),
-        )
-        .await;
-    assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{}", reply.body);
-}
-
-#[tokio::test]
 async fn install_commands_through_a_relay_point_at_its_gateway_and_open_it() {
     let (lab, admin) = lab().await;
     enrolled(&lab, &relay_token(&lab.app, &admin).await, "id-relais", None).await;

@@ -26,7 +26,6 @@ mod calculated;
 mod channel_templates;
 mod channels;
 mod chat_actions;
-pub(crate) mod clients;
 mod collectors;
 mod dashboards;
 mod database_settings;
@@ -87,8 +86,6 @@ mod relay_groups;
 mod remediation;
 mod reports;
 mod roles;
-mod saml;
-mod scim;
 mod self_monitoring;
 mod seo_files;
 mod sessions;
@@ -201,12 +198,6 @@ fn protected_routes(state: &AppState) -> Router<AppState> {
             get(ldap::get_config).put(ldap::put_config).delete(ldap::delete_config),
         )
         .route("/auth/ldap/test", post(ldap::test))
-        // Connexion SAML : réglages et lecture de métadonnées d'IdP (`saml.rs`).
-        .route("/auth/saml/config", get(saml::get_config).put(saml::put_config))
-        .route("/auth/saml/metadata/import", post(saml::import_metadata))
-        // Provisionnement SCIM : réglages et jeton du fournisseur (`scim.rs`).
-        .route("/auth/scim", get(scim::get_settings).put(scim::put_settings))
-        .route("/auth/scim/token", post(scim::create_token).delete(scim::delete_token))
         .route("/users", get(users::list).post(users::create))
         .route("/users/{id}", put(users::update).delete(users::delete))
         .route("/users/{id}/unlock", post(users::unlock))
@@ -440,8 +431,6 @@ fn protected_routes(state: &AppState) -> Router<AppState> {
         .merge(database_settings::routes())
         // Modules facultatifs (`features.rs`).
         .merge(features::routes())
-        // Mode multi-clients (MSP) : clients, appartenance, logo (`clients.rs`).
-        .merge(clients::routes())
         // Services métier : composants, règle d'agrégation, état et historique
         // (`business_services.rs`).
         .merge(business_services::routes())
@@ -538,14 +527,6 @@ fn build_router(
         .merge(mobile::public_routes())
         .route("/auth/oidc/start", get(oidc::start))
         .route("/auth/oidc/callback", get(oidc::callback))
-        // Connexion SAML : métadonnées du fournisseur de service, départ vers
-        // l'IdP, réception de sa réponse (un formulaire posté depuis le site de
-        // l'IdP, donc sans en-tête anti-CSRF : la signature de l'assertion fait
-        // foi) et ouverture de la session (`saml.rs`).
-        .route("/auth/saml/metadata", get(saml::metadata))
-        .route("/auth/saml/start", get(saml::start))
-        .route("/auth/saml/acs", post(saml::acs).layer(DefaultBodyLimit::max(saml::MAX_ACS_BYTES)))
-        .route("/auth/saml/complete", get(saml::complete))
         // Réception des mesures poussées par les agents. Volontairement hors du
         // routeur protégé : un agent est un programme installé sur une machine
         // distante, il n'ouvre pas de session et présente un jeton
@@ -581,9 +562,6 @@ fn build_router(
         // Heartbeats : l'URL secrète qu'un cron ou un script appelle (`push.rs`).
         // Ouverte par nécessité — une crontab n'a ni session ni en-tête anti-CSRF.
         .merge(push::public_routes())
-        // Provisionnement SCIM 2.0 (Entra ID, Okta) : hors session, sous le jeton
-        // dédié du fournisseur, vérifié par sa propre garde (`scim.rs`).
-        .merge(scim::routes(&state))
         // Réception Telegraf (protocole de ligne InfluxDB) : hors session, sous
         // jeton de réception `dmi_…`, vérifié avant la lecture du corps (`telegraf.rs`).
         .merge(telegraf::ingest_routes(&state));

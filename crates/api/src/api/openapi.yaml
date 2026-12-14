@@ -10,8 +10,7 @@
 # agents (`/api/ingest`, `/api/agent/commands*`, `/api/agent/relay*`, la
 # WebSocket `/api/agent/ws`), les
 # redirections du navigateur pour OpenID Connect (`/api/auth/oidc/start`,
-# `/api/auth/oidc/callback`) et SAML (`/api/auth/saml/start`, `/acs`,
-# `/complete`), et la distribution de l'agent (`/install.sh`,
+# `/api/auth/oidc/callback`), et la distribution de l'agent (`/install.sh`,
 # `/install.ps1`, `/download/{name}`).
 #
 # Chaque opération porte `x-token-scope` :
@@ -152,11 +151,6 @@ tags:
     description: This document.
   - name: Accounts
     description: Sign-in, sessions, two-factor authentication, SSO and accounts. Session only.
-  - name: SCIM
-    description: >-
-      SCIM 2.0 provisioning of accounts and teams by an identity provider
-      (Entra ID, Okta), with its own bearer token (`dmscim_…`). No API token or
-      session is accepted; disabled, these routes answer 404.
   - name: API tokens
     description: Tokens for scripts and assistants. Session only — a token never creates another token.
   - name: Devices
@@ -1210,7 +1204,7 @@ paths:
         `require_totp`, admins and operators who sign in with a local password and
         have no second factor get `403` with `code: "totp_setup_required"` on every
         route but `GET /api/auth/me`, `GET /api/auth/totp`, the enrolment routes and
-        logout. Single sign-on (OIDC, SAML), LDAP and passkey sessions are exempt,
+        logout. Single sign-on (OIDC), LDAP and passkey sessions are exempt,
         and viewers and wall displays are never concerned.
       security: [{ cookieAuth: [] }]
       x-token-scope: none
@@ -1747,418 +1741,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
-  /api/auth/saml/metadata:
-    get:
-      operationId: getSamlMetadata
-      tags: [Accounts]
-      summary: SAML service provider metadata
-      description: |
-        Public: give this URL (or the document) to the identity provider. It
-        declares the entity ID, the assertion consumer service (HTTP-POST) and
-        that assertions must be signed. The sign-in itself goes through
-        `/api/auth/saml/start` (redirect to the identity provider),
-        `/api/auth/saml/acs` (the provider's HTTP-POST response) and
-        `/api/auth/saml/complete`: browser navigations, not API calls.
-      security: []
-      x-token-scope: public
-      responses:
-        "200":
-          description: SAML 2.0 metadata.
-          content:
-            application/samlmetadata+xml:
-              schema: { type: string }
-
-  /api/auth/saml/config:
-    get:
-      operationId: getSamlConfig
-      tags: [Accounts]
-      summary: SAML single sign-on settings
-      description: Administrator session only.
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      responses:
-        "200":
-          description: The stored settings, with the addresses to declare at the identity provider.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/SamlConfig" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-    put:
-      operationId: putSamlConfig
-      tags: [Accounts]
-      summary: Store SAML single sign-on settings
-      description: |
-        Absent fields take their default. When `enabled`, the identity provider
-        entity ID, sign-in URL and at least one signing certificate are required:
-        unsigned assertions are always refused.
-      parameters:
-        - $ref: "#/components/parameters/StepUpConfirm"
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/SamlConfigUpdate" }
-      responses:
-        "200":
-          description: The new settings.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/SamlConfig" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/ReauthRequired" }
-
-  /api/auth/saml/metadata/import:
-    post:
-      operationId: importSamlMetadata
-      tags: [Accounts]
-      summary: Read identity provider metadata
-      description: Extracts the entity ID, the sign-in URL and the signing certificates. Nothing is stored.
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/SamlMetadataImportRequest" }
-      responses:
-        "200":
-          description: The values to put in the settings form.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/SamlMetadataImport" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-
-  /api/auth/scim:
-    get:
-      operationId: getScimSettings
-      tags: [Accounts]
-      summary: SCIM provisioning settings
-      description: >-
-        Administrator session only. Says whether SCIM provisioning is on, the
-        base URL to give the identity provider, whether a token exists (never
-        the token itself) and the role given to the accounts SCIM creates.
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      responses:
-        "200":
-          description: The settings.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ScimSettings" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-    put:
-      operationId: putScimSettings
-      tags: [Accounts]
-      summary: Turn SCIM provisioning on or off
-      description: >-
-        `default_role` is `viewer`, `operator` or `wall` (wall displays): SCIM
-        never creates an administrator. An absent `default_role` keeps the current one.
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [enabled]
-              properties:
-                enabled: { type: boolean }
-                default_role: { type: string, enum: [viewer, operator, wall] }
-      responses:
-        "200":
-          description: The new settings.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ScimSettings" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-
-  /api/auth/scim/token:
-    post:
-      operationId: createScimToken
-      tags: [Accounts]
-      summary: Generate the SCIM token
-      description: >-
-        Generates a new bearer token for the identity provider and returns it
-        in `token`, this once only. The previous token stops working at once.
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      responses:
-        "200":
-          description: The settings, with the new token in clear.
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - { $ref: "#/components/schemas/ScimSettings" }
-                  - type: object
-                    required: [token]
-                    properties:
-                      token: { type: string, description: "`dmscim_…`, shown once." }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-    delete:
-      operationId: deleteScimToken
-      tags: [Accounts]
-      summary: Revoke the SCIM token
-      description: Every SCIM request is refused until a new token is generated.
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      responses:
-        "204": { description: Token revoked. }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-
-  /api/scim/v2/ServiceProviderConfig:
-    get:
-      operationId: scimServiceProviderConfig
-      tags: [SCIM]
-      summary: SCIM service provider configuration
-      security: [{ scimBearer: [] }]
-      x-token-scope: none
-      responses:
-        "200": { $ref: "#/components/responses/ScimResource" }
-        "401": { $ref: "#/components/responses/ScimError" }
-        "403": { $ref: "#/components/responses/ScimError" }
-        "404": { $ref: "#/components/responses/ScimError" }
-
-  /api/scim/v2/ResourceTypes:
-    get:
-      operationId: scimResourceTypes
-      tags: [SCIM]
-      summary: SCIM resource types (User, Group)
-      security: [{ scimBearer: [] }]
-      x-token-scope: none
-      responses:
-        "200": { $ref: "#/components/responses/ScimList" }
-        "401": { $ref: "#/components/responses/ScimError" }
-        "403": { $ref: "#/components/responses/ScimError" }
-
-  /api/scim/v2/Schemas:
-    get:
-      operationId: scimSchemas
-      tags: [SCIM]
-      summary: SCIM schemas (User, Group)
-      security: [{ scimBearer: [] }]
-      x-token-scope: none
-      responses:
-        "200": { $ref: "#/components/responses/ScimList" }
-        "401": { $ref: "#/components/responses/ScimError" }
-        "403": { $ref: "#/components/responses/ScimError" }
-
-  /api/scim/v2/Users:
-    get:
-      operationId: scimListUsers
-      tags: [SCIM]
-      summary: List provisioned accounts
-      description: >-
-        Only the accounts SCIM created or linked. `filter` understands `eq`
-        comparisons joined by `and` on `id`, `userName`, `externalId`,
-        `displayName`, `active`, `emails` and `emails[type eq "work"].value`;
-        anything else is `400 invalidFilter`.
-      security: [{ scimBearer: [] }]
-      x-token-scope: none
-      parameters:
-        - { $ref: "#/components/parameters/ScimFilter" }
-        - { $ref: "#/components/parameters/ScimStartIndex" }
-        - { $ref: "#/components/parameters/ScimCount" }
-        - { $ref: "#/components/parameters/ScimExcludedAttributes" }
-      responses:
-        "200": { $ref: "#/components/responses/ScimList" }
-        "400": { $ref: "#/components/responses/ScimError" }
-        "401": { $ref: "#/components/responses/ScimError" }
-        "403": { $ref: "#/components/responses/ScimError" }
-    post:
-      operationId: scimCreateUser
-      tags: [SCIM]
-      summary: Provision an account
-      description: >-
-        Creates the account with the `default_role` setting (never admin), or
-        links the existing account with the same `userName` when it is not an
-        administrator and not already provisioned (`409 uniqueness` otherwise).
-        A `password` is never read: the account signs in through SSO.
-      security: [{ scimBearer: [] }]
-      x-token-scope: none
-      requestBody: { $ref: "#/components/requestBodies/ScimResource" }
-      responses:
-        "201": { $ref: "#/components/responses/ScimResource" }
-        "400": { $ref: "#/components/responses/ScimError" }
-        "401": { $ref: "#/components/responses/ScimError" }
-        "403": { $ref: "#/components/responses/ScimError" }
-        "409": { $ref: "#/components/responses/ScimError" }
-
-  /api/scim/v2/Users/{id}:
-    parameters:
-      - { $ref: "#/components/parameters/ScimId" }
-    get:
-      operationId: scimGetUser
-      tags: [SCIM]
-      summary: A provisioned account
-      security: [{ scimBearer: [] }]
-      x-token-scope: none
-      responses:
-        "200": { $ref: "#/components/responses/ScimResource" }
-        "401": { $ref: "#/components/responses/ScimError" }
-        "403": { $ref: "#/components/responses/ScimError" }
-        "404": { $ref: "#/components/responses/ScimError" }
-    put:
-      operationId: scimReplaceUser
-      tags: [SCIM]
-      summary: Replace a provisioned account
-      description: Refused (`403`) on an administrator.
-      security: [{ scimBearer: [] }]
-      x-token-scope: none
-      requestBody: { $ref: "#/components/requestBodies/ScimResource" }
-      responses:
-        "200": { $ref: "#/components/responses/ScimResource" }
-        "400": { $ref: "#/components/responses/ScimError" }
-        "401": { $ref: "#/components/responses/ScimError" }
-        "403": { $ref: "#/components/responses/ScimError" }
-        "404": { $ref: "#/components/responses/ScimError" }
-        "409": { $ref: "#/components/responses/ScimError" }
-    patch:
-      operationId: scimPatchUser
-      tags: [SCIM]
-      summary: Update a provisioned account
-      description: >-
-        `add`, `replace` and `remove`, in any case, with or without `path`.
-        `active: false` (or `"False"`) disables the account and closes its
-        sessions; `true` only re-enables an account SCIM disabled. Attributes
-        DumbMonit does not keep are ignored. Refused (`403`) on an administrator.
-      security: [{ scimBearer: [] }]
-      x-token-scope: none
-      requestBody: { $ref: "#/components/requestBodies/ScimPatch" }
-      responses:
-        "200": { $ref: "#/components/responses/ScimResource" }
-        "400": { $ref: "#/components/responses/ScimError" }
-        "401": { $ref: "#/components/responses/ScimError" }
-        "403": { $ref: "#/components/responses/ScimError" }
-        "404": { $ref: "#/components/responses/ScimError" }
-    delete:
-      operationId: scimDeleteUser
-      tags: [SCIM]
-      summary: Delete a provisioned account
-      description: The account, its sessions and its API tokens go. Refused (`403`) on an administrator.
-      security: [{ scimBearer: [] }]
-      x-token-scope: none
-      responses:
-        "204": { description: Account deleted. }
-        "401": { $ref: "#/components/responses/ScimError" }
-        "403": { $ref: "#/components/responses/ScimError" }
-        "404": { $ref: "#/components/responses/ScimError" }
-
-  /api/scim/v2/Groups:
-    get:
-      operationId: scimListGroups
-      tags: [SCIM]
-      summary: List provisioned teams
-      description: >-
-        Only the teams SCIM created or linked. `filter` understands `eq`
-        comparisons joined by `and` on `id`, `displayName`, `externalId` and
-        `members`. `excludedAttributes=members` leaves the members out.
-      security: [{ scimBearer: [] }]
-      x-token-scope: none
-      parameters:
-        - { $ref: "#/components/parameters/ScimFilter" }
-        - { $ref: "#/components/parameters/ScimStartIndex" }
-        - { $ref: "#/components/parameters/ScimCount" }
-        - { $ref: "#/components/parameters/ScimExcludedAttributes" }
-      responses:
-        "200": { $ref: "#/components/responses/ScimList" }
-        "400": { $ref: "#/components/responses/ScimError" }
-        "401": { $ref: "#/components/responses/ScimError" }
-        "403": { $ref: "#/components/responses/ScimError" }
-    post:
-      operationId: scimCreateGroup
-      tags: [SCIM]
-      summary: Provision a team
-      description: >-
-        Creates the team, or links the existing team with the same name when no
-        provider manages it yet. Folder rights stay the administrator's: a new
-        team sees nothing until it is given some.
-      security: [{ scimBearer: [] }]
-      x-token-scope: none
-      requestBody: { $ref: "#/components/requestBodies/ScimResource" }
-      responses:
-        "201": { $ref: "#/components/responses/ScimResource" }
-        "400": { $ref: "#/components/responses/ScimError" }
-        "401": { $ref: "#/components/responses/ScimError" }
-        "403": { $ref: "#/components/responses/ScimError" }
-        "409": { $ref: "#/components/responses/ScimError" }
-
-  /api/scim/v2/Groups/{id}:
-    parameters:
-      - { $ref: "#/components/parameters/ScimId" }
-    get:
-      operationId: scimGetGroup
-      tags: [SCIM]
-      summary: A provisioned team
-      security: [{ scimBearer: [] }]
-      x-token-scope: none
-      parameters:
-        - { $ref: "#/components/parameters/ScimExcludedAttributes" }
-      responses:
-        "200": { $ref: "#/components/responses/ScimResource" }
-        "401": { $ref: "#/components/responses/ScimError" }
-        "403": { $ref: "#/components/responses/ScimError" }
-        "404": { $ref: "#/components/responses/ScimError" }
-    put:
-      operationId: scimReplaceGroup
-      tags: [SCIM]
-      summary: Replace a provisioned team
-      description: >-
-        With `members`, the members SCIM added follow the list; members added by
-        an administrator always stay. A linked team keeps its name.
-      security: [{ scimBearer: [] }]
-      x-token-scope: none
-      requestBody: { $ref: "#/components/requestBodies/ScimResource" }
-      responses:
-        "200": { $ref: "#/components/responses/ScimResource" }
-        "400": { $ref: "#/components/responses/ScimError" }
-        "401": { $ref: "#/components/responses/ScimError" }
-        "403": { $ref: "#/components/responses/ScimError" }
-        "404": { $ref: "#/components/responses/ScimError" }
-        "409": { $ref: "#/components/responses/ScimError" }
-    patch:
-      operationId: scimPatchGroup
-      tags: [SCIM]
-      summary: Update a provisioned team
-      description: >-
-        `members` add, remove and replace, `members[value eq "…"]` remove,
-        `displayName` and `externalId`.
-      security: [{ scimBearer: [] }]
-      x-token-scope: none
-      requestBody: { $ref: "#/components/requestBodies/ScimPatch" }
-      responses:
-        "204": { description: Team updated. }
-        "400": { $ref: "#/components/responses/ScimError" }
-        "401": { $ref: "#/components/responses/ScimError" }
-        "403": { $ref: "#/components/responses/ScimError" }
-        "404": { $ref: "#/components/responses/ScimError" }
-    delete:
-      operationId: scimDeleteGroup
-      tags: [SCIM]
-      summary: Delete a provisioned team
-      description: >-
-        Deletes the team when SCIM created it; otherwise only removes the members
-        SCIM added and unlinks it.
-      security: [{ scimBearer: [] }]
-      x-token-scope: none
-      responses:
-        "204": { description: Team deleted or unlinked. }
-        "401": { $ref: "#/components/responses/ScimError" }
-        "403": { $ref: "#/components/responses/ScimError" }
-        "404": { $ref: "#/components/responses/ScimError" }
-
   /api/users:
     get:
       operationId: listUsers
@@ -2441,7 +2023,7 @@ paths:
       operationId: updateTeam
       tags: [Accounts]
       summary: Update a team
-      description: An omitted field keeps its value. Members added by an identity provider or SCIM are kept.
+      description: An omitted field keeps its value. Members added by an identity provider are kept.
       security: [{ cookieAuth: [] }]
       x-token-scope: none
       requestBody:
@@ -2468,233 +2050,6 @@ paths:
       x-token-scope: none
       responses:
         "204": { description: Team deleted. }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
-  /api/clients:
-    get:
-      operationId: listClients
-      tags: [Accounts]
-      summary: MSP clients, the MSP setting and the accounts in no client
-      description: MSP administrator session only.
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      responses:
-        "200":
-          description: Clients.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ClientsOverview" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-    post:
-      operationId: createClient
-      tags: [Accounts]
-      summary: Create a client
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/ClientInput" }
-      responses:
-        "201":
-          description: Client created.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Client" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "409": { $ref: "#/components/responses/Conflict" }
-
-  /api/clients/settings:
-    put:
-      operationId: updateMspSettings
-      tags: [Accounts]
-      summary: Turn MSP mode on or off
-      description: >-
-        Off, every account sees what its role and teams allow, as before. On,
-        a non-admin account only sees the clients it belongs to.
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/MspSettings" }
-      responses:
-        "200":
-          description: The setting.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/MspSettings" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-
-  /api/clients/overview:
-    get:
-      operationId: getClientsOverview
-      tags: [Accounts]
-      summary: State of each client, for the MSP overview
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      responses:
-        "200":
-          description: One entry per client.
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/ClientHealth" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-
-  /api/clients/assignments:
-    get:
-      operationId: getClientAssignments
-      tags: [Accounts]
-      summary: The client of every object that has one
-      description: >-
-        One map per kind (`targets`, `status_pages`, `agent_tokens`,
-        `channels`, `rules`, `silences`, `reports`) from object id to client
-        id. An object missing from its map is shared by the instance.
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      responses:
-        "200":
-          description: The maps.
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties:
-                  type: object
-                  additionalProperties: { type: integer, format: int64 }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-
-  /api/clients/assign:
-    put:
-      operationId: assignToClient
-      tags: [Accounts]
-      summary: Move objects to a client
-      description: >-
-        Moving a target takes along what depends on it (children, relayed
-        targets, label-managed monitors) and cuts any link left between two
-        clients. A status page of a client may only list targets of that
-        client; a maintenance window on a target follows the target.
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/ClientAssign" }
-      responses:
-        "204": { description: Moved. }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-        "409": { $ref: "#/components/responses/Conflict" }
-
-  /api/clients/{id}:
-    parameters:
-      - $ref: "#/components/parameters/Id"
-    put:
-      operationId: updateClient
-      tags: [Accounts]
-      summary: Update a client
-      description: An omitted field keeps its value. Members added by an identity provider are kept.
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/ClientInput" }
-      responses:
-        "200":
-          description: The client.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Client" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-        "409": { $ref: "#/components/responses/Conflict" }
-    delete:
-      operationId: deleteClient
-      tags: [Accounts]
-      summary: Delete an empty client
-      description: >-
-        Refused while the client has targets, status pages or agent tokens,
-        and for the default client. Its channels, rules, maintenance windows
-        and report schedules go with it.
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      responses:
-        "204": { description: Client deleted. }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-        "409": { $ref: "#/components/responses/Conflict" }
-
-  /api/clients/{id}/logo:
-    parameters:
-      - $ref: "#/components/parameters/Id"
-    get:
-      operationId: getClientLogo
-      tags: [Accounts]
-      summary: Logo of a client
-      description: For the MSP administrator and the members of the client; 404 for anyone else.
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      responses:
-        "200":
-          description: The image.
-          content:
-            image/png: { schema: { type: string, format: binary } }
-            image/jpeg: { schema: { type: string, format: binary } }
-            image/webp: { schema: { type: string, format: binary } }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-    put:
-      operationId: uploadClientLogo
-      tags: [Accounts]
-      summary: Set the logo of a client
-      description: PNG, JPEG or WebP, 256 KiB at most, shown on its reports and status pages.
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [data]
-              properties:
-                data: { type: string, description: "The file in base64, with or without a `data:` prefix." }
-      responses:
-        "204": { description: Logo stored. }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-    delete:
-      operationId: deleteClientLogo
-      tags: [Accounts]
-      summary: Remove the logo of a client
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      responses:
-        "204": { description: Logo removed. }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -3653,8 +3008,8 @@ paths:
         failure the server keeps the current database and the error shows in
         `pending`. To PostgreSQL, the URL is checked as by the test operation
         first and stored encrypted. Refused (`409`) when
-        `DUMBMONIT_DATABASE_URL` is set, with high availability, or towards
-        the engine already in use.
+        `DUMBMONIT_DATABASE_URL` is set, or towards the engine already in
+        use.
       security: [{ cookieAuth: [] }]
       x-token-scope: none
       requestBody:
@@ -4323,8 +3678,7 @@ paths:
         as they are. Each device is checked as a single edit would be (it must
         exist and be visible, a team-restricted account needs `manage` on it
         and on the destination folder, a monitor managed by Docker labels or a
-        configuration file is refused, a channel of another MSP client is
-        refused) and gets its own verdict in `results`. The devices that pass
+        configuration file is refused) and gets its own verdict in `results`. The devices that pass
         are written together in one transaction. A request that changes
         nothing, or an interval, folder name, tag or channel that is invalid
         for every device, is refused as a whole (400).
@@ -6270,9 +5624,7 @@ paths:
         times (mean and 95th percentile) and, with `objective`, whether each
         monitor met it. Without `from` and `to`, the previous calendar month.
         `from` and `to` are inclusive days in `tz`, one year at most; a period
-        that is not over stops at now. Administrators only, except in MSP
-        mode, where a member of a client reads the report of that client
-        (`client`), and of nothing else.
+        that is not over stops at now. Administrators only.
       x-token-scope: read
       parameters:
         - { name: from, in: query, schema: { type: string, format: date }, description: First day included. }
@@ -6284,7 +5636,6 @@ paths:
         - { name: objective, in: query, schema: { type: number, exclusiveMinimum: 0, maximum: 100 }, description: Availability objective in percent. }
         - { name: page, in: query, schema: { type: integer, format: int64 }, description: Status page whose title heads the report. }
         - { name: title, in: query, schema: { type: string, maxLength: 120 }, description: Report name shown under the header. }
-        - { name: client, in: query, schema: { type: integer, format: int64 }, description: "MSP mode: the client reported on (its targets only, its name and logo). Required for a member of several clients." }
         - { name: template, in: query, schema: { type: string, enum: [detailed, summary], default: detailed }, description: "PDF template: `detailed` (every monitor and incident) or `summary` (one or two pages: overall availability against the objective, availability by group or monitor, major incidents, total downtime)." }
         - { name: paper, in: query, schema: { type: string, enum: [a4, letter], default: a4 } }
         - name: sections
@@ -6292,7 +5643,7 @@ paths:
           schema: { type: string, example: "summary,chart,monitors,incidents" }
           description: "Comma-separated sections to include, among `summary`, `chart`, `monitors`, `incidents`, `maintenance`, `response_times`, `notes`. Omitted: all of them."
         - { name: notes, in: query, schema: { type: string, maxLength: 2000 }, description: Free text printed in the Notes section. }
-        - { name: logo, in: query, schema: { type: string, enum: [auto, client, page, custom, none], default: auto }, description: "Logo at the top: `auto` (the client's, else the status page's), `client`, `page`, `custom` (the logo uploaded for reports, `/api/reports/logo`) or `none`. `true` and `false` are read as `auto` and `none`." }
+        - { name: logo, in: query, schema: { type: string, enum: [auto, page, custom, none], default: auto }, description: "Logo at the top: `auto` (the status page's), `page`, `custom` (the logo uploaded for reports, `/api/reports/logo`) or `none`. `true` and `false` are read as `auto` and `none`." }
         - name: scope
           in: query
           schema: { type: string, example: '{"targets":[1,2],"groups":["Edge"]}' }
@@ -12921,7 +12272,7 @@ paths:
       summary: Dashboards of this account, then the shared ones
       description: >-
         The account's own dashboards first, then those other accounts share, by name. An
-        account limited by its teams or clients only gets its own. Session only.
+        account limited by its teams only gets its own. Session only.
       security: [{ cookieAuth: [] }]
       x-token-scope: none
       responses:
@@ -12941,8 +12292,8 @@ paths:
       description: >-
         Every account may create dashboards (100 at most); the new one belongs to it. A file
         exported from the interface is accepted as is: unknown keys are ignored. Widgets are
-        checked and only the keys of their type are kept. An account limited by its teams or
-        clients cannot share. Session only.
+        checked and only the keys of their type are kept. An account limited by its teams
+        cannot share. Session only.
       security: [{ cookieAuth: [] }]
       x-token-scope: none
       requestBody:
@@ -13079,7 +12430,7 @@ paths:
       description: >-
         A shared dashboard, shown at `/` to every account that has not chosen another home
         page; `null` brings the Overview back. Stopping sharing it or deleting it brings the
-        Overview back too. Accounts limited by their teams or clients keep their own choice.
+        Overview back too. Accounts limited by their teams keep their own choice.
         Administrator session only, recorded in the audit log (`dashboard.home_default`).
       security: [{ cookieAuth: [] }]
       x-token-scope: none
@@ -13108,7 +12459,7 @@ paths:
       operationId: listRelayGroups
       tags: [Agents]
       summary: Relay groups of the remote sites
-      description: "Each group, its relays with their state (`online`, `offline` past the failover delay, `not_relay`, `ineligible`: behind another relay or of another client) and the monitors each one probes right now. Session only."
+      description: "Each group, its relays with their state (`online`, `offline` past the failover delay, `not_relay`, `ineligible`: behind another relay) and the monitors each one probes right now. Session only."
       security: [{ cookieAuth: [] }]
       x-token-scope: none
       responses:
@@ -13125,7 +12476,7 @@ paths:
       operationId: createRelayGroup
       tags: [Agents]
       summary: Create a relay group
-      description: "Monitors given to the group (`relay_group_id` on a device) are spread over its live relays, the least loaded first; a relay silent for longer than `failover_delay_secs` hands them over to the others, and gets its share back gradually once it has been up as long. A relay belongs to one group and always connects directly (never behind another relay); all relays of a group belong to the same client. Administrator session only, recorded in the audit log (`relay_group.created`)."
+      description: "Monitors given to the group (`relay_group_id` on a device) are spread over its live relays, the least loaded first; a relay silent for longer than `failover_delay_secs` hands them over to the others, and gets its share back gradually once it has been up as long. A relay belongs to one group and always connects directly (never behind another relay). Administrator session only, recorded in the audit log (`relay_group.created`)."
       security: [{ cookieAuth: [] }]
       x-token-scope: none
       requestBody:
@@ -13695,14 +13046,6 @@ components:
         (outputs.influxdb_v2) or as the password of HTTP Basic (outputs.influxdb).
         Valid only on `/api/telegraf/write`, `/api/telegraf/api/v2/write` and
         `/api/telegraf/query`. 600 requests per minute per token.
-    scimBearer:
-      type: http
-      scheme: bearer
-      bearerFormat: dmscim_…
-      description: >-
-        The SCIM token generated in Settings for the identity provider. Valid
-        only on `/api/scim/v2`; repeated failures from one address are answered
-        429.
     deviceKey:
       type: http
       scheme: bearer
@@ -13713,9 +13056,9 @@ components:
         `Authorization: Bearer dmd_…`. Never together with the session cookie
         (`401`). It grants the rights of its account — viewer, operator or
         admin, alert handling included — except managing accounts, roles,
-        teams, clients, sessions, two-factor authentication and tokens
+        teams, sessions, two-factor authentication and tokens
         (`/api/users`, `/api/roles`, `/api/tokens`, agent and Telegraf tokens,
-        writes to `/api/teams` and `/api/clients`, and every `/api/auth` route
+        writes to `/api/teams`, and every `/api/auth` route
         but `GET /api/auth/me`, `GET /api/auth/sessions`, the account's
         notification settings, `DELETE /api/auth/mobile/session` and
         `/api/auth/mobile/push`): those answer `403`. No `X-Requested-With`
@@ -13742,30 +13085,6 @@ components:
         password), base64-encoded UTF-8, to confirm a sensitive action. Needed
         only when the session's last sign-in or confirmation is more than 10
         minutes old.
-      schema: { type: string }
-    ScimId:
-      name: id
-      in: path
-      required: true
-      description: SCIM id (a UUID).
-      schema: { type: string }
-    ScimFilter:
-      name: filter
-      in: query
-      description: 'For example `userName eq "jane@example.org"`.'
-      schema: { type: string }
-    ScimStartIndex:
-      name: startIndex
-      in: query
-      schema: { type: integer, minimum: 1, default: 1 }
-    ScimCount:
-      name: count
-      in: query
-      schema: { type: integer, minimum: 0, maximum: 200, default: 200 }
-    ScimExcludedAttributes:
-      name: excludedAttributes
-      in: query
-      description: Comma-separated attributes to leave out, such as `members`.
       schema: { type: string }
     LogDays:
       name: days
@@ -13839,22 +13158,6 @@ components:
       description: "`Bearer` (with `error=\"invalid_token\"` for an expired token)."
       schema: { type: string }
 
-  requestBodies:
-    ScimResource:
-      required: true
-      content:
-        application/scim+json:
-          schema: { $ref: "#/components/schemas/ScimResource" }
-        application/json:
-          schema: { $ref: "#/components/schemas/ScimResource" }
-    ScimPatch:
-      required: true
-      content:
-        application/scim+json:
-          schema: { $ref: "#/components/schemas/ScimPatch" }
-        application/json:
-          schema: { $ref: "#/components/schemas/ScimPatch" }
-
   responses:
     ReauthRequired:
       description: >-
@@ -13872,35 +13175,6 @@ components:
             properties:
               error: { type: string }
               code: { type: string, enum: [reauth_required] }
-    ScimResource:
-      description: A SCIM resource (RFC 7643).
-      content:
-        application/scim+json:
-          schema: { $ref: "#/components/schemas/ScimResource" }
-    ScimList:
-      description: A SCIM `ListResponse`.
-      content:
-        application/scim+json:
-          schema:
-            type: object
-            required: [schemas, totalResults, Resources]
-            properties:
-              schemas: { type: array, items: { type: string } }
-              totalResults: { type: integer }
-              startIndex: { type: integer }
-              itemsPerPage: { type: integer }
-              Resources:
-                type: array
-                items: { $ref: "#/components/schemas/ScimResource" }
-    ScimError:
-      description: >-
-        A SCIM error: `400` (`scimType` invalidFilter, invalidValue,
-        invalidSyntax, mutability, noTarget, invalidPath), `401` missing or
-        wrong token, `403` the target is an administrator, `404` unknown id or
-        SCIM disabled, `409` uniqueness, `429` too many failed attempts.
-      content:
-        application/scim+json:
-          schema: { $ref: "#/components/schemas/ScimError" }
     BadRequest:
       description: The request is malformed or invalid.
       content:
@@ -13968,48 +13242,6 @@ components:
           schema: { type: string }
 
   schemas:
-    ScimSettings:
-      type: object
-      required: [enabled, base_url, token_set, token_created_at, default_role]
-      properties:
-        enabled: { type: boolean }
-        base_url: { type: string, description: "Tenant URL to give the identity provider: `<origin>/api/scim/v2`." }
-        token_set: { type: boolean }
-        token_created_at: { type: [string, "null"], description: RFC 3339 UTC. }
-        default_role: { type: string, enum: [viewer, operator, wall] }
-
-    ScimResource:
-      type: object
-      description: A SCIM `User` or `Group` (RFC 7643 §4), or a discovery document.
-      additionalProperties: true
-      properties:
-        schemas: { type: array, items: { type: string } }
-        id: { type: string }
-
-    ScimPatch:
-      type: object
-      required: [Operations]
-      properties:
-        schemas: { type: array, items: { type: string } }
-        Operations:
-          type: array
-          items:
-            type: object
-            required: [op]
-            properties:
-              op: { type: string, description: "`add`, `replace` or `remove`, in any case." }
-              path: { type: string }
-              value: {}
-
-    ScimError:
-      type: object
-      required: [schemas, status, detail]
-      properties:
-        schemas: { type: array, items: { type: string } }
-        status: { type: string, description: The HTTP status, as a string. }
-        scimType: { type: string }
-        detail: { type: string }
-
     RunbookLink:
       type: object
       required: [scope, value]
@@ -14312,7 +13544,7 @@ components:
         username: { type: string }
         display_name: { type: string }
         role: { $ref: "#/components/schemas/Role" }
-        source: { type: string, enum: [manual, idp, scim] }
+        source: { type: string, enum: [manual, idp] }
     Team:
       type: object
       required: [id, name, description, idp_groups, members, grants, created_at]
@@ -14362,97 +13594,10 @@ components:
       allOf:
         - { $ref: "#/components/schemas/User" }
         - type: object
-          required: [access, msp]
+          required: [access]
           properties:
             access: { $ref: "#/components/schemas/TeamAccess" }
-            msp: { $ref: "#/components/schemas/MspAccess" }
-    MspAccess:
-      type: object
-      required: [enabled, admin, clients]
-      properties:
-        enabled: { type: boolean, description: MSP mode is on. }
-        admin: { type: boolean, description: "MSP administrator: sees and manages every client." }
-        clients:
-          type: array
-          description: Clients the account can pick - all of them for the MSP administrator, its own otherwise. Empty when MSP mode is off.
-          items: { $ref: "#/components/schemas/ClientRef" }
-        current: { type: [integer, "null"], format: int64, description: "Client of the current view (header `X-DumbMonit-Client`, or the only client of the account)." }
-    ClientRef:
-      type: object
-      required: [id, name, has_logo]
-      properties:
-        id: { type: integer, format: int64 }
-        name: { type: string }
-        has_logo: { type: boolean }
-    Client:
-      type: object
-      required: [id, name, description, contacts, idp_groups, members, targets, has_logo, sla_report, report_timezone, created_at, updated_at]
-      properties:
-        id: { type: integer, format: int64 }
-        name: { type: string }
-        description: { type: string }
-        contacts: { type: array, items: { type: string, format: email }, description: Recipients of the automatic monthly SLA report. }
-        monitor_quota: { type: [integer, "null"], description: "Most targets the client may have; `null` for no limit." }
-        idp_groups: { type: array, items: { type: string } }
-        members: { type: array, items: { $ref: "#/components/schemas/TeamMember" } }
-        targets: { type: integer }
-        has_logo: { type: boolean }
-        sla_report: { type: boolean, description: Send the SLA report of the past month to the contacts on the 1st. }
-        sla_objective: { type: [number, "null"] }
-        report_timezone: { type: string }
-        report_last_period: { type: [string, "null"], description: "Last month sent, `YYYY-MM`." }
-        report_last_error: { type: [string, "null"] }
-        created_at: { type: string }
-        updated_at: { type: string }
-    ClientInput:
-      type: object
-      description: An omitted field keeps its value.
-      properties:
-        name: { type: string, maxLength: 80 }
-        description: { type: string, maxLength: 500 }
-        contacts: { type: array, items: { type: string, format: email }, maxItems: 20 }
-        monitor_quota: { type: [integer, "null"], minimum: 0 }
-        idp_groups: { type: array, items: { type: string } }
-        members: { type: array, items: { type: integer, format: int64 }, description: Accounts added by hand. }
-        sla_report: { type: boolean }
-        sla_objective: { type: [number, "null"], exclusiveMinimum: 0, maximum: 100 }
-        report_timezone: { type: string }
-    MspSettings:
-      type: object
-      required: [enabled]
-      properties:
-        enabled: { type: boolean, description: "MSP mode on. Off, a single-client instance behaves as before." }
-    ClientsOverview:
-      type: object
-      required: [settings, clients, unassigned_users]
-      properties:
-        settings: { $ref: "#/components/schemas/MspSettings" }
-        clients: { type: array, items: { $ref: "#/components/schemas/Client" } }
-        unassigned_users: { type: array, items: { type: integer, format: int64 }, description: Non-admin accounts in no client - with MSP mode on they see nothing. }
-    ClientHealth:
-      type: object
-      required: [id, name, has_logo, targets, alerting_targets, critical, warning, info, paused]
-      properties:
-        id: { type: integer, format: int64 }
-        name: { type: string }
-        has_logo: { type: boolean }
-        targets: { type: integer }
-        monitor_quota: { type: [integer, "null"] }
-        alerting_targets: { type: integer, description: Targets with at least one firing alert. }
-        critical: { type: integer }
-        warning: { type: integer }
-        info: { type: integer }
-        paused: { type: integer }
-    ClientKind:
-      type: string
       enum: [target, status_page, agent_token, channel, rule, silence, report, runbook, remediation_action]
-    ClientAssign:
-      type: object
-      required: [kind, ids]
-      properties:
-        kind: { $ref: "#/components/schemas/ClientKind" }
-        ids: { type: array, items: { type: integer, format: int64 }, maxItems: 1000 }
-        client_id: { type: [integer, "null"], format: int64, description: "`null`: shared by the instance (channels, rules, maintenance windows, reports, status pages)." }
     User:
       type: object
       required: [id, username, display_name, role, auth, disabled, totp_enabled, created_at]
@@ -14461,7 +13606,7 @@ components:
         username: { type: string }
         display_name: { type: string }
         role: { $ref: "#/components/schemas/Role" }
-        auth: { type: string, enum: [password, ldap, saml, oidc] }
+        auth: { type: string, enum: [password, ldap, oidc] }
         disabled: { type: boolean }
         totp_enabled: { type: boolean }
         created_at: { type: string }
@@ -14505,12 +13650,6 @@ components:
           required: [enabled]
           properties:
             enabled: { type: boolean, description: Usernames without a local password are checked against the directory. }
-        saml:
-          type: object
-          required: [enabled, label]
-          properties:
-            enabled: { type: boolean, description: "SAML sign-in is configured; the button leads to `/api/auth/saml/start`." }
-            label: { type: string, description: Button label. }
         passkeys: { type: boolean, description: "At least one passkey is registered: the sign-in screen offers to use one." }
         demo: { type: boolean }
         totp_setup_required: { type: boolean, description: "The instance policy holds this session at two-factor enrolment until it is done." }
@@ -14627,7 +13766,7 @@ components:
             suggest_postgres: { type: boolean }
             reasons:
               type: array
-              description: Stable codes, never on PostgreSQL. `database_size` (file over 2 GiB), `monitor_count` (over 500 monitors), `lock_contention` (50 or more SQLite lock waits given up since the start), `high_availability` (high availability configured).
+              description: Stable codes, never on PostgreSQL. `database_size` (file over 2 GiB), `monitor_count` (over 500 monitors), `lock_contention` (50 or more SQLite lock waits given up since the start).
               items: { type: string }
         pending:
           oneOf:
@@ -14707,7 +13846,7 @@ components:
         user_agent: { type: [string, "null"], description: "`User-Agent` at sign-in, truncated to 256 characters." }
         browser: { type: [string, "null"], examples: [Firefox] }
         os: { type: [string, "null"], examples: [Linux] }
-        via: { type: [string, "null"], enum: [password, passkey, ldap, oidc, saml, mobile, null], description: "`mobile`: the mobile app, paired with a one-time code; such a session is renewed while it is used." }
+        via: { type: [string, "null"], enum: [password, passkey, ldap, oidc, mobile, null], description: "`mobile`: the mobile app, paired with a one-time code; such a session is renewed while it is used." }
         device_name: { type: [string, "null"], description: Name of the paired device, for a `mobile` session. }
         credential: { type: string, enum: [cookie, device_key], description: "`device_key`: a mobile app session opened in token mode (`Authorization: Bearer dmd_…`)." }
         current: { type: boolean }
@@ -14832,53 +13971,6 @@ components:
         action: { type: string, examples: [login, login.failed, token.created, user.updated] }
         subject: { type: [string, "null"] }
         ip: { type: [string, "null"] }
-    SamlConfigUpdate:
-      type: object
-      properties:
-        enabled: { type: boolean }
-        idp_entity_id: { type: string, description: "Identity provider entity ID: the expected `Issuer`." }
-        idp_sso_url: { type: string, description: Identity provider sign-in endpoint (HTTP-Redirect binding). }
-        idp_certificates:
-          type: array
-          items: { type: string }
-          description: PEM signing certificates of the identity provider (several during a rollover). Only these keys verify assertions.
-        sp_entity_id: { type: string, description: "DumbMonit's entity ID (the expected audience). Empty: `sp_metadata_url`." }
-        allow_idp_initiated: { type: boolean, description: Accept responses the identity provider sends without a request. Off by default. }
-        auto_create: { type: boolean, description: Create an account on first sign-in. Off by default. }
-        trust_email:
-          type: boolean
-          description: >-
-            Link an identity to an existing account that already signs in another
-            way (password, directory) by the e-mail the identity provider sends.
-            Off by default: SAML has no `email_verified`. Accounts created without
-            a password, waiting for their first SSO sign-in, are always linked;
-            administrators with a password never are.
-        button_label: { type: string, description: "Sign-in button label. Empty: `SAML`." }
-        attr_email: { type: string, description: E-mail attribute name. Empty tries the usual names (Entra ID, Okta, Keycloak). }
-        attr_name: { type: string, description: Display name attribute. Empty tries the usual names. }
-        attr_groups: { type: string, description: Groups attribute. Empty tries the usual names. }
-        admin_groups: { type: array, items: { type: string } }
-        operator_groups: { type: array, items: { type: string } }
-        wall_groups: { type: array, items: { type: string }, description: Members who are in no admin or operator group become wall displays. }
-    SamlConfig:
-      allOf:
-        - $ref: "#/components/schemas/SamlConfigUpdate"
-        - type: object
-          properties:
-            sp_metadata_url: { type: string, readOnly: true, description: Service provider metadata URL to give to the identity provider. }
-            acs_url: { type: string, readOnly: true, description: Assertion consumer service (reply URL) to declare at the identity provider. }
-    SamlMetadataImportRequest:
-      type: object
-      required: [xml]
-      properties:
-        xml: { type: string, description: The identity provider metadata document. }
-    SamlMetadataImport:
-      type: object
-      required: [idp_entity_id, idp_sso_url, idp_certificates]
-      properties:
-        idp_entity_id: { type: string }
-        idp_sso_url: { type: string }
-        idp_certificates: { type: array, items: { type: string } }
     OidcConfig:
       type: object
       properties:
@@ -15188,7 +14280,6 @@ components:
         relay: { type: boolean, description: The machine it enrols becomes a relay for its site at its first report. }
         relay_site: { type: [string, "null"] }
         ad_domain: { type: [string, "null"], description: Active Directory fleet token - enrols only fully qualified names in this domain. }
-        client_id: { type: integer, format: int64, description: "MSP mode: the client this token enrols into, and the only one its machines report to." }
         dormant_at: { type: [string, "null"], description: "Fleet token put to sleep after enrolling no machine for the configured days; `null` while in service." }
     AgentEnrolmentSettings:
       type: object
@@ -15484,8 +14575,7 @@ components:
         expires_in_days: { type: [integer, "null"], minimum: 1 }
         relay: { type: boolean, default: false, description: Make the enrolled machine a relay for a remote site. }
         site: { type: [string, "null"], maxLength: 80, description: Site of that relay. }
-        client_id: { type: [integer, "null"], format: int64, description: "MSP mode: the client the token enrols into. Absent: the default client." }
-        relay_id: { type: [integer, "null"], format: int64, description: "Install through this relay agent (a site behind a firewall): the commands point at its gateway, which the server asks the relay to open. The relay must belong to the same client." }
+        relay_id: { type: [integer, "null"], format: int64, description: "Install through this relay agent (a site behind a firewall): the commands point at its gateway, which the server asks the relay to open." }
         relay_host: { type: [string, "null"], maxLength: 253, description: Address the site reaches the relay at (host name or IP, no scheme or port). }
         agent_port_only: { type: boolean, default: false, description: "Commands that use the agent port only (a remote site). Always on for a relay token." }
         transport:
@@ -16018,7 +15108,6 @@ components:
         via_agent: { type: [integer, "null"], format: int64, description: Relay agent probing this device; `null` means the server. }
         relay_group_id: { type: [integer, "null"], format: int64, description: "Relay group probing this device instead of a single relay (see `/api/relay-groups`); `null`: none." }
         relay_group_agent: { type: [integer, "null"], format: int64, description: "Relay of the group probing it right now; `null` when no relay of the group is available (or no group)." }
-        client_id: { type: integer, format: int64, description: "MSP mode: the client of the target (`1`, the default client, otherwise)." }
         interval_secs: { type: integer }
         enabled: { type: boolean }
         tags:
@@ -16474,8 +15563,7 @@ components:
         profile_id: { type: [string, "null"], description: "Absent on `PUT` keeps the detected profile; `\"\"` clears it." }
         parent_id: { type: [integer, "null"], format: int64 }
         via_agent: { type: [integer, "null"], format: int64, description: "Absent on `PUT` keeps the relay; `null` means direct probing." }
-        relay_group_id: { type: [integer, "null"], format: int64, description: "Relay group that probes this device, its live relays sharing the load (not with `via_agent` or `multisite`; the group must belong to the same client). `null`: none. Absent on `PUT` keeps the group, unless `via_agent` picks a relay. Changing it requires the credential again." }
-        client_id: { type: integer, format: int64, description: "MSP mode: the client of the target. Absent on `POST`: the client chosen in the header, the only client of the account, or the default client. Only an MSP administrator changes it on `PUT`; the targets depending on it move along." }
+        relay_group_id: { type: [integer, "null"], format: int64, description: "Relay group that probes this device, its live relays sharing the load (not with `via_agent` or `multisite`). `null`: none. Absent on `PUT` keeps the group, unless `via_agent` picks a relay. Changing it requires the credential again." }
         interval_secs: { type: integer, minimum: 10, maximum: 604800, default: 60 }
         enabled: { type: boolean, default: true }
         note: { type: string, maxLength: 2000, description: "Free-text note. Absent on `PUT` keeps it; empty clears it." }
@@ -16487,7 +15575,7 @@ components:
         location_id: { type: [integer, "null"], format: int64, description: "Location on the world map; `null`: none. Absent on `PUT` keeps the assignment." }
         channels:
           type: array
-          description: "Notification channels of this device (see `Target.channels`). Absent on `PUT` keeps them; `[]` goes back to the channels of the alert rules. A channel of another MSP client is refused."
+          description: "Notification channels of this device (see `Target.channels`). Absent on `PUT` keeps them; `[]` goes back to the channels of the alert rules."
           items: { type: integer, format: int64 }
         multisite:
           description: "Probe from several locations (uptime monitors only, at least two locations, not combined with `via_agent`); `null`: one place. Absent on `PUT` keeps the setting."
@@ -17446,7 +16534,7 @@ components:
         title: { type: [string, "null"], maxLength: 120, description: Heading under the brand; null is "Availability report". }
         notes: { type: string, maxLength: 2000, default: "" }
         show_logo: { type: boolean, default: true, description: "Kept for layouts saved before `logo`; always `logo != none` once saved. `false` wins over `logo`." }
-        logo: { type: string, enum: [auto, client, page, custom, none], default: auto, description: "Where the logo comes from: `auto` (the client's, else the status page's), `client`, `page`, `custom` (`/api/reports/logo`) or `none`." }
+        logo: { type: string, enum: [auto, page, custom, none], default: auto, description: "Where the logo comes from: `auto` (the status page's), `page`, `custom` (`/api/reports/logo`) or `none`." }
         objectives: { $ref: "#/components/schemas/ReportObjectives" }
     ReportObjectives:
       type: object
@@ -18021,8 +17109,7 @@ components:
             accent: { type: string }
             footer_text: { type: string }
             homepage_url: { type: string }
-            logo_url: { type: [string, "null"], description: "The page logo, or in MSP mode the logo of the page's client." }
-            brand_name: { type: string, description: "MSP mode: name of the page's client. Absent otherwise." }
+            logo_url: { type: [string, "null"], description: "The page logo." }
             subscribe: { type: boolean, description: The page offers at least one subscription. }
             subscribe_kinds:
               type: array
@@ -18144,7 +17231,6 @@ components:
         gateway_wanted: { type: [integer, "null"], description: Gateway port asked from the UI; null when closed. }
         gateway_port: { type: [integer, "null"], description: Port the relay reports its gateway listening on. }
         gateway_host: { type: [string, "null"], description: Address the site reaches the relay at. }
-        client_id: { type: [integer, "null"], format: int64, description: Client of the agent; a relay only carries machines of its own client. }
     MetricsCatalog:
       type: object
       required: [metrics, truncated]
@@ -20282,11 +19368,10 @@ components:
         instance_dashboard_name: { type: [string, "null"] }
     RelayGroup:
       type: object
-      required: [id, name, client_id, failover_delay_secs, members, monitors, unassigned]
+      required: [id, name, failover_delay_secs, members, monitors, unassigned]
       properties:
         id: { type: integer, format: int64 }
         name: { type: string }
-        client_id: { type: integer, format: int64, description: "MSP mode: the client of the group, of its relays and of its monitors." }
         failover_delay_secs: { type: integer, minimum: 60, maximum: 3600, description: "Silence after which a relay's monitors go to the others, and time a relay back must stay up before it gets monitors again." }
         monitors: { type: integer, description: Monitors given to the group. }
         unassigned: { type: integer, description: "Monitors no relay of the group probes (none available): the server does not probe them in their place." }
@@ -20312,7 +19397,6 @@ components:
           maxItems: 32
           description: Ids of the relay agents (`agent` devices that connect directly).
           items: { type: integer, format: int64 }
-        client_id: { type: integer, format: int64, description: "MSP mode: client of the group. Absent: the client of its relays, else the default client." }
     AutoChildrenRules:
       type: object
       properties:

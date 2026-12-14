@@ -29,7 +29,6 @@ use crate::api::channels;
 use crate::api::{ApiError, ApiResult};
 use crate::auth::audit;
 use crate::auth::client_ip::ClientIp;
-use crate::auth::clients;
 use crate::auth::middleware::{AdminIdentity, OperatorIdentity};
 use crate::auth::teams::{Access, Level, TeamAccess};
 use crate::db;

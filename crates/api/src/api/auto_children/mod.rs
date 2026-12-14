@@ -372,7 +372,7 @@ async fn load_targets(state: &AppState) -> anyhow::Result<Vec<Existing>> {
     let rows = db::query(
         "SELECT t.id AS id, t.name AS name, t.address AS address, t.kind AS kind,
                 t.parent_id AS parent_id, t.via_agent AS via_agent, t.group_name AS group_name,
-                t.client_id AS client_id, t.managed_by AS managed_by, t.enabled AS enabled,
+                t.managed_by AS managed_by, t.enabled AS enabled,
                 t.tags AS tags, h.hostname AS hostname
          FROM targets t LEFT JOIN agent_hosts h ON h.target_id = t.id
          ORDER BY t.id",
@@ -391,7 +391,6 @@ async fn load_targets(state: &AppState) -> anyhow::Result<Vec<Existing>> {
             parent_id: row.try_get("parent_id")?,
             via_agent: row.try_get("via_agent")?,
             group_name: row.try_get("group_name")?,
-            client: row.try_get("client_id")?,
             managed: row.try_get::<Option<String>, _>("managed_by")?.is_some(),
             enabled: row.try_get::<i64, _>("enabled")? != 0,
             hostname: row

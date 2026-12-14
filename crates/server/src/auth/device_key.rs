@@ -62,8 +62,8 @@ const DENIED: &[&str] =
     &["/users", "/roles", "/tokens", "/telegraf/tokens", "/agent/tokens", "/agent/ad-kit"];
 
 /// Préfixes lisibles mais pas modifiables avec une clé d'appareil : qui
-/// appartient à quelle équipe ou à quel client, c'est encore gérer des comptes.
-const READ_ONLY: &[&str] = &["/teams", "/clients"];
+/// appartient à quelle équipe, c'est encore gérer des comptes.
+const READ_ONLY: &[&str] = &["/teams"];
 
 pub const DENIED_MESSAGE: &str = "The mobile app cannot manage accounts, sessions, two-factor \
                                   authentication or tokens: sign in to the web interface for \
@@ -187,7 +187,6 @@ mod tests {
         allowed(Method::POST, "/api/alerts/abc/ack");
         allowed(Method::POST, "/api/alerts/silences");
         allowed(Method::GET, "/api/teams");
-        allowed(Method::GET, "/api/clients");
         allowed(Method::POST, "/api/webpush/subscriptions");
 
         denied(Method::POST, "/api/auth/password");
@@ -206,7 +205,6 @@ mod tests {
         denied(Method::POST, "/api/telegraf/tokens");
         denied(Method::PUT, "/api/roles/2");
         denied(Method::POST, "/api/teams");
-        denied(Method::PUT, "/api/clients/4");
         assert!(!is_denied(&Method::GET, "/api/tokensmith"), "a prefix, not a substring");
     }
 

@@ -5,7 +5,7 @@ Settings holds what is administrative: the instance itself, your account, who ca
 | Tab | Address | What it holds |
 |---|---|---|
 | My account | `/settings/account` | Appearance (language), Account & security (change password, sign out, two-factor, passkeys, signed-in devices, security log), Push notifications |
-| Team & access | `/settings/team` | Users, Teams, Clients, Single sign-on, SAML, SCIM, LDAP |
+| Team & access | `/settings/team` | Users, Teams, Single sign-on, LDAP |
 | Monitoring | `/settings/monitoring` | Agents, Relay groups, Locations |
 | Notifications | `/settings/notifications` | Channels, Notification policy, quiet hours ([Notification channels](../notifications.md)) |
 | Wall display | `/settings/wall` | Wall mode: what it shows, and the way in ([Wall mode](wall.md)). Only while the Wall mode module is on |
@@ -83,7 +83,7 @@ left open on a dashboard keeps its session active.
 Some actions ask for your password again when your last sign-in in this
 browser is more than 10 minutes old: exporting or restoring a backup, creating
 a `write` API token, creating or promoting an admin (or resetting another
-admin's password), changing OIDC, SAML or LDAP settings, and accepting
+admin's password), changing OIDC or LDAP settings, and accepting
 unsigned agent builds. A confirmation counts for the next 10 minutes. Accounts
 without a local password confirm with a code from their authenticator app, or
 sign in again. A
@@ -248,7 +248,7 @@ ones; choosing one replaces the built-in role of that account.
 | **Manage maintenance** | Maintenance windows. |
 | **View reports** | Read the scheduled reports and download their PDF. |
 
-Accounts, roles, teams, API and agent tokens, single sign-on, LDAP and SCIM,
+Accounts, roles, teams, API and agent tokens, single sign-on and LDAP,
 backups, instance settings, the email server and actions on machines (agents,
 containers, remediation set-up) stay admin only: no permission opens them.
 The server checks every request against the role, route by route, and
@@ -266,7 +266,7 @@ account cannot do. Each permission's routes are listed by
   account still only reaches the pages teams can use.
 - *Require two-factor for admins and operators* also covers accounts whose
   custom role changes something.
-- A custom role is given in **Users**; single sign-on, LDAP and SCIM keep
+- A custom role is given in **Users**; single sign-on and LDAP keep
   handing out built-in roles. When the groups only say *viewer*, the custom
   role of the account stays; when they make it an operator or an admin, the
   custom role is removed.
@@ -279,7 +279,7 @@ account cannot do. Each permission's routes are listed by
 a wall display is created with **Add user**) and the teams to join, and
 sends a link to `/invite`. There the person picks a username (the part of
 the address before `@` is suggested), a display name and a password, and is
-signed in at once. When single sign-on (OIDC or SAML) is enabled, the page
+signed in at once. When single sign-on (OIDC) is enabled, the page
 also offers the provider's button: the account is then created without a
 password, with the invited address as username, and is linked at the first
 sign-in when the provider presents that address as verified. Without an
@@ -341,8 +341,8 @@ API tokens, and a token whose owner becomes a wall display stops working.
   closes its sessions at once.
 - **Two-factor.** The two-factor requirement below never applies to wall
   displays: nobody stands in front of the screen to type a code.
-- **Single sign-on, LDAP and SCIM** can hand out the role too: see the
-  *Wall display groups* below and the [SCIM](scim.md) default role.
+- **Single sign-on and LDAP** can hand out the role too: see the
+  *Wall display groups* below.
 
 ### Require two-factor for admins and operators
 
@@ -352,7 +352,7 @@ without a second factor can, after signing in, only set it up (or sign out):
 the rest of the interface waits, and the API answers `403` with
 `"code": "totp_setup_required"` until it is done. Viewers and wall displays
 are not concerned.
-Sign-ins through single sign-on (OIDC, SAML) and LDAP are exempt — the
+Sign-ins through single sign-on (OIDC) and LDAP are exempt — the
 identity provider handles their multi-factor authentication — and so are
 passkey sign-ins, which already prove possession and the user. API tokens
 are not affected. The setting is part of the backup.
@@ -422,11 +422,10 @@ Admins only. Sign-in with directory usernames and passwords on the usual
 sign-in screen, roles from the directory groups, accounts created at the first
 sign-in. See [LDAP / Active Directory](ldap.md).
 
-## SAML, SCIM and teams
+## Teams
 
-Admins only. SAML 2.0 single sign-on, SCIM provisioning, and teams that limit
-each account to some folders of monitors. See [SAML 2.0](saml.md),
-[SCIM provisioning](scim.md) and [Teams and permissions](teams.md).
+Admins only. Teams limit each account to some folders of monitors. See
+[Teams and permissions](teams.md).
 
 ## Agents {#agents}
 

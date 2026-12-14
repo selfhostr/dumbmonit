@@ -1,10 +1,5 @@
 import { request } from './client';
-import type {
-	AccessInfo,
-	MspAccess,
-	OnboardingPatch,
-	OnboardingState
-} from './types';
+import type { AccessInfo, OnboardingPatch, OnboardingState } from './types';
 
 // --- First-run guide (anticipated) ------------------------------------------
 
@@ -23,16 +18,16 @@ export function updateOnboarding(patch: OnboardingPatch): Promise<OnboardingStat
 }
 
 /**
- * Team rights and MSP clients of the current account, in one call. Older
- * servers send neither: unrestricted, MSP off. Never throws (but an abort).
+ * Team rights of the current account. Older servers do not send them:
+ * unrestricted. Never throws (but an abort).
  */
-export async function getMyRights(signal?: AbortSignal): Promise<{ access: AccessInfo | null; msp: MspAccess | null }> {
+export async function getMyRights(signal?: AbortSignal): Promise<AccessInfo | null> {
 	try {
-		const me = await request<{ access?: AccessInfo; msp?: MspAccess }>('/auth/me', { signal, anticipated: true });
-		return { access: me?.access ?? null, msp: me?.msp ?? null };
+		const me = await request<{ access?: AccessInfo }>('/auth/me', { signal, anticipated: true });
+		return me?.access ?? null;
 	} catch (cause) {
 		if (cause instanceof DOMException && cause.name === 'AbortError') throw cause;
-		return { access: null, msp: null };
+		return null;
 	}
 }
 

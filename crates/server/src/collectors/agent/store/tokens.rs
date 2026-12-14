@@ -72,11 +72,6 @@ pub enum EnrolmentDenied {
     /// Jeton de flotte Active Directory : la machine ne se présente pas sous
     /// un nom complet du domaine auquel il est limité.
     OutsideDomain,
-    /// Mode MSP : la machine est connue chez un autre client que celui du
-    /// jeton. Un jeton n'enrôle, n'adopte ni ne relie que chez son client.
-    OtherClient,
-    /// Mode MSP : le client du jeton a atteint son quota d'équipements.
-    QuotaReached,
     /// Jeton de flotte mis en veille faute d'enrôlement récent (voir
     /// [`super::enrolment`]). Les machines déjà enrôlées continuent de remonter.
     Dormant,
@@ -101,14 +96,6 @@ impl EnrolmentDenied {
                 "This enrollment token is limited to an Active Directory domain, and this \
                  machine does not report a fully qualified name in it. Install the agent \
                  with -HostName <name>.<domain>, or use another token."
-            }
-            Self::OtherClient => {
-                "This enrollment token belongs to another client than this machine. Use an \
-                 enrollment token of the machine's client."
-            }
-            Self::QuotaReached => {
-                "The client of this enrollment token has reached its target quota. Ask your \
-                 MSP administrator to raise it."
             }
             Self::Dormant => {
                 "This fleet enrollment token enrolled no machine for a long time and was put to \

@@ -1,8 +1,8 @@
 <script lang="ts">
 	/**
 	 * Create or edit one team: name, description, identity-provider groups,
-	 * members (accounts picked by hand; those that come from an IdP group or
-	 * from SCIM are shown but managed by the provider) and the folder rights.
+	 * members (accounts picked by hand; those that come from an IdP group are
+	 * shown but managed by the provider) and the folder rights.
 	 */
 	import { Search } from 'lucide-svelte';
 	import {
@@ -56,7 +56,7 @@
 	}
 
 	const sourceLabel = (source: MemberSource) =>
-		source === 'idp' ? m.settings_teams_source_idp() : source === 'scim' ? m.settings_teams_source_scim() : m.settings_teams_source_manual();
+		source === 'idp' ? m.settings_teams_source_idp() : m.settings_teams_source_manual();
 
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();

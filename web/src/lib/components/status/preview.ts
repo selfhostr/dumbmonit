@@ -179,7 +179,6 @@ export function buildPreview(draft: PreviewDraft, targets: readonly Target[], ba
 			footer_text: draft.footerText.trim(),
 			homepage_url: draft.homepageUrl.trim(),
 			logo_url: draft.logoUrl,
-			brand_name: base?.page.brand_name,
 			subscribe: kinds.length > 0,
 			subscribe_kinds: kinds,
 			hide_branding: draft.hideBranding

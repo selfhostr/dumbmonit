@@ -93,11 +93,9 @@ below).
 - the **paper**: A4 or US Letter;
 - a **title** printed under the name (default: "Availability report") and free
   **notes** (2,000 characters at most);
-- the **logo**: *automatic* (the client's in MSP mode, otherwise the logo of
-  the status page that brands the report), the *client's*, the *status page's*,
-  a *logo uploaded for reports* (PNG or JPEG, 256 KiB at most, one for the
-  instance, kept in the backup) or *none*. A client without a logo gets one on
-  the Clients page;
+- the **logo**: *automatic* (the logo of the status page that brands the
+  report), the *status page's*, a *logo uploaded for reports* (PNG or JPEG,
+  256 KiB at most, one for the instance, kept in the backup) or *none*;
 - the **monitors covered**: tick monitors, or a whole group with its checkbox
   (a ticked group also covers the monitors added to it later). **All** and
   **None** apply to what the search shows. Every monitor ticked is the whole
@@ -112,9 +110,8 @@ A schedule keeps these options, and so does a [backup](../install/backup.md).
 report page. It builds the same report on demand, for any period of one year
 at most (both days included, in the timezone you choose, ending now if it has
 not ended). The period has shortcuts: last 7 or 30 days, this month, last
-month, last quarter, this year; the default is the previous calendar month. In MSP mode,
-choose the client the report is about. Administrators only, and in MSP mode the
-members of a client for that client.
+month, last quarter, this year; the default is the previous calendar month.
+Administrators only.
 
 The right column shows the report as it will print, rebuilt a moment after each
 change. **Print** prints only the report, black on white, with table headers

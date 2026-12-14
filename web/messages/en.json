@@ -803,12 +803,8 @@
 	"auth_login_sso_disabled_title": "This account is disabled.",
 	"auth_login_sso_exchange_detail": "Usually a wrong client secret or redirect URI. Check the single sign-on settings.",
 	"auth_login_sso_exchange_title": "The provider refused the sign-in code.",
-	"auth_login_sso_expired_detail": "Check that the clocks of DumbMonit and of the identity provider are right, then try again.",
-	"auth_login_sso_expired_title": "This sign-in response has expired.",
 	"auth_login_sso_internal_detail": "Check the server logs for details.",
 	"auth_login_sso_internal_title": "Something went wrong on the server.",
-	"auth_login_sso_invalid_response_detail": "Check the signing certificate, the entity IDs and the URLs in the SAML settings. The server logs give the exact reason.",
-	"auth_login_sso_invalid_response_title": "The identity provider's response could not be verified.",
 	"auth_login_sso_invalid_token_detail": "Check the issuer URL and client id in the single sign-on settings.",
 	"auth_login_sso_invalid_token_title": "The identity token could not be verified.",
 	"auth_login_sso_no_account_detail": "Ask an administrator to create a user with your username or email, or to enable automatic accounts.",
@@ -817,12 +813,8 @@
 	"auth_login_sso_not_configured_title": "Single sign-on is not set up.",
 	"auth_login_sso_provider_unreachable_detail": "Check that it is running and reachable from the DumbMonit server, then try again.",
 	"auth_login_sso_provider_unreachable_title": "The identity provider did not answer.",
-	"auth_login_sso_replay_detail": "Start again from this page.",
-	"auth_login_sso_replay_title": "This sign-in response was already used.",
 	"auth_login_sso_state_detail": "Start again from this page. Attempts are valid for ten minutes.",
 	"auth_login_sso_state_title": "This sign-in attempt expired.",
-	"auth_login_sso_unsolicited_detail": "Sign-in started from the identity provider's portal is turned off. Use the button on this page.",
-	"auth_login_sso_unsolicited_title": "Sign-in must start from DumbMonit.",
 	"auth_login_start_again": "Start again.",
 	"auth_login_step_intro": "Enter the six-digit code from your authenticator app, or one of your recovery codes.",
 	"auth_login_step_title": "One more step.",
@@ -1387,7 +1379,6 @@
 	"database_password": "Your password",
 	"database_password_help": "Enter your password to confirm.",
 	"database_read_error": "Could not read the database status",
-	"database_reason_ha": "high availability needs it",
 	"database_reason_lock_contention": "writes keep waiting on each other",
 	"database_reason_monitors": "there are many monitors",
 	"database_reason_separator": ", ",
@@ -1662,10 +1653,6 @@
 	"deviceform_form_address_port": "Add :port to use another port than {port}.",
 	"deviceform_form_address_required": "Enter the address to reach it.",
 	"deviceform_form_cancel": "Cancel",
-	"deviceform_form_client_default": "Default for this view",
-	"deviceform_form_client_help": "The client this device belongs to. Only its members see it.",
-	"deviceform_form_client_help_edit": "Moving a device to another client takes the devices that depend on it along.",
-	"deviceform_form_client_label": "Client",
 	"deviceform_form_enabled_help": "A paused monitor is not checked and raises no alerts.",
 	"deviceform_form_enabled_label": "Enabled",
 	"deviceform_form_folder_help": "Groups this monitor under a collapsible section on the monitors page. Blank: no folder.",
@@ -5599,135 +5586,6 @@
 	"monitor_steps_title": "Last run",
 	"monitor_steps_untitled": "Step {number}",
 	"monitors_tabs_label": "Monitor views",
-	"msp_assign_label": "Client",
-	"msp_assign_shared": "Every client",
-	"msp_nav_clients": "Clients",
-	"msp_overview_critical": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} critical",
-				"countPlural=other": "{count} critical"
-			}
-		}
-	],
-	"msp_overview_description_admin": "Every client at a glance. Open one to see only its devices, alerts and pages.",
-	"msp_overview_description_member": "The clients you work for, and their availability report of last month.",
-	"msp_overview_empty_body": "Create clients in Settings, then give each its devices and members.",
-	"msp_overview_empty_title": "No client yet",
-	"msp_overview_load_error": "Could not load the clients.",
-	"msp_overview_none_body": "Ask your MSP administrator to add your account to a client.",
-	"msp_overview_none_title": "You belong to no client",
-	"msp_overview_off_action": "Open client settings",
-	"msp_overview_off_body": "Turn it on in Settings to keep each customer’s devices, alerts and reports apart.",
-	"msp_overview_off_title": "Multi-client mode is off",
-	"msp_overview_open": "Open",
-	"msp_overview_paused": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} paused",
-				"countPlural=other": "{count} paused"
-			}
-		}
-	],
-	"msp_overview_quota_label": "Target quota used",
-	"msp_overview_report": "Last month (PDF)",
-	"msp_overview_report_error": "Could not build the report.",
-	"msp_overview_report_title": "Download the availability report of last month",
-	"msp_overview_state_critical": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} device in critical state",
-				"countPlural=other": "{count} devices in critical state"
-			}
-		}
-	],
-	"msp_overview_state_empty": "No device yet",
-	"msp_overview_state_ok": "All clear",
-	"msp_overview_state_warning": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} device alerting",
-				"countPlural=other": "{count} devices alerting"
-			}
-		}
-	],
-	"msp_overview_targets": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} device",
-				"countPlural=other": "{count} devices"
-			}
-		}
-	],
-	"msp_overview_targets_quota": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} of {quota} device",
-				"countPlural=other": "{count} of {quota} devices"
-			}
-		}
-	],
-	"msp_overview_title": "Clients",
-	"msp_overview_warning": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} warning",
-				"countPlural=other": "{count} warnings"
-			}
-		}
-	],
-	"msp_switcher_all": "All clients",
-	"msp_switcher_label": "Client shown",
-	"msp_switcher_title": "Show the pages for one client",
 	"netmap_add_label": "Add a device",
 	"netmap_add_many": "Add {count} more",
 	"netmap_add_none": "No device matches.",
@@ -6367,11 +6225,6 @@
 	"reports_layout_title_placeholder": "Availability report",
 	"reports_logo_auto": "Automatic: the client’s, else the status page’s",
 	"reports_logo_auto_help": "With a client chosen, its logo; otherwise the logo of the status page chosen above.",
-	"reports_logo_client": "The client’s logo",
-	"reports_logo_client_add": "Add one on the Clients page",
-	"reports_logo_client_assigned": "The logo of the client this report is assigned to.",
-	"reports_logo_client_missing": "{name} has no logo yet.",
-	"reports_logo_client_pick": "Choose the report’s client to use its logo.",
 	"reports_logo_custom": "A logo uploaded for reports",
 	"reports_logo_custom_alt": "Logo uploaded for reports",
 	"reports_logo_custom_missing": "No logo uploaded yet.",
@@ -6483,9 +6336,6 @@
 	"reports_scope_none_selected": "No monitor selected: tick at least one.",
 	"reports_scope_none_shown_aria": "Clear the monitors shown",
 	"reports_scope_some_selected": "{count} of {total} monitors",
-	"reports_sla_client": "Client",
-	"reports_sla_client_all": "All clients",
-	"reports_sla_client_help": "Only that client’s monitors, with its name and logo.",
 	"reports_sla_csv": "CSV",
 	"reports_sla_layout_title": "Layout",
 	"reports_sla_monitors_title": "Monitors",
@@ -6698,7 +6548,6 @@
 	"settings_agents_ad_validity_never_warning": "Keep the script like a password; revoke the token in Settings › Agents once all servers are in.",
 	"settings_agents_ad_waiting": "Waiting for the first server",
 	"settings_agents_add_elsewhere": "Machines are added from the monitor list, where the install command is made for you.",
-	"settings_agents_client_badge": "Client: {name}",
 	"settings_agents_copy_command": "Copy command",
 	"settings_agents_create_error": "Could not create the token",
 	"settings_agents_created_at": "Created {when}",
@@ -7088,108 +6937,6 @@
 	"settings_backup_without_key": "Without the key",
 	"settings_backup_write_error": "Could not write the backup",
 	"settings_block_connection": "Connection",
-	"settings_clients_add": "Add a client",
-	"settings_clients_contacts": "Contacts",
-	"settings_clients_contacts_help": "Email addresses that receive the monthly availability report, one per line.",
-	"settings_clients_create": "Create the client",
-	"settings_clients_delete_confirm": "Delete this client",
-	"settings_clients_delete_error": "Could not delete the client.",
-	"settings_clients_description": "Multi-client (MSP) mode: keep each customer’s devices, alerts, pages and reports apart.",
-	"settings_clients_description_label": "Description",
-	"settings_clients_edit_title": "Edit {name}",
-	"settings_clients_empty_body": "Add a client, then move its devices to it.",
-	"settings_clients_empty_title": "No client yet",
-	"settings_clients_err_name": "Enter a client name.",
-	"settings_clients_err_quota": "Enter a whole number, or leave empty for no limit.",
-	"settings_clients_idp_groups": "Identity-provider groups",
-	"settings_clients_idp_groups_help": "Members of these SSO groups (OIDC, LDAP, SAML) join the client at sign-in. Separate with commas.",
-	"settings_clients_load_error": "Could not load the clients.",
-	"settings_clients_logo": "Logo",
-	"settings_clients_logo_alt": "Logo of {name}",
-	"settings_clients_logo_error": "Could not save the logo.",
-	"settings_clients_logo_remove": "Remove",
-	"settings_clients_logo_replace": "Replace the logo",
-	"settings_clients_logo_too_big": "This file is over 256 KiB.",
-	"settings_clients_logo_upload": "Upload a logo",
-	"settings_clients_members": "Members",
-	"settings_clients_members_help": "Members see this client only, within the limits of their role and teams. Admins see every client.",
-	"settings_clients_mode": "Multi-client mode",
-	"settings_clients_name": "Name",
-	"settings_clients_new_title": "New client",
-	"settings_clients_objective": "Availability objective (%)",
-	"settings_clients_objective_help": "Optional. Each device is marked as meeting it or not.",
-	"settings_clients_quota": "Device quota",
-	"settings_clients_quota_help": "Most devices the client may have, agents included.",
-	"settings_clients_quota_none": "No limit",
-	"settings_clients_report_failing": "Monthly report failing",
-	"settings_clients_report_last": "Last report sent: {month}.",
-	"settings_clients_report_legend": "Monthly availability report",
-	"settings_clients_report_on": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "Monthly report to {count} contact",
-				"countPlural=other": "Monthly report to {count} contacts"
-			}
-		}
-	],
-	"settings_clients_report_toggle": "Email it to the contacts",
-	"settings_clients_save": "Save",
-	"settings_clients_save_error": "Could not save.",
-	"settings_clients_search_kw": "msp tenant customer client isolation quota logo",
-	"settings_clients_targets": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} device",
-				"countPlural=other": "{count} devices"
-			}
-		}
-	],
-	"settings_clients_targets_quota": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} of {quota} device",
-				"countPlural=other": "{count} of {quota} devices"
-			}
-		}
-	],
-	"settings_clients_timezone": "Timezone",
-	"settings_clients_title": "Clients",
-	"settings_clients_unassigned": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} account in no client sees nothing:",
-				"countPlural=other": "{count} accounts in no client see nothing:"
-			}
-		}
-	],
 	"settings_config_action_create": "Create",
 	"settings_config_action_delete": "Delete",
 	"settings_config_action_update": "Update",
@@ -7258,7 +7005,6 @@
 	"settings_https_finding_local_backup": "Local backups ({subject}) keep the database and secret.key side by side: keep that folder as private as /data.",
 	"settings_https_finding_log_plain": "{subject}: logs are shipped without TLS.",
 	"settings_https_finding_oidc_http": "The OpenID Connect provider is reached over plain HTTP.",
-	"settings_https_finding_saml_http": "The SAML sign-in page is on plain HTTP.",
 	"settings_https_finding_self_signed": "The certificate is self-signed: browsers warn, and only the fingerprint proves it is this server.",
 	"settings_https_finding_smtp_plain": "{subject}: SMTP without TLS, messages and the password travel in clear.",
 	"settings_https_finding_snmp_community": "{subject}: SNMP v1/v2c sends its community in clear. Prefer SNMP v3 with privacy (authPriv).",
@@ -7732,88 +7478,6 @@
 	"settings_reports_read_more": "Read more",
 	"settings_reports_setup": "Set up a report",
 	"settings_reports_title": "Reports",
-	"settings_saml_acs_url": "Assertion consumer service (ACS) URL",
-	"settings_saml_admin_groups": "Administrator groups",
-	"settings_saml_attr_email": "Email attribute",
-	"settings_saml_attr_groups": "Groups attribute",
-	"settings_saml_attr_name": "Display name attribute",
-	"settings_saml_auto_create": "Create accounts on first sign-in",
-	"settings_saml_auto_create_help": "Off: only accounts that already exist can sign in through SAML.",
-	"settings_saml_button_label": "Button label",
-	"settings_saml_button_label_help": "Shown as \"Continue with …\" on the sign-in page.",
-	"settings_saml_certificates": "Signing certificates (PEM)",
-	"settings_saml_certificates_help": "One or several certificates; keep both while the provider rotates its key.",
-	"settings_saml_copy_acs": "Copy ACS URL",
-	"settings_saml_copy_entity": "Copy entity ID",
-	"settings_saml_copy_metadata": "Copy metadata URL",
-	"settings_saml_description": "Let people sign in with an identity provider that speaks SAML 2.0 (Entra ID, Okta, ADFS, Keycloak…).",
-	"settings_saml_enable": "Enable SAML sign-in",
-	"settings_saml_enable_help": "Adds a button to the sign-in page.",
-	"settings_saml_err_certificate": "Add at least one PEM certificate (-----BEGIN CERTIFICATE-----).",
-	"settings_saml_err_entity": "Enter the provider's entity ID.",
-	"settings_saml_err_sso_url": "Enter the provider's sign-in URL (https://…).",
-	"settings_saml_groups_help": "Comma-separated. Members of an administrator group become administrators; the others are viewers.",
-	"settings_saml_idp_entity": "Provider entity ID",
-	"settings_saml_idp_heading": "Your identity provider",
-	"settings_saml_idp_initiated": "Allow sign-in started from the provider",
-	"settings_saml_idp_initiated_help": "Less safe against forged requests; turn it on only if your users start from the provider's portal.",
-	"settings_saml_idp_sso_url": "Provider sign-in URL",
-	"settings_saml_import_button": "Read metadata",
-	"settings_saml_import_error": "Couldn't read the metadata",
-	"settings_saml_import_file": "Load an XML file",
-	"settings_saml_import_help": "Paste the provider's metadata XML or load its file: the fields below are filled in, nothing is saved until you press Save.",
-	"settings_saml_import_label": "Provider metadata (XML)",
-	"settings_saml_imported": "Fields filled in",
-	"settings_saml_load_error": "Couldn't load the SAML settings",
-	"settings_saml_metadata_url": "Service provider metadata URL",
-	"settings_saml_more": "More options",
-	"settings_saml_off": "SAML off",
-	"settings_saml_on": "SAML on",
-	"settings_saml_operator_groups": "Operator groups",
-	"settings_saml_save": "Save SAML settings",
-	"settings_saml_save_error": "Couldn't save the SAML settings",
-	"settings_saml_saved": "Saved",
-	"settings_saml_search_kw": "saml sso single sign-on entra okta adfs keycloak metadata certificate",
-	"settings_saml_sp_entity": "Entity ID",
-	"settings_saml_sp_entity_edit": "Our entity ID",
-	"settings_saml_sp_entity_edit_help": "Leave the default unless your provider already expects another one.",
-	"settings_saml_sp_heading": "Give these to your provider",
-	"settings_saml_sp_help": "Most providers accept the metadata URL; otherwise enter the entity ID and the ACS URL by hand.",
-	"settings_saml_title": "SAML sign-in",
-	"settings_saml_trust_email": "Trust the email attribute",
-	"settings_saml_trust_email_help": "Also link an account that already signs in with a password or the directory when its username matches the email sent by the identity provider. Leave off unless users cannot change their email there.",
-	"settings_saml_wall_groups": "Wall display groups",
-	"settings_saml_wall_groups_help": "Comma-separated. Members of no administrator or operator group become wall displays: they only see wall mode.",
-	"settings_scim_action_error": "The SCIM change failed",
-	"settings_scim_base_url": "SCIM base URL",
-	"settings_scim_base_url_help": "Enter it in your provider as the tenant or connector URL, with the token below as the secret.",
-	"settings_scim_copy_token": "Copy token",
-	"settings_scim_copy_url": "Copy SCIM URL",
-	"settings_scim_default_role": "Role of provisioned accounts",
-	"settings_scim_default_role_help": "Administrators are never created this way.",
-	"settings_scim_description": "Let your identity provider create, update and disable accounts and fill team memberships by itself.",
-	"settings_scim_enable": "Enable SCIM",
-	"settings_scim_enable_help": "Off: the endpoint answers nothing, even with a valid token.",
-	"settings_scim_generate": "Generate token",
-	"settings_scim_load_error": "Couldn't load the SCIM settings",
-	"settings_scim_off": "SCIM off",
-	"settings_scim_on": "SCIM on",
-	"settings_scim_revoke": "Revoke",
-	"settings_scim_revoke_confirm": "Stop provisioning?",
-	"settings_scim_role_operator": "Operator",
-	"settings_scim_role_viewer": "Viewer",
-	"settings_scim_rotate": "Generate a new token",
-	"settings_scim_rotate_confirm": "Replace the current token?",
-	"settings_scim_save": "Save SCIM settings",
-	"settings_scim_saved": "Saved",
-	"settings_scim_search_kw": "scim provisioning users token identity provider sync",
-	"settings_scim_title": "SCIM provisioning",
-	"settings_scim_token": "Bearer token",
-	"settings_scim_token_created": "Created {date}. The value is not shown anymore.",
-	"settings_scim_token_help": "Generate a token to let your provider authenticate. It is shown once.",
-	"settings_scim_token_none": "No token",
-	"settings_scim_token_once": "Copy this token now. It will not be shown again.",
-	"settings_scim_token_set": "Token active",
 	"settings_search_kw_about": "version update health database victoriametrics",
 	"settings_search_kw_agents": "agent token enrol install relay",
 	"settings_search_kw_appearance": "language theme dark light night day",
@@ -8077,7 +7741,6 @@
 	"settings_teams_source_idp": "IdP group",
 	"settings_teams_source_managed": "Managed by the identity provider; remove it there.",
 	"settings_teams_source_manual": "Manual",
-	"settings_teams_source_scim": "SCIM",
 	"settings_teams_title": "Teams",
 	"settings_teams_unassigned_all": "Everything",
 	"settings_teams_unassigned_help": "Administrators always see everything. Once an account joins a team, only its teams' folders apply.",
@@ -9572,7 +9235,6 @@
 	"w2ops_about_cfg_data_dir": "Data directory",
 	"w2ops_about_cfg_db_pool_size": "Database connections",
 	"w2ops_about_cfg_demo": "Demo mode",
-	"w2ops_about_cfg_high_availability": "High availability",
 	"w2ops_about_cfg_log_filter": "Log level",
 	"w2ops_about_cfg_max_concurrent_probes": "Simultaneous probes (max)",
 	"w2ops_about_cfg_metrics_public": "Public metrics",
@@ -9645,12 +9307,6 @@
 	"w2ops_audit_action_channel_created": "Notification channel created",
 	"w2ops_audit_action_channel_deleted": "Notification channel deleted",
 	"w2ops_audit_action_channel_updated": "Notification channel changed",
-	"w2ops_audit_action_client_assigned": "Items assigned to a client",
-	"w2ops_audit_action_client_created": "Client created",
-	"w2ops_audit_action_client_deleted": "Client deleted",
-	"w2ops_audit_action_client_logo": "Client logo changed",
-	"w2ops_audit_action_client_settings": "Client settings changed",
-	"w2ops_audit_action_client_updated": "Client changed",
 	"w2ops_audit_action_config_applied": "Configuration files applied",
 	"w2ops_audit_action_config_released": "Items released from configuration files",
 	"w2ops_audit_action_dashboard_created": "Dashboard created",
@@ -9701,29 +9357,12 @@
 	"w2ops_audit_action_runbook_created": "Runbook created",
 	"w2ops_audit_action_runbook_deleted": "Runbook deleted",
 	"w2ops_audit_action_runbook_updated": "Runbook changed",
-	"w2ops_audit_action_scim_disabled": "SCIM provisioning disabled",
-	"w2ops_audit_action_scim_enabled": "SCIM provisioning enabled",
-	"w2ops_audit_action_scim_group_created": "Team created by SCIM",
-	"w2ops_audit_action_scim_group_deleted": "Team deleted by SCIM",
-	"w2ops_audit_action_scim_group_linked": "Team linked by SCIM",
-	"w2ops_audit_action_scim_group_unlinked": "Team unlinked by SCIM",
-	"w2ops_audit_action_scim_group_updated": "Team changed by SCIM",
-	"w2ops_audit_action_scim_settings_updated": "SCIM settings changed",
-	"w2ops_audit_action_scim_token_created": "SCIM token created",
-	"w2ops_audit_action_scim_token_revoked": "SCIM token revoked",
-	"w2ops_audit_action_scim_user_created": "User created by SCIM",
-	"w2ops_audit_action_scim_user_deleted": "User deleted by SCIM",
-	"w2ops_audit_action_scim_user_disabled": "User disabled by SCIM",
-	"w2ops_audit_action_scim_user_enabled": "User enabled by SCIM",
-	"w2ops_audit_action_scim_user_linked": "User linked by SCIM",
-	"w2ops_audit_action_scim_user_updated": "User changed by SCIM",
 	"w2ops_audit_action_server_restart": "Server restart requested",
 	"w2ops_audit_action_settings_backup": "Backup schedule changed",
 	"w2ops_audit_action_settings_ldap": "LDAP settings changed",
 	"w2ops_audit_action_settings_ldap_cleared": "LDAP settings cleared",
 	"w2ops_audit_action_settings_oidc": "Single sign-on (OIDC) settings changed",
 	"w2ops_audit_action_settings_oidc_cleared": "Single sign-on (OIDC) settings cleared",
-	"w2ops_audit_action_settings_saml": "SAML settings changed",
 	"w2ops_audit_action_setup_failed": "Setup attempt refused",
 	"w2ops_audit_action_storage_settings": "Storage settings changed",
 	"w2ops_audit_action_targets_bulk_update": "Monitors edited in bulk",

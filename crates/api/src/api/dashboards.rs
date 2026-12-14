@@ -7,7 +7,7 @@
 //! tableau se lit par tous les comptes (le lien `/dashboards/{id}` de
 //! l'interface) ; un administrateur peut aussi le modifier ou le retirer.
 //!
-//! Un compte restreint par ses équipes ou ses clients ne voit que ses propres
+//! Un compte restreint par ses équipes ne voit que ses propres
 //! tableaux et n'en partage aucun : la mise en page d'un autre nommerait des
 //! dossiers et des requêtes hors de son périmètre. Les données, elles, viennent
 //! toujours des routes de lecture, filtrées pour celui qui regarde.
@@ -114,7 +114,7 @@ fn checked(who: &Who, payload: Payload) -> ApiResult<Draft> {
     let draft = dashboards::validate(payload).map_err(ApiError::BadRequest)?;
     if draft.shared && who.scoped {
         return Err(ApiError::Forbidden(
-            "An account limited by its teams or clients cannot share a dashboard.".into(),
+            "An account limited by its teams cannot share a dashboard.".into(),
         ));
     }
     Ok(draft)

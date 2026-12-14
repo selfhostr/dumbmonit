@@ -26,11 +26,6 @@ use crate::db::{Db, copy, postgres};
 const INTERRUPTED: &str =
     "the server stopped during the copy; the previous database is still in use";
 
-/// Haute disponibilité : la base locale n'est la bonne que sur le serveur
-/// actif, et la copie se fait serveur arrêté.
-const HA_REFUSED: &str = "not available with high availability: copy the database with \
-                          dumbmonit db copy on the active node instead";
-
 /// Ce que le démarrage a fait d'une bascule programmée, pour le journal d'audit.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
@@ -136,9 +131,6 @@ async fn attempt(
 ) -> Result<(u64, Option<String>), String> {
     if config.demo {
         return Err("not available in the public demo".into());
-    }
-    if !matches!(crate::ha::HaConfig::from_env(), Ok(None)) {
-        return Err(HA_REFUSED.into());
     }
     if pending.to == file.engine {
         return Err(format!("the server already uses {}", pending.to.as_str()));

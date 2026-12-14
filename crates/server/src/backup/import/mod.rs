@@ -117,9 +117,6 @@ pub async fn restore(
     // Les rôles personnalisés avant les comptes, qui les citent.
     report.push(crate::backup::accounts::restore_roles(&mut tx, &bundle.accounts).await?);
     report.push(restore_users(&mut tx, cipher, bundle).await?);
-    // Les clients avant le reste : leurs membres sont des comptes, et les
-    // rattachements, appliqués à la fin, les désignent par leur nom.
-    let mut clients_report = restore_clients(&mut tx, bundle).await?;
     report.push(restore_targets(&mut tx, cipher, bundle).await?);
 
     let refs = target_ids(&mut tx).await?;
@@ -188,8 +185,6 @@ pub async fn restore(
     report.push(restore_remediation_actions(&mut tx, cipher, bundle, &refs).await?);
     report.push(restore_remediation_policies(&mut tx, bundle, &refs).await?);
     report.push(restore_netscan_schedules(&mut tx, bundle, &refs).await?);
-    restore_client_assignments(&mut tx, bundle, &mut clients_report).await?;
-    report.push(clients_report);
 
     // Lot d'avant les modules facultatifs : rallume ceux dont les données reviennent.
     enable_restored_features(&mut tx, bundle).await?;
@@ -247,7 +242,7 @@ fn warnings(bundle: &Bundle, report: &mut RestoreReport) {
     if bundle
         .users
         .iter()
-        .any(|u| u.password_hash.is_none() && u.oidc_subject.is_none() && u.saml_subject.is_none())
+        .any(|u| u.password_hash.is_none() && u.oidc_subject.is_none())
     {
         report.warnings.push(
             "This backup holds no account passwords. Restored accounts cannot sign in until an \
@@ -272,7 +267,6 @@ fn warnings(bundle: &Bundle, report: &mut RestoreReport) {
 }
 
 mod alerting;
-mod clients;
 mod incidents;
 mod monitors;
 mod notify;
@@ -286,7 +280,6 @@ mod topology;
 mod users;
 
 use alerting::*;
-use clients::*;
 use incidents::*;
 use monitors::*;
 use notify::*;

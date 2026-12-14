@@ -6,9 +6,8 @@
 //! **Garde-fou** : une affectation (`relay_group_targets.agent_id`) n'est
 //! suivie que si elle est encore valable au moment de la lecture —
 //! l'agent est membre du groupe du moniteur, c'est une machine à agent qui
-//! se connecte en direct (pas de relais derrière un relais), et le groupe, le
-//! moniteur et l'agent sont du même client. Une ligne périmée (agent sorti du
-//! groupe, client changé) ne fait donc jamais partir une sonde, ni son secret,
+//! se connecte en direct (pas de relais derrière un relais). Une ligne périmée
+//! (agent sorti du groupe) ne fait donc jamais partir une sonde, ni son secret,
 //! vers un relais qui n'a plus à la recevoir : voir [`relay_group_routes`].
 
 use std::collections::HashMap;
@@ -36,13 +35,12 @@ macro_rules! relay_group_routes {
     () => {
         "SELECT g.target_id AS target_id, g.agent_id AS agent_id
          FROM relay_group_targets g
-         JOIN relay_groups r ON r.id = g.group_id
          JOIN relay_group_members m ON m.agent_id = g.agent_id AND m.group_id = g.group_id
          JOIN targets t ON t.id = g.target_id
          JOIN targets a ON a.id = g.agent_id
          WHERE g.agent_id IS NOT NULL
-           AND t.kind <> 'agent' AND t.via_agent IS NULL AND t.client_id = r.client_id
-           AND a.kind = 'agent' AND a.via_agent IS NULL AND a.client_id = r.client_id"
+           AND t.kind <> 'agent' AND t.via_agent IS NULL
+           AND a.kind = 'agent' AND a.via_agent IS NULL"
     };
 }
 pub(crate) use relay_group_routes;
@@ -52,7 +50,6 @@ pub(crate) use relay_group_routes;
 pub struct RelayGroup {
     pub id: i64,
     pub name: String,
-    pub client_id: i64,
     pub failover_delay_secs: u64,
     /// Agents relais du groupe, par identifiant croissant.
     pub members: Vec<TargetId>,
@@ -73,7 +70,6 @@ fn row_to_group(row: &db::Row) -> Result<RelayGroup> {
     Ok(RelayGroup {
         id: row.try_get("id")?,
         name: row.try_get("name")?,
-        client_id: row.try_get("client_id")?,
         failover_delay_secs: u64::try_from(row.try_get::<i64, _>("failover_delay_secs")?)
             .unwrap_or(DEFAULT_FAILOVER_SECS),
         members: Vec::new(),
@@ -83,7 +79,7 @@ fn row_to_group(row: &db::Row) -> Result<RelayGroup> {
 /// Tous les groupes, par nom, avec leurs membres.
 pub async fn list(pool: &Db) -> Result<Vec<RelayGroup>> {
     let rows = db::query(
-        "SELECT id, name, client_id, failover_delay_secs FROM relay_groups ORDER BY name, id",
+        "SELECT id, name, failover_delay_secs FROM relay_groups ORDER BY name, id",
     )
     .fetch_all(pool)
     .await
@@ -108,18 +104,12 @@ pub async fn get(pool: &Db, id: i64) -> Result<Option<RelayGroup>> {
 }
 
 /// Crée un groupe vide ; rend son identifiant.
-pub async fn create(
-    pool: &Db,
-    name: &str,
-    client_id: i64,
-    failover_delay_secs: u64,
-) -> Result<i64> {
+pub async fn create(pool: &Db, name: &str, failover_delay_secs: u64) -> Result<i64> {
     let row = db::query(
-        "INSERT INTO relay_groups (name, client_id, failover_delay_secs, created_at)
-         VALUES (?, ?, ?, ?) RETURNING id",
+        "INSERT INTO relay_groups (name, failover_delay_secs, created_at)
+         VALUES (?, ?, ?) RETURNING id",
     )
     .bind(name)
-    .bind(client_id)
     .bind(i64::try_from(failover_delay_secs).unwrap_or(i64::MAX))
     .bind(db::now())
     .fetch_one(pool)
@@ -128,25 +118,15 @@ pub async fn create(
     Ok(row.try_get("id")?)
 }
 
-/// Renomme un groupe, change son délai de bascule et son client. Faux s'il
-/// n'existe pas.
-pub async fn update(
-    pool: &Db,
-    id: i64,
-    name: &str,
-    client_id: i64,
-    failover_delay_secs: u64,
-) -> Result<bool> {
-    let result = db::query(
-        "UPDATE relay_groups SET name = ?, client_id = ?, failover_delay_secs = ? WHERE id = ?",
-    )
-    .bind(name)
-    .bind(client_id)
-    .bind(i64::try_from(failover_delay_secs).unwrap_or(i64::MAX))
-    .bind(id)
-    .execute(pool)
-    .await
-    .context("mise à jour du groupe de relais")?;
+/// Renomme un groupe et change son délai de bascule. Faux s'il n'existe pas.
+pub async fn update(pool: &Db, id: i64, name: &str, failover_delay_secs: u64) -> Result<bool> {
+    let result = db::query("UPDATE relay_groups SET name = ?, failover_delay_secs = ? WHERE id = ?")
+        .bind(name)
+        .bind(i64::try_from(failover_delay_secs).unwrap_or(i64::MAX))
+        .bind(id)
+        .execute(pool)
+        .await
+        .context("mise à jour du groupe de relais")?;
     Ok(result.rows_affected() > 0)
 }
 
@@ -242,14 +222,13 @@ pub async fn set_target_group(pool: &Db, target: TargetId, group: Option<i64>) -
 
 /// Moniteurs confiés à des groupes, avec leur relais enregistré. Seulement
 /// ceux qu'un relais du groupe peut recevoir : pas une machine à agent, pas
-/// un moniteur qui a aussi un relais choisi, et du même client que le groupe.
+/// un moniteur qui a aussi un relais choisi.
 pub async fn targets(pool: &Db) -> Result<Vec<GroupTarget>> {
     let rows = db::query(
         "SELECT g.target_id, g.group_id, g.agent_id, t.enabled
          FROM relay_group_targets g
-         JOIN relay_groups r ON r.id = g.group_id
          JOIN targets t ON t.id = g.target_id
-         WHERE t.kind <> 'agent' AND t.via_agent IS NULL AND t.client_id = r.client_id
+         WHERE t.kind <> 'agent' AND t.via_agent IS NULL
          ORDER BY g.target_id",
     )
     .fetch_all(pool)
@@ -306,15 +285,14 @@ pub async fn target_view(pool: &Db, target: TargetId) -> Result<Option<TargetGro
 }
 
 /// Relais valables des groupes : seulement ceux qui ont le droit de recevoir
-/// les moniteurs de leur groupe (machine à agent, connexion directe, même
-/// client que le groupe). Par groupe, identifiants croissants.
+/// les moniteurs de leur groupe (machine à agent, connexion directe). Par
+/// groupe, identifiants croissants.
 pub async fn eligible_members(pool: &Db) -> Result<HashMap<i64, Vec<TargetId>>> {
     let rows = db::query(
         "SELECT m.group_id, m.agent_id
          FROM relay_group_members m
-         JOIN relay_groups r ON r.id = m.group_id
          JOIN targets a ON a.id = m.agent_id
-         WHERE a.kind = 'agent' AND a.via_agent IS NULL AND a.client_id = r.client_id
+         WHERE a.kind = 'agent' AND a.via_agent IS NULL
          ORDER BY m.group_id, m.agent_id",
     )
     .fetch_all(pool)

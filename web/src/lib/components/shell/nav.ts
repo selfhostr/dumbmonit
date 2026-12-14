@@ -3,12 +3,11 @@
  * phone's tab bar (the rail sets the `foot` ones apart, in its bottom group;
  * the tab bar keeps the order below). What used to be a page of its own now
  * lives in a tab of one of them (Map, Logs under Monitors;
- * automation under Alerts; reports and SLA under Status); Explore and Clients are
- * reached from the command palette and the client picker. A new destination
- * is one line here.
+ * automation under Alerts; reports and SLA under Status); Explore is reached
+ * from the command palette. A new destination is one line here.
  */
 import type { Icon as LucideIcon } from 'lucide-svelte';
-import { Activity, Bell, Building2, Globe, House, Settings } from 'lucide-svelte';
+import { Activity, Bell, Globe, House, Settings } from 'lucide-svelte';
 import { m } from '#lib/paraglide/messages.js';
 import type { Features } from '#lib/api/types.js';
 import { auth } from '#lib/stores/auth.svelte.js';
@@ -28,10 +27,8 @@ export interface NavEntry {
 	modules?: (keyof Features)[];
 	/** Carries the active alert count. */
 	badge?: boolean;
-	/** Hidden from accounts limited by their teams or clients (the server refuses the page's API). */
+	/** Hidden from accounts limited by their teams (the server refuses the page's API). */
 	unscoped?: boolean;
-	/** Only in MSP mode, for an MSP administrator or a client member. */
-	msp?: boolean;
 	/** `data-tour` anchor of the demo's guided tour. */
 	tour?: string;
 	/** On the rail: in the bottom group, above wall mode, the docs and the account, not in the main list. */
@@ -46,15 +43,11 @@ export const NAV: NavEntry[] = [
 	{ href: '/settings', label: () => m.misc_nav_settings(), icon: Settings, tour: 'nav-settings', foot: true }
 ];
 
-/** The MSP clients page, off the rail: reached from the client picker and the palette. */
-export const CLIENTS_ENTRY: NavEntry = { href: '/clients', label: () => m.msp_nav_clients(), icon: Building2, msp: true };
-
-/** Whether this account gets the entry: role, team or client limits, MSP mode. */
+/** Whether this account gets the entry: role, team limits, modules. */
 export function visible(entry: NavEntry): boolean {
 	if (entry.admin && !auth.isAdmin) return false;
 	if (entry.unscoped && auth.scoped) return false;
 	if (entry.modules && !entry.modules.some((key) => featuresStore.on(key))) return false;
-	if (entry.msp && !(auth.mspOn && (auth.msp?.admin || (auth.msp?.clients.length ?? 0) > 0))) return false;
 	return true;
 }
 

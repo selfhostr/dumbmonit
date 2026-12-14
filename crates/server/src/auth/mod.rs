@@ -21,7 +21,6 @@
 pub mod account_mail;
 pub mod audit;
 pub mod client_ip;
-pub mod clients;
 pub mod cookie;
 pub mod cors;
 pub mod custom_roles;
@@ -38,8 +37,6 @@ pub mod permissions;
 pub mod policy;
 pub mod rate_limit;
 pub mod recovery;
-pub mod saml;
-pub mod scim;
 pub mod session;
 pub mod settings;
 pub mod setup_code;
@@ -100,9 +97,6 @@ struct Inner {
     discovery: Mutex<Option<oidc::discovery::Cached>>,
     /// Connexions OIDC commencées et pas encore terminées, indexées par `state`.
     pending: Mutex<oidc::flow::PendingLogins>,
-    /// Connexions SAML en cours, tickets de fin de connexion et identifiants
-    /// d'assertions déjà acceptées (voir [`saml::flow`]).
-    saml: saml::flow::Memory,
     /// Code exigé par la création du premier administrateur (voir
     /// [`setup_code`]). En mémoire seulement : jamais écrit nulle part.
     setup_code: String,
@@ -159,7 +153,6 @@ impl AuthState {
             http,
             discovery: Mutex::new(None),
             pending: Mutex::new(oidc::flow::PendingLogins::default()),
-            saml: saml::flow::Memory::default(),
             // Un code que personne n'a vu ne sert à rien : `main` fixe celui
             // qu'il affiche dans `Config::setup_code`.
             setup_code: setup_code::generate(),
@@ -202,10 +195,6 @@ impl AuthState {
 
     pub fn pending_logins(&self) -> &Mutex<oidc::flow::PendingLogins> {
         &self.0.pending
-    }
-
-    pub fn saml(&self) -> &saml::flow::Memory {
-        &self.0.saml
     }
 
     /// Indique si au moins un compte existe, en interrogeant la base au plus une
