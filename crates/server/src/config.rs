@@ -29,8 +29,14 @@ pub struct Config {
     /// Durée de rétention des séries du VictoriaMetrics embarqué, dans la syntaxe
     /// de son option `-retentionPeriod` (`12` = douze mois, `30d`, `2y`).
     pub vm_retention: String,
-    /// Budget mémoire des caches du VictoriaMetrics embarqué (`-memory.allowedBytes`).
+    /// Budget mémoire des caches du VictoriaMetrics embarqué (`-memory.allowedBytes`) :
+    /// `auto` (défaut) tant que le démarrage ne l'a pas déduit de la taille du parc.
     pub vm_memory: String,
+    /// `GOMEMLIMIT` du VictoriaMetrics principal (voir `tsdb::sizing`) ; fixé au
+    /// démarrage une fois le parc compté.
+    pub vm_go_limit: Option<u64>,
+    /// Idem pour le long terme.
+    pub vm_long_go_limit: Option<u64>,
     /// Vrai si `DUMBMONIT_VM_RETENTION` est donnée : l'interface dit alors d'où
     /// vient la valeur tant qu'aucun réglage ne la remplace.
     pub vm_retention_from_env: bool,
@@ -446,7 +452,9 @@ impl Config {
             vm_binary: PathBuf::from(env_or("DUMBMONIT_VM_BINARY", "/victoria-metrics-prod")),
             vm_listen: env_or("DUMBMONIT_VM_LISTEN", "127.0.0.1:8428"),
             vm_retention: env_or("DUMBMONIT_VM_RETENTION", "12"),
-            vm_memory: env_or("DUMBMONIT_VM_MEMORY", "256MB"),
+            vm_memory: env_or("DUMBMONIT_VM_MEMORY", "auto"),
+            vm_go_limit: None,
+            vm_long_go_limit: None,
             vm_retention_from_env: env_var("DUMBMONIT_VM_RETENTION").is_some(),
             vm_long_retention_from_env: env_var("DUMBMONIT_VM_LONG_RETENTION").is_some(),
             vm_long_url: env_var("DUMBMONIT_VM_LONG_URL")
@@ -454,7 +462,7 @@ impl Config {
                 .filter(|url| !url.is_empty()),
             vm_long_listen: env_or("DUMBMONIT_VM_LONG_LISTEN", "127.0.0.1:8429"),
             vm_long_retention: env_or("DUMBMONIT_VM_LONG_RETENTION", "730d"),
-            vm_long_memory: env_or("DUMBMONIT_VM_LONG_MEMORY", "64MB"),
+            vm_long_memory: env_or("DUMBMONIT_VM_LONG_MEMORY", "auto"),
             vlogs_binary: PathBuf::from(env_or("DUMBMONIT_VLOGS_BINARY", "/victoria-logs-prod")),
             vlogs_listen: env_or("DUMBMONIT_VLOGS_LISTEN", "127.0.0.1:9428"),
             vlogs_memory: env_or("DUMBMONIT_VLOGS_MEMORY", "64MB"),

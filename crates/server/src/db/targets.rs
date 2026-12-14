@@ -66,6 +66,16 @@ pub async fn list_enabled(pool: &Db, cipher: &Cipher) -> Result<Vec<Target>> {
     Ok(targets)
 }
 
+/// Nombre de cibles actives (agents compris), pour dimensionner la mémoire de
+/// VictoriaMetrics au démarrage.
+pub async fn count_enabled(pool: &Db) -> Result<i64> {
+    let row = db::query("SELECT COUNT(*) AS n FROM targets WHERE enabled = 1")
+        .fetch_one(pool)
+        .await
+        .context("comptage des cibles actives")?;
+    Ok(row.try_get("n")?)
+}
+
 pub async fn get(pool: &Db, cipher: &Cipher, id: TargetId) -> Result<Option<Target>> {
     let row = db::query(
         "SELECT id, name, address, kind, profile_id, parent_id, interval_secs, enabled,

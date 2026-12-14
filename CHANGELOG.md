@@ -7,6 +7,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Automatic memory sizing for the embedded VictoriaMetrics.** At startup the caches are sized
+  from the number of enabled monitors and agents: fewer than 50 get 64 MB (long-term store 32 MB,
+  with `GOGC=50` and a `GOMEMLIMIT` so Go returns memory sooner), fewer than 500 get 128 MB / 48 MB,
+  larger fleets keep 256 MB / 64 MB. A small homelab container drops from about 460 MB to well
+  under 300 MB. `DUMBMONIT_VM_MEMORY` and `DUMBMONIT_VM_LONG_MEMORY` now default to `auto` and still
+  take an explicit size (for example `256MB`).
 - **A mobile app for iPhone and Android.** Pair it from Settings, Mobile app, by scanning a QR code
   (a one-time code valid for two minutes, with the server certificate pinned). It shows the
   overview, alerts (acknowledge, mute), monitors with charts and the management screens, keeps

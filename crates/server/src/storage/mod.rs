@@ -97,6 +97,7 @@ fn long_config(state: &AppState, retention: &str, key: &str) -> EmbeddedConfig {
         listen: config.vm_long_listen.clone(),
         retention: retention.to_string(),
         memory: config.vm_long_memory.clone(),
+        go_memory_limit: config.vm_long_go_limit,
         admin_key: key.to_string(),
         health_url: format!("{}/health", config.effective_long_url().unwrap_or_default()),
     }
@@ -111,6 +112,7 @@ fn logs_config(state: &AppState, retention: &str) -> EmbeddedConfig {
         listen: config.vlogs_listen.clone(),
         retention: retention.to_string(),
         memory: config.vlogs_memory.clone(),
+        go_memory_limit: None,
         admin_key: String::new(),
         health_url: format!("{}/health", config.vlogs_url()),
     }

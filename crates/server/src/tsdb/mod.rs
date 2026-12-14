@@ -7,6 +7,7 @@
 
 pub mod embedded;
 pub mod rollup;
+pub mod sizing;
 mod writer;
 
 pub use embedded::{EmbeddedConfig, EmbeddedVm, Flavor};

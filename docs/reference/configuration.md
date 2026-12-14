@@ -152,7 +152,7 @@ leaves room for that).
 | `DUMBMONIT_VM_BINARY` | `/victoria-metrics-prod` | Path of the VictoriaMetrics binary to start. |
 | `DUMBMONIT_VM_LISTEN` | `127.0.0.1:8428` | Listen address, inside the container. Loopback by default: only the server talks to it. The development overlay sets `0.0.0.0:8428` and publishes the port. |
 | `DUMBMONIT_VM_RETENTION` | `12` | Retention, in the syntax of `-retentionPeriod`: a number of months, or a duration such as `30d` or `2y`. |
-| `DUMBMONIT_VM_MEMORY` | `256MB` | Budget for VictoriaMetrics' caches (`-memory.allowedBytes`). Without a budget VM sizes them for 60 % of the host's RAM and its resident memory grows for days. A few dozen monitors fit in 256 MB; raise it for hundreds of hosts. |
+| `DUMBMONIT_VM_MEMORY` | `auto` | Budget for VictoriaMetrics' caches (`-memory.allowedBytes`). `auto` sizes it once at startup from the number of enabled monitors and agents: 64 MB under 50, 128 MB under 500, 256 MB beyond (on a small fleet the process also gets `GOGC=50` and a `GOMEMLIMIT` of twice the budget, so it returns memory sooner). Set a size such as `256MB` to override. Without any budget VM sizes its caches for 60 % of the host's RAM and its resident memory grows for days. |
 
 Its data lives in `<data dir>/vm`, on the same volume as the database. Three
 flags are fixed by the server and not configurable:
@@ -163,6 +163,9 @@ collapsed; nothing is lost at the 30 s cadence of the collectors).
 
 The raw retention can also be changed in **Settings → System → Data &
 retention**; a value saved there wins over `DUMBMONIT_VM_RETENTION`.
+
+The automatic sizing is computed at each start of the server and ignored when
+`DUMBMONIT_VM_URL` is set.
 
 With `DUMBMONIT_VM_URL` set, none of this applies: the server uses the
 instance you name and the embedded one is never started. `GET /api/health`
@@ -178,7 +181,7 @@ the raw retention from it. See [Sizing](sizing.md) for what it costs.
 |---|---|---|
 | `DUMBMONIT_VM_LONG_URL` | *(unset)* | URL of an external VictoriaMetrics for the aggregates. When set, the embedded long-term store is not started. Needed to have a long-term history next to an external `DUMBMONIT_VM_URL`. |
 | `DUMBMONIT_VM_LONG_LISTEN` | `127.0.0.1:8429` | Listen address of the embedded long-term store, inside the container. |
-| `DUMBMONIT_VM_LONG_MEMORY` | `64MB` | Memory budget of its caches (`-memory.allowedBytes`). |
+| `DUMBMONIT_VM_LONG_MEMORY` | `auto` | Memory budget of its caches (`-memory.allowedBytes`). `auto` gives 32 MB under 50 monitors, 48 MB under 500, 64 MB beyond; an explicit size such as `64MB` overrides it. |
 | `DUMBMONIT_VM_LONG_RETENTION` | `730d` | Retention of the aggregates, same syntax as `DUMBMONIT_VM_RETENTION`. Also set in **Settings → System**. |
 
 Its data lives in `<data dir>/vm-long`. It runs the same VictoriaMetrics binary

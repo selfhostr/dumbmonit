@@ -199,6 +199,29 @@ async fn run(mut config: Config, startup: Startup) -> Result<()> {
     if config.vm_embedded() {
         victoria = victoria.with_admin_key(vm_admin_key.clone());
     }
+    if config.vm_embedded() {
+        // Budget mémoire des VictoriaMetrics déduit du parc, une fois par démarrage
+        // (les relances du superviseur gardent ces valeurs).
+        let fleet = match db::targets::count_enabled(&pool).await {
+            Ok(count) => count,
+            Err(error) => {
+                warn!(error = %format!("{error:#}"), "fleet size unreadable, large-fleet memory used");
+                i64::MAX
+            }
+        };
+        let plan = tsdb::sizing::plan(fleet, &config.vm_memory, &config.vm_long_memory);
+        info!(
+            fleet,
+            main = %plan.main,
+            long = %plan.long,
+            go_tuned = plan.main_go_limit.is_some(),
+            "embedded VictoriaMetrics memory sized"
+        );
+        config.vm_memory = plan.main;
+        config.vm_long_memory = plan.long;
+        config.vm_go_limit = plan.main_go_limit;
+        config.vm_long_go_limit = plan.long_go_limit;
+    }
     let embedded_vm = if config.vm_embedded() {
         // Sans URL externe, l'image se suffit : VictoriaMetrics est lancé ici même
         // et le démarrage attend qu'il réponde — une erreur à ce stade (binaire
@@ -218,6 +241,7 @@ async fn run(mut config: Config, startup: Startup) -> Result<()> {
             listen: config.vm_listen.clone(),
             retention,
             memory: config.vm_memory.clone(),
+            go_memory_limit: config.vm_go_limit,
             admin_key: vm_admin_key,
             health_url: format!("{victoria_url}/health"),
         })

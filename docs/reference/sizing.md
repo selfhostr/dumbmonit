@@ -25,6 +25,8 @@ writes many more). Raw data is kept 12 months, the 5-minute aggregates 730 days.
 | 5-minute aggregates, 730 days | ~1 GB | ~11 GB | ~55 GB |
 | API latency, p95 (`/api/targets`, graphs) | < 50 ms | < 150 ms | < 500 ms |
 
+The embedded VictoriaMetrics sizes its own memory at startup from the number of monitors (64 MB of caches under 50, 128 MB under 500, 256 MB beyond), so a small homelab needs well under the figures above.
+
 Past roughly **5 000 monitors**, or when you need high availability, use an
 [external VictoriaMetrics](external-victoriametrics.md).
 

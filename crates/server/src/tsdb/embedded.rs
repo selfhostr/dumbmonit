@@ -73,6 +73,10 @@ pub struct EmbeddedConfig {
     pub listen: String,
     pub retention: String,
     pub memory: String,
+    /// Limite douce du ramasse-miettes Go (`GOMEMLIMIT`, en octets). `Some` sur un
+    /// petit parc dimensionné automatiquement : avec `GOGC=50`, le processus rend
+    /// sa mémoire plus tôt.
+    pub go_memory_limit: Option<u64>,
     /// Clé tirée au hasard au démarrage, exigée par les routes d'administration
     /// de VictoriaMetrics (effacement de séries, instantanés, fusion forcée,
     /// pprof). Le processus n'écoute que sur la boucle locale, mais une requête
@@ -118,6 +122,9 @@ impl EmbeddedConfig {
                 }
             }
             Flavor::Logs => {}
+        }
+        if let Some(limit) = self.go_memory_limit {
+            command.env("GOGC", "50").env("GOMEMLIMIT", limit.to_string());
         }
         command
             // Le journal du processus passe par le nôtre, sans horodatage ni
@@ -515,6 +522,7 @@ mod tests {
             listen: "127.0.0.1:1".into(),
             retention: "30d".into(),
             memory: "64MB".into(),
+            go_memory_limit: None,
             admin_key: "k".into(),
             health_url: String::new(),
         };
@@ -565,6 +573,7 @@ mod tests {
                 listen: "127.0.0.1:0".into(),
                 retention: "1d".into(),
                 memory: "1MB".into(),
+                go_memory_limit: None,
                 admin_key: "test".into(),
                 health_url: "http://127.0.0.1:9/health".into(),
             }),
