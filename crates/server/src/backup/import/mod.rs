@@ -269,6 +269,7 @@ fn warnings(bundle: &Bundle, report: &mut RestoreReport) {
 mod alerting;
 mod incidents;
 mod monitors;
+mod netscan;
 mod notify;
 mod remediation;
 mod reports;
@@ -282,6 +283,7 @@ mod users;
 use alerting::*;
 use incidents::*;
 use monitors::*;
+use netscan::*;
 use notify::*;
 use remediation::*;
 use reports::*;

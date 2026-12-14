@@ -158,3 +158,11 @@ export interface MetricsCatalog {
 	metrics: CatalogMetric[];
 	truncated: boolean;
 }
+
+// --- Metrics ----------------------------------------------------------------
+
+/** A series in Prometheus format: `[timestamp_seconds, "value"]`. */
+export interface MetricSeries {
+	metric: Record<string, string>;
+	values: [number, string][];
+}

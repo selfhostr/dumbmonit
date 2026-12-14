@@ -556,7 +556,7 @@ pub(super) fn rules() -> Vec<Rule> {
                 .to_string(),
             operator: Operator::Gt,
             threshold: 0.0,
-            // Un délai court, comme pour `netconfig_changed` : il écarte un point isolé
+            // Un délai court : il écarte un point isolé
             // sans retarder l'annonce d'un échec réel.
             for_duration: Duration::from_secs(30),
             severity: Severity::Warning,
@@ -574,7 +574,7 @@ pub(super) fn rules() -> Vec<Rule> {
                 .to_string(),
             operator: Operator::Gt,
             threshold: 0.0,
-            // Un délai court, comme pour `netconfig_changed` : il écarte un point isolé
+            // Un délai court : il écarte un point isolé
             // sans retarder l'annonce d'un échec réel.
             for_duration: Duration::from_secs(30),
             severity: Severity::Warning,

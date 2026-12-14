@@ -68,7 +68,6 @@ import {
 	CloudBackup,
 	RadioTower,
 	Clock,
-	FileDiff,
 	MailX,
 	AppWindow,
 	ListChecks,
