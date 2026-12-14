@@ -30,6 +30,12 @@ All notable changes to this project are documented here. The format follows
 - **Push relay with APNs.** The push relay now delivers to iOS through Apple Push Notification
   service as well as to Android through FCM; messages stay end-to-end encrypted.
 
+### Changed
+
+- **Website health and page-change monitors merged into the HTTP monitor**, which gains
+  *Alert when the content changes* (watched area, ignored lines); migration 0670 converts
+  existing `website` and `webchange` monitors and drops SEO checks, site crawls and diffs.
+
 ## 0.24.0 — 2026-12-03
 
 ### Added

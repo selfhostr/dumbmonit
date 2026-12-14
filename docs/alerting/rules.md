@@ -693,6 +693,7 @@ Traefik, Caddy, Nginx Proxy Manager and domain registrations ([Traefik](../devic
 | Domain registrar changed | The registrar differs from the previous reading: a transfer happened (`changes_prometheus(dumbmonit_domain_registrar_fingerprint[1d])`). | > 0 | 1 min | Advisory (`warning`) | 24 h |
 | Domain DNSSEC lost | DNSSEC was signed in the last 7 days and is not any more (`dumbmonit_domain_dnssec`). | < 1 | 1 h | Advisory (`warning`) | 24 h |
 | DNS answer changed | The answer of a DNS check with *Alert when the answer changes* differs from the one before (`changes_prometheus(dumbmonit_probe_dns_answer_fingerprint[1h])`). Resolves by itself an hour later. | > 0 | 1 min | Advisory (`warning`) | 24 h |
+| Page content changed | The visible text of a web page watched with *Alert when the content changes* ([HTTP](../devices/services.md#http)) differs from the one before (`changes_prometheus(dumbmonit_probe_http_content_fingerprint[1h])`). Resolves by itself an hour later. | > 0 | 1 min | Info (`info`) | none |
 
 ### DNS blocklists
 
@@ -704,14 +705,6 @@ Traefik, Caddy, Nginx Proxy Manager and domain registrations ([Traefik](../devic
 | Listed on a blocklist | An address or the domain is on a smaller list: Mailspike, UCEPROTECT, PSBL, SpamRATS, SURBL or URIBL (`dumbmonit_blacklist_listed_lists - dumbmonit_blacklist_listed_major_lists`). | > 0 | 5 min | Advisory (`warning`) | 24 h |
 | Mail server reverse DNS mismatch | An address of the mail server has no reverse DNS, or its name does not resolve back to it: Gmail, Outlook.com and Yahoo refuse or junk such mail (`dumbmonit_blacklist_ptr_ok == bool 0`). | > 0 | 5 min | Advisory (`warning`) | 24 h |
 | SPF or DMARC missing | The domain has no SPF record (or several), or no DMARC record: Gmail and Yahoo require both from bulk senders (`dumbmonit_blacklist_mail_auth_missing`). | > 0 | 5 min | Advisory (`warning`) | 24 h |
-
-### Website changes
-
-See [Website changes](../devices/webchange.md). The monitor page shows each change before and after.
-
-| Rule | What | Default threshold | Hold | Severity | Reminder |
-|---|---|---|---|---|---|
-| Website changed | A check of a watched page or site found pages that changed, appeared or disappeared (`dumbmonit_webchange_last_check_changes`). Each such check is notified and names the pages, under the same alert while it fires; it resolves at the first check that finds nothing new. | > 0 | 30 s | Info (`info`) | none |
 
 ### Network configuration backups
 
@@ -1189,10 +1182,10 @@ What the built-in rules let you set:
 | Time left before expiry | Certificates (probes, proxies, Proxmox VE/PBS/PDM/PMG, Synology, TrueNAS, OPNsense, AdGuard, Cloudflare), domains, licences and support (GitLab, Veeam, FortiGate, Unraid), Tailscale keys, Entra secrets, Infomaniak products, PBS datastore filling up, Storage filling up | 7 to 30 days; `0` for "expired" | The time left, in hours or days |
 | Down, silent or stale for | Monitor unreachable (3 min), WireGuard peer silent and Tailscale device offline (15 min), DumbMonit scheduler stalled (2 min) | minutes | The delay, in seconds to days |
 | Delay or lag | Replication lag (Redis, MongoDB, PostgreSQL, MySQL, Oracle Data Guard), blocked or long transactions, mail stuck in a queue (MDaemon, mailcow, mail gateway), Entra directory sync, Proxmox replication overdue, Frigate detector stuck, PostgreSQL and MySQL restarted | 30 s to 6 h | The delay, in seconds to days |
-| Response time | Slow service, website slow, gateway slow (OPNsense), AdGuard and Pi-hole upstream | 0.3 to 5 s | Seconds (pfSense gateway latency stays in milliseconds) |
+| Response time | Slow service, gateway slow (OPNsense), AdGuard and Pi-hole upstream | 0.3 to 5 s | Seconds (pfSense gateway latency stays in milliseconds) |
 | Client device stale | Client device stale (Immich, PBS, Veeam devices) | `0`: any time past the window | The window itself is set on each monitor (`device_stale_days`) |
 | Learned rhythm | Active Backup device overdue | the device's own habits | Nothing: an on/off signal. Use *Active Backup device backup too old* for a fixed limit |
-| On/off signal | 242 rules: service, gateway, tunnel or interface down, update available, maintenance mode, job last run failed, SMART failed, pool degraded, website changed… | fires while the signal is on | Nothing; only *Must last for*, severity, reminders and channels |
+| On/off signal | 231 rules: service, gateway, tunnel or interface down, update available, maintenance mode, job last run failed, SMART failed, pool degraded, configuration changed… | fires while the signal is on | Nothing; only *Must last for*, severity, reminders and channels |
 
 A rule that counts something keeps a plain number even when it fires at
 `> 0` (pending updates, failed tasks, offline partitions, events in the

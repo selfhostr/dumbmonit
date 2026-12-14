@@ -232,15 +232,14 @@ Sources: [OPNsense updates](https://docs.opnsense.org/manual/updates.html),
 
 ### Websites
 
-For **HTTP(S)** and **TLS** monitors that negotiate TLS, and for **Website
-health & SEO** monitors. A plain-HTTP monitor has no score.
+For **HTTP(S)** and **TLS** monitors that negotiate TLS. A plain-HTTP monitor
+has no score.
 
 | Check | Severity | Data |
 |---|---|---|
 | Certificate valid for 14+ days | high | days to expiry (HTTP(S) and TLS monitors) |
 | Certificate chain trusted | high | chain verification (HTTP(S) and TLS monitors) |
 | TLS 1.3 negotiated | low | negotiated protocol version (HTTP(S) and TLS monitors) |
-| Served over HTTPS | high | final address after redirects (Website health) |
 | Strict-Transport-Security header | medium | header with a `max-age` above 0 |
 | X-Content-Type-Options: nosniff | low | header value |
 | Protected against clickjacking | low | `X-Frame-Options` or CSP `frame-ancestors` |
