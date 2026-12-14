@@ -2070,233 +2070,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
-  /api/clients:
-    get:
-      operationId: listClients
-      tags: [Accounts]
-      summary: MSP clients, the MSP setting and the accounts in no client
-      description: MSP administrator session only.
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      responses:
-        "200":
-          description: Clients.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ClientsOverview" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-    post:
-      operationId: createClient
-      tags: [Accounts]
-      summary: Create a client
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/ClientInput" }
-      responses:
-        "201":
-          description: Client created.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Client" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "409": { $ref: "#/components/responses/Conflict" }
-
-  /api/clients/settings:
-    put:
-      operationId: updateMspSettings
-      tags: [Accounts]
-      summary: Turn MSP mode on or off
-      description: >-
-        Off, every account sees what its role and teams allow, as before. On,
-        a non-admin account only sees the clients it belongs to.
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/MspSettings" }
-      responses:
-        "200":
-          description: The setting.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/MspSettings" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-
-  /api/clients/overview:
-    get:
-      operationId: getClientsOverview
-      tags: [Accounts]
-      summary: State of each client, for the MSP overview
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      responses:
-        "200":
-          description: One entry per client.
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/ClientHealth" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-
-  /api/clients/assignments:
-    get:
-      operationId: getClientAssignments
-      tags: [Accounts]
-      summary: The client of every object that has one
-      description: >-
-        One map per kind (`targets`, `status_pages`, `agent_tokens`,
-        `channels`, `rules`, `silences`, `reports`) from object id to client
-        id. An object missing from its map is shared by the instance.
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      responses:
-        "200":
-          description: The maps.
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties:
-                  type: object
-                  additionalProperties: { type: integer, format: int64 }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-
-  /api/clients/assign:
-    put:
-      operationId: assignToClient
-      tags: [Accounts]
-      summary: Move objects to a client
-      description: >-
-        Moving a target takes along what depends on it (children, relayed
-        targets, label-managed monitors) and cuts any link left between two
-        clients. A status page of a client may only list targets of that
-        client; a maintenance window on a target follows the target.
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/ClientAssign" }
-      responses:
-        "204": { description: Moved. }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-        "409": { $ref: "#/components/responses/Conflict" }
-
-  /api/clients/{id}:
-    parameters:
-      - $ref: "#/components/parameters/Id"
-    put:
-      operationId: updateClient
-      tags: [Accounts]
-      summary: Update a client
-      description: An omitted field keeps its value. Members added by an identity provider are kept.
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/ClientInput" }
-      responses:
-        "200":
-          description: The client.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Client" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-        "409": { $ref: "#/components/responses/Conflict" }
-    delete:
-      operationId: deleteClient
-      tags: [Accounts]
-      summary: Delete an empty client
-      description: >-
-        Refused while the client has targets, status pages or agent tokens,
-        and for the default client. Its channels, rules, maintenance windows
-        and report schedules go with it.
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      responses:
-        "204": { description: Client deleted. }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-        "409": { $ref: "#/components/responses/Conflict" }
-
-  /api/clients/{id}/logo:
-    parameters:
-      - $ref: "#/components/parameters/Id"
-    get:
-      operationId: getClientLogo
-      tags: [Accounts]
-      summary: Logo of a client
-      description: For the MSP administrator and the members of the client; 404 for anyone else.
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      responses:
-        "200":
-          description: The image.
-          content:
-            image/png: { schema: { type: string, format: binary } }
-            image/jpeg: { schema: { type: string, format: binary } }
-            image/webp: { schema: { type: string, format: binary } }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-    put:
-      operationId: uploadClientLogo
-      tags: [Accounts]
-      summary: Set the logo of a client
-      description: PNG, JPEG or WebP, 256 KiB at most, shown on its reports and status pages.
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [data]
-              properties:
-                data: { type: string, description: "The file in base64, with or without a `data:` prefix." }
-      responses:
-        "204": { description: Logo stored. }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-    delete:
-      operationId: deleteClientLogo
-      tags: [Accounts]
-      summary: Remove the logo of a client
-      security: [{ cookieAuth: [] }]
-      x-token-scope: none
-      responses:
-        "204": { description: Logo removed. }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
   /api/users/{id}/totp:
     parameters:
       - $ref: "#/components/parameters/Id"
@@ -3926,8 +3699,7 @@ paths:
         as they are. Each device is checked as a single edit would be (it must
         exist and be visible, a team-restricted account needs `manage` on it
         and on the destination folder, a monitor managed by Docker labels or a
-        configuration file is refused, a channel of another MSP client is
-        refused) and gets its own verdict in `results`. The devices that pass
+        configuration file is refused) and gets its own verdict in `results`. The devices that pass
         are written together in one transaction. A request that changes
         nothing, or an interval, folder name, tag or channel that is invalid
         for every device, is refused as a whole (400).
@@ -5873,9 +5645,7 @@ paths:
         times (mean and 95th percentile) and, with `objective`, whether each
         monitor met it. Without `from` and `to`, the previous calendar month.
         `from` and `to` are inclusive days in `tz`, one year at most; a period
-        that is not over stops at now. Administrators only, except in MSP
-        mode, where a member of a client reads the report of that client
-        (`client`), and of nothing else.
+        that is not over stops at now. Administrators only.
       x-token-scope: read
       parameters:
         - { name: from, in: query, schema: { type: string, format: date }, description: First day included. }
@@ -5887,7 +5657,6 @@ paths:
         - { name: objective, in: query, schema: { type: number, exclusiveMinimum: 0, maximum: 100 }, description: Availability objective in percent. }
         - { name: page, in: query, schema: { type: integer, format: int64 }, description: Status page whose title heads the report. }
         - { name: title, in: query, schema: { type: string, maxLength: 120 }, description: Report name shown under the header. }
-        - { name: client, in: query, schema: { type: integer, format: int64 }, description: "MSP mode: the client reported on (its targets only, its name and logo). Required for a member of several clients." }
         - { name: template, in: query, schema: { type: string, enum: [detailed, summary], default: detailed }, description: "PDF template: `detailed` (every monitor and incident) or `summary` (one or two pages: overall availability against the objective, availability by group or monitor, major incidents, total downtime)." }
         - { name: paper, in: query, schema: { type: string, enum: [a4, letter], default: a4 } }
         - name: sections
@@ -5895,7 +5664,7 @@ paths:
           schema: { type: string, example: "summary,chart,monitors,incidents" }
           description: "Comma-separated sections to include, among `summary`, `chart`, `monitors`, `incidents`, `maintenance`, `response_times`, `notes`. Omitted: all of them."
         - { name: notes, in: query, schema: { type: string, maxLength: 2000 }, description: Free text printed in the Notes section. }
-        - { name: logo, in: query, schema: { type: string, enum: [auto, client, page, custom, none], default: auto }, description: "Logo at the top: `auto` (the client's, else the status page's), `client`, `page`, `custom` (the logo uploaded for reports, `/api/reports/logo`) or `none`. `true` and `false` are read as `auto` and `none`." }
+        - { name: logo, in: query, schema: { type: string, enum: [auto, page, custom, none], default: auto }, description: "Logo at the top: `auto` (the status page's), `page`, `custom` (the logo uploaded for reports, `/api/reports/logo`) or `none`. `true` and `false` are read as `auto` and `none`." }
         - name: scope
           in: query
           schema: { type: string, example: '{"targets":[1,2],"groups":["Edge"]}' }
@@ -14031,8 +13800,8 @@ paths:
       description: >-
         Every account may create dashboards (100 at most); the new one belongs to it. A file
         exported from the interface is accepted as is: unknown keys are ignored. Widgets are
-        checked and only the keys of their type are kept. An account limited by its teams or
-        clients cannot share. Session only.
+        checked and only the keys of their type are kept. An account limited by its teams
+        cannot share. Session only.
       security: [{ cookieAuth: [] }]
       x-token-scope: none
       requestBody:
@@ -14169,7 +13938,7 @@ paths:
       description: >-
         A shared dashboard, shown at `/` to every account that has not chosen another home
         page; `null` brings the Overview back. Stopping sharing it or deleting it brings the
-        Overview back too. Accounts limited by their teams or clients keep their own choice.
+        Overview back too. Accounts limited by their teams keep their own choice.
         Administrator session only, recorded in the audit log (`dashboard.home_default`).
       security: [{ cookieAuth: [] }]
       x-token-scope: none
@@ -14198,7 +13967,7 @@ paths:
       operationId: listRelayGroups
       tags: [Agents]
       summary: Relay groups of the remote sites
-      description: "Each group, its relays with their state (`online`, `offline` past the failover delay, `not_relay`, `ineligible`: behind another relay or of another client) and the monitors each one probes right now. Session only."
+      description: "Each group, its relays with their state (`online`, `offline` past the failover delay, `not_relay`, `ineligible`: behind another relay) and the monitors each one probes right now. Session only."
       security: [{ cookieAuth: [] }]
       x-token-scope: none
       responses:
@@ -14215,7 +13984,7 @@ paths:
       operationId: createRelayGroup
       tags: [Agents]
       summary: Create a relay group
-      description: "Monitors given to the group (`relay_group_id` on a device) are spread over its live relays, the least loaded first; a relay silent for longer than `failover_delay_secs` hands them over to the others, and gets its share back gradually once it has been up as long. A relay belongs to one group and always connects directly (never behind another relay); all relays of a group belong to the same client. Administrator session only, recorded in the audit log (`relay_group.created`)."
+      description: "Monitors given to the group (`relay_group_id` on a device) are spread over its live relays, the least loaded first; a relay silent for longer than `failover_delay_secs` hands them over to the others, and gets its share back gradually once it has been up as long. A relay belongs to one group and always connects directly (never behind another relay). Administrator session only, recorded in the audit log (`relay_group.created`)."
       security: [{ cookieAuth: [] }]
       x-token-scope: none
       requestBody:
@@ -14833,9 +14602,9 @@ components:
         `Authorization: Bearer dmd_…`. Never together with the session cookie
         (`401`). It grants the rights of its account — viewer, operator or
         admin, alert handling included — except managing accounts, roles,
-        teams, clients, sessions, two-factor authentication and tokens
+        teams, sessions, two-factor authentication and tokens
         (`/api/users`, `/api/roles`, `/api/tokens`, agent and Telegraf tokens,
-        writes to `/api/teams` and `/api/clients`, and every `/api/auth` route
+        writes to `/api/teams`, and every `/api/auth` route
         but `GET /api/auth/me`, `GET /api/auth/sessions`, the account's
         notification settings, `DELETE /api/auth/mobile/session` and
         `/api/auth/mobile/push`): those answer `403`. No `X-Requested-With`
@@ -15377,97 +15146,9 @@ components:
       allOf:
         - { $ref: "#/components/schemas/User" }
         - type: object
-          required: [access, msp]
+          required: [access]
           properties:
             access: { $ref: "#/components/schemas/TeamAccess" }
-            msp: { $ref: "#/components/schemas/MspAccess" }
-    MspAccess:
-      type: object
-      required: [enabled, admin, clients]
-      properties:
-        enabled: { type: boolean, description: MSP mode is on. }
-        admin: { type: boolean, description: "MSP administrator: sees and manages every client." }
-        clients:
-          type: array
-          description: Clients the account can pick - all of them for the MSP administrator, its own otherwise. Empty when MSP mode is off.
-          items: { $ref: "#/components/schemas/ClientRef" }
-        current: { type: [integer, "null"], format: int64, description: "Client of the current view (header `X-DumbMonit-Client`, or the only client of the account)." }
-    ClientRef:
-      type: object
-      required: [id, name, has_logo]
-      properties:
-        id: { type: integer, format: int64 }
-        name: { type: string }
-        has_logo: { type: boolean }
-    Client:
-      type: object
-      required: [id, name, description, contacts, idp_groups, members, targets, has_logo, sla_report, report_timezone, created_at, updated_at]
-      properties:
-        id: { type: integer, format: int64 }
-        name: { type: string }
-        description: { type: string }
-        contacts: { type: array, items: { type: string, format: email }, description: Recipients of the automatic monthly SLA report. }
-        monitor_quota: { type: [integer, "null"], description: "Most targets the client may have; `null` for no limit." }
-        idp_groups: { type: array, items: { type: string } }
-        members: { type: array, items: { $ref: "#/components/schemas/TeamMember" } }
-        targets: { type: integer }
-        has_logo: { type: boolean }
-        sla_report: { type: boolean, description: Send the SLA report of the past month to the contacts on the 1st. }
-        sla_objective: { type: [number, "null"] }
-        report_timezone: { type: string }
-        report_last_period: { type: [string, "null"], description: "Last month sent, `YYYY-MM`." }
-        report_last_error: { type: [string, "null"] }
-        created_at: { type: string }
-        updated_at: { type: string }
-    ClientInput:
-      type: object
-      description: An omitted field keeps its value.
-      properties:
-        name: { type: string, maxLength: 80 }
-        description: { type: string, maxLength: 500 }
-        contacts: { type: array, items: { type: string, format: email }, maxItems: 20 }
-        monitor_quota: { type: [integer, "null"], minimum: 0 }
-        idp_groups: { type: array, items: { type: string } }
-        members: { type: array, items: { type: integer, format: int64 }, description: Accounts added by hand. }
-        sla_report: { type: boolean }
-        sla_objective: { type: [number, "null"], exclusiveMinimum: 0, maximum: 100 }
-        report_timezone: { type: string }
-    MspSettings:
-      type: object
-      required: [enabled]
-      properties:
-        enabled: { type: boolean, description: "MSP mode on. Off, a single-client instance behaves as before." }
-    ClientsOverview:
-      type: object
-      required: [settings, clients, unassigned_users]
-      properties:
-        settings: { $ref: "#/components/schemas/MspSettings" }
-        clients: { type: array, items: { $ref: "#/components/schemas/Client" } }
-        unassigned_users: { type: array, items: { type: integer, format: int64 }, description: Non-admin accounts in no client - with MSP mode on they see nothing. }
-    ClientHealth:
-      type: object
-      required: [id, name, has_logo, targets, alerting_targets, critical, warning, info, paused]
-      properties:
-        id: { type: integer, format: int64 }
-        name: { type: string }
-        has_logo: { type: boolean }
-        targets: { type: integer }
-        monitor_quota: { type: [integer, "null"] }
-        alerting_targets: { type: integer, description: Targets with at least one firing alert. }
-        critical: { type: integer }
-        warning: { type: integer }
-        info: { type: integer }
-        paused: { type: integer }
-    ClientKind:
-      type: string
-      enum: [target, status_page, agent_token, channel, rule, silence, report, schedule, escalation_policy, runbook, remediation_action]
-    ClientAssign:
-      type: object
-      required: [kind, ids]
-      properties:
-        kind: { $ref: "#/components/schemas/ClientKind" }
-        ids: { type: array, items: { type: integer, format: int64 }, maxItems: 1000 }
-        client_id: { type: [integer, "null"], format: int64, description: "`null`: shared by the instance (channels, rules, maintenance windows, reports, status pages)." }
     User:
       type: object
       required: [id, username, display_name, role, auth, disabled, totp_enabled, created_at]
@@ -16150,7 +15831,6 @@ components:
         relay: { type: boolean, description: The machine it enrols becomes a relay for its site at its first report. }
         relay_site: { type: [string, "null"] }
         ad_domain: { type: [string, "null"], description: Active Directory fleet token - enrols only fully qualified names in this domain. }
-        client_id: { type: integer, format: int64, description: "MSP mode: the client this token enrols into, and the only one its machines report to." }
         dormant_at: { type: [string, "null"], description: "Fleet token put to sleep after enrolling no machine for the configured days; `null` while in service." }
     AgentEnrolmentSettings:
       type: object
@@ -16446,8 +16126,7 @@ components:
         expires_in_days: { type: [integer, "null"], minimum: 1 }
         relay: { type: boolean, default: false, description: Make the enrolled machine a relay for a remote site. }
         site: { type: [string, "null"], maxLength: 80, description: Site of that relay. }
-        client_id: { type: [integer, "null"], format: int64, description: "MSP mode: the client the token enrols into. Absent: the default client." }
-        relay_id: { type: [integer, "null"], format: int64, description: "Install through this relay agent (a site behind a firewall): the commands point at its gateway, which the server asks the relay to open. The relay must belong to the same client." }
+        relay_id: { type: [integer, "null"], format: int64, description: "Install through this relay agent (a site behind a firewall): the commands point at its gateway, which the server asks the relay to open." }
         relay_host: { type: [string, "null"], maxLength: 253, description: Address the site reaches the relay at (host name or IP, no scheme or port). }
         agent_port_only: { type: boolean, default: false, description: "Commands that use the agent port only (a remote site). Always on for a relay token." }
         transport:
@@ -16984,7 +16663,6 @@ components:
         via_agent: { type: [integer, "null"], format: int64, description: Relay agent probing this device; `null` means the server. }
         relay_group_id: { type: [integer, "null"], format: int64, description: "Relay group probing this device instead of a single relay (see `/api/relay-groups`); `null`: none." }
         relay_group_agent: { type: [integer, "null"], format: int64, description: "Relay of the group probing it right now; `null` when no relay of the group is available (or no group)." }
-        client_id: { type: integer, format: int64, description: "MSP mode: the client of the target (`1`, the default client, otherwise)." }
         interval_secs: { type: integer }
         enabled: { type: boolean }
         cve_scan: { type: boolean, description: "Known-vulnerability (CVE) check is on for this device. `true` by default; `false` keeps it out of the scan and of `GET /api/security/cves*`." }
@@ -17443,8 +17121,7 @@ components:
         profile_id: { type: [string, "null"], description: "Absent on `PUT` keeps the detected profile; `\"\"` clears it." }
         parent_id: { type: [integer, "null"], format: int64 }
         via_agent: { type: [integer, "null"], format: int64, description: "Absent on `PUT` keeps the relay; `null` means direct probing." }
-        relay_group_id: { type: [integer, "null"], format: int64, description: "Relay group that probes this device, its live relays sharing the load (not with `via_agent` or `multisite`; the group must belong to the same client). `null`: none. Absent on `PUT` keeps the group, unless `via_agent` picks a relay. Changing it requires the credential again." }
-        client_id: { type: integer, format: int64, description: "MSP mode: the client of the target. Absent on `POST`: the client chosen in the header, the only client of the account, or the default client. Only an MSP administrator changes it on `PUT`; the targets depending on it move along." }
+        relay_group_id: { type: [integer, "null"], format: int64, description: "Relay group that probes this device, its live relays sharing the load (not with `via_agent` or `multisite`). `null`: none. Absent on `PUT` keeps the group, unless `via_agent` picks a relay. Changing it requires the credential again." }
         interval_secs: { type: integer, minimum: 10, maximum: 604800, default: 60 }
         enabled: { type: boolean, default: true }
         note: { type: string, maxLength: 2000, description: "Free-text note. Absent on `PUT` keeps it; empty clears it." }
@@ -17457,7 +17134,7 @@ components:
         location_id: { type: [integer, "null"], format: int64, description: "Location on the world map; `null`: none. Absent on `PUT` keeps the assignment." }
         channels:
           type: array
-          description: "Notification channels of this device (see `Target.channels`). Absent on `PUT` keeps them; `[]` goes back to the channels of the alert rules. A channel of another MSP client is refused."
+          description: "Notification channels of this device (see `Target.channels`). Absent on `PUT` keeps them; `[]` goes back to the channels of the alert rules."
           items: { type: integer, format: int64 }
         multisite:
           description: "Probe from several locations (uptime monitors only, at least two locations, not combined with `via_agent`); `null`: one place. Absent on `PUT` keeps the setting."
@@ -18419,7 +18096,7 @@ components:
         title: { type: [string, "null"], maxLength: 120, description: Heading under the brand; null is "Availability report". }
         notes: { type: string, maxLength: 2000, default: "" }
         show_logo: { type: boolean, default: true, description: "Kept for layouts saved before `logo`; always `logo != none` once saved. `false` wins over `logo`." }
-        logo: { type: string, enum: [auto, client, page, custom, none], default: auto, description: "Where the logo comes from: `auto` (the client's, else the status page's), `client`, `page`, `custom` (`/api/reports/logo`) or `none`." }
+        logo: { type: string, enum: [auto, page, custom, none], default: auto, description: "Where the logo comes from: `auto` (the status page's), `page`, `custom` (`/api/reports/logo`) or `none`." }
         objectives: { $ref: "#/components/schemas/ReportObjectives" }
     ReportObjectives:
       type: object
@@ -19116,7 +18793,6 @@ components:
         gateway_wanted: { type: [integer, "null"], description: Gateway port asked from the UI; null when closed. }
         gateway_port: { type: [integer, "null"], description: Port the relay reports its gateway listening on. }
         gateway_host: { type: [string, "null"], description: Address the site reaches the relay at. }
-        client_id: { type: [integer, "null"], format: int64, description: Client of the agent; a relay only carries machines of its own client. }
     MetricsCatalog:
       type: object
       required: [metrics, truncated]
@@ -22108,11 +21784,10 @@ components:
         instance_dashboard_name: { type: [string, "null"] }
     RelayGroup:
       type: object
-      required: [id, name, client_id, failover_delay_secs, members, monitors, unassigned]
+      required: [id, name, failover_delay_secs, members, monitors, unassigned]
       properties:
         id: { type: integer, format: int64 }
         name: { type: string }
-        client_id: { type: integer, format: int64, description: "MSP mode: the client of the group, of its relays and of its monitors." }
         failover_delay_secs: { type: integer, minimum: 60, maximum: 3600, description: "Silence after which a relay's monitors go to the others, and time a relay back must stay up before it gets monitors again." }
         monitors: { type: integer, description: Monitors given to the group. }
         unassigned: { type: integer, description: "Monitors no relay of the group probes (none available): the server does not probe them in their place." }
@@ -22138,7 +21813,6 @@ components:
           maxItems: 32
           description: Ids of the relay agents (`agent` devices that connect directly).
           items: { type: integer, format: int64 }
-        client_id: { type: integer, format: int64, description: "MSP mode: client of the group. Absent: the client of its relays, else the default client." }
     AutoChildrenRules:
       type: object
       properties:
