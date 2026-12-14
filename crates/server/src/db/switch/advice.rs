@@ -27,9 +27,6 @@ pub const REASON_DATABASE_SIZE: &str = "database_size";
 pub const REASON_MONITOR_COUNT: &str = "monitor_count";
 /// Au moins [`LOCK_WAITS_THRESHOLD`] attentes de verrou abandonnées.
 pub const REASON_LOCK_CONTENTION: &str = "lock_contention";
-/// Haute disponibilité configurée : avec PostgreSQL, plus de réplique du
-/// fichier, les deux serveurs visent la même base.
-pub const REASON_HIGH_AVAILABILITY: &str = "high_availability";
 
 static LOCK_WAITS: AtomicU64 = AtomicU64::new(0);
 
@@ -62,7 +59,6 @@ pub struct Inputs {
     pub sqlite_size_bytes: Option<u64>,
     pub monitors: u64,
     pub lock_waits: u64,
-    pub high_availability: bool,
 }
 
 /// Le conseil, tel que l'API le rend.
@@ -85,9 +81,6 @@ pub fn recommend(inputs: &Inputs) -> Recommendation {
         }
         if inputs.lock_waits >= LOCK_WAITS_THRESHOLD {
             reasons.push(REASON_LOCK_CONTENTION);
-        }
-        if inputs.high_availability {
-            reasons.push(REASON_HIGH_AVAILABILITY);
         }
     }
     Recommendation { suggest_postgres: !reasons.is_empty(), reasons }
@@ -113,7 +106,6 @@ mod tests {
             sqlite_size_bytes: Some(SQLITE_SIZE_THRESHOLD + 1),
             monitors: MONITORS_THRESHOLD + 1,
             lock_waits: LOCK_WAITS_THRESHOLD,
-            high_availability: true,
             ..Inputs::default()
         };
         let advice = recommend(&busy);
@@ -124,7 +116,6 @@ mod tests {
                 REASON_DATABASE_SIZE,
                 REASON_MONITOR_COUNT,
                 REASON_LOCK_CONTENTION,
-                REASON_HIGH_AVAILABILITY,
             ]
         );
 

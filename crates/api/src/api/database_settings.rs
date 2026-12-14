@@ -120,7 +120,6 @@ async fn describe(state: &AppState) -> ApiResult<DatabaseStatus> {
         sqlite_size_bytes,
         monitors,
         lock_waits: advice::lock_waits(),
-        high_availability: !matches!(crate::ha::HaConfig::from_env(), Ok(None)),
     });
     let file = switch::load(&state.config.data_dir)?;
     let pending = file.pending.map(|pending| PendingView {
@@ -202,8 +201,7 @@ async fn plan(state: &AppState, to: Engine, url: Option<String>) -> ApiResult<St
     Ok(subject)
 }
 
-/// Refus communs à la bascule : environnement, démonstration, haute
-/// disponibilité.
+/// Refus communs à la bascule : environnement, démonstration.
 fn ensure_switchable(state: &AppState) -> ApiResult<()> {
     if switch::managed_by_env() {
         return Err(ApiError::Conflict(format!(
@@ -213,13 +211,6 @@ fn ensure_switchable(state: &AppState) -> ApiResult<()> {
     }
     if state.config.demo {
         return Err(ApiError::Forbidden("Not available in the public demo.".into()));
-    }
-    if !matches!(crate::ha::HaConfig::from_env(), Ok(None)) {
-        return Err(ApiError::Conflict(
-            "Not available with high availability: stop the servers and use dumbmonit db copy \
-             on the active node."
-                .into(),
-        ));
     }
     Ok(())
 }

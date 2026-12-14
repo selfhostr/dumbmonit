@@ -6,9 +6,6 @@ PostgreSQL would be an option chosen with one setting, for teams that already
 run and back up a PostgreSQL, or that want a managed one. This page lists what
 the code relies on today and proposes phases the owner can approve one by one.
 
-The [active/standby mode](../install/high-availability.md) already covers
-server failover without PostgreSQL. Nothing here changes that mode for SQLite.
-
 ## 1. Inventory
 
 All counts are from `crates/server/src` (`*.rs`) unless noted, made with
@@ -63,8 +60,8 @@ All counts are from `crates/server/src` (`*.rs`) unless noted, made with
 | `COLLATE NOCASE` | 26 in 11 files, 7 in migrations | `db/monitor_templates.rs:70`, `0007_users.sql:13` | ICU collation named `nocase` |
 | `LIKE` (ASCII case-insensitive in SQLite) | 3 | `auth/audit.rs:154` (with `ESCAPE '\'`), `first_run.rs:136` | `ILIKE` where it matters |
 | `IFNULL` | 2 | `backup/import/netconfig.rs:92` | `COALESCE` (also valid SQLite) |
-| `PRAGMA` at run time | 7 in 4 files | `db/mod.rs:124`, `ha/standby.rs:322-326` | SQLite only |
-| `VACUUM INTO` | 2 | `backup/local.rs:286`, `ha/active.rs:218` | SQLite only |
+| `PRAGMA` at run time | 7 in 4 files | `db/mod.rs:124` | SQLite only |
+| `VACUUM INTO` | 2 | `backup/local.rs:286` | SQLite only |
 | Error text `"UNIQUE constraint failed"` | 9 in 8 files | `api/targets.rs:1553`, `api/oncall.rs:256` | `DatabaseError::is_unique_violation()` |
 | `GLOB`, `julianday`, `group_concat`, `iif`, `:memory:` | 0 | | |
 
@@ -112,7 +109,6 @@ example `MAX(position) + 1`, `db/targets.rs:120`).
 | Where | What |
 |---|---|
 | `backup/local.rs` | Scheduled local backups: `VACUUM INTO` a copy plus `secret.key` in `/data/backups`, rotated. |
-| `ha/active.rs:170-230`, `ha/standby.rs:300-390` | HA replica: `VACUUM INTO` the shared directory every 30 s, the standby copies it, runs `PRAGMA quick_check`, and installs it over `dumbmonit.db`, `-wal`, `-shm`. |
 | `selfmon.rs:366` | Database size = file plus `-wal`. |
 | `storage/mod.rs:545` | Disk usage view classifies `.db`, `-wal`, `-shm` files. |
 | `demo/mod.rs:45` | Demo reset deletes the database files. |
@@ -148,7 +144,7 @@ a real previous release.
 | Idea | One `AnyPool`, the driver is picked from the URL. | `db::Db` enum of `SqlitePool`/`PgPool`, with thin `query`, `Row` and `Tx` wrappers. | Queries written in a builder (sea-query) or an ORM (diesel) that emits each dialect. |
 | Placeholders | Not rewritten: `?` fails on PostgreSQL, we rewrite anyway. | Rewritten once, `?`/`?N` to `$N`, cached. | Generated. |
 | Types | Lowest common denominator (integers, floats, text, bytes, bool); no `chrono`, no SQLite options in code. | Native on each side; binds checked at compile time against both drivers. | Native. |
-| SQLite-only features (`VACUUM INTO`, pragmas, HA replica) | Awkward: no `SqlitePool` to reach. | `Db::sqlite()` gives the native pool. | Separate code path. |
+| SQLite-only features (`VACUUM INTO`, pragmas) | Awkward: no `SqlitePool` to reach. | `Db::sqlite()` gives the native pool. | Separate code path. |
 | Rewrite of 1 248 queries | Mechanical. | Mechanical. | Every query rewritten by hand, plus models for diesel. |
 | Risk | Less maintained part of sqlx; runtime decode surprises. | We own about 400 lines of wrapper. | Months of work and a new dependency tree. |
 
@@ -251,7 +247,7 @@ SQLite and is tested by the existing suite:
 `Query`, `Row`, `Tx`. Replace `SqlitePool`, `SqliteRow` and
 `Transaction<Sqlite>` across the 124 files and the tests; `AppState` keeps
 one `Db` where it had the pool (`state.rs`). The SQLite-only code
-(`backup/local.rs`, `ha/`, `demo/`) asks `Db::sqlite()` for the native pool.
+(`backup/local.rs`, `demo/`) asks `Db::sqlite()` for the native pool.
 Placeholder rewriting is a no-op on SQLite. Still one backend for users.
 
 Status: done in `crates/server/src/db/backend/`. Queries go through
@@ -259,8 +255,7 @@ Status: done in `crates/server/src/db/backend/`. Queries go through
 `&mut tx`; rows are `db::Row`; transactions are `db::Tx`; the small SQL
 differences left go through `Db::dialect()` (`json_text`, `epoch`). Native
 `sqlx` remains only where SQLite is the point: `db/mod.rs` (pool and
-migrations), `backup/local.rs` and `ha/active.rs` (`VACUUM INTO` through
-`Db::sqlite()`), `ha/standby.rs` (checks a replica file), `api/kuma_db.rs`
+migrations), `backup/local.rs` (`VACUUM INTO` through `Db::sqlite()`), `api/kuma_db.rs`
 (uploaded Uptime Kuma file) and the copy tool. One SQLite-only statement still
 runs through the facade: the one-off Meraki tag cleanup in `packs/mod.rs`
 (`json_remove`, `json_valid`), to port with phase 4.
@@ -281,9 +276,7 @@ goes into `CONTRIBUTING.md` and the development docs.
   and the migrations.
 - Placeholder rewriting and the dialect helpers switched on.
 - Features that do not apply: local backups are disabled with a message
-  pointing to `pg_dump`; HA keeps the lease file but drops the replica (both
-  servers point to the same database, the standby still opens nothing until
-  promoted); database size from `pg_database_size()` in `selfmon.rs`; the
+  pointing to `pg_dump`; database size from `pg_database_size()` in `selfmon.rs`; the
   storage view stops listing database files; demo reset truncates tables.
 - Audit read-then-write transactions (84 `begin()`): add `FOR UPDATE` or a
   unique constraint plus retry where two requests could race.
@@ -352,7 +345,7 @@ Status: done in `crates/server/src/db/copy/`, user procedure in
 **Phase 7: deploy and docs (2-3 days).** A `docker-compose.postgres.yml`
 overlay example; Helm values `database.url` / `database.existingSecret` (the
 "one replica" rule stays, see below); `docs/install/postgresql.md`, the
-configuration reference, the backup and HA pages. Status: done with phase 4.
+configuration reference, the backup pages. Status: done with phase 4.
 
 ### Ongoing cost after delivery
 

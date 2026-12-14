@@ -11,7 +11,6 @@ use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 
 use super::ident;
-use crate::ha::{HaConfig, Lease};
 
 /// Relations sans clé étrangère côté SQLite, gardées par un déclencheur
 /// (`targets.client_id`, ajoutée par `ALTER TABLE` avec une valeur par défaut) :
@@ -81,36 +80,6 @@ fn locked(path: &Path) -> std::io::Result<bool> {
         return Err(std::io::Error::last_os_error());
     }
     Ok(lock.l_type != libc::F_UNLCK as libc::c_short)
-}
-
-/// Haute disponibilité : la base locale n'est la bonne que sur le serveur qui
-/// tient le bail, et celui-ci doit l'avoir rendu par un arrêt propre.
-pub(super) fn ensure_ha_allows() -> Result<()> {
-    let Some(ha) = HaConfig::from_env().context("invalid high availability settings")? else {
-        return Ok(());
-    };
-    let path = ha.dir.join("lease.json");
-    let lease: Lease = match std::fs::read(&path) {
-        Ok(bytes) => serde_json::from_slice(&bytes)
-            .with_context(|| format!("unreadable HA lease {}", path.display()))?,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => return Err(error).context(format!("reading {}", path.display())),
-    };
-    if lease.holder != ha.node {
-        bail!(
-            "the HA lease is held by {}: this node's database is a replica, run the copy on \
-             the active node",
-            lease.holder
-        );
-    }
-    if !lease.released {
-        bail!(
-            "this node still holds the HA lease (epoch {}): stop the server cleanly first, \
-             a clean stop releases the lease",
-            lease.epoch
-        );
-    }
-    Ok(())
 }
 
 /// Ouvre le fichier en lecture seule : rien n'y est jamais écrit.

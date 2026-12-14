@@ -18,10 +18,9 @@ The other tools are described from their public documentation as of November
   lives in custom dashboards, use Grafana (it can read DumbMonit's VictoriaMetrics).
 - **No per-second metrics.** Checks run at an interval (60 s by default, 10 s at
   the least).
-- **No active/active cluster.** One server runs the checks and the alerting. A
-  built-in active/standby pair, PostgreSQL and an external VictoriaMetrics are
-  available; see [High availability](install/high-availability.md) for what is
-  and is not covered.
+- **No high availability.** One server runs the checks and the alerting. PostgreSQL,
+  an external VictoriaMetrics and encrypted backups make it quick to replace; see
+  [Running resiliently](operating/resilience.md).
 - **No user-defined discovery rules.** Agents, SNMP profiles and integrations find
   their own interfaces, disks, containers and services, and a
   [network scan](using/discovery.md) finds devices, but there is no equivalent of
@@ -81,7 +80,7 @@ Items that are sometimes assumed to be missing:
 - You want **per-second detail** on every host: Netdata.
 - You need **long-term traffic accounting** (billing, 95th percentile): a NetFlow
   collector or LibreNMS.
-- You need **active/active high availability** for the monitoring itself.
+- You need **high availability** (an automatic failover) for the monitoring itself.
 
 If none of that applies, and you want something you can run in a minute and keep
 open all day, [start here](install/quickstart.md).

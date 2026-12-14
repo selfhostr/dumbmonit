@@ -58,8 +58,6 @@
 				return m.database_reason_monitors();
 			case 'lock_contention':
 				return m.database_reason_lock_contention();
-			case 'high_availability':
-				return m.database_reason_ha();
 		}
 	}
 

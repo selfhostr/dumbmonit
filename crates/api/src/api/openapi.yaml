@@ -3670,8 +3670,8 @@ paths:
         failure the server keeps the current database and the error shows in
         `pending`. To PostgreSQL, the URL is checked as by the test operation
         first and stored encrypted. Refused (`409`) when
-        `DUMBMONIT_DATABASE_URL` is set, with high availability, or towards
-        the engine already in use.
+        `DUMBMONIT_DATABASE_URL` is set, or towards the engine already in
+        use.
       security: [{ cookieAuth: [] }]
       x-token-scope: none
       requestBody:
@@ -16179,7 +16179,7 @@ components:
             suggest_postgres: { type: boolean }
             reasons:
               type: array
-              description: Stable codes, never on PostgreSQL. `database_size` (file over 2 GiB), `monitor_count` (over 500 monitors), `lock_contention` (50 or more SQLite lock waits given up since the start), `high_availability` (high availability configured).
+              description: Stable codes, never on PostgreSQL. `database_size` (file over 2 GiB), `monitor_count` (over 500 monitors), `lock_contention` (50 or more SQLite lock waits given up since the start).
               items: { type: string }
         pending:
           oneOf:

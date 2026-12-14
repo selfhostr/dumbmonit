@@ -1,7 +1,7 @@
 //! Bascule entre serveurs : la primaire, puis les secours de `server_urls`.
 //!
-//! Un serveur DumbMonit de secours (voir `docs/install/high-availability.md`)
-//! partage la base et l'autorité des agents de la primaire : le même
+//! Un serveur DumbMonit de secours (restauré depuis une sauvegarde de la
+//! primaire) partage la base et l'autorité des agents de la primaire : le même
 //! certificat client y est reconnu, sans réenrôlement. L'agent n'a donc qu'à
 //! changer d'adresse.
 //!

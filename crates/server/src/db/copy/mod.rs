@@ -115,7 +115,6 @@ fn describe(options: &PgConnectOptions) -> String {
 pub async fn copy(source: &Path, options: PgConnectOptions, batch: usize) -> Result<Report> {
     let started = Instant::now();
     source::ensure_not_in_use(source)?;
-    source::ensure_ha_allows()?;
     let sqlite = source::open(source).await?;
     let result = copy_from(&sqlite, source, options, batch, started).await;
     sqlite.close().await;

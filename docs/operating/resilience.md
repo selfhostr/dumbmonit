@@ -62,16 +62,7 @@ schedule, up to a day of configuration changes. Metrics are not lost when
 VictoriaMetrics is external; agents also keep their measurements while no
 server answers, then send them.
 
-## 4. Warm standby: built-in active/standby
-
-If an hour without monitoring is too long, DumbMonit can keep a second server
-ready that takes over by itself or on your command, from a replica of the
-database in a shared directory. It needs an external VictoriaMetrics and
-storage both hosts can write. See [High availability](../install/high-availability.md).
-Even then, keep the off-site backups: the shared directory protects against the
-loss of a server, not of the storage.
-
-## 5. Health checks
+## 4. Health checks
 
 - `GET /api/health` answers `200` while the server is up (liveness), and the
   container's own `dumbmonit healthcheck` uses it. A `restart: unless-stopped`
@@ -89,7 +80,6 @@ loss of a server, not of the storage.
   writing the same database would corrupt it, and the scheduler would probe and
   alert twice.
 - **Sharing `/data` between two running containers**, on NFS or otherwise.
-  Only one server may open a database at a time (the built-in standby respects
-  this).
-- **Automatic failover without the built-in standby**: a script that starts a
-  second copy when the first stops answering risks two active servers.
+  Only one server may open a database at a time.
+- **Automatic failover**: a script that starts a second copy when the first
+  stops answering risks two active servers.

@@ -82,7 +82,6 @@
 		backup_dir: () => m.w2ops_about_cfg_backup_dir(),
 		audit_keep: () => m.w2ops_about_cfg_audit_keep(),
 		config_dir: () => m.w2ops_about_cfg_config_dir(),
-		high_availability: () => m.w2ops_about_cfg_high_availability(),
 		demo: () => m.w2ops_about_cfg_demo()
 	};
 
