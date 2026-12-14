@@ -405,9 +405,9 @@ async fn run(mut config: Config, startup: Startup) -> Result<()> {
     // même certificat, mais seulement les pages de statut, l'application mobile
     // (clé d'appareil) et la fin de l'appairage ; rien d'administratif.
     if let Some(public_bind) = state.config.public_listen.filter(|_| !state.config.demo) {
-        let tcp = tokio::net::TcpListener::bind(public_bind).await.with_context(|| {
-            format!("cannot listen on {public_bind} (DUMBMONIT_PUBLIC_LISTEN)")
-        })?;
+        let tcp = tokio::net::TcpListener::bind(public_bind)
+            .await
+            .with_context(|| format!("cannot listen on {public_bind} (DUMBMONIT_PUBLIC_LISTEN)"))?;
         let public = dumbmonit_server::web_tls::listen(state.web_tls().clone(), tcp)
             .context("public port listener")?;
         let router = api::public_router(state.clone());

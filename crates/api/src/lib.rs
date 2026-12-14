@@ -11,7 +11,7 @@ pub use dumbmonit_server::{
     agent_tls, alerting, annotations, auth, backup, browser, business, collectors, config, crypto,
     db, demo, features, first_run, flows, geoip, gitops, ha, healthcheck, ical, instance,
     inventory, logs, multisite, netconfig, netinventory, notify, oncall, otlp, packs, remediation,
-    reports, scheduler, security, selfmon, server_id, slo, state, stats, status_host,
-    status_seo, storage, telegraf, tsdb, untrusted, update, upgrade_notes, vulns, weather, web,
-    web_tls, webchange, website,
+    reports, scheduler, security, selfmon, server_id, slo, state, stats, status_host, status_seo,
+    storage, telegraf, tsdb, untrusted, update, upgrade_notes, vulns, weather, web, web_tls,
+    webchange, website,
 };
