@@ -316,7 +316,7 @@ async fn load(state: &AppState, ids: &HashSet<TargetId>) -> ApiResult<HashMap<Ta
 }
 
 /// Clés d'options d'un type : celles des tables du serveur, et celles que
-/// décrit son collecteur (un paquet d'intégration).
+/// décrit son collecteur (une intégration déclarée en YAML).
 fn option_keys(state: &AppState, kind: &str) -> HashSet<String> {
     let mut keys: HashSet<String> = crate::api::collector_option_keys(kind).into_iter().collect();
     if let Some(description) = state.collectors.get(kind).and_then(|c| c.description()) {

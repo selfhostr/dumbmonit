@@ -1,4 +1,4 @@
-# SonicWall SonicOS 7, through the SonicOS API. Formerly a built-in type (beta).
+# SonicWall SonicOS 7, through the SonicOS API (beta).
 #
 # Built from what SonicWall publishes about the API, without a device to try it:
 # deliberately minimal. The session is opened with HTTP Basic (POST

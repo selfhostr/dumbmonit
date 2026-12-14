@@ -207,8 +207,6 @@ tags:
     description: Last reading, tracked SEO metadata and confirmed changes of a `website` device.
   - name: Network configuration backups
     description: Stored configuration versions, line diffs and the SSH host key of a `netconfig` device.
-  - name: Integration packs
-    description: Device types described in YAML.
   - name: Integrations
     description: Panels specific to one device kind (Proxmox, PBS, PDM, PMG, OPNsense, TrueNAS, Redfish, Synology, observability backends, proxies).
   - name: Security
@@ -267,7 +265,7 @@ tags:
       the other accounts, and the home page each account opens. Session only.
   - name: Variables
     description: >-
-      Global variables (`{$NAME}`) cited in monitor and pack settings, and
+      Global variables (`{$NAME}`) cited in monitor settings, and
       value maps that put words on metric codes.
 paths:
   # ------------------------------------------------------------------ santé
@@ -3003,7 +3001,6 @@ paths:
       description: >-
         Drives the "Add device" form: label, examples, accepted credentials,
         setup notice and typed options (stored as `tags[key]` on the device).
-        Kinds brought by an integration pack are listed as `pack.<id>`.
       x-token-scope: read
       responses:
         "200":
@@ -9619,295 +9616,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
-  # ------------------------------------------------------ paquets d'intégration
-  /api/packs:
-    get:
-      operationId: listPacks
-      tags: [Integration packs]
-      summary: Installed integration packs
-      description: Administrator session, or any API token.
-      x-token-scope: read
-      responses:
-        "200":
-          description: Packs.
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/Pack" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-    post:
-      operationId: installPack
-      tags: [Integration packs]
-      summary: Install or update an integration pack
-      description: >-
-        The body is the pack's YAML as is, or `{"yaml": "…"}` in JSON. `201` when
-        created, `200` when updated or unchanged. `400` lists every validation
-        error.
-      x-token-scope: write
-      requestBody:
-        required: true
-        content:
-          application/yaml:
-            schema: { type: string }
-          text/plain:
-            schema: { type: string }
-          application/json:
-            schema:
-              type: object
-              required: [yaml]
-              additionalProperties: false
-              properties:
-                yaml: { type: string }
-      responses:
-        "201":
-          description: Pack installed.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/PackInstallReport" }
-        "200":
-          description: Pack updated or unchanged.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/PackInstallReport" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-
-  /api/packs/{id}:
-    parameters:
-      - $ref: "#/components/parameters/PackId"
-    get:
-      operationId: getPack
-      tags: [Integration packs]
-      summary: One integration pack
-      x-token-scope: read
-      responses:
-        "200":
-          description: The pack.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Pack" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-    delete:
-      operationId: uninstallPack
-      tags: [Integration packs]
-      summary: Uninstall an integration pack, with its rules
-      description: "`409` while devices use it."
-      x-token-scope: write
-      responses:
-        "204": { description: Pack uninstalled. }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-        "409": { $ref: "#/components/responses/Conflict" }
-
-  /api/packs/registry:
-    get:
-      operationId: browsePackRegistry
-      tags: [Integration packs]
-      summary: Packs offered by the configured registry
-      description: >-
-        Administrator session, or any API token. Reads the registry's `index.json`
-        (nothing is fetched while no address is set). `status` is `available`,
-        `installed`, `update` or `incompatible` (licence outside the allowed list,
-        or DumbMonit too old). A registry that cannot be read is reported in `error`.
-      x-token-scope: read
-      responses:
-        "200":
-          description: The registry and its packs.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [url, configured, packs, skipped]
-                properties:
-                  url: { type: string }
-                  configured: { type: boolean }
-                  error: { type: [string, "null"] }
-                  skipped: { type: array, items: { type: string } }
-                  packs:
-                    type: array
-                    items:
-                      type: object
-                      required: [id, name, version, license, status]
-                      properties:
-                        id: { type: string }
-                        name: { type: string }
-                        version: { type: string }
-                        description: { type: string }
-                        author: { type: string }
-                        license: { type: string }
-                        min_version: { type: [string, "null"] }
-                        installed_version: { type: [string, "null"] }
-                        status:
-                          type: string
-                          enum: [available, installed, update, incompatible]
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-
-  /api/packs/registry/settings:
-    put:
-      operationId: setPackRegistry
-      tags: [Integration packs]
-      summary: Set the registry address
-      description: An empty `url` turns the registry off. Audited as `pack.registry_settings`.
-      x-token-scope: write
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [url]
-              properties:
-                url: { type: string }
-      responses:
-        "200":
-          description: The stored setting.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  url: { type: string }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-
-  /api/packs/registry/install:
-    post:
-      operationId: installRegistryPack
-      tags: [Integration packs]
-      summary: Install or update a pack from the registry
-      description: >-
-        Downloads the pack, checks its SHA-256 against the index, requires an
-        allowed licence, then installs it like `POST /api/packs`. Audited as
-        `pack.registry_installed`. `400` for a checksum, licence, version or
-        validation failure, `404` if the id is not in the index, `502` if the
-        registry cannot be reached.
-      x-token-scope: write
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [id]
-              properties:
-                id: { type: string }
-      responses:
-        "200":
-          description: Updated or unchanged.
-        "201":
-          description: Installed.
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-        "502":
-          description: The registry could not be reached.
-
-  /api/packs/{id}/enable:
-    parameters:
-      - $ref: "#/components/parameters/PackId"
-    put:
-      operationId: enablePack
-      tags: [Integration packs]
-      summary: Register the pack's device type
-      x-token-scope: write
-      responses:
-        "200":
-          description: The pack.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Pack" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
-  /api/packs/{id}/disable:
-    parameters:
-      - $ref: "#/components/parameters/PackId"
-    put:
-      operationId: disablePack
-      tags: [Integration packs]
-      summary: Withdraw the pack's device type
-      description: Devices, history and rules stay.
-      x-token-scope: write
-      responses:
-        "200":
-          description: The pack.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Pack" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
-  /api/import/templates/preview:
-    post:
-      operationId: previewTemplateImport
-      tags: [Integration packs]
-      summary: Convert a template file into a pack, without installing it
-      description: >-
-        Administrator session, or an API token with write scope. The file is a
-        Zabbix template export (YAML or XML, 6.0/7.0) or a snmp_exporter
-        `generator.yml` / `snmp.yml`, or a LibreNMS OS and discovery definition
-        (YAML), at most 2 MiB. Nothing is stored: the
-        answer holds the pack YAML, a summary and a report that lists every
-        element as converted, partial or ignored, with its reason.
-      x-token-scope: write
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/TemplateImportRequest" }
-      responses:
-        "200":
-          description: The conversion.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/TemplateImportPreview" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-
-  /api/import/templates/apply:
-    post:
-      operationId: applyTemplateImport
-      tags: [Integration packs]
-      summary: Convert a template file and install the resulting pack
-      description: >-
-        Same body as the preview. The file is converted again on the server and
-        installed as an integration pack (`POST /api/packs`), so it is kept in
-        backups with the other packs. `201` when created, `200` when an existing
-        pack was updated or is unchanged. `400` when the conversion has errors.
-      x-token-scope: write
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/TemplateImportRequest" }
-      responses:
-        "201":
-          description: Pack installed.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/TemplateImportApplied" }
-        "200":
-          description: Pack updated or unchanged.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/TemplateImportApplied" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "409": { $ref: "#/components/responses/Conflict" }
-
   # ------------------------------------------------------------ sauvegarde
   /api/logs:
     get:
@@ -15182,44 +14890,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
-  /api/value-maps/import-zabbix:
-    post:
-      operationId: importZabbixValueMaps
-      tags: [Variables]
-      summary: Import the value maps of a Zabbix export
-      description: >-
-        Reads the value maps of a Zabbix template or host export (YAML or XML,
-        5.x `value_maps` and 6.0/7.0 `valuemaps`) and creates one value map per
-        name; a name that already exists is left as it is. Only exact numeric
-        values are taken; ranges, patterns and defaults are counted in
-        `skipped_mappings`. Attach the maps to metrics afterwards. Audited
-        (`value_map.imported`). Admin only.
-      x-token-scope: write
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [text]
-              properties:
-                text: { type: string, description: The export file, as is (2 MiB at most). }
-      responses:
-        "200":
-          description: What was created.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  created: { type: array, items: { type: string } }
-                  existing: { type: array, items: { type: string } }
-                  empty: { type: array, items: { type: string } }
-                  skipped_mappings: { type: integer }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-
 components:
   securitySchemes:
     bearerAuth:
@@ -15329,12 +14999,6 @@ components:
       required: true
       description: Device id.
       schema: { type: integer, format: int64 }
-    PackId:
-      name: id
-      in: path
-      required: true
-      description: Pack id, as declared in its YAML.
-      schema: { type: string }
     Slug:
       name: slug
       in: path
@@ -17219,7 +16883,7 @@ components:
             Omitted when the type needs none.
           items: { type: string }
         warning: { type: string }
-        doc_url: { type: string, description: "The 'Full guide' page of the documentation, or a pack's link." }
+        doc_url: { type: string, description: "The 'Full guide' page of the documentation, or the vendor's page." }
     OptionDescription:
       type: object
       properties:
@@ -17568,7 +17232,7 @@ components:
         id: { type: integer, format: int64 }
         name: { type: string }
         address: { type: string }
-        kind: { type: string, description: "A kind from `GET /api/collectors` (`snmp`, `proxmox`, `agent`, `http`, `pack.<id>`…)." }
+        kind: { type: string, description: "A kind from `GET /api/collectors` (`snmp`, `proxmox`, `agent`, `http`, `meraki`…)." }
         profile_id: { type: [string, "null"] }
         parent_id: { type: [integer, "null"], format: int64 }
         via_agent: { type: [integer, "null"], format: int64, description: Relay agent probing this device; `null` means the server. }
@@ -20523,111 +20187,6 @@ components:
             diff:
               type: array
               items: { $ref: "#/components/schemas/WebchangeDiffLine" }
-
-    Pack:
-      type: object
-      required: [id, version, label, summary, enabled, installed_at, sha256, metrics, rules, snmp_profiles, targets, warnings]
-      properties:
-        id: { type: string }
-        version: { type: string }
-        label: { type: string }
-        summary: { type: string }
-        kind: { type: [string, "null"], description: "`pack.<id>`; `null` for a pack with SNMP profiles only." }
-        enabled: { type: boolean }
-        installed_at: { type: string }
-        sha256: { type: string }
-        metrics:
-          type: array
-          items: { type: string }
-        rules:
-          type: array
-          description: Uids of the rules it ships.
-          items: { type: string }
-        snmp_profiles:
-          type: array
-          items: { type: string }
-        targets: { type: integer, description: Devices using it. }
-        warnings:
-          type: array
-          items: { type: string }
-        error: { type: [string, "null"], description: Set when the stored pack no longer passes validation. }
-    PackInstallReport:
-      type: object
-      required: [outcome, pack, rules_added, restart_required]
-      properties:
-        outcome: { type: string, enum: [created, updated, unchanged] }
-        pack: { $ref: "#/components/schemas/Pack" }
-        rules_added: { type: integer }
-        restart_required: { type: boolean, description: SNMP profiles take effect after a restart. }
-
-    TemplateImportRequest:
-      type: object
-      required: [content]
-      additionalProperties: false
-      properties:
-        content: { type: string, description: The file's text, at most 2 MiB. }
-        contents:
-          type: array
-          description: >-
-            Several files converted together into one pack (LibreNMS: the OS
-            definition and its discovery file), instead of `content`. Send one of
-            the two. The total size is at most 2 MiB.
-          items: { type: string }
-        filename: { type: string, description: Shown in the audit log only. }
-        id: { type: string, description: Pack id; derived from the template name when omitted. }
-        label: { type: string }
-        sysobjectid:
-          type: array
-          description: >-
-            sysObjectID prefixes the SNMP profiles apply to. Empty, the profiles are
-            only used when picked on a device.
-          items: { type: string, examples: ["1.3.6.1.4.1.99999"] }
-    TemplateImportEntry:
-      type: object
-      required: [element, name, outcome, reason]
-      properties:
-        element: { type: string, examples: [item, discovery, trigger, metric, walk] }
-        name: { type: string }
-        outcome: { type: string, enum: [converted, partial, ignored] }
-        reason: { type: string }
-    TemplateImportPreview:
-      type: object
-      required: [format, pack_id, label, yaml, summary, report, errors, installable, exists]
-      properties:
-        format:
-          type: string
-          enum: [zabbix_yaml, zabbix_xml, snmp_exporter_generator, snmp_exporter_snmp, librenms]
-        pack_id: { type: string }
-        label: { type: string }
-        yaml: { type: string, description: The pack that apply installs. }
-        summary:
-          type: object
-          required: [snmp_profiles, snmp_metrics, http_sources, http_metrics, rules, options, converted, partial, ignored]
-          properties:
-            snmp_profiles: { type: array, items: { type: string } }
-            snmp_metrics: { type: integer }
-            http_sources: { type: integer }
-            http_metrics: { type: integer }
-            rules: { type: array, items: { type: string }, description: Rule uids. }
-            options: { type: integer }
-            converted: { type: integer }
-            partial: { type: integer }
-            ignored: { type: integer }
-        report:
-          type: array
-          items: { $ref: "#/components/schemas/TemplateImportEntry" }
-        errors: { type: array, items: { type: string }, description: Why the pack cannot be installed. }
-        installable: { type: boolean }
-        exists: { type: boolean, description: A pack with this id is installed; applying updates it. }
-    TemplateImportApplied:
-      type: object
-      required: [pack_id, kind, snmp_profiles, rules, install]
-      properties:
-        pack_id: { type: string }
-        kind: { type: [string, "null"], description: "pack.<id>, null for SNMP profiles only." }
-        snmp_profiles: { type: array, items: { type: string } }
-        rules: { type: array, items: { type: string } }
-        install: { $ref: "#/components/schemas/PackInstallReport" }
 
     # ------------------------------------------------------------- sauvegarde
     LogsOverview:

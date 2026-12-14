@@ -88,31 +88,18 @@ pub use push::PushCollector;
 
 /// Le registre des collecteurs compilés du serveur.
 ///
-/// Il part de [`Registry::remote`], la liste partagée avec l'agent relais, pour
-/// que les deux ne puissent plus diverger : un collecteur ajouté là est connu du
-/// serveur sans autre retouche. Ne sont remplacés ici que les collecteurs qui
-/// gardent un historique en base (même type, `register` écrase), et ne sont
-/// ajoutés que ceux qui lisent la base du serveur : agents, moniteurs en
-/// poussée, changements de site, scénarios de navigateur, démonstration.
-///
-/// Les profils SNMP des paquets activés sont fusionnés au catalogue ; les types
-/// que ces paquets définissent, eux, sont activés par l'appelant, dans l'étage
-/// d'exécution du registre.
-pub fn builtin(
-    pool: &Db,
-    config: &crate::config::Config,
-    packs: &[std::sync::Arc<dumbmonit_pack::Pack>],
-) -> Registry {
+/// Il part de [`dumbmonit_pack::builtin::remote_registry`], la liste partagée
+/// avec l'agent relais, pour que les deux ne puissent plus diverger : un
+/// collecteur ajouté là est connu du serveur sans autre retouche. Ne sont
+/// remplacés ici que les collecteurs qui gardent un historique en base (même
+/// type, `register` écrase), et ne sont ajoutés que ceux qui lisent la base du
+/// serveur : agents, moniteurs en poussée, changements de site, scénarios de
+/// navigateur, démonstration. Les intégrations déclarées en YAML
+/// (`dumbmonit_pack::builtin`) en font partie, comme sur l'agent relais.
+pub fn builtin(pool: &Db, config: &crate::config::Config) -> Registry {
     use std::sync::Arc;
 
-    let mut registry = Registry::remote(config.probe_timeout);
-
-    let snmp = SnmpCollector::new().with_probe_budget(config.probe_timeout);
-    let snmp = match crate::packs::snmp_catalog(snmp.catalog(), packs) {
-        Some(catalog) => snmp.with_catalog(Arc::new(catalog)),
-        None => snmp,
-    };
-    registry.register(Arc::new(snmp));
+    let mut registry = dumbmonit_pack::builtin::remote_registry(config.probe_timeout);
 
     // Collecteurs qui conservent leur vue pour la page de l'équipement.
     registry.register(Arc::new(

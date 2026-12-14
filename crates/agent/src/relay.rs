@@ -95,7 +95,7 @@ impl RelayRunner {
         Self {
             client,
             key,
-            registry: Arc::new(Registry::remote(request_timeout)),
+            registry: Arc::new(dumbmonit_pack::builtin::remote_registry(request_timeout)),
             permits: Arc::new(Semaphore::new(MAX_CONCURRENT_PROBES)),
             backoff: Backoff::new(BACKOFF_BASE, BACKOFF_MAX),
             offline: None,
@@ -392,7 +392,6 @@ async fn offline_loop(
                     target: probe.target,
                     timeout_secs: probe.timeout_secs,
                     discover: false,
-                    pack: probe.pack,
                 }
                 .into_command(0, started_at_ms);
                 let outcome = execute(&registry, &command).await;
@@ -630,21 +629,6 @@ pub async fn execute(registry: &Registry, command: &AgentCommand) -> ProbeOutcom
         };
     }
 
-    // Paquet d'intégration : son YAML arrive avec la sonde, compilé une fois
-    // par version et enregistré dans le registre du relais.
-    if let Some(yaml) = job.pack.as_deref()
-        && let Err(error) = install_pack(registry, &target.kind, yaml)
-    {
-        return ProbeOutcome {
-            duration_ms: 0,
-            error: Some(error),
-            samples: Vec::new(),
-            profile_id: None,
-            netconfig: None,
-            inventory: Vec::new(),
-        };
-    }
-
     let (samples, profile_id, error) = if job.discover {
         match registry.discover(target, timeout).await {
             Ok(profile_id) => (Vec::new(), profile_id, None),
@@ -670,41 +654,6 @@ pub async fn execute(registry: &Registry, command: &AgentCommand) -> ProbeOutcom
         }
     }
     ProbeOutcome { duration_ms, error, samples, profile_id, netconfig: None, inventory: Vec::new() }
-}
-
-/// Empreinte SHA-256 du YAML de chaque paquet enregistré, par type.
-static PACKS: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<String, String>>> =
-    std::sync::LazyLock::new(Default::default);
-
-/// Enregistre (ou remplace) le paquet d'intégration envoyé par le serveur pour
-/// le type `kind`. Le même YAML n'est compilé qu'une fois. L'erreur porte le
-/// préfixe d'une erreur de configuration : le serveur l'affiche sans alerter.
-fn install_pack(registry: &Registry, kind: &str, yaml: &str) -> Result<(), String> {
-    use sha2::Digest;
-
-    let refused = |why: String| format!("Invalid configuration: {why}");
-    if dumbmonit_pack::id_from_kind(kind).is_none() {
-        return Err(refused(format!("an integration pack was sent for the type \"{kind}\"")));
-    }
-    let digest = hex::encode(sha2::Sha256::digest(yaml.as_bytes()));
-    let mut known = PACKS.lock().unwrap_or_else(|e| e.into_inner());
-    if known.get(kind) == Some(&digest) && registry.get(kind).is_some() {
-        return Ok(());
-    }
-    let pack = dumbmonit_pack::Pack::parse(yaml).map_err(|error| {
-        refused(format!("the integration pack does not compile on this relay: {error}"))
-    })?;
-    if pack.kind() != kind {
-        return Err(refused(format!(
-            "the integration pack is \"{}\", not \"{kind}\"",
-            pack.kind()
-        )));
-    }
-    registry
-        .register_runtime(Arc::new(dumbmonit_pack::PackCollector::new(Arc::new(pack))))
-        .map_err(refused)?;
-    known.insert(kind.to_string(), digest);
-    Ok(())
 }
 
 #[cfg(test)]
@@ -753,7 +702,7 @@ mod tests {
         let registry = Registry::remote(Duration::from_secs(1));
         // Un moniteur HTTP n'a pas de fiche : rien, et pas d'erreur.
         let target = http_target("http://127.0.0.1:1/");
-        let job = ProbeJob { target, timeout_secs: 1, discover: false, pack: None };
+        let job = ProbeJob { target, timeout_secs: 1, discover: false };
         let outcome = execute(&registry, &job.clone().into_inventory_command(5, 0)).await;
         assert_eq!(outcome.error, None);
         assert!(outcome.samples.is_empty() && outcome.inventory.is_empty());
@@ -767,8 +716,7 @@ mod tests {
         let registry = Registry::remote(Duration::from_secs(1));
         let mut target = http_target("http://127.0.0.1:1/");
         target.kind = "agent".into();
-        let command =
-            ProbeJob { target, timeout_secs: 1, discover: false, pack: None }.into_command(2, 0);
+        let command = ProbeJob { target, timeout_secs: 1, discover: false }.into_command(2, 0);
         let outcome = execute(&registry, &command).await;
         assert!(outcome.error.as_deref().unwrap_or_default().contains("no collector"));
     }
@@ -796,7 +744,6 @@ mod tests {
             target: http_target(&format!("http://{address}/")),
             timeout_secs: 5,
             discover: false,
-            pack: None,
         }
         .into_command(3, 0);
         let outcome = execute(&registry, &command).await;
@@ -810,26 +757,10 @@ mod tests {
         );
     }
 
-    /// Un paquet minimal : une source HTTP, une métrique lue en JSON.
-    const PACK: &str = r#"
-schema: 1
-id: relay-test
-version: 1.0.0
-label: Relay test
-credentials: [none]
-sources:
-  - id: status
-    type: http
-    path: /status
-    auth: none
-metrics:
-  - name: value
-    source: status
-    json: $.value
-"#;
-
+    /// Les intégrations déclarées en YAML (ici la prise Shelly) sont livrées
+    /// avec le relais : il les interroge comme n'importe quel type.
     #[tokio::test]
-    async fn an_integration_pack_sent_with_the_probe_is_run_by_the_relay() {
+    async fn a_builtin_yaml_integration_is_run_by_the_relay() {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("écoute");
         let address = listener.local_addr().expect("adresse");
         tokio::spawn(async move {
@@ -837,7 +768,7 @@ metrics:
             while let Ok((mut socket, _)) = listener.accept().await {
                 let mut buffer = [0u8; 2048];
                 let _ = socket.read(&mut buffer).await;
-                let body = r#"{"value": 42}"#;
+                let body = r#"{"id": 0, "output": true, "apower": 8.9, "voltage": 237.5}"#;
                 let reply = format!(
                     "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\
                      Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
@@ -847,39 +778,22 @@ metrics:
             }
         });
 
-        let registry = Registry::remote(Duration::from_secs(2));
-        let mut target = http_target(&format!("http://{address}/"));
-        target.kind = "pack.relay-test".into();
-        // Sans le paquet, le relais ne connaît pas le type.
-        let job = ProbeJob { target: target.clone(), timeout_secs: 5, discover: false, pack: None };
-        let command = job.into_command(5, 0);
-        assert!(execute(&registry, &command).await.error.is_some());
+        // Sans les intégrations livrées, le registre des collecteurs réseau ne
+        // connaît pas le type.
+        let mut target = http_target(&address.to_string());
+        target.kind = "shelly_plug".into();
+        let bare = Registry::remote(Duration::from_secs(2));
+        let job = ProbeJob { target: target.clone(), timeout_secs: 5, discover: false };
+        assert!(execute(&bare, &job.into_command(5, 0)).await.error.is_some());
 
-        let command = ProbeJob {
-            target: target.clone(),
-            timeout_secs: 5,
-            discover: false,
-            pack: Some(PACK.to_string()),
-        }
-        .into_command(6, 0);
+        let registry = dumbmonit_pack::builtin::remote_registry(Duration::from_secs(2));
+        let command = ProbeJob { target, timeout_secs: 5, discover: false }.into_command(6, 0);
         let outcome = execute(&registry, &command).await;
         assert_eq!(outcome.error, None, "{:?}", outcome.error);
-        assert!(outcome.samples.iter().any(|s| s.metric.ends_with("value") && s.value == 42.0));
+        assert!(
+            outcome.samples.iter().any(|s| s.metric.ends_with("power_watts") && s.value == 8.9)
+        );
         assert!(outcome.samples.iter().any(|s| s.metric == "up"));
-        // Le même paquet n'est pas recompilé ; il reste enregistré.
-        assert!(install_pack(&registry, "pack.relay-test", PACK).is_ok());
-        assert!(registry.get("pack.relay-test").is_some());
-    }
-
-    #[test]
-    fn a_wrong_or_broken_pack_is_a_configuration_error() {
-        let registry = Registry::remote(Duration::from_secs(1));
-        let error = install_pack(&registry, "pack.other", PACK).unwrap_err();
-        assert!(error.starts_with("Invalid configuration"), "{error}");
-        let error = install_pack(&registry, "http", PACK).unwrap_err();
-        assert!(error.starts_with("Invalid configuration"), "{error}");
-        let error = install_pack(&registry, "pack.relay-test", "not: [a pack").unwrap_err();
-        assert!(error.starts_with("Invalid configuration"), "{error}");
     }
 
     #[tokio::test]
@@ -890,8 +804,7 @@ metrics:
         let mut target = http_target("127.0.0.1:1");
         target.kind = "proxmox".into();
         target.credential = Credential::ApiToken { token: "user@pam!token=secret".into() };
-        let command =
-            ProbeJob { target, timeout_secs: 2, discover: false, pack: None }.into_command(4, 0);
+        let command = ProbeJob { target, timeout_secs: 2, discover: false }.into_command(4, 0);
         let outcome = execute(&registry, &command).await;
         let error = outcome.error.expect("échec attendu");
         // Le préfixe est ce que le serveur lit pour classer l'échec.

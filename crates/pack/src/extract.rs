@@ -1,6 +1,6 @@
 //! Extraction des mesures d'une réponse, sans réseau.
 //!
-//! C'est le même code qui sert à la collecte et à `dumbmonit pack test` : ce que
+//! C'est le même code qui sert à la collecte et au rejeu des fixtures : ce que
 //! les fixtures d'un paquet valident est exactement ce qui tournera en
 //! production.
 

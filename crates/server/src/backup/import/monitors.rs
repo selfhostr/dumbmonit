@@ -185,10 +185,6 @@ pub(super) async fn restore_push_monitors(
     Ok(report)
 }
 
-/// Paquets d'intégration : revérifiés par ce serveur-ci, qui peut être d'une
-/// autre version que celui qui a écrit le lot. Un paquet identique (même
-/// empreinte) est laissé tel quel ; un paquet différent remplace l'installé,
-/// son état activé ou non compris. Les règles viennent de la section `rules`.
 /// Emplacements, par nom (sans casse) : identique, laissé ; différent, mis à
 /// jour. Puis les affectations des équipements du lot, qui ne comptent pas
 /// comme des changements de la section : elles suivent les équipements.

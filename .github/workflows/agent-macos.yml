@@ -9,14 +9,14 @@ name: macOS agent
 # Why reusing is safe: the build is reproducible bit for bit (reproducible.yml
 # builds it twice and compares), so the same inputs give the same files. The
 # key covers every input: the sources the agent compiles (agent, proto,
-# collectors, SNMP profiles), the workspace manifest (which also holds the
+# collectors, SNMP profiles, the YAML integrations of crates/pack), the workspace manifest (which also holds the
 # version the agent reports, `CARGO_PKG_VERSION`, and the release profile),
 # Cargo.lock, this file (toolchain version, flags) and the Xcode version. No
 # commit hash is compiled into the agent. Two consecutive releases never share
 # binaries (the version differs); dev pushes that leave the agent alone do, and
 # so does a tag with the main push of the same commit.
 #
-# Not compiled here, and so not in the key: the server, crates/pack, web/.
+# Not compiled here, and so not in the key: the server, web/.
 
 # Il ne peut pas sortir de l'image : compiler pour macOS exige le SDK d'Apple,
 # que sa licence interdit de redistribuer, et aucun conteneur ne peut donc le
@@ -48,7 +48,7 @@ jobs:
         env:
           SOURCES: >-
             ${{ hashFiles('crates/agent/**', 'crates/proto/**', 'crates/collectors/**',
-            'profiles/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/agent-macos.yml') }}
+            'crates/pack/**', 'profiles/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/agent-macos.yml') }}
         run: |
           set -eu
           xcode=$(xcodebuild -version | shasum -a 256 | cut -c1-16)

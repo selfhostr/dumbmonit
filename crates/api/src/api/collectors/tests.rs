@@ -169,20 +169,20 @@ fn un_type_inconnu_recoit_une_description_generique_mais_complete() {
     assert_eq!(view.credentials, [NO_AUTH.description()]);
 }
 
-/// Un type né à l'exécution se décrit lui-même, sous le type où il est
+/// Un type déclaré en YAML se décrit lui-même, sous le type où il est
 /// enregistré ; un type compilé garde la notice de ses tables.
 #[test]
 fn un_collecteur_absent_des_tables_se_decrit_lui_meme() {
     let own = KindDescription {
         kind: "autre-nom".into(),
-        label: "Imprimante du paquet".into(),
-        summary: "Décrite par son paquet.".into(),
+        label: "Imprimante déclarée".into(),
+        summary: "Décrite en YAML.".into(),
         ..KindDescription::default()
     };
-    let view = super::describe("pack_printer", Some(own.clone()));
-    assert_eq!(view.kind, "pack_printer");
-    assert_eq!(view.label, "Imprimante du paquet");
-    assert_eq!(view.summary, "Décrite par son paquet.");
+    let view = super::describe("yaml_printer", Some(own.clone()));
+    assert_eq!(view.kind, "yaml_printer");
+    assert_eq!(view.label, "Imprimante déclarée");
+    assert_eq!(view.summary, "Décrite en YAML.");
 
     let view = super::describe("snmp", Some(own));
     assert_eq!(view.label, "SNMP device");

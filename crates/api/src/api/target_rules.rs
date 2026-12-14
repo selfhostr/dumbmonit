@@ -5,7 +5,7 @@
 //! équipement, on croise donc les sélecteurs de chaque règle (nom de métrique
 //! et filtres d'étiquettes, comme `probe="push"`) avec les séries que
 //! l'équipement a réellement écrites. Un agent sans module Docker ne voit
-//! pas les règles des conteneurs ; une règle de pack ou écrite à la main est
+//! pas les règles des conteneurs ; une règle livrée ou écrite à la main est
 //! retenue comme les autres, sans liste à tenir.
 //!
 //! Couper une règle ici pose la même surcharge `enabled: false` que « Ne plus

@@ -2,9 +2,8 @@
 //! lui-même deviennent des moniteurs natifs, les autres continuent d'arriver
 //! par la réception Telegraf (`/api/telegraf/write`).
 //!
-//! Contrairement aux modèles Zabbix, le résultat n'est pas un paquet : une
-//! entrée `[[inputs.ping]]` décrit déjà une sonde que DumbMonit possède. On
-//! produit donc des brouillons de moniteurs (type, adresse, options), que le
+//! Une entrée `[[inputs.ping]]` décrit déjà une sonde que DumbMonit possède :
+//! on produit donc des brouillons de moniteurs (type, adresse, options), que le
 //! serveur valide et crée comme n'importe quel import (aperçu, puis lignes
 //! cochées). Chaque entrée figure au rapport : reprise, approchée (une partie
 //! des réglages n'a pas d'équivalent) ou laissée à la réception.

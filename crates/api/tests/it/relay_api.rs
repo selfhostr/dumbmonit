@@ -668,11 +668,10 @@ async fn a_relay_gets_its_plan_and_its_offline_results_are_taken_once() {
     assert!(view.body["last_error"].is_null(), "{}", view.body);
 }
 
-const SHELLY: &str = include_str!("../../../../packs/shelly-plug/pack.yaml");
-
 #[tokio::test]
-async fn an_integration_pack_and_a_config_backup_go_through_a_relay_or_a_relay_group() {
-    // Le registre du harnais, plus la sauvegarde de configuration réseau.
+async fn a_yaml_integration_and_a_config_backup_go_through_a_relay_or_a_relay_group() {
+    // Le registre du harnais, plus la sauvegarde de configuration réseau et les
+    // intégrations déclarées en YAML (dont la prise Shelly).
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let config = common::base_config(dir.path());
     let pool = common::open_db(&config.database_path()).await;
@@ -688,33 +687,33 @@ async fn an_integration_pack_and_a_config_backup_go_through_a_relay_or_a_relay_g
     registry.register(std::sync::Arc::new(dumbmonit_server::netconfig::NetconfigCollector::new(
         pool.db(),
     )));
+    dumbmonit_pack::builtin::register(&mut registry);
     let app = common::build_with_registry(dir, config, pool, registry).await;
     app.create_admin().await;
     let admin = app.admin_cookie().await;
     let token = enrollment_token(&app, &admin).await;
     let agent_id = register_relay(&app, &token, "machine-lyon", true).await;
-    let installed = app.post("/api/packs", json!({ "yaml": SHELLY }), Some(&admin)).await;
-    assert_eq!(installed.status, StatusCode::CREATED, "{}", installed.body);
 
-    // Un paquet par un relais choisi : accepté, et son YAML voyage avec le planning.
+    // Une intégration déclarée en YAML par un relais choisi : acceptée et
+    // planifiée comme les autres (le relais la connaît, elle est livrée).
     let relayed = app
         .post(
             "/api/targets",
-            json!({ "name": "Desk plug", "address": "192.168.1.50", "kind": "pack.shelly-plug",
+            json!({ "name": "Desk plug", "address": "192.168.1.50", "kind": "shelly_plug",
                     "via_agent": agent_id }),
             Some(&admin),
         )
         .await;
     assert_eq!(relayed.status, StatusCode::CREATED, "{}", relayed.body);
-    let pack_target = relayed.body["id"].as_i64().unwrap();
+    let plug = relayed.body["id"].as_i64().unwrap();
     let web = create_http_target(&app, &admin, "http://10.0.0.5/", Some(agent_id)).await;
     let (status, plan) =
         as_agent(&app, "GET", "/api/agent/relay/plan?key=machine-lyon", &token, Value::Null).await;
     assert_eq!(status, StatusCode::OK, "{plan}");
     let probes = plan["probes"].as_array().expect("sondes");
     let of = |id: i64| probes.iter().find(|p| p["target"]["id"] == json!(id)).cloned();
-    assert_eq!(of(pack_target).expect("paquet planifié")["pack"], json!(SHELLY));
-    assert!(of(web).expect("http planifié").get("pack").is_none(), "only packs carry one");
+    assert_eq!(of(plug).expect("prise planifiée")["target"]["kind"], json!("shelly_plug"));
+    assert!(of(web).is_some(), "http planifié");
 
     // Les mêmes types dans un groupe de relais.
     let group = app
@@ -722,16 +721,16 @@ async fn an_integration_pack_and_a_config_backup_go_through_a_relay_or_a_relay_g
         .await;
     assert_eq!(group.status, StatusCode::CREATED, "{}", group.body);
     let group = group.body["id"].as_i64().unwrap();
-    let grouped_pack = app
+    let grouped_plug = app
         .post(
             "/api/targets",
-            json!({ "name": "Shelf plug", "address": "192.168.1.51", "kind": "pack.shelly-plug",
+            json!({ "name": "Shelf plug", "address": "192.168.1.51", "kind": "shelly_plug",
                     "relay_group_id": group }),
             Some(&admin),
         )
         .await;
-    assert_eq!(grouped_pack.status, StatusCode::CREATED, "{}", grouped_pack.body);
-    assert_eq!(grouped_pack.body["relay_group_id"], json!(group));
+    assert_eq!(grouped_plug.status, StatusCode::CREATED, "{}", grouped_plug.body);
+    assert_eq!(grouped_plug.body["relay_group_id"], json!(group));
     let backup = app
         .post(
             "/api/targets",

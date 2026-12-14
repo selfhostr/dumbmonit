@@ -1,4 +1,4 @@
-//! Le collecteur d'un paquet : type `pack.<id>`, description tirée du manifeste.
+//! Le collecteur d'un paquet : type tiré de son identifiant, description tirée du manifeste.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;

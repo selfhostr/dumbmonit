@@ -202,7 +202,7 @@ pub(super) fn read_specs() -> Vec<ToolSpec> {
             "list_device_types",
             "Device types",
             "The kinds of device this server can monitor (SNMP, Proxmox, Synology, agent, \
-             HTTP/TCP/DNS/ping/TLS checks, heartbeats, integration packs…). Without \
+             HTTP/TCP/DNS/ping/TLS checks, heartbeats, Meraki, PAN-OS…). Without \
              arguments: one line per kind. With kind: what to prepare, the address to give, \
              the accepted credentials and their fields, and the options — exactly what \
              add_device expects.",
@@ -375,30 +375,6 @@ pub(super) fn read_specs() -> Vec<ToolSpec> {
                     )),
                 }),
                 &["channels"],
-            ),
-        ),
-        ToolSpec::read(
-            "list_packs",
-            "List integration packs",
-            "Installed integration packs (device types described in YAML): id, version, the \
-             device kind they add, whether enabled, how many devices use them, and any error.",
-            no_arguments(),
-            object_of(
-                json!({
-                    "packs": list_of(object_of(
-                        json!({
-                            "id": { "type": "string" },
-                            "version": { "type": "string" },
-                            "label": { "type": "string" },
-                            "kind": nullable("string"),
-                            "enabled": { "type": "boolean" },
-                            "targets": { "type": "integer" },
-                            "error": nullable("string"),
-                        }),
-                        &["id", "version", "label", "enabled", "targets"],
-                    )),
-                }),
-                &["packs"],
             ),
         ),
     ]

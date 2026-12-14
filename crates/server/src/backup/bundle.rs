@@ -144,10 +144,6 @@ pub struct Bundle {
     /// compris : sans lui, la sentinelle restaurée n'aurait plus personne à prévenir.
     #[serde(default)]
     pub agent_sentinels: Vec<BundleSentinel>,
-    /// Paquets d'intégration, avec leur YAML : un équipement de type `pack.x`
-    /// restauré sans son paquet ne serait plus interrogé.
-    #[serde(default)]
-    pub packs: Vec<BundlePack>,
     /// Emplacements de la carte du monde (migration 0059).
     #[serde(default)]
     pub locations: Vec<BundleLocation>,
@@ -203,9 +199,6 @@ pub struct Bundle {
     /// Réglage du mode MSP (clé `msp` de `settings`).
     #[serde(default)]
     pub msp_settings: Option<Value>,
-    /// Adresse du registre de paquets (clé `packs.registry` de `settings`).
-    #[serde(default)]
-    pub pack_registry: Option<Value>,
     /// Rattachement des objets aux clients, par clé naturelle : un objet
     /// absent de la liste reste au client par défaut (équipements, pages,
     /// jetons d'agent) ou à l'instance (le reste).
@@ -353,7 +346,6 @@ impl Bundle {
             ("api_tokens".to_string(), self.api_tokens.len()),
             ("push_monitors".to_string(), self.push_monitors.len()),
             ("agent_sentinels".to_string(), self.agent_sentinels.len()),
-            ("packs".to_string(), self.packs.len()),
             ("locations".to_string(), self.locations.len()),
             ("teams".to_string(), self.teams.len()),
             ("oncall".to_string(), self.oncall.count()),
@@ -1119,15 +1111,6 @@ pub struct BundlePushMonitor {
     /// restauration donnerait une nouvelle URL et tous les travaux surveillés
     /// seraient déclarés en panne le lendemain.
     pub token: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct BundlePack {
-    pub id: String,
-    pub version: String,
-    /// Le paquet tel qu'il a été installé ; revérifié à la restauration.
-    pub yaml: String,
-    pub enabled: bool,
 }
 
 // --------------------------------------------------------------------------

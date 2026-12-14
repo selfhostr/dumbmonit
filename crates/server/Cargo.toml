@@ -18,7 +18,7 @@ path = "src/lib.rs"
 [dependencies]
 dumbmonit-proto = { path = "../proto" }
 dumbmonit-collectors = { path = "../collectors" }
-# Paquets d'intégration : format, vérification, collecteur et commandes `pack`.
+# Intégrations déclarées en YAML : format, vérification, collecteur.
 dumbmonit-pack = { path = "../pack" }
 # Modules feuilles (chiffrement, chiffres d'instance, JSON borné, horodatages).
 dumbmonit-core = { path = "../core" }

@@ -1,8 +1,8 @@
 //! Vérification d'un paquet et compilation de ses chemins et expressions.
 //!
-//! Tout ce qui peut être refusé sans réseau l'est ici, une fois, à
-//! l'installation : un paquet accepté ne peut plus échouer que pour une raison
-//! qui tient à l'équipement.
+//! Tout ce qui peut être refusé sans réseau l'est ici, une fois, au chargement
+//! (les tests le vérifient pour chaque intégration livrée) : un paquet accepté
+//! ne peut plus échouer que pour une raison qui tient à l'équipement.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::LazyLock;
@@ -10,7 +10,6 @@ use std::sync::LazyLock;
 use dumbmonit_proto::MetricKind;
 use regex::Regex;
 use serde_json_path::JsonPath;
-use sha2::{Digest, Sha256};
 
 use crate::manifest::{
     Auth, DeriveSpec, Format, Kind, Manifest, Method, MetricSpec, NodataSpec, RuleSpec, SCHEMA,
@@ -18,12 +17,9 @@ use crate::manifest::{
 };
 use crate::template::{CredentialField, Template};
 use crate::{
-    KIND_PREFIX, MAX_METRICS, MAX_REQUESTS, MAX_ROWS, MAX_RULES, MAX_YAML_BYTES, METRIC_PREFIX,
-    Pack, PackError, SnmpProfile, prefix_for,
+    MAX_METRICS, MAX_REQUESTS, MAX_ROWS, MAX_RULES, MAX_YAML_BYTES, METRIC_PREFIX, Pack,
+    PackError, SnmpProfile, kind_for, prefix_for,
 };
-
-/// Identifiants refusés : sous-routes littérales de `/api/packs/`.
-const RESERVED_IDS: &[&str] = &["registry"];
 
 /// Options de connexion que tout paquet HTTP reçoit ; un paquet ne peut pas
 /// déclarer les siennes sous ces noms.
@@ -198,7 +194,7 @@ impl DeriveOp {
 /// Une règle d'alerte du paquet, prête à être installée.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PackRule {
-    /// `pack:<paquet>:<nom>`.
+    /// `<préfixe><nom>` (`meraki_device_offline`), comme les autres règles livrées.
     pub uid: String,
     pub name: String,
     pub title: String,
@@ -278,10 +274,8 @@ pub(crate) fn compile(yaml: &str) -> Result<Pack, PackError> {
     if !problems.errors.is_empty() {
         return Err(PackError { errors: problems.errors });
     }
-    let kind = format!("{KIND_PREFIX}{}", manifest.id);
+    let kind = kind_for(&manifest.id);
     Ok(Pack {
-        sha256: sha256_hex(yaml),
-        yaml: yaml.to_string(),
         kind,
         prefix,
         sources,
@@ -294,10 +288,6 @@ pub(crate) fn compile(yaml: &str) -> Result<Pack, PackError> {
         warnings: problems.warnings,
         manifest,
     })
-}
-
-fn sha256_hex(text: &str) -> String {
-    Sha256::digest(text.as_bytes()).iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 fn header(manifest: &Manifest, problems: &mut Problems) {
@@ -319,12 +309,6 @@ fn header(manifest: &Manifest, problems: &mut Problems) {
                 manifest.id
             ),
         );
-    }
-    // Ces noms sont des sous-routes littérales de `/api/packs/` : un paquet qui
-    // les porterait deviendrait injoignable.
-    if RESERVED_IDS.contains(&manifest.id.as_str()) {
-        let reason = format!("\"{}\" is reserved and cannot be used as a pack id", manifest.id);
-        problems.error("id", reason);
     }
     if semver::Version::parse(&manifest.version).is_err() {
         problems.error(
@@ -1188,7 +1172,7 @@ fn rule(
         let prefix = prefix_for(&manifest.id);
         let (expr, threshold) = nodata_condition(spec, nodata, &prefix, produced, at, problems)?;
         return Some(PackRule {
-            uid: format!("pack:{}:{}", manifest.id, spec.name),
+            uid: format!("{}{}", prefix_for(&manifest.id), spec.name),
             name: spec.name.clone(),
             title: if spec.title.trim().is_empty() {
                 spec.name.clone()
@@ -1263,7 +1247,7 @@ fn rule(
     };
 
     Some(PackRule {
-        uid: format!("pack:{}:{}", manifest.id, spec.name),
+        uid: format!("{}{}", prefix_for(&manifest.id), spec.name),
         name: spec.name.clone(),
         title: if spec.title.trim().is_empty() { spec.name.clone() } else { spec.title.clone() },
         description: spec.description.clone(),

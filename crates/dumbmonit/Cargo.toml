@@ -17,8 +17,6 @@ path = "src/main.rs"
 dumbmonit-api = { path = "../api" }
 dumbmonit-server = { path = "../server" }
 dumbmonit-collectors = { path = "../collectors" }
-# Commandes `dumbmonit pack lint|test`.
-dumbmonit-pack = { path = "../pack" }
 
 anyhow.workspace = true
 # `fs` : répertoire de données et fichier du secret d'instance.

@@ -16,8 +16,8 @@ pub const SCHEMA: u32 = 1;
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
     pub schema: u32,
-    /// `[a-z][a-z0-9-]*` : le type de cible sera `pack.<id>`, le préfixe des
-    /// métriques `dumbmonit_<id avec des _>_`.
+    /// `[a-z][a-z0-9-]*` : le type de cible et le préfixe des métriques en
+    /// sont tirés, tirets changés en `_` (`shelly_plug`, `dumbmonit_shelly_plug_`).
     pub id: String,
     /// Version sémantique du paquet (`1.2.0`).
     pub version: String,
@@ -393,7 +393,7 @@ pub struct NodataSpec {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RuleSpec {
-    /// Identifiant : la règle installée porte l'uid `pack:<paquet>:<name>`.
+    /// Identifiant : la règle livrée porte l'uid `<préfixe><name>`.
     pub name: String,
     /// Libellé affiché ; le nom à défaut.
     #[serde(default)]

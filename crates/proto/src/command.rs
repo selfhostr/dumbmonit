@@ -81,12 +81,6 @@ pub struct ProbeJob {
     /// Identifier l'équipement (profil SNMP) plutôt que le mesurer.
     #[serde(default)]
     pub discover: bool,
-    /// Pour une cible `pack.*` : le YAML du paquet d'intégration installé sur
-    /// le serveur, que le relais compile et exécute tel quel (il n'en a pas
-    /// d'autre copie). Un relais antérieur l'ignore et répond que le type lui
-    /// est inconnu.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub pack: Option<String>,
 }
 
 impl ProbeJob {
@@ -384,7 +378,6 @@ mod tests {
             },
             timeout_secs: 10,
             discover: false,
-            pack: None,
         };
         let command = job.into_command(7, 1_000);
         assert_eq!(command.kind, CMD_PROBE);

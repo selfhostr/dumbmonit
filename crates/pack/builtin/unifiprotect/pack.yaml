@@ -1,5 +1,5 @@
 # UniFi Protect, through the integration API of UniFi OS (Protect 5.3 and later),
-# read with an API key sent in the X-API-KEY header. Formerly a built-in type.
+# read with an API key sent in the X-API-KEY header.
 schema: 1
 id: unifiprotect
 version: 1.0.0
@@ -19,8 +19,8 @@ setup:
   warning: >-
     The integration API has no read-only key: keep this key as secret as an
     administrator password. It does not publish the recording state of the
-    cameras nor the health of the recorder's disks, which this pack therefore
-    does not watch.
+    cameras nor the health of the recorder's disks, which this monitor
+    therefore does not watch.
   doc_url: https://developer.ui.com/protect/
 credentials:
   - kind: api_token

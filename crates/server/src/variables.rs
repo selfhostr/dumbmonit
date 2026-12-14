@@ -4,7 +4,7 @@
 //! (adresse, options, identifiants), elles sont remplacées par leur valeur au
 //! moment de sonder ([`Resolver::apply`]) : changer une variable change d'un
 //! coup tous les moniteurs qui la citent, sans les rouvrir. La syntaxe est celle
-//! des macros Zabbix, que l'import de modèles Zabbix lit déjà.
+//! des macros Zabbix.
 //!
 //! La valeur est toujours chiffrée par la clé d'instance (migration 0382). Une
 //! variable **secrète** n'est jamais renvoyée par l'API (`has_value` seulement)

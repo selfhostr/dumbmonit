@@ -8,7 +8,7 @@
 //!
 //! Un collecteur peut compléter cette liste par
 //! [`Collector::fingerprints`](dumbmonit_proto::Collector::fingerprints)
-//! (paquets d'intégration, surtout) : le registre réunit les deux.
+//! (intégrations déclarées en YAML, surtout) : le registre réunit les deux.
 
 use dumbmonit_proto::{Confidence, Fingerprint, PrefillSpec, PrefillValue};
 

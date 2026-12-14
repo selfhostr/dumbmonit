@@ -145,7 +145,7 @@ const FAMILIES: &[Family] = &[
         kind: "license",
         what: &["license"],
     },
-    // Paquets communautaires `meraki` et `paloalto`, qui écrivent la date.
+    // Intégrations `meraki` et `paloalto` (déclarées en YAML), qui écrivent la date.
     Family {
         metric: "meraki_license_expiration_timestamp_seconds",
         unit: Unit::Timestamp,

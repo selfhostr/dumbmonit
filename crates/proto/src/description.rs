@@ -3,9 +3,8 @@
 //! C'est le format envoyé à l'interface pour tous les types. Ceux qui sont
 //! compilés dans le serveur sont écrits dans ses propres tables
 //! (`api/collectors/`) puis convertis sans copier leurs textes
-//! ([`Text::Borrowed`]) ; un collecteur défini à l'exécution — un paquet
-//! d'intégration, par exemple — n'y figure pas : il se décrit lui-même avec ces
-//! structures ([`Text::Owned`]), via
+//! ([`Text::Borrowed`]) ; une intégration déclarée en YAML n'y figure pas :
+//! elle se décrit elle-même avec ces structures ([`Text::Owned`]), via
 //! [`Collector::description`](crate::Collector::description).
 //!
 //! L'ordre des champs est celui du JSON attendu par l'interface : ne pas le changer.
@@ -179,7 +178,7 @@ pub struct SetupDescription {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub permissions: Vec<Text>,
     pub warning: Text,
-    /// Lien « Guide complet » : la page de la documentation, ou le lien d'un paquet.
+    /// Lien « Guide complet » : la page de la documentation, ou celle de l'éditeur.
     pub doc_url: Text,
 }
 

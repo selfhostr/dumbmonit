@@ -73,7 +73,6 @@ pub async fn collect(pool: &Db, cipher: &Cipher, options: ExportOptions) -> Resu
         api_tokens: api_tokens(pool).await?,
         push_monitors: push_monitors(pool, cipher, &refs).await?,
         agent_sentinels: agent_sentinels(pool, cipher, &refs).await?,
-        packs: packs(pool).await?,
         locations: locations(pool).await?,
         teams: teams(pool).await?,
         teams_settings: crate::auth::settings::get::<Value>(pool, crate::auth::teams::SETTINGS_KEY)
@@ -96,11 +95,6 @@ pub async fn collect(pool: &Db, cipher: &Cipher, options: ExportOptions) -> Resu
         clients: clients(pool).await?,
         msp_settings: crate::auth::settings::get::<Value>(pool, crate::auth::clients::SETTINGS_KEY)
             .await?,
-        pack_registry: crate::auth::settings::get::<Value>(
-            pool,
-            crate::packs::registry::SETTINGS_KEY,
-        )
-        .await?,
         client_assignments: client_assignments(pool, &refs).await?,
         netscan_schedules: netscan_schedules(pool, &refs).await?,
         lun_links: lun_links(pool, &refs).await?,
@@ -539,19 +533,6 @@ async fn locations(pool: &Db) -> Result<Vec<BundleLocation>> {
             })
         })
         .collect()
-}
-
-async fn packs(pool: &Db) -> Result<Vec<BundlePack>> {
-    Ok(crate::packs::list(pool)
-        .await?
-        .into_iter()
-        .map(|row| BundlePack {
-            id: row.id,
-            version: row.version,
-            yaml: row.yaml,
-            enabled: row.enabled,
-        })
-        .collect())
 }
 
 /// Identifiant d'équipement → référence portable (`kind|address`).
@@ -1244,7 +1225,6 @@ pub fn sections() -> BTreeMap<&'static str, &'static str> {
             "Sentinel mode of agents: addresses watched, threshold, and the notification channel \
              (with its secret).",
         ),
-        ("packs", "Integration packs, so devices of a pack type are probed again."),
         ("teams", "Teams, their members and their folder rights."),
         (
             "oncall",

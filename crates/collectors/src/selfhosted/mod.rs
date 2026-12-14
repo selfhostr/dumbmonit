@@ -27,7 +27,7 @@
 //!
 //! Les intégrations d'applications *arr, qBittorrent, Frigate, Keycloak,
 //! authentik, Vaultwarden et mailcow suivent le même schéma (UniFi Protect est
-//! devenu un paquet communautaire, `packs/unifiprotect`) :
+//! déclaré en YAML, `crates/pack/builtin/unifiprotect`) :
 //!
 //! * [`arr`] — Sonarr, Radarr, Lidarr, Prowlarr (clé d'API `X-Api-Key`) ;
 //! * [`qbittorrent`] — WebUI API v2 (session par cookie) ;

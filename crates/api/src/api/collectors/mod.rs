@@ -15,8 +15,8 @@
 //! est un miroir des `options.rs` de chaque collecteur : une étiquette absente
 //! ici reste lue, mais personne ne saura qu'elle existe.
 //!
-//! Les tables ci-dessous ne décrivent que les types compilés. Un type né à
-//! l'exécution (paquet d'intégration) se décrit lui-même
+//! Les tables ci-dessous ne décrivent que les types écrits en Rust. Une
+//! intégration déclarée en YAML (`dumbmonit_pack::builtin`) se décrit elle-même
 //! (`Collector::description`), et tous sont servis sous la même forme,
 //! `dumbmonit_proto::KindDescription`.
 
@@ -282,7 +282,7 @@ pub async fn list(State(state): State<AppState>) -> Json<Vec<KindDescription>> {
     for kind in registry.kinds() {
         let mut description = describe(&kind, registry.get(&kind).and_then(|c| c.description()));
         // Mesures et vues : celles du collecteur ou du catalogue embarqué, sauf pour
-        // un type né à l'exécution qui les a décrites lui-même.
+        // un type déclaré en YAML qui les a décrites lui-même.
         if description.metrics.is_empty()
             && description.views.is_empty()
             && let Some(measures) = registry.measures(&kind)
@@ -290,8 +290,7 @@ pub async fn list(State(state): State<AppState>) -> Json<Vec<KindDescription>> {
             description.metrics = measures.metrics;
             description.views = measures.views;
         }
-        // Les prérequis ne concernent que les types compilés : un paquet
-        // d'intégration ne peut pas en déclarer sous le nom d'un type du serveur.
+        // Les prérequis ne concernent que les types décrits par les tables.
         if compiled(&kind).is_some() {
             description.requirements = requirements(&kind);
         }
@@ -316,22 +315,32 @@ pub fn option_keys(kind: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// Libellé d'affichage d'un type compilé ; son nom brut sinon.
+/// Libellé d'affichage d'un type livré (tables, ou intégration déclarée en
+/// YAML) ; son nom brut sinon.
 pub fn kind_label(kind: &str) -> String {
-    compiled(kind).map_or_else(|| kind.to_string(), |view| view.label.to_string())
+    match compiled(kind) {
+        Some(view) => view.label.to_string(),
+        None => dumbmonit_pack::builtin::for_kind(kind)
+            .map_or_else(|| kind.to_string(), |pack| pack.label().to_string()),
+    }
 }
 
-/// Vrai si ce type compilé ne marche pas sans identifiants : il en déclare, et
+/// Vrai si ce type livré ne marche pas sans identifiants : il en déclare, et
 /// aucune de ses formes n'est « none ». Un type inconnu ou sans identifiants :
 /// faux (l'ajout en bloc le crée actif).
 pub fn needs_credential(kind: &str) -> bool {
-    compiled(kind)
-        .is_some_and(|v| !v.credential_types.is_empty() && !v.credential_types.contains(&"none"))
+    if let Some(view) = compiled(kind) {
+        return !view.credential_types.is_empty() && !view.credential_types.contains(&"none");
+    }
+    dumbmonit_pack::builtin::for_kind(kind).is_some_and(|pack| {
+        let types = pack.description().credential_types;
+        !types.is_empty() && !types.iter().any(|t| t == "none")
+    })
 }
 
 /// Description d'un type : celle des tables de ce fichier s'il y figure, sinon
-/// celle que fournit son collecteur (`Collector::description`, pour un type né à
-/// l'exécution), à défaut une description générique.
+/// celle que fournit son collecteur (`Collector::description`, pour une
+/// intégration déclarée en YAML), à défaut une description générique.
 ///
 /// Les tables ont le dernier mot : un collecteur ne peut pas changer en silence la
 /// notice d'un type compilé.

@@ -1,6 +1,6 @@
 [package]
 name = "dumbmonit-pack"
-description = "Paquets d'intégration DumbMonit : format déclaratif, validation, extraction et collecteur."
+description = "Intégrations DumbMonit décrites en YAML : format déclaratif, validation, extraction et collecteur."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,8 +14,8 @@ dumbmonit-proto = { path = "../proto" }
 # Garde-fou d'adresses, racine d'URL d'une cible et catalogue SNMP : un paquet
 # réutilise ce que les collecteurs compilés font déjà, sans le recopier.
 # Sans le catalogue des vues (fonctionnalité `catalog`), dont un paquet n'a pas
-# l'usage : l'agent relais, qui exécute les paquets des sondes relayées, en
-# dépend aussi et ce catalogue reste hors de son binaire.
+# l'usage : l'agent relais, qui exécute aussi les intégrations livrées, en
+# dépend et ce catalogue reste hors de son binaire.
 dumbmonit-collectors = { path = "../collectors", default-features = false }
 
 async-trait.workspace = true
@@ -37,8 +37,6 @@ roxmltree = "0.20"
 semver = "1"
 # Lecture des `telegraf.conf` importés (TOML), sans écriture. MIT/Apache-2.0.
 toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "std"] }
-# Empreinte du YAML installé, affichée et comparée à la mise à jour.
-sha2 = "0.11"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }

@@ -869,9 +869,8 @@ pub(crate) const MACHINE_KINDS: &[&str] = &[
     "pfsense",
     "fortigate",
     "sophos",
-    // Paquets communautaires qui ont remplacé les types compilés du même nom.
-    "pack.paloalto",
-    "pack.sonicwall",
+    "paloalto",
+    "sonicwall",
     "mikrotik",
     "pbs",
     "pmg",
@@ -882,7 +881,7 @@ pub(crate) const MACHINE_KINDS: &[&str] = &[
 
 /// Types dont la surveillance désigne un pare-feu ou une passerelle de site.
 pub(crate) const FIREWALL_KINDS: &[&str] =
-    &["opnsense", "pfsense", "fortigate", "sophos", "pack.paloalto", "pack.sonicwall", "mikrotik"];
+    &["opnsense", "pfsense", "fortigate", "sophos", "paloalto", "sonicwall", "mikrotik"];
 
 fn is_loopback(key: Option<&str>) -> bool {
     key.is_some_and(|k| k == "localhost" || k.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback()))

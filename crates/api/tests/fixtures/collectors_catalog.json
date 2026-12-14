@@ -13856,6 +13856,123 @@
     ]
   },
   {
+    "kind": "meraki",
+    "label": "Cisco Meraki",
+    "summary": "A Meraki organization through the Dashboard API — devices offline, Internet uplinks that failed, license out of compliance or expiring.",
+    "examples": [
+      "Meraki MX / MS / MR",
+      "Cisco Meraki cloud dashboard"
+    ],
+    "credential_types": [
+      "api_token"
+    ],
+    "credentials": [
+      {
+        "kind": "api_token",
+        "label": "API key",
+        "help": "The API key of a read-only organization administrator.",
+        "fields": [
+          {
+            "key": "token",
+            "label": "Token",
+            "help": "Stored encrypted, never shown again.",
+            "placeholder": "",
+            "input": "password",
+            "choices": [],
+            "required": true
+          }
+        ]
+      }
+    ],
+    "address_hint": "api.meraki.com",
+    "default_port": 443,
+    "setup": {
+      "title": "Give DumbMonit a read-only API key",
+      "steps": [
+        "In the Meraki dashboard, open Organization → Settings and tick Enable access to the Cisco Meraki Dashboard API.",
+        "Create a read-only organization administrator for DumbMonit (Organization → Administrators), sign in with it, and generate an API key under My profile → API access.",
+        "Find the organization ID: it is listed by this call.\ncurl -H \"Authorization: Bearer <key>\" https://api.meraki.com/api/v1/organizations",
+        "In DumbMonit, enter api.meraki.com as the address (api.meraki.ca, api.meraki.cn, api.meraki.in or api.gov-meraki.com for a country dashboard), paste the key and the organization ID."
+      ],
+      "permissions": [
+        "Organization access Read-only"
+      ],
+      "warning": "DumbMonit only talks to the address of the device. If the dashboard redirects your organization to another server (the error names it, e.g. n123.meraki.com), enter that server as the address.",
+      "doc_url": "https://developer.cisco.com/meraki/api-v1/authorization/"
+    },
+    "options": [
+      {
+        "key": "organization",
+        "label": "Organization ID",
+        "help": "The numeric ID of the organization, as GET /api/v1/organizations lists it (not its name).",
+        "placeholder": "549236",
+        "default": "",
+        "required": true,
+        "input": "text",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "scheme",
+        "label": "Protocol",
+        "help": "How DumbMonit talks to the device.",
+        "placeholder": "",
+        "default": "https",
+        "required": false,
+        "input": "select",
+        "choices": [
+          "http",
+          "https"
+        ],
+        "group": ""
+      },
+      {
+        "key": "port",
+        "label": "Port",
+        "help": "Used if the address does not give a port.",
+        "placeholder": "443",
+        "default": "443",
+        "required": false,
+        "input": "number",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "insecure_tls",
+        "label": "Accept an unverifiable certificate",
+        "help": "For a device with a self-signed certificate: enable this if the connection is refused for that reason.",
+        "placeholder": "",
+        "default": "false",
+        "required": false,
+        "input": "boolean",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "request_timeout_seconds",
+        "label": "Timeout per request (seconds)",
+        "help": "Time allowed for each call, from 1 to 120.",
+        "placeholder": "10",
+        "default": "10",
+        "required": false,
+        "input": "number",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "allow_private_targets",
+        "label": "Allow loopback and link-local targets",
+        "help": "By default DumbMonit refuses addresses only the DumbMonit host itself can reach (127.0.0.1, ::1, 169.254.x.x). Private LAN addresses (10.x, 192.168.x) are always allowed.",
+        "placeholder": "",
+        "default": "false",
+        "required": false,
+        "input": "boolean",
+        "choices": [],
+        "group": ""
+      }
+    ]
+  },
+  {
     "kind": "mikrotik",
     "label": "MikroTik RouterOS",
     "summary": "RouterOS and RouterBOOT versions behind, CPU, memory, temperatures, fans and power supplies, and errors and link losses on every interface.",
@@ -16588,6 +16705,147 @@
     ]
   },
   {
+    "kind": "node_exporter",
+    "label": "Linux host (node_exporter)",
+    "summary": "CPU, memory, filesystems, disks and network of a host running Prometheus node_exporter.",
+    "examples": [
+      "Linux server",
+      "Raspberry Pi",
+      "NAS with node_exporter"
+    ],
+    "credential_types": [
+      "none",
+      "username_password"
+    ],
+    "credentials": [
+      {
+        "kind": "none",
+        "label": "No authentication",
+        "help": "Nothing is sent: the monitor answers without credentials.",
+        "fields": []
+      },
+      {
+        "kind": "username_password",
+        "label": "Username / password",
+        "help": "When node_exporter runs with basic authentication (--web.config.file).",
+        "fields": [
+          {
+            "key": "username",
+            "label": "User name",
+            "help": "",
+            "placeholder": "",
+            "input": "text",
+            "choices": [],
+            "required": true
+          },
+          {
+            "key": "password",
+            "label": "Password",
+            "help": "",
+            "placeholder": "",
+            "input": "password",
+            "choices": [],
+            "required": true
+          }
+        ]
+      }
+    ],
+    "address_hint": "192.168.1.20",
+    "default_port": 9100,
+    "setup": {
+      "title": "Expose node_exporter to DumbMonit",
+      "steps": [
+        "Run node_exporter on the host, for example in Docker:\ndocker run -d --net=host --pid=host -v /:/host:ro,rslave quay.io/prometheus/node-exporter --path.rootfs=/host",
+        "Allow DumbMonit to reach port 9100 through the host's firewall.",
+        "Check from the DumbMonit host:\ncurl http://192.168.1.20:9100/metrics"
+      ],
+      "warning": "node_exporter answers anyone who reaches port 9100; restrict it to your monitoring network.",
+      "doc_url": "https://github.com/prometheus/node_exporter"
+    },
+    "options": [
+      {
+        "key": "disk_threshold",
+        "label": "Filesystem alert (% used)",
+        "help": "",
+        "placeholder": "",
+        "default": "90",
+        "required": false,
+        "input": "number",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "memory_threshold",
+        "label": "Memory alert (% used)",
+        "help": "",
+        "placeholder": "",
+        "default": "90",
+        "required": false,
+        "input": "number",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "scheme",
+        "label": "Protocol",
+        "help": "How DumbMonit talks to the device.",
+        "placeholder": "",
+        "default": "http",
+        "required": false,
+        "input": "select",
+        "choices": [
+          "http",
+          "https"
+        ],
+        "group": ""
+      },
+      {
+        "key": "port",
+        "label": "Port",
+        "help": "Used if the address does not give a port.",
+        "placeholder": "9100",
+        "default": "9100",
+        "required": false,
+        "input": "number",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "insecure_tls",
+        "label": "Accept an unverifiable certificate",
+        "help": "For a device with a self-signed certificate: enable this if the connection is refused for that reason.",
+        "placeholder": "",
+        "default": "false",
+        "required": false,
+        "input": "boolean",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "request_timeout_seconds",
+        "label": "Timeout per request (seconds)",
+        "help": "Time allowed for each call, from 1 to 120.",
+        "placeholder": "10",
+        "default": "10",
+        "required": false,
+        "input": "number",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "allow_private_targets",
+        "label": "Allow loopback and link-local targets",
+        "help": "By default DumbMonit refuses addresses only the DumbMonit host itself can reach (127.0.0.1, ::1, 169.254.x.x). Private LAN addresses (10.x, 192.168.x) are always allowed.",
+        "placeholder": "",
+        "default": "false",
+        "required": false,
+        "input": "boolean",
+        "choices": [],
+        "group": ""
+      }
+    ]
+  },
+  {
     "kind": "npm",
     "label": "Nginx Proxy Manager",
     "summary": "The proxy manager: hosts nginx refused to load, disabled hosts, and the certificates the hosts present, before Let's Encrypt renewal failures turn into expired sites.",
@@ -19291,6 +19549,114 @@
           "ovh_item_ok",
           "ovh_figure"
         ]
+      }
+    ]
+  },
+  {
+    "kind": "paloalto",
+    "label": "Palo Alto PAN-OS",
+    "summary": "A PAN-OS firewall through its XML API — interfaces without link, HA pair degraded or out of sync, session table filling up, management CPU and memory, licenses expiring.",
+    "examples": [
+      "PA-440 / PA-1400 / PA-3400",
+      "VM-Series",
+      "PAN-OS 10.x / 11.x"
+    ],
+    "credential_types": [
+      "api_token"
+    ],
+    "credentials": [
+      {
+        "kind": "api_token",
+        "label": "API key",
+        "help": "The key returned by type=keygen for the DumbMonit administrator.",
+        "fields": [
+          {
+            "key": "token",
+            "label": "Token",
+            "help": "Stored encrypted, never shown again.",
+            "placeholder": "",
+            "input": "password",
+            "choices": [],
+            "required": true
+          }
+        ]
+      }
+    ],
+    "address_hint": "firewall.lan",
+    "default_port": 443,
+    "setup": {
+      "title": "Give DumbMonit an API key limited to operational requests",
+      "steps": [
+        "Device → Admin Roles → Add: a role named DumbMonit. On the Web UI tab disable everything; on the XML API tab enable only Operational Requests; on the REST API tab disable everything.",
+        "Device → Administrators → Add an administrator dumbmonit with the role DumbMonit and a long random password, then Commit.",
+        "Generate its API key from the DumbMonit host:\ncurl -k -X POST https://firewall.lan/api/ -d type=keygen -d user=dumbmonit --data-urlencode password=<password>",
+        "In DumbMonit, enter the firewall address and paste the key (the text between <key> and </key>) as API key. Turn on \"Accept an unverifiable certificate\" while the firewall keeps its factory certificate."
+      ],
+      "permissions": [
+        "XML API → Operational Requests only",
+        "Web UI and REST API disabled"
+      ],
+      "warning": "The last configuration commit is not watched: PAN-OS lists its jobs in no documented order, which this monitor cannot sort.",
+      "doc_url": "https://docs.paloaltonetworks.com/pan-os/11-0/pan-os-panorama-api/about-the-pan-os-xml-api/structure-of-a-pan-os-xml-api-request/api-authentication-and-security"
+    },
+    "options": [
+      {
+        "key": "scheme",
+        "label": "Protocol",
+        "help": "How DumbMonit talks to the device.",
+        "placeholder": "",
+        "default": "https",
+        "required": false,
+        "input": "select",
+        "choices": [
+          "http",
+          "https"
+        ],
+        "group": ""
+      },
+      {
+        "key": "port",
+        "label": "Port",
+        "help": "Used if the address does not give a port.",
+        "placeholder": "443",
+        "default": "443",
+        "required": false,
+        "input": "number",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "insecure_tls",
+        "label": "Accept an unverifiable certificate",
+        "help": "For a device with a self-signed certificate: enable this if the connection is refused for that reason.",
+        "placeholder": "",
+        "default": "false",
+        "required": false,
+        "input": "boolean",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "request_timeout_seconds",
+        "label": "Timeout per request (seconds)",
+        "help": "Time allowed for each call, from 1 to 120.",
+        "placeholder": "10",
+        "default": "10",
+        "required": false,
+        "input": "number",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "allow_private_targets",
+        "label": "Allow loopback and link-local targets",
+        "help": "By default DumbMonit refuses addresses only the DumbMonit host itself can reach (127.0.0.1, ::1, 169.254.x.x). Private LAN addresses (10.x, 192.168.x) are always allowed.",
+        "placeholder": "",
+        "default": "false",
+        "required": false,
+        "input": "boolean",
+        "choices": [],
+        "group": ""
       }
     ]
   },
@@ -28183,6 +28549,122 @@
     ]
   },
   {
+    "kind": "shelly_plug",
+    "label": "Shelly plug (Gen2+)",
+    "summary": "Power, energy, voltage and temperature of a Shelly Plus/Pro/Gen3 plug or relay.",
+    "examples": [
+      "Shelly Plus Plug S",
+      "Shelly Plug S Gen3",
+      "Shelly Pro 1PM",
+      "Shelly Plus 1PM"
+    ],
+    "credential_types": [
+      "none"
+    ],
+    "credentials": [
+      {
+        "kind": "none",
+        "label": "No authentication",
+        "help": "Nothing is sent: the monitor answers without credentials.",
+        "fields": []
+      }
+    ],
+    "address_hint": "192.168.1.50",
+    "default_port": 80,
+    "setup": {
+      "title": "Reach the plug on your network",
+      "steps": [
+        "Give the plug a fixed address in your router (DHCP reservation).",
+        "Check that DumbMonit can read it: open this URL from the DumbMonit host.\ncurl http://192.168.1.50/rpc/Switch.GetStatus?id=0",
+        "For a relay with several channels, add one device per channel and set its switch channel."
+      ],
+      "warning": "Shelly protects its API with HTTP digest authentication, which this monitor does not speak yet: leave the device password off and keep the plug on a trusted network.",
+      "doc_url": "https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Switch"
+    },
+    "options": [
+      {
+        "key": "switch_id",
+        "label": "Switch channel",
+        "help": "0 for a plug; 0, 1, 2… for each channel of a multi-channel relay.",
+        "placeholder": "",
+        "default": "0",
+        "required": false,
+        "input": "number",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "max_temperature",
+        "label": "Temperature alert (°C)",
+        "help": "The internal temperature that raises an alert.",
+        "placeholder": "",
+        "default": "70",
+        "required": false,
+        "input": "number",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "scheme",
+        "label": "Protocol",
+        "help": "How DumbMonit talks to the device.",
+        "placeholder": "",
+        "default": "http",
+        "required": false,
+        "input": "select",
+        "choices": [
+          "http",
+          "https"
+        ],
+        "group": ""
+      },
+      {
+        "key": "port",
+        "label": "Port",
+        "help": "Used if the address does not give a port.",
+        "placeholder": "80",
+        "default": "80",
+        "required": false,
+        "input": "number",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "insecure_tls",
+        "label": "Accept an unverifiable certificate",
+        "help": "For a device with a self-signed certificate: enable this if the connection is refused for that reason.",
+        "placeholder": "",
+        "default": "false",
+        "required": false,
+        "input": "boolean",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "request_timeout_seconds",
+        "label": "Timeout per request (seconds)",
+        "help": "Time allowed for each call, from 1 to 120.",
+        "placeholder": "10",
+        "default": "10",
+        "required": false,
+        "input": "number",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "allow_private_targets",
+        "label": "Allow loopback and link-local targets",
+        "help": "By default DumbMonit refuses addresses only the DumbMonit host itself can reach (127.0.0.1, ::1, 169.254.x.x). Private LAN addresses (10.x, 192.168.x) are always allowed.",
+        "placeholder": "",
+        "default": "false",
+        "required": false,
+        "input": "boolean",
+        "choices": [],
+        "group": ""
+      }
+    ]
+  },
+  {
     "kind": "smtp",
     "label": "Mail relay (SMTP)",
     "summary": "A mail server greets, offers STARTTLS and accepts a login, like a real client.",
@@ -29807,6 +30289,121 @@
     "beta": true
   },
   {
+    "kind": "sonicwall",
+    "label": "SonicWall SonicOS",
+    "summary": "A SonicWall firewall through the SonicOS 7 API — the link of every interface bound to a zone.",
+    "examples": [
+      "SonicWall TZ / NSa / NSsp",
+      "SonicWall NSv",
+      "SonicOS 7.x"
+    ],
+    "credential_types": [
+      "username_password"
+    ],
+    "credentials": [
+      {
+        "kind": "username_password",
+        "label": "User name and password",
+        "help": "The dumbmonit user, in a read-only group, sent as HTTP Basic.",
+        "fields": [
+          {
+            "key": "username",
+            "label": "User name",
+            "help": "",
+            "placeholder": "",
+            "input": "text",
+            "choices": [],
+            "required": true
+          },
+          {
+            "key": "password",
+            "label": "Password",
+            "help": "",
+            "placeholder": "",
+            "input": "password",
+            "choices": [],
+            "required": true
+          }
+        ]
+      }
+    ],
+    "address_hint": "sonicwall.lan",
+    "default_port": 443,
+    "setup": {
+      "title": "Give DumbMonit a read-only account on the SonicOS API",
+      "steps": [
+        "Device → Settings → Administration → Audit/SonicOS API → enable the SonicOS API and RFC-2617 HTTP Basic Access authentication.",
+        "Device → Users → Local Users & Groups → Add User: name it as follows, give it a long random password and add it to the group SonicWall Read-Only Admins.\ndumbmonit",
+        "In DumbMonit, enter the firewall address (sonicwall.lan) with that user name and password. Turn on \"Accept an unverifiable certificate\" while the firewall keeps its factory certificate."
+      ],
+      "permissions": [
+        "Group SonicWall Read-Only Admins\nThe account reads and changes nothing"
+      ],
+      "warning": "SonicOS allows one API session at a time: while DumbMonit reads the firewall (a few seconds per minute), another API client is refused.",
+      "doc_url": "https://www.sonicwall.com/support/technical-documentation/docs/sonicos-7-0-0-0-api/Content/SonicOS_API_Guide/API_Authentication/rfc-2617-http-basic-authentication.htm"
+    },
+    "options": [
+      {
+        "key": "scheme",
+        "label": "Protocol",
+        "help": "How DumbMonit talks to the device.",
+        "placeholder": "",
+        "default": "https",
+        "required": false,
+        "input": "select",
+        "choices": [
+          "http",
+          "https"
+        ],
+        "group": ""
+      },
+      {
+        "key": "port",
+        "label": "Port",
+        "help": "Used if the address does not give a port.",
+        "placeholder": "443",
+        "default": "443",
+        "required": false,
+        "input": "number",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "insecure_tls",
+        "label": "Accept an unverifiable certificate",
+        "help": "For a device with a self-signed certificate: enable this if the connection is refused for that reason.",
+        "placeholder": "",
+        "default": "false",
+        "required": false,
+        "input": "boolean",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "request_timeout_seconds",
+        "label": "Timeout per request (seconds)",
+        "help": "Time allowed for each call, from 1 to 120.",
+        "placeholder": "10",
+        "default": "10",
+        "required": false,
+        "input": "number",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "allow_private_targets",
+        "label": "Allow loopback and link-local targets",
+        "help": "By default DumbMonit refuses addresses only the DumbMonit host itself can reach (127.0.0.1, ::1, 169.254.x.x). Private LAN addresses (10.x, 192.168.x) are always allowed.",
+        "placeholder": "",
+        "default": "false",
+        "required": false,
+        "input": "boolean",
+        "choices": [],
+        "group": ""
+      }
+    ]
+  },
+  {
     "kind": "sophos",
     "label": "Sophos Firewall",
     "summary": "A Sophos Firewall (SFOS) through its XML API: the link of every interface in a zone, and which IPsec connections are activated. Its live tunnel, HA and licence state are not in that API.",
@@ -29966,6 +30563,107 @@
           "sophos_ipsec_connections",
           "sophos_ipsec_connection_activated"
         ]
+      }
+    ]
+  },
+  {
+    "kind": "speedtest_tracker",
+    "label": "Speedtest Tracker",
+    "summary": "Download, upload, latency and health of the latest internet speed test.",
+    "examples": [
+      "Speedtest Tracker"
+    ],
+    "credential_types": [
+      "api_token"
+    ],
+    "credentials": [
+      {
+        "kind": "api_token",
+        "label": "API token",
+        "help": "Created in Settings → API Tokens, with the results:read ability.",
+        "fields": [
+          {
+            "key": "token",
+            "label": "Token",
+            "help": "Stored encrypted, never shown again.",
+            "placeholder": "",
+            "input": "password",
+            "choices": [],
+            "required": true
+          }
+        ]
+      }
+    ],
+    "address_hint": "speedtest.lan:8080",
+    "default_port": 80,
+    "setup": {
+      "title": "Create a read-only API token",
+      "steps": [
+        "In Speedtest Tracker, open Settings → API Tokens and create a token.",
+        "Give it only the \"results:read\" ability.",
+        "Paste the token below. DumbMonit reads the latest result on every probe."
+      ],
+      "warning": "",
+      "doc_url": "https://docs.speedtest-tracker.dev/api/authentication"
+    },
+    "options": [
+      {
+        "key": "scheme",
+        "label": "Protocol",
+        "help": "How DumbMonit talks to the device.",
+        "placeholder": "",
+        "default": "http",
+        "required": false,
+        "input": "select",
+        "choices": [
+          "http",
+          "https"
+        ],
+        "group": ""
+      },
+      {
+        "key": "port",
+        "label": "Port",
+        "help": "Used if the address does not give a port.",
+        "placeholder": "80",
+        "default": "80",
+        "required": false,
+        "input": "number",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "insecure_tls",
+        "label": "Accept an unverifiable certificate",
+        "help": "For a device with a self-signed certificate: enable this if the connection is refused for that reason.",
+        "placeholder": "",
+        "default": "false",
+        "required": false,
+        "input": "boolean",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "request_timeout_seconds",
+        "label": "Timeout per request (seconds)",
+        "help": "Time allowed for each call, from 1 to 120.",
+        "placeholder": "10",
+        "default": "10",
+        "required": false,
+        "input": "number",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "allow_private_targets",
+        "label": "Allow loopback and link-local targets",
+        "help": "By default DumbMonit refuses addresses only the DumbMonit host itself can reach (127.0.0.1, ::1, 169.254.x.x). Private LAN addresses (10.x, 192.168.x) are always allowed.",
+        "placeholder": "",
+        "default": "false",
+        "required": false,
+        "input": "boolean",
+        "choices": [],
+        "group": ""
       }
     ]
   },
@@ -32883,6 +33581,110 @@
         "metrics": [
           "unifi_radio_channel_utilization_percent"
         ]
+      }
+    ]
+  },
+  {
+    "kind": "unifiprotect",
+    "label": "UniFi Protect",
+    "summary": "Cameras of a UniFi Protect console through its integration API, and which ones are disconnected.",
+    "examples": [
+      "UniFi Network Video Recorder (UNVR)",
+      "Cloud Key Gen2 Plus",
+      "Dream Machine Pro",
+      "UniFi Express"
+    ],
+    "credential_types": [
+      "api_token"
+    ],
+    "credentials": [
+      {
+        "kind": "api_token",
+        "label": "API key",
+        "help": "Created in UniFi OS under Settings → Control Plane → Integrations.",
+        "fields": [
+          {
+            "key": "token",
+            "label": "Token",
+            "help": "Stored encrypted, never shown again.",
+            "placeholder": "",
+            "input": "password",
+            "choices": [],
+            "required": true
+          }
+        ]
+      }
+    ],
+    "address_hint": "unvr.lan",
+    "default_port": 443,
+    "setup": {
+      "title": "Create an API key in UniFi OS",
+      "steps": [
+        "In UniFi OS, open Settings → Control Plane → Integrations and create an API key named DumbMonit. Copy it now, UniFi shows it only once.",
+        "In DumbMonit, enter the console address (unvr.lan) and paste the key as API key. Turn on \"Accept an unverifiable certificate\" while the console keeps its factory certificate.",
+        "Check that the key works from the DumbMonit host:\ncurl -k -H \"X-API-KEY: <key>\" https://unvr.lan/proxy/protect/integration/v1/cameras"
+      ],
+      "warning": "The integration API has no read-only key: keep this key as secret as an administrator password. It does not publish the recording state of the cameras nor the health of the recorder's disks, which this monitor therefore does not watch.",
+      "doc_url": "https://developer.ui.com/protect/"
+    },
+    "options": [
+      {
+        "key": "scheme",
+        "label": "Protocol",
+        "help": "How DumbMonit talks to the device.",
+        "placeholder": "",
+        "default": "https",
+        "required": false,
+        "input": "select",
+        "choices": [
+          "http",
+          "https"
+        ],
+        "group": ""
+      },
+      {
+        "key": "port",
+        "label": "Port",
+        "help": "Used if the address does not give a port.",
+        "placeholder": "443",
+        "default": "443",
+        "required": false,
+        "input": "number",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "insecure_tls",
+        "label": "Accept an unverifiable certificate",
+        "help": "For a device with a self-signed certificate: enable this if the connection is refused for that reason.",
+        "placeholder": "",
+        "default": "false",
+        "required": false,
+        "input": "boolean",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "request_timeout_seconds",
+        "label": "Timeout per request (seconds)",
+        "help": "Time allowed for each call, from 1 to 120.",
+        "placeholder": "10",
+        "default": "10",
+        "required": false,
+        "input": "number",
+        "choices": [],
+        "group": ""
+      },
+      {
+        "key": "allow_private_targets",
+        "label": "Allow loopback and link-local targets",
+        "help": "By default DumbMonit refuses addresses only the DumbMonit host itself can reach (127.0.0.1, ::1, 169.254.x.x). Private LAN addresses (10.x, 192.168.x) are always allowed.",
+        "placeholder": "",
+        "default": "false",
+        "required": false,
+        "input": "boolean",
+        "choices": [],
+        "group": ""
       }
     ]
   },

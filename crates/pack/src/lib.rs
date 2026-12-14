@@ -1,5 +1,7 @@
-//! Paquets d'intégration : des types d'équipement décrits en YAML plutôt que
-//! compilés dans le serveur.
+//! Paquets d'intégration : des types d'équipement décrits en YAML plutôt qu'en
+//! Rust. Moteur interne : les seuls paquets sont ceux livrés avec DumbMonit
+//! ([`builtin`], `crates/pack/builtin/<id>/pack.yaml`, incorporés au binaire),
+//! enregistrés comme n'importe quel type compilé.
 //!
 //! Un paquet déclare où lire (des `sources` HTTP ou Prometheus, toujours sur
 //! l'hôte de la cible), quoi en extraire (des `metrics` par JSONPath, expression
@@ -15,7 +17,7 @@
 //! `dumbmonit_<paquet>_`, si bien qu'un paquet ne peut pas écrire dans les
 //! séries d'un autre type.
 
-pub mod cli;
+pub mod builtin;
 mod collector;
 mod compile;
 mod describe;
@@ -52,8 +54,6 @@ pub const MAX_METRICS: usize = 256;
 /// Règles déclarées au plus.
 pub const MAX_RULES: usize = 64;
 
-/// Préfixe du type de cible d'un paquet.
-pub const KIND_PREFIX: &str = "pack.";
 /// Préfixe que l'écriture ajoute à toutes les métriques.
 pub const METRIC_PREFIX: &str = "dumbmonit_";
 
@@ -61,8 +61,6 @@ pub const METRIC_PREFIX: &str = "dumbmonit_";
 #[derive(Debug)]
 pub struct Pack {
     manifest: Manifest,
-    yaml: String,
-    sha256: String,
     kind: String,
     /// Préfixe des noms d'échantillon (`shelly_plug_`), sans `dumbmonit_`.
     prefix: String,
@@ -87,7 +85,7 @@ pub struct SnmpProfile {
     pub source: String,
 }
 
-/// Ce qui empêche un paquet d'être installé, une ligne par problème.
+/// Ce qui empêche un paquet d'être chargé, une ligne par problème.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PackError {
     pub errors: Vec<String>,
@@ -124,19 +122,9 @@ impl Pack {
         &self.manifest.summary
     }
 
-    /// Type de cible : `pack.<id>`.
+    /// Type de cible : l'identifiant, tirets changés en `_` (`shelly_plug`).
     pub fn kind(&self) -> &str {
         &self.kind
-    }
-
-    /// Le YAML tel qu'il a été fourni.
-    pub fn yaml(&self) -> &str {
-        &self.yaml
-    }
-
-    /// Empreinte SHA-256 du YAML, en hexadécimal.
-    pub fn sha256(&self) -> &str {
-        &self.sha256
     }
 
     /// Vrai si le paquet interroge lui-même ses cibles (sources HTTP ou
@@ -159,7 +147,7 @@ impl Pack {
         self.produced.iter().map(String::as_str)
     }
 
-    /// Remarques qui n'empêchent pas l'installation (source inutilisée…).
+    /// Remarques qui n'empêchent pas le chargement (source inutilisée…).
     pub fn warnings(&self) -> &[String] {
         &self.warnings
     }
@@ -175,7 +163,8 @@ pub fn prefix_for(id: &str) -> String {
     format!("{}_", id.replace('-', "_"))
 }
 
-/// L'identifiant d'un paquet d'après son type de cible (`pack.x` → `x`).
-pub fn id_from_kind(kind: &str) -> Option<&str> {
-    kind.strip_prefix(KIND_PREFIX)
+/// Type de cible d'un paquet : `shelly-plug` → `shelly_plug`, comme les types
+/// compilés (`http_steps`, `mail_blacklist`).
+pub fn kind_for(id: &str) -> String {
+    id.replace('-', "_")
 }

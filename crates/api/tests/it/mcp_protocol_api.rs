@@ -398,7 +398,6 @@ async fn read_tools_match_their_output_schema() {
         ("list_heartbeats", json!({})),
         ("list_status_pages", json!({})),
         ("list_channels", json!({})),
-        ("list_packs", json!({})),
     ] {
         let result = mcp.call(&mcp.reader, tool, arguments).await;
         assert_eq!(result["isError"], false, "{tool}: {}", text(&result));

@@ -120,9 +120,6 @@ pub async fn restore(
     // Les clients avant le reste : leurs membres sont des comptes, et les
     // rattachements, appliqués à la fin, les désignent par leur nom.
     let mut clients_report = restore_clients(&mut tx, bundle).await?;
-    // Les paquets avant les équipements : ils en définissent les types.
-    report.push(restore_packs(&mut tx, bundle).await?);
-    report.push(restore_pack_registry(&mut tx, bundle).await?);
     report.push(restore_targets(&mut tx, cipher, bundle).await?);
 
     let refs = target_ids(&mut tx).await?;

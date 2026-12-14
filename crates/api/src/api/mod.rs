@@ -73,8 +73,6 @@ mod opnsense;
 mod opnsense_live;
 mod otlp;
 mod overview_widgets;
-mod packs;
-mod packs_registry;
 mod passkeys;
 mod pbs;
 mod pdm;
@@ -118,7 +116,6 @@ mod targets_redaction;
 mod teams;
 mod telegraf;
 mod telegraf_import;
-mod template_import;
 mod threats;
 mod tokens;
 mod topology;
@@ -429,11 +426,6 @@ fn protected_routes(state: &AppState) -> Router<AppState> {
         .merge(storage::routes())
         // Auto-surveillance et battement de cœur sortant (`self_monitoring.rs`).
         .merge(self_monitoring::routes())
-        // Paquets d'intégration : types d'équipement décrits en YAML (`packs.rs`).
-        .merge(packs::routes())
-        .merge(packs_registry::routes())
-        // Import de modèles (Zabbix, snmp_exporter) en paquets (`template_import.rs`).
-        .merge(template_import::routes())
         // Jetons de réception Telegraf et correspondance des hôtes (`telegraf.rs`).
         .merge(telegraf::routes())
         // Changements d'un site web : pages, diff et captures (`webchange.rs`).

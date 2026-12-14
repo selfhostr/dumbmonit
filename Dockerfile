@@ -243,7 +243,7 @@ RUN mkdir -p crates/proto/src crates/collectors/src crates/pack/src crates/serve
  && rm -rf crates/proto/src crates/collectors/src crates/pack/src crates/agent/src
 
 COPY crates/proto crates/proto
-# Le moteur de paquets : un relais exécute les paquets d'intégration de son site.
+# Les intégrations déclarées en YAML (Meraki, PAN-OS…), qu'un relais exécute aussi.
 COPY crates/pack crates/pack
 # Les collecteurs (et les profils SNMP qu'ils incorporent) : c'est ce qui permet
 # à l'agent d'interroger, en mode relais, les équipements de son propre site.

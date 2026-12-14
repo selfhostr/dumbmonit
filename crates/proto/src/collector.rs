@@ -43,8 +43,8 @@ impl ProbeError {
 pub trait Collector: Send + Sync {
     /// Type de cible pris en charge, tel que stocké dans `Target::kind`.
     ///
-    /// Emprunté à `self` plutôt que `'static` : un collecteur défini à l'exécution
-    /// (paquet d'intégration) porte un type qu'aucune constante ne connaît. Un
+    /// Emprunté à `self` plutôt que `'static` : une intégration déclarée en YAML
+    /// porte un type lu à l'exécution, qu'aucune constante ne connaît. Un
     /// collecteur compilé continue de renvoyer un littéral.
     fn kind(&self) -> &str;
 

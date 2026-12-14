@@ -23,9 +23,7 @@ use crate::api::alerts::{
     self, AckPayload, ActiveAlertView, EnablePayload, HistoryQuery, SilencePayload,
 };
 use crate::api::metrics::{self, RangeQuery};
-use crate::api::{
-    ApiError, agent_commands, channels, collectors, discovery, packs, status_pages, targets,
-};
+use crate::api::{ApiError, agent_commands, channels, collectors, discovery, status_pages, targets};
 use crate::auth::middleware::{AdminIdentity, CurrentPrincipal, Principal};
 use crate::auth::teams::Level;
 use crate::auth::token::{ApiToken, Scope};
@@ -225,7 +223,6 @@ async fn dispatch(state: &AppState, token: &ApiToken, name: &str, args: Args) ->
         "list_heartbeats" => list_heartbeats(state).await,
         "list_status_pages" => list_status_pages(state).await,
         "list_channels" => list_channels(state).await,
-        "list_packs" => list_packs(state, token).await,
         "silence_device" => silence_device(state, &args).await,
         "schedule_maintenance" => schedule_maintenance(state, &args).await,
         "remove_silence" => remove_silence(state, &args).await,

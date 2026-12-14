@@ -11,12 +11,7 @@ use tracing::{info, warn};
 use tracing_subscriber::EnvFilter;
 
 fn main() -> Result<()> {
-    // `dumbmonit pack lint|test …` : outils d'auteur de paquet, sans serveur, sans
-    // base, sans configuration — ils ne font que lire des fichiers.
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.first().map(String::as_str) == Some("pack") {
-        std::process::exit(dumbmonit_pack::cli::run(&args[1..]));
-    }
 
     // `dumbmonit healthcheck` : sonde du HEALTHCHECK Docker (image sans shell ni
     // curl). Ni base, ni VictoriaMetrics, ni logs : seulement un code de sortie.
@@ -276,14 +271,6 @@ async fn run(mut config: Config, startup: Startup) -> Result<()> {
         None
     };
 
-    // Paquets d'intégration activés : relus ici pour les profils SNMP qu'ils
-    // apportent, que le collecteur SNMP doit connaître dès sa construction. Leurs
-    // collecteurs HTTP sont enregistrés plus bas, dans l'étage d'exécution.
-    let packs = dumbmonit_server::packs::load_enabled(&pool).await?;
-    // Meraki, PAN-OS, SonicWall et UniFi Protect sont devenus des paquets : leurs
-    // cibles prennent le type du paquet avant que le planificateur ne les lise.
-    dumbmonit_server::packs::convert_moved_kinds(&pool).await?;
-
     // Une vérification de site interrompue par un arrêt du serveur a laissé son
     // verrou : il est levé avant que le collecteur ne reprenne.
     dumbmonit_server::webchange::store::release_all(&pool).await?;
@@ -293,16 +280,9 @@ async fn run(mut config: Config, startup: Startup) -> Result<()> {
     // décrivent les tables de l'API : elles sont posées dans le serveur d'abord.
     api::install();
     // Liste unique, partagée avec l'agent relais (`collectors::builtin`).
-    let mut registry = collectors::builtin(&pool, &config, &packs);
+    let mut registry = collectors::builtin(&pool, &config);
     if config.demo {
         demo::register_synthetic(&mut registry);
-    }
-    // Types définis par les paquets : dans l'étage du registre que l'API
-    // d'installation modifie ensuite sans redémarrage.
-    for pack in &packs {
-        if let Err(error) = dumbmonit_server::packs::activate(&registry, pack) {
-            warn!(pack = pack.id(), %error, "integration pack not registered");
-        }
     }
     info!(collectors = ?registry.kinds(), "collectors registered");
 

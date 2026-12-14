@@ -108,7 +108,7 @@ pub fn vet(host: &str, addresses: &[SocketAddr], allow_private: bool) -> Result<
 /// (« DNS rebinding »). Les adresses IP littérales ne passent pas par ici —
 /// `hyper` les connecte directement — et sont vérifiées par [`vet_url`].
 ///
-/// Partagé avec les paquets d'intégration (`dumbmonit-pack`), dont chaque requête
+/// Partagé avec les intégrations déclarées en YAML (`dumbmonit-pack`), dont chaque requête
 /// passe par la même règle.
 pub struct GuardedResolver {
     pub allow_private: bool,

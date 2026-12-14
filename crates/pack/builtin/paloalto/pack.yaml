@@ -1,6 +1,6 @@
 # Palo Alto Networks PAN-OS (PA-Series and VM-Series firewalls), through the XML
 # API: operational requests only, the API key sent in the X-PAN-KEY header (never
-# in the URL). Formerly a built-in type.
+# in the URL).
 #
 # Every command is a GET on /api/ with the command already encoded in the query
 # string. Only `show system info` is required; the other reads are optional, so a
@@ -27,7 +27,7 @@ setup:
     - Web UI and REST API disabled
   warning: >-
     The last configuration commit is not watched: PAN-OS lists its jobs in no
-    documented order, which a pack cannot sort.
+    documented order, which this monitor cannot sort.
   doc_url: https://docs.paloaltonetworks.com/pan-os/11-0/pan-os-panorama-api/about-the-pan-os-xml-api/structure-of-a-pan-os-xml-api-request/api-authentication-and-security
 credentials:
   - kind: api_token

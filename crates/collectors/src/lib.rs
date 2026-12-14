@@ -90,7 +90,7 @@ pub mod xcpng;
 pub mod yaml;
 
 use std::collections::{BTreeMap, HashMap};
-use std::sync::{Arc, RwLock};
+use std::sync::Arc;
 use std::time::Duration;
 
 use dumbmonit_proto::{
@@ -103,33 +103,6 @@ const PROBE_TIMEOUT_MARGIN: Duration = Duration::from_secs(2);
 /// Type du scénario de navigateur, collecteur du serveur (`crates/server/src/browser`)
 /// dont le délai dépasse celui des sondes (voir [`Registry::deadline_for`]).
 const BROWSER_KIND: &str = "browser";
-
-/// Types autrefois compilés, devenus des paquets communautaires du même nom
-/// (`packs/<id>` du dépôt) : leurs cibles prennent le type `pack.<id>`.
-pub const MOVED_TO_PACKS: &[&str] = &["meraki", "paloalto", "sonicwall", "unifiprotect"];
-
-/// Ce qu'il faut dire d'une cible dont le type n'a pas de collecteur parce qu'il
-/// vient d'un paquet communautaire absent : lequel installer. `None` pour tout
-/// autre type inconnu.
-///
-/// `pack.` est le préfixe des types de paquets (`dumbmonit_pack::KIND_PREFIX`,
-/// crate qui dépend de celle-ci).
-pub fn pack_to_install(kind: &str) -> Option<String> {
-    if let Some(id) = kind.strip_prefix("pack.") {
-        return Some(format!(
-            "Install the community pack \"{id}\" (Settings → Integration packs; the file is \
-             packs/{id}/pack.yaml in the DumbMonit repository): this device is probed again \
-             as soon as it is installed."
-        ));
-    }
-    MOVED_TO_PACKS.contains(&kind).then(|| {
-        format!(
-            "The \"{kind}\" type now ships as the community pack \"{kind}\": install it \
-             (Settings → Integration packs; the file is packs/{kind}/pack.yaml in the DumbMonit \
-             repository), then add this device again with that type."
-        )
-    })
-}
 
 pub use activedirectory::ActiveDirectoryCollector;
 pub use adguard::AdguardCollector;
@@ -210,27 +183,19 @@ pub use winrm::WinrmCollector;
 pub use winrm::hyperv::HypervCollector;
 pub use xcpng::XcpngCollector;
 
-/// Les collecteurs connus, par type de cible.
-///
-/// Deux étages : les collecteurs compilés, enregistrés au démarrage et figés
-/// ensuite, et ceux qui naissent à l'exécution (paquets d'intégration), qu'une
-/// installation ajoute et qu'une désinstallation retire sans redémarrage. Le
-/// second étage est partagé entre les clones du registre : l'état du serveur en
-/// garde un, l'API d'installation agit sur le même.
+/// Les collecteurs connus, par type de cible, enregistrés au démarrage et
+/// figés ensuite.
 #[derive(Clone, Default)]
 pub struct Registry {
-    /// Clé possédée : un type peut naître à l'exécution (paquet d'intégration).
+    /// Clé possédée : le type d'une intégration déclarée en YAML
+    /// (`dumbmonit-pack`) est une chaîne lue à l'exécution.
     collectors: HashMap<Arc<str>, Arc<dyn Collector>>,
-    runtime: Arc<RwLock<Table>>,
     /// Les options de chaque type compilé : les clés de `Target::tags` que son
     /// collecteur lit comme des réglages, et qui ne sont donc pas recopiées en
-    /// étiquettes. Un type né à l'exécution déclare les siennes lui-même
-    /// (`Collector::description`).
+    /// étiquettes. Une intégration déclarée en YAML déclare les siennes
+    /// elle-même (`Collector::description`).
     options: HashMap<Arc<str>, Arc<[String]>>,
 }
-
-/// Type de cible → collecteur.
-type Table = HashMap<Arc<str>, Arc<dyn Collector>>;
 
 impl Registry {
     pub fn new() -> Self {
@@ -366,7 +331,7 @@ impl Registry {
         if let Some(keys) = self.options.get(target.kind.as_str()) {
             return target.base_labels_except(|key| keys.iter().any(|k| k.as_str() == key));
         }
-        let declared = self.runtime_read().get(target.kind.as_str()).and_then(|c| c.description());
+        let declared = self.get(target.kind.as_str()).and_then(|c| c.description());
         let Some(description) = declared else {
             return target.base_labels();
         };
@@ -378,36 +343,8 @@ impl Registry {
         self
     }
 
-    /// Ajoute ou remplace un collecteur défini à l'exécution.
-    ///
-    /// Un type compilé n'est jamais remplacé : un paquet ne peut pas changer en
-    /// silence ce que collecte un type livré.
-    pub fn register_runtime(&self, collector: Arc<dyn Collector>) -> Result<(), String> {
-        let kind: Arc<str> = Arc::from(collector.kind());
-        if self.collectors.contains_key(&kind) {
-            return Err(format!("\"{kind}\" is a built-in monitor type"));
-        }
-        self.runtime_write().insert(kind, collector);
-        Ok(())
-    }
-
-    /// Retire un collecteur défini à l'exécution ; vrai s'il était enregistré.
-    pub fn unregister_runtime(&self, kind: &str) -> bool {
-        self.runtime_write().remove(kind).is_some()
-    }
-
-    /// Les types définis à l'exécution, triés.
-    pub fn runtime_kinds(&self) -> Vec<Arc<str>> {
-        let mut kinds: Vec<_> = self.runtime_read().keys().cloned().collect();
-        kinds.sort_unstable();
-        kinds
-    }
-
     pub fn get(&self, kind: &str) -> Option<Arc<dyn Collector>> {
-        match self.collectors.get(kind) {
-            Some(collector) => Some(collector.clone()),
-            None => self.runtime_read().get(kind).cloned(),
-        }
+        self.collectors.get(kind).cloned()
     }
 
     /// Familles de mesures et vues du type `kind` : celles que son collecteur
@@ -421,7 +358,6 @@ impl Registry {
 
     pub fn kinds(&self) -> Vec<Arc<str>> {
         let mut kinds: Vec<_> = self.collectors.keys().cloned().collect();
-        kinds.extend(self.runtime_read().keys().cloned());
         kinds.sort_unstable();
         kinds
     }
@@ -434,20 +370,7 @@ impl Registry {
         for collector in self.collectors.values() {
             all.extend(collector.fingerprints());
         }
-        for collector in self.runtime_read().values() {
-            all.extend(collector.fingerprints());
-        }
         all
-    }
-
-    // Un verrou empoisonné ne protège qu'une table de pointeurs, toujours
-    // cohérente entre deux instructions : on la reprend telle quelle.
-    fn runtime_read(&self) -> std::sync::RwLockReadGuard<'_, Table> {
-        self.runtime.read().unwrap_or_else(|poison| poison.into_inner())
-    }
-
-    fn runtime_write(&self) -> std::sync::RwLockWriteGuard<'_, Table> {
-        self.runtime.write().unwrap_or_else(|poison| poison.into_inner())
     }
 
     /// Fiche d'inventaire d'une cible (voir [`Collector::inventory`]), avec le
@@ -523,13 +446,11 @@ impl Registry {
         timeout: Duration,
     ) -> Result<Vec<Sample>, ProbeError> {
         let collector = self.get(&target.kind).ok_or_else(|| {
-            ProbeError::Config(pack_to_install(&target.kind).unwrap_or_else(|| {
-                format!(
-                    "no collector for type \"{}\" (available: {})",
-                    target.kind,
-                    self.kinds().join(", ")
-                )
-            }))
+            ProbeError::Config(format!(
+                "no collector for type \"{}\" (available: {})",
+                target.kind,
+                self.kinds().join(", ")
+            ))
         })?;
 
         let timeout = Self::deadline_for(target, timeout);
@@ -643,20 +564,12 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn un_paquet_absent_dit_lequel_installer() {
+    async fn un_type_inconnu_est_une_erreur_de_configuration() {
         let registry = Registry::new();
         let mut cible = cible_lente();
-        cible.kind = "pack.meraki".into();
-        let error = registry.probe(&cible, Duration::from_secs(1)).await.unwrap_err();
-        assert!(matches!(error, ProbeError::Config(_)), "{error:?}");
-        assert!(error.to_string().contains("Install the community pack \"meraki\""), "{error}");
-        // Un ancien type compilé devenu paquet le dit aussi.
-        cible.kind = "paloalto".into();
-        let error = registry.probe(&cible, Duration::from_secs(1)).await.unwrap_err();
-        assert!(error.to_string().contains("community pack \"paloalto\""), "{error}");
-        // Un type simplement inconnu garde le message d'origine.
         cible.kind = "nope".into();
         let error = registry.probe(&cible, Duration::from_secs(1)).await.unwrap_err();
+        assert!(matches!(error, ProbeError::Config(_)), "{error:?}");
         assert!(error.to_string().contains("no collector for type \"nope\""), "{error}");
     }
 
@@ -677,20 +590,6 @@ mod tests {
         assert_eq!(Registry::deadline_for(&cible, base), Duration::from_secs(62));
         cible.tags.insert("timeout_seconds".into(), "120".into());
         assert_eq!(Registry::deadline_for(&cible, base), Duration::from_secs(122));
-    }
-
-    /// Un collecteur dont le type est choisi à l'exécution.
-    struct Runtime(String);
-
-    #[async_trait::async_trait]
-    impl Collector for Runtime {
-        fn kind(&self) -> &str {
-            &self.0
-        }
-
-        async fn probe(&self, _target: &Target) -> Result<Vec<Sample>, ProbeError> {
-            Ok(Vec::new())
-        }
     }
 
     /// Un collecteur qui pose sa propre étiquette `host`, comme NPM ou vSphere.
@@ -749,25 +648,5 @@ mod tests {
             assert!(!sample.labels.contains_key("tag_port"));
             assert!(!sample.labels.contains_key("tag_insecure_tls"));
         }
-    }
-
-    #[test]
-    fn un_type_ne_a_lexecution_sajoute_et_se_retire_sans_toucher_aux_types_compiles() {
-        let mut registry = Registry::new();
-        registry.register(Arc::new(DummyCollector));
-        let shared = registry.clone();
-
-        shared.register_runtime(Arc::new(Runtime("pack.demo".into()))).unwrap();
-        assert!(registry.get("pack.demo").is_some(), "l'étage d'exécution est partagé");
-        assert_eq!(registry.kinds().len(), 2);
-        assert_eq!(registry.runtime_kinds(), [Arc::from("pack.demo")]);
-
-        let builtin = DummyCollector.kind().to_string();
-        assert!(shared.register_runtime(Arc::new(Runtime(builtin.clone()))).is_err());
-        assert!(registry.get(&builtin).is_some());
-
-        assert!(shared.unregister_runtime("pack.demo"));
-        assert!(!shared.unregister_runtime("pack.demo"));
-        assert!(registry.get("pack.demo").is_none());
     }
 }

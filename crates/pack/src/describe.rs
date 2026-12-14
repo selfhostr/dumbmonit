@@ -105,7 +105,7 @@ impl Pack {
             OptionDescription {
                 key: "allow_private_targets".into(),
                 label: "Allow loopback and link-local targets".into(),
-                help: "By default a pack refuses addresses only the DumbMonit host itself can \
+                help: "By default DumbMonit refuses addresses only the DumbMonit host itself can \
                        reach (127.0.0.1, ::1, 169.254.x.x). Private LAN addresses (10.x, \
                        192.168.x) are always allowed."
                     .into(),

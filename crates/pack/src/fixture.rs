@@ -1,6 +1,6 @@
-//! Rejeu des fixtures d'un paquet (`dumbmonit pack test`).
+//! Rejeu des fixtures d'un paquet (tests des intégrations livrées).
 //!
-//! Disposition d'un paquet dans un dépôt :
+//! Disposition d'un paquet (`crates/pack/builtin/<id>/`) :
 //!
 //! ```text
 //! shelly-plug/

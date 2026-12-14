@@ -1,6 +1,6 @@
 # Cisco Meraki, through the Dashboard API v1 (https://api.meraki.com/api/v1), read
 # with the API key of a read-only organization administrator sent as a Bearer
-# token. Formerly a built-in type.
+# token.
 schema: 1
 id: meraki
 version: 1.0.0
@@ -21,7 +21,7 @@ setup:
   permissions:
     - Organization access Read-only
   warning: >-
-    A pack only talks to the address of the device. If the dashboard redirects
+    DumbMonit only talks to the address of the device. If the dashboard redirects
     your organization to another server (the error names it, e.g. n123.meraki.com),
     enter that server as the address.
   doc_url: https://developer.cisco.com/meraki/api-v1/authorization/

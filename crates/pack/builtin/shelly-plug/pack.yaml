@@ -16,8 +16,8 @@ setup:
     - "Check that DumbMonit can read it: open this URL from the DumbMonit host.\ncurl http://192.168.1.50/rpc/Switch.GetStatus?id=0"
     - For a relay with several channels, add one device per channel and set its switch channel.
   warning: >-
-    Shelly protects its API with HTTP digest authentication, which packs do not
-    speak yet: leave the device password off and keep the plug on a trusted network.
+    Shelly protects its API with HTTP digest authentication, which this monitor
+    does not speak yet: leave the device password off and keep the plug on a trusted network.
   doc_url: https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Switch
 credentials: [none]
 options:

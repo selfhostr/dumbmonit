@@ -65,8 +65,20 @@ pub mod suppress;
 
 // Modèle et règles livrées, extraits dans leurs propres crates (compilées à part
 // et en parallèle), gardés à leurs anciens chemins.
-pub use dumbmonit_alert_rules as rules;
 pub use dumbmonit_alerting_model::{calculated, capacity, guided, model, units};
+
+/// Règles livrées : celles de `dumbmonit-alert-rules`, plus celles des
+/// intégrations déclarées en YAML (`crate::packs`).
+pub mod rules {
+    pub use dumbmonit_alert_rules::*;
+
+    /// Les règles livrées avec le produit, intégrations déclarées en YAML comprises.
+    pub fn builtin_rules() -> Vec<super::Rule> {
+        let mut rules = dumbmonit_alert_rules::builtin_rules();
+        rules.extend(crate::packs::builtin_rules());
+        rules
+    }
+}
 
 pub use engine::{AlertingConfig, EvalReport, evaluate_once, spawn};
 pub use group::{AlertGroup, AlertOutcome, NotifyReason};

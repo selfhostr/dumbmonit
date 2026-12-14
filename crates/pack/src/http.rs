@@ -148,7 +148,7 @@ pub(crate) async fn fetch(
                 })?;
             if !same_origin(&next, request.base) {
                 return Err(ProbeError::Config(format!(
-                    "redirect to {} refused: a pack only talks to the device's own address",
+                    "redirect to {} refused: this monitor only talks to the device's own address",
                     origin(&next)
                 )));
             }

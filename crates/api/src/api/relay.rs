@@ -211,14 +211,11 @@ pub fn ui_routes() -> Router<AppState> {
 }
 
 /// Types qu'un agent relais sait interroger : ceux de son registre
-/// (`Registry::remote`, le même que celui de l'agent), plus la sauvegarde de
-/// configuration, qu'il mène à part. Calculé une fois.
+/// (`dumbmonit_pack::builtin::remote_registry`, le même que celui de l'agent),
+/// plus la sauvegarde de configuration, qu'il mène à part. Calculé une fois.
 static RELAY_KINDS: LazyLock<Vec<String>> = LazyLock::new(|| {
-    let mut kinds: Vec<String> = dumbmonit_collectors::Registry::remote(Duration::from_secs(10))
-        .kinds()
-        .iter()
-        .map(|kind| kind.to_string())
-        .collect();
+    let registry = dumbmonit_pack::builtin::remote_registry(Duration::from_secs(10));
+    let mut kinds: Vec<String> = registry.kinds().iter().map(|kind| kind.to_string()).collect();
     kinds.push(dumbmonit_collectors::netconfig::KIND.to_string());
     kinds.sort();
     kinds.dedup();
@@ -226,9 +223,8 @@ static RELAY_KINDS: LazyLock<Vec<String>> = LazyLock::new(|| {
 });
 
 /// Vrai si un équipement de ce type peut être interrogé par un agent relais.
-/// Les paquets d'intégration (`pack.*`) aussi : leur YAML voyage avec la sonde.
 pub fn relayable(kind: &str) -> bool {
-    RELAY_KINDS.iter().any(|known| known == kind) || dumbmonit_pack::id_from_kind(kind).is_some()
+    RELAY_KINDS.iter().any(|known| known == kind)
 }
 
 /// `GET /api/relays/kinds` : les types qu'on peut faire passer par un relais.

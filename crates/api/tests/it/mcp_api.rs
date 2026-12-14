@@ -362,7 +362,6 @@ async fn tools_list_is_the_documented_catalogue() {
             "list_heartbeats",
             "list_status_pages",
             "list_channels",
-            "list_packs",
             "silence_device",
             "schedule_maintenance",
             "remove_silence",

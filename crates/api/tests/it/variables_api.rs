@@ -1,7 +1,7 @@
 //! Variables globales et tables de valeurs, de bout en bout : un secret n'est
 //! jamais renvoyé, une variable citée par un moniteur est développée au moment
-//! de sonder, une table rattachée change la description de la famille servie
-//! par `GET /api/collectors`, et l'import des tables d'un export Zabbix.
+//! de sonder, et une table rattachée change la description de la famille
+//! servie par `GET /api/collectors`.
 
 use axum::http::StatusCode;
 use dumbmonit_server::db;
@@ -179,7 +179,7 @@ async fn a_secret_variable_is_never_returned_and_is_expanded_when_probing() {
 }
 
 #[tokio::test]
-async fn a_value_map_turns_a_metric_into_words_and_zabbix_maps_import() {
+async fn a_value_map_turns_a_metric_into_words() {
     let app = TestApp::configured().await;
     let admin = app.admin_cookie().await;
 
@@ -216,38 +216,13 @@ async fn a_value_map_turns_a_metric_into_words_and_zabbix_maps_import() {
         .await;
     assert_eq!(reply.status, StatusCode::BAD_REQUEST);
 
-    let reply = app.post("/api/value-maps/import-zabbix", json!({ "text": EXPORT }), Some(&admin));
-    let reply = reply.await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
-    assert_eq!(reply.body["created"], json!(["Service state"]));
-    assert_eq!(reply.body["skipped_mappings"], json!(1));
-    let again = app.post("/api/value-maps/import-zabbix", json!({ "text": EXPORT }), Some(&admin));
-    assert_eq!(again.await.body["existing"], json!(["Service state"]));
-
     let viewer = app.viewer_cookie(&admin).await;
     let list = app.get("/api/value-maps", Some(&viewer)).await;
     assert_eq!(list.status, StatusCode::OK, "read like the catalogue");
-    assert_eq!(list.body.as_array().map(Vec::len), Some(2));
+    assert_eq!(list.body.as_array().map(Vec::len), Some(1));
     let id = find(&list.body, "name", "SELinux").unwrap()["id"].as_i64().unwrap();
     let reply = app.delete(&format!("/api/value-maps/{id}"), Some(&viewer)).await;
     assert_eq!(reply.status, StatusCode::FORBIDDEN);
     let reply = app.delete(&format!("/api/value-maps/{id}"), Some(&admin)).await;
     assert_eq!(reply.status, StatusCode::NO_CONTENT);
 }
-
-const EXPORT: &str = r#"
-zabbix_export:
-  version: '7.0'
-  templates:
-    - template: T
-      name: T
-      valuemaps:
-        - name: 'Service state'
-          mappings:
-            - value: '0'
-              newvalue: Down
-            - value: '1'
-              newvalue: Up
-            - type: DEFAULT
-              newvalue: Unknown
-"#;

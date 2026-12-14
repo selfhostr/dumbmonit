@@ -394,8 +394,7 @@ impl Catalog {
         Self { profiles }
     }
 
-    /// Ajoute un profil fourni à l'exécution (paquet d'intégration, par exemple)
-    /// à côté de ceux déjà chargés.
+    /// Ajoute un profil fourni à l'exécution à côté de ceux déjà chargés.
     ///
     /// Contrairement à [`Catalog::from_sources`], l'erreur est rendue à l'appelant :
     /// c'est lui qui sait à qui l'afficher. Un identifiant déjà connu est refusé

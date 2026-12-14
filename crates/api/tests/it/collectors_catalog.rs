@@ -5,9 +5,10 @@
 //! passant, à l'occasion d'un remaniement de la façon dont il est construit.
 //!
 //! Le registre est celui du binaire (`collectors::builtin` : les collecteurs
-//! réseau de `Registry::remote`, plus l'agent, les heartbeats, la surveillance
-//! des sites et la démonstration), auquel s'ajoute un type qu'aucune table ne
-//! connaît, pour figer aussi la description générique.
+//! réseau de `Registry::remote` et les intégrations déclarées en YAML, plus
+//! l'agent, les heartbeats, la surveillance des sites et la démonstration),
+//! auquel s'ajoute un type qu'aucune table ne connaît, pour figer aussi la
+//! description générique.
 //!
 //! `DUMBMONIT_BLESS=1` réécrit l'instantané après un changement voulu.
 
@@ -52,7 +53,7 @@ async fn le_catalogue_des_types_reste_identique_a_linstantane() {
     config.probe_timeout = Duration::from_secs(5);
     // Comme `main.rs` : les clés d'options des tables avant le registre.
     dumbmonit_api::api::install();
-    let mut registry = collectors::builtin(&pool, &config, &[]);
+    let mut registry = collectors::builtin(&pool, &config);
     registry.register(Arc::new(Inconnu));
     let app = common::build_with_registry(dir, config, pool, registry).await;
     app.create_admin().await;
@@ -99,7 +100,7 @@ async fn le_serveur_connait_tous_les_types_partages() {
     let config = common::base_config(dir.path());
     let pool = crate::common::open_db(&config.database_path()).await;
     dumbmonit_api::api::install();
-    let registry = collectors::builtin(&pool, &config, &[]);
+    let registry = collectors::builtin(&pool, &config);
     let app = common::build_with_registry(dir, config, pool, registry).await;
     app.create_admin().await;
     let cookie = app.admin_cookie().await;
@@ -117,10 +118,10 @@ async fn le_serveur_connait_tous_les_types_partages() {
         .filter_map(|kind| kind["kind"].as_str().map(str::to_string))
         .collect();
 
-    let shared = collectors::Registry::remote(Duration::from_secs(5)).kinds();
+    let shared = dumbmonit_pack::builtin::remote_registry(Duration::from_secs(5)).kinds();
     let missing: Vec<_> = shared.iter().filter(|kind| !served.contains(&***kind)).collect();
     assert!(missing.is_empty(), "types partagés absents du serveur : {missing:?}");
-    for kind in ["ntp", "nginx", "apache", "agent", "push", "dummy"] {
+    for kind in ["ntp", "nginx", "apache", "agent", "push", "dummy", "meraki", "shelly_plug"] {
         assert!(served.contains(kind), "type {kind} absent de GET /api/collectors");
     }
 }

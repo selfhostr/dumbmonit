@@ -53,13 +53,12 @@ fn keys(samples: &[Sample]) -> Vec<String> {
 fn un_paquet_minimal_est_accepte_et_prend_son_type_et_son_prefixe() {
     let pack = Pack::parse(BASE).unwrap();
     assert_eq!(pack.id(), "demo-app");
-    assert_eq!(pack.kind(), "pack.demo-app");
+    assert_eq!(pack.kind(), "demo_app");
     assert_eq!(pack.metric_prefix(), "demo_app_");
     assert_eq!(pack.metric_names().collect::<Vec<_>>(), ["dumbmonit_demo_app_up_value"]);
-    assert_eq!(pack.sha256().len(), 64);
     assert!(pack.has_collector());
     let description = pack.description();
-    assert_eq!(description.kind, "pack.demo-app");
+    assert_eq!(description.kind, "demo_app");
     assert_eq!(description.credential_types, ["none"]);
     assert!(description.options.iter().any(|o| o.key == "allow_private_targets"));
 }
@@ -139,7 +138,7 @@ fn les_regles_ne_citent_que_des_metriques_produites() {
 
     let pack = Pack::parse(&rule("min_over_time(dumbmonit_demo_app_up_value[5m])")).unwrap();
     let installed = &pack.rules()[0];
-    assert_eq!(installed.uid, "pack:demo-app:down");
+    assert_eq!(installed.uid, "demo_app_down");
     assert_eq!(installed.for_secs, 300);
     assert_eq!(installed.op, "<");
 }
@@ -578,12 +577,6 @@ session:
         &BASE.replace("path: /api/status", "path: /api/status\n    method: DELETE"),
         "DELETE is only for session.logout",
     );
-}
-
-#[test]
-fn un_identifiant_de_sous_route_est_reserve() {
-    let yaml = BASE.replace("id: demo-app", "id: registry");
-    assert_refused(&yaml, "reserved and cannot be used as a pack id");
 }
 
 /// Un paquet avec deux métriques lues, de quoi en calculer d'autres.

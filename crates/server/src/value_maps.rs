@@ -7,10 +7,6 @@
 //! la table dans la description de la famille (`GET /api/collectors`,
 //! [`apply`]) suffit pour que la rangée de chiffres d'un équipement écrive le
 //! mot et colore la case.
-//!
-//! L'import d'un export Zabbix en crée une par table de valeurs du modèle
-//! (`dumbmonit_pack::import::zabbix_value_maps`), comme l'import de modèle les
-//! écrit déjà dans le libellé.
 
 use std::collections::{BTreeSet, HashMap};
 

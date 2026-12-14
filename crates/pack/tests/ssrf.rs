@@ -78,7 +78,7 @@ fn target(address: SocketAddr, tags: &[(&str, &str)]) -> Target {
         id: 1,
         name: "fake".into(),
         address: address.to_string(),
-        kind: "pack.fake-api".into(),
+        kind: "fake_api".into(),
         profile_id: None,
         parent_id: None,
         interval: Duration::from_secs(60),
@@ -95,7 +95,7 @@ async fn probe(
     tags: &[(&str, &str)],
 ) -> Result<Vec<dumbmonit_proto::Sample>, ProbeError> {
     let collector = PackCollector::new(Arc::new(Pack::parse(PACK).expect("paquet valide")));
-    assert_eq!(collector.kind(), "pack.fake-api");
+    assert_eq!(collector.kind(), "fake_api");
     collector.probe(&target(address, tags)).await
 }
 

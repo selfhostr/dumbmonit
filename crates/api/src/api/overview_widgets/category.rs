@@ -1,6 +1,6 @@
 //! Famille d'un moniteur d'après son type, et libellé court des sondes de
-//! service. Une seule table : un type inconnu (paquet d'intégration, type né
-//! à l'exécution) tombe dans « autre » plutôt que d'être deviné.
+//! service. Une seule table : un type inconnu tombe dans « autre » plutôt que
+//! d'être deviné.
 
 use super::model::Category;
 
@@ -27,6 +27,7 @@ const CATEGORIES: &[(&str, Category)] = &[
     ("infomaniak", Category::Servers),
     ("dummy", Category::Servers),
     ("nut", Category::Servers),
+    ("node_exporter", Category::Servers),
     // Stockage.
     ("synology", Category::Storage),
     ("truenas", Category::Storage),
@@ -46,6 +47,9 @@ const CATEGORIES: &[(&str, Category)] = &[
     ("pfsense", Category::Network),
     ("fortigate", Category::Network),
     ("sophos", Category::Network),
+    ("paloalto", Category::Network),
+    ("sonicwall", Category::Network),
+    ("meraki", Category::Network),
     ("openvpn", Category::Network),
     ("tailscale", Category::Network),
     ("cloudflare", Category::Network),

@@ -10,8 +10,6 @@ use dumbmonit_server::db;
 use dumbmonit_server::db::Db;
 use serde_json::{Value, json};
 
-const SHELLY: &str = include_str!("../../../../packs/shelly-plug/pack.yaml");
-
 struct Instance {
     pool: crate::common::TestDb,
     cipher: Cipher,
@@ -36,10 +34,6 @@ fn full_bundle() -> Value {
         "version": 1,
         "created_at": "2026-10-01 10:00:00",
         "source_version": "9.9.9",
-        "packs": [
-            { "id": "shelly-plug", "version": "1.0.0", "yaml": SHELLY, "enabled": true },
-            { "id": "cassé", "version": "1", "yaml": "pas: un paquet", "enabled": true }
-        ],
         "users": [
             { "username": "marie", "display_name": "Marie", "role": "operator",
               "oidc_subject": "sub-1", "oidc_issuer": "https://sso.example",
@@ -218,10 +212,6 @@ async fn un_lot_complet_se_restaure_section_par_section() {
         1
     );
 
-    // Paquets : le valide s'installe, le cassé est écarté avec la raison.
-    assert_eq!(counts(&report, "packs"), (1, 0, 1));
-    assert!(notes(&report, "packs").contains("validation"), "{}", notes(&report, "packs"));
-
     // Règles : sélecteur par références, canal fantôme retiré, sélecteur vide
     // remis sur « tous », valeur de CHECK refusée.
     assert_eq!(counts(&report, "rules"), (3, 0, 1));
@@ -327,7 +317,6 @@ async fn relire_le_meme_lot_ne_change_rien() {
         "agent_tokens",
         "api_tokens",
         "push_monitors",
-        "packs",
     ] {
         let (created, updated, _) = counts(&report, name);
         assert_eq!((created, updated), (0, 0), "la section {name} a bougé : {report:#?}");
@@ -354,7 +343,6 @@ async fn un_lot_modifie_met_chaque_section_a_jour() {
     lot["status_pages"][0]["items"][0]["label"] = json!("Le parent bis");
     lot["report_schedules"][0]["hour"] = json!(10);
     lot["push_monitors"][0]["token"] = json!("nouveau-jeton");
-    lot["packs"][0]["enabled"] = json!(false);
 
     let report = restore(&it.pool, &it.cipher, &bundle(lot), true).await.expect("seconde");
     for (name, expected) in [
@@ -367,7 +355,6 @@ async fn un_lot_modifie_met_chaque_section_a_jour() {
         ("status_pages", 1),
         ("report_schedules", 1),
         ("push_monitors", 1),
-        ("packs", 1),
     ] {
         assert_eq!(counts(&report, name).1, expected, "section {name} : {report:#?}");
     }
@@ -375,7 +362,6 @@ async fn un_lot_modifie_met_chaque_section_a_jour() {
         scalar(&it.pool, "SELECT COUNT(*) FROM targets WHERE name = 'Enfant renommé'").await,
         1
     );
-    assert_eq!(scalar(&it.pool, "SELECT enabled FROM packs WHERE id = 'shelly-plug'").await, 0);
 }
 
 #[tokio::test]

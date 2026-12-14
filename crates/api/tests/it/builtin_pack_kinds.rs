@@ -1,14 +1,17 @@
-//! Meraki, PAN-OS, SonicWall et UniFi Protect sont devenus des paquets
-//! communautaires : leurs cibles prennent le type du paquet sans perdre leur
-//! identifiant chiffré ni leurs réglages, et disent quel paquet installer.
+//! Meraki, PAN-OS, SonicWall, UniFi Protect, node_exporter, la prise Shelly et
+//! Speedtest Tracker sont de nouveau livrés : leurs règles sont des règles
+//! livrées comme les autres, la table des paquets installés n'existe plus, et
+//! une cible restée au type d'un ancien paquet (`pack.meraki`, par exemple dans
+//! une vieille sauvegarde) reprend le type livré sans perdre son identifiant
+//! chiffré ni ses réglages (ce que fait aussi la migration 0640).
 
 use dumbmonit_server::db::Db;
 use dumbmonit_server::{db, packs};
 
 async fn target(pool: &Db, kind: &str, address: &str, tags: &str) -> i64 {
     db::query_scalar(
-        "INSERT INTO targets (name, address, kind, tags, credential_enc) VALUES (?, ?, ?, ?, ?) \
-         RETURNING id",
+        "INSERT INTO targets (name, address, kind, tags, credential_enc, last_error) \
+         VALUES (?, ?, ?, ?, ?, 'Install the community pack') RETURNING id",
     )
     .bind(format!("{kind} {address}"))
     .bind(address)
@@ -20,48 +23,21 @@ async fn target(pool: &Db, kind: &str, address: &str, tags: &str) -> i64 {
     .expect("cible")
 }
 
-async fn builtin_rule(pool: &Db, uid: &str, builtin: bool) {
-    db::query(
-        "INSERT INTO alert_rules (uid, name, kind, query, operator, severity, builtin)
-         VALUES (?, ?, 'threshold', 'dumbmonit_x', '>', 'warning', ?)",
-    )
-    .bind(uid)
-    .bind(uid)
-    .bind(i64::from(builtin))
-    .execute(pool)
-    .await
-    .expect("règle");
-}
-
 #[tokio::test]
-async fn les_cibles_des_types_devenus_paquets_prennent_le_type_du_paquet() {
+async fn les_cibles_des_anciens_paquets_reprennent_le_type_livre() {
     let dir = tempfile::tempdir().expect("répertoire temporaire");
     let pool = crate::common::open_db(&dir.path().join(db::DATABASE_FILE)).await;
 
-    let meraki = target(
-        &pool,
-        "meraki",
-        "api.meraki.com",
-        r#"{"organization":"549236","networks":"Main office","request_timeout_seconds":"20"}"#,
-    )
-    .await;
-    let protect = target(&pool, "unifiprotect", "unvr.lan", "{}").await;
+    let meraki =
+        target(&pool, "pack.meraki", "api.meraki.com", r#"{"organization":"549236"}"#).await;
+    let plug = target(&pool, "pack.shelly-plug", "192.168.1.50", "{}").await;
     let other = target(&pool, "omada", "omada.lan", "{}").await;
-    // Une cible du paquet existe déjà à cette adresse : l'ancienne ne peut pas
-    // prendre son type, elle reste et son erreur le dira.
-    target(&pool, "pack.sonicwall", "fw.lan", "{}").await;
-    let clash = target(&pool, "sonicwall", "fw.lan", "{}").await;
-    builtin_rule(&pool, "meraki_device_offline", true).await;
-    builtin_rule(&pool, "paloalto_cpu_high", true).await;
-    builtin_rule(&pool, "pack:meraki:device_offline", false).await;
-    db::query("INSERT INTO rule_overrides (rule_uid, target_id, threshold) VALUES (?, ?, 5)")
-        .bind("meraki_device_offline")
-        .bind(meraki)
-        .execute(&pool)
-        .await
-        .expect("seuil");
+    // Une cible du type livré existe déjà à cette adresse : l'ancienne ne peut
+    // pas prendre son type, elle reste telle quelle.
+    target(&pool, "sonicwall", "fw.lan", "{}").await;
+    let clash = target(&pool, "pack.sonicwall", "fw.lan", "{}").await;
 
-    assert_eq!(packs::convert_moved_kinds(&pool).await.expect("conversion"), 2);
+    assert_eq!(packs::rename_legacy_kinds(&pool).await.expect("renommage"), 2);
 
     let row = |id: i64| {
         let pool = pool.clone();
@@ -73,42 +49,41 @@ async fn les_cibles_des_types_devenus_paquets_prennent_le_type_du_paquet() {
                 .expect("cible relue")
         }
     };
-    let converted = row(meraki).await;
-    assert_eq!(converted.get::<String, _>("kind"), "pack.meraki");
-    assert_eq!(converted.get::<Vec<u8>, _>("credential_enc"), [1, 2, 3, 4]);
-    let tags: serde_json::Value =
-        serde_json::from_str(&converted.get::<String, _>("tags")).expect("étiquettes");
-    assert_eq!(
-        tags,
-        serde_json::json!({"organization": "549236", "request_timeout_seconds": "20"}),
-        "le filtre de réseaux n'existe plus, le reste est gardé"
-    );
-    let error = converted.get::<Option<String>, _>("last_error").expect("message");
-    assert!(error.contains("Install the community pack \"meraki\""), "{error}");
-
-    assert_eq!(row(protect).await.get::<String, _>("kind"), "pack.unifiprotect");
+    let renamed = row(meraki).await;
+    assert_eq!(renamed.get::<String, _>("kind"), "meraki");
+    assert_eq!(renamed.get::<Vec<u8>, _>("credential_enc"), [1, 2, 3, 4]);
+    assert_eq!(renamed.get::<String, _>("tags"), r#"{"organization":"549236"}"#);
+    assert!(renamed.get::<Option<String>, _>("last_error").is_none());
+    assert_eq!(row(plug).await.get::<String, _>("kind"), "shelly_plug");
     assert_eq!(row(other).await.get::<String, _>("kind"), "omada");
-    assert_eq!(row(clash).await.get::<String, _>("kind"), "sonicwall");
-
-    let uids: Vec<String> = db::query("SELECT uid FROM alert_rules ORDER BY uid")
-        .fetch_all(&pool)
-        .await
-        .unwrap()
-        .iter()
-        .map(|row| row.get("uid"))
-        .collect();
-    assert_eq!(
-        uids,
-        ["pack:meraki:device_offline"],
-        "les règles livrées des anciens types partent"
-    );
-    let overrides: i64 = db::query("SELECT COUNT(*) AS n FROM rule_overrides")
-        .fetch_one(&pool)
-        .await
-        .unwrap()
-        .get("n");
-    assert_eq!(overrides, 0);
+    assert_eq!(row(clash).await.get::<String, _>("kind"), "pack.sonicwall");
 
     // Une seconde passe ne trouve plus rien.
-    assert_eq!(packs::convert_moved_kinds(&pool).await.expect("seconde passe"), 0);
+    assert_eq!(packs::rename_legacy_kinds(&pool).await.expect("seconde passe"), 0);
+}
+
+#[tokio::test]
+async fn leurs_regles_sont_des_regles_livrees_et_la_table_des_paquets_est_partie() {
+    let dir = tempfile::tempdir().expect("répertoire temporaire");
+    let pool = crate::common::open_db(&dir.path().join(db::DATABASE_FILE)).await;
+
+    assert!(
+        db::query("SELECT id FROM packs").fetch_optional(&pool).await.is_err(),
+        "la migration 0640 retire la table des paquets installés"
+    );
+
+    db::alerts::seed_builtin_rules(&pool).await.expect("règles livrées");
+    for uid in ["meraki_device_offline", "paloalto_cpu_high", "shelly_plug_overheating"] {
+        let builtin: i64 = db::query_scalar("SELECT builtin FROM alert_rules WHERE uid = ?")
+            .bind(uid)
+            .fetch_one(&pool)
+            .await
+            .unwrap_or_else(|error| panic!("{uid}: {error}"));
+        assert_eq!(builtin, 1, "{uid}");
+    }
+    let legacy: i64 = db::query_scalar("SELECT COUNT(*) FROM alert_rules WHERE uid LIKE 'pack:%'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(legacy, 0);
 }

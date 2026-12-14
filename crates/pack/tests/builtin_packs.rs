@@ -1,18 +1,18 @@
-//! Les paquets de référence du dépôt (`packs/`) passent la vérification et
-//! leurs fixtures donnent exactement `expected.prom`.
+//! Les intégrations livrées sous forme de paquet (`builtin/<id>/`) passent la
+//! vérification, sont toutes incorporées au binaire, et leurs fixtures donnent
+//! exactement `expected.prom`.
 //!
-//! `DUMBMONIT_BLESS=1` réécrit les `expected.prom` après un changement voulu —
-//! l'équivalent de `dumbmonit pack test <dir> --update`.
+//! `DUMBMONIT_BLESS=1` réécrit les `expected.prom` après un changement voulu.
 
 use std::path::PathBuf;
 
-use dumbmonit_pack::Pack;
 use dumbmonit_pack::fixture::{self, EXPECTED};
+use dumbmonit_pack::{Pack, builtin};
 
 fn reference_dirs() -> Vec<PathBuf> {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../packs");
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("builtin");
     let mut dirs: Vec<PathBuf> = std::fs::read_dir(&root)
-        .expect("répertoire packs/")
+        .expect("répertoire builtin/")
         .flatten()
         .map(|entry| entry.path())
         .filter(|path| path.join("pack.yaml").is_file())
@@ -22,16 +22,42 @@ fn reference_dirs() -> Vec<PathBuf> {
 }
 
 #[test]
-fn les_paquets_de_reference_sont_valides_et_rejouent_leurs_fixtures() {
+fn chaque_repertoire_est_incorpore_et_compile() {
+    let mut ids: Vec<String> = reference_dirs()
+        .iter()
+        .map(|dir| dir.file_name().expect("nom").to_string_lossy().into_owned())
+        .collect();
+    ids.sort();
+    let mut embedded: Vec<String> =
+        builtin::SOURCES.iter().map(|(id, _)| (*id).to_string()).collect();
+    embedded.sort();
+    assert_eq!(ids, embedded, "un répertoire builtin/ sans entrée dans builtin::SOURCES");
+    assert_eq!(builtin::packs().len(), builtin::SOURCES.len(), "un paquet livré ne compile pas");
+    for (id, _) in builtin::SOURCES {
+        let pack = builtin::packs().iter().find(|pack| pack.id() == *id).expect("paquet");
+        assert!(builtin::is_builtin_kind(pack.kind()), "{id}");
+        assert!(!pack.kind().contains('-'), "{id}: type sans tiret, comme les types compilés");
+    }
+    // Les anciens types compilés gardent leur identifiant : leurs cibles et
+    // leurs règles livrées (`meraki_device_offline`…) n'ont rien à changer.
+    for kind in ["meraki", "paloalto", "sonicwall", "unifiprotect"] {
+        assert!(builtin::is_builtin_kind(kind), "{kind}");
+    }
+    let meraki = builtin::for_kind("meraki").expect("meraki");
+    assert!(meraki.rules().iter().any(|rule| rule.uid == "meraki_device_offline"));
+}
+
+#[test]
+fn les_paquets_livres_sont_valides_et_rejouent_leurs_fixtures() {
     let dirs = reference_dirs();
-    assert!(dirs.len() >= 3, "paquets de référence introuvables : {dirs:?}");
+    assert_eq!(dirs.len(), 7, "intégrations livrées introuvables : {dirs:?}");
     for dir in dirs {
         let (dir, yaml) = fixture::load(&dir).expect("lecture du paquet");
         let pack = Pack::parse(&yaml).unwrap_or_else(|error| panic!("{}: {error}", dir.display()));
         assert!(pack.warnings().is_empty(), "{}: {:?}", dir.display(), pack.warnings());
         assert!(
             !pack.rules().is_empty(),
-            "{}: un paquet de référence livre ses règles",
+            "{}: une intégration livrée apporte ses règles",
             dir.display()
         );
 
@@ -53,7 +79,7 @@ fn les_paquets_de_reference_sont_valides_et_rejouent_leurs_fixtures() {
         );
 
         // Chaque métrique citée par une règle sort bien des fixtures : une règle
-        // de référence ne vise pas une série que personne n'a jamais vue.
+        // livrée ne vise pas une série que personne n'a jamais vue.
         for rule in pack.rules() {
             let cited: Vec<&str> =
                 pack.metric_names().filter(|name| rule.expr.contains(name)).collect();
