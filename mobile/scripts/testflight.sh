@@ -4,7 +4,7 @@
 set -uo pipefail
 
 TEAM_ID="${DM_TEAM_ID:-3H54FPR56C}"
-RELAY="${DM_PUSH_RELAY_URL:-https://push.selfhostr.io}"
+RELAY="${DM_PUSH_RELAY_URL:-https://push.kxn.ch}"
 COUNTER="$HOME/.dumbmonit-testflight-build"
 LOGS="$HOME/Downloads/dumbmonit-testflight-logs"
 
