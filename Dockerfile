@@ -335,7 +335,7 @@ FROM scratch AS agent-signatures
 # pour l'historique long (/data/vm-long), il n'y a donc rien d'autre à ajouter.
 # Version épinglée par son condensé d'index multi-architecture.
 # ---------------------------------------------------------------------------
-FROM victoriametrics/victoria-logs:v1.54.0@sha256:ee4e820cac3721f5f5d91641b950c22439593adc4224f9655e5333d5a84c1dfe AS victorialogs
+FROM victoriametrics/victoria-logs:v1.56.0@sha256:66f069eca6c23ac2480e4344df62e70875834d90659d54897ab8ab46380ab673 AS victorialogs
 
 # ---------------------------------------------------------------------------
 # Image finale : le serveur, VictoriaMetrics, VictoriaLogs et rien d'autre.
