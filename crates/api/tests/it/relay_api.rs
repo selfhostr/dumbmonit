@@ -731,7 +731,7 @@ async fn a_yaml_integration_goes_through_a_relay_or_a_relay_group() {
 
     // Le relais du groupe ne reçoit les moniteurs qu'une fois choisi par
     // l'équilibreur ; d'ici là, personne ne les sonde, surtout pas le serveur.
-    let grouped_id = grouped_pack.body["id"].as_i64().unwrap();
+    let grouped_id = grouped_plug.body["id"].as_i64().unwrap();
     let route = dumbmonit_server::db::relay_groups::route(&app.db, grouped_id).await.unwrap();
     assert!(matches!(route, dumbmonit_server::db::relay_groups::Route::Unrouted(_)), "{route:?}");
 }
