@@ -4,7 +4,7 @@
 # Construction de l'interface web. Node n'existe que dans cette étape : l'image
 # finale ne contient que le binaire Rust, qui embarque le résultat.
 # ---------------------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402 AS web
+FROM --platform=$BUILDPLATFORM node:22-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498 AS web
 
 # La page d'aide importe `docs/notifications.md` depuis la racine du dépôt : on
 # reproduit la même arborescence (`/src/web` et `/src/docs`) pour que l'import
