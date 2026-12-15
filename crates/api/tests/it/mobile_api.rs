@@ -614,11 +614,11 @@ async fn a_device_key_never_passes_the_step_up() {
     let reply = call(&app, "PUT", "/api/agent/updates", &key, Some(unsigned()), None).await;
     assert_eq!(reply.status, StatusCode::FORBIDDEN, "{}", reply.body);
 
-    // Un réglage sans danger passe toujours, et le navigateur fraîchement
-    // connecté garde son droit.
+    // Une clé d'appareil n'écrit aucun réglage d'administration, même sans
+    // danger ; le navigateur fraîchement connecté garde son droit.
     let quiet = json!({ "allow_unsigned": false });
     let reply = call(&app, "PUT", "/api/agent/updates", &key, Some(quiet), None).await;
-    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(reply.status, StatusCode::FORBIDDEN, "{}", reply.body);
     let browser = app.put("/api/agent/updates", unsigned(), Some(&admin)).await;
     assert_eq!(browser.status, StatusCode::OK, "{}", browser.body);
 }

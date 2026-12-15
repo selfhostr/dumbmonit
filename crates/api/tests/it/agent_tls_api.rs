@@ -159,6 +159,17 @@ async fn enrol(
     secret: Option<&str>,
 ) -> (reqwest::Response, Vec<u8>) {
     let key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).expect("clé");
+    enrol_with(lab, enrolment, machine_id, secret, &key).await
+}
+
+/// Comme `enrol`, avec une clé donnée : un agent qui réessaie garde la sienne.
+async fn enrol_with(
+    lab: &Lab,
+    enrolment: &str,
+    machine_id: &str,
+    secret: Option<&str>,
+    key: &rcgen::KeyPair,
+) -> (reqwest::Response, Vec<u8>) {
     let ca = authority(lab).await;
     let mut request = client(lab, &ca, None)
         .post(url(lab, "/api/agent/tls/enroll"))
@@ -172,6 +183,10 @@ async fn enrol(
 
 async fn enrolled(lab: &Lab, enrolment: &str, machine_id: &str, secret: Option<&str>) -> Enrolled {
     let (response, key) = enrol(lab, enrolment, machine_id, secret).await;
+    read_enrolled(response, key).await
+}
+
+async fn read_enrolled(response: reqwest::Response, key: Vec<u8>) -> Enrolled {
     assert_eq!(response.status(), StatusCode::OK);
     let body: Value = response.json().await.expect("corps");
     Enrolled {
@@ -315,8 +330,9 @@ async fn a_machine_waiting_for_approval_gets_no_certificate_until_it_is_accepted
 
     // L'agent réessaie : toujours en attente, jamais un certificat, et ses
     // tentatives ne comptent pas comme des échecs (pas de 429).
+    let key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).expect("clé");
     for _ in 0..8 {
-        let (response, _) = enrol(&lab, &enrolment, "id-new", None).await;
+        let (response, _) = enrol_with(&lab, &enrolment, "id-new", None, &key).await;
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
         let body: Value = response.json().await.unwrap();
         assert_eq!(body["error"], dumbmonit_proto::ENROLMENT_PENDING);
@@ -333,7 +349,9 @@ async fn a_machine_waiting_for_approval_gets_no_certificate_until_it_is_accepted
     let reply = lab.app.post("/api/agent/enrolment/decide", decided, Some(&admin)).await;
     assert_eq!(reply.body["decided"], 1, "{}", reply.body);
 
-    let agent = enrolled(&lab, &enrolment, "id-new", None).await;
+    // L'accord vaut pour la clé qui attendait : l'agent la garde.
+    let (response, der) = enrol_with(&lab, &enrolment, "id-new", None, &key).await;
+    let agent = read_enrolled(response, der).await;
     assert!(agent.secret.is_some(), "acceptée : enrôlée, certificat et secret remis");
     let response = push_tls(&lab, &agent, &enrolment, "id-new").await;
     assert_eq!(response.status(), StatusCode::OK);

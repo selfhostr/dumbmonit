@@ -191,7 +191,7 @@ mod tests {
     #[test]
     fn every_tool_has_a_schema_and_a_scope() {
         let specs = specs();
-        assert_eq!(specs.len(), 28);
+        assert_eq!(specs.len(), 27);
         let mut names = std::collections::HashSet::new();
         for spec in &specs {
             assert!(names.insert(spec.name), "nom en double : {}", spec.name);
