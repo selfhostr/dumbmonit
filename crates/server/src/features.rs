@@ -129,7 +129,7 @@ mod tests {
         "/public/status/x/rss",
         "/wall/weather",
     ];
-    const PATHS_OF_NONE: [&str; 5] = ["/reports/logo", "/targets", "/security", "/wallet"];
+    const PATHS_OF_NONE: [&str; 4] = ["/reports/logo", "/targets", "/security", "/wallet"];
 
     #[test]
     fn a_new_install_has_every_module_off() {

@@ -399,6 +399,7 @@ impl BulkReport {
 /// (la création ordinaire d'une cible) : un échec n'annule pas les autres.
 async fn add_one(
     state: &AppState,
+    who: &crate::auth::middleware::Principal,
     access: &Access,
     device: &DeviceView,
     schedules: &[Schedule],
@@ -439,8 +440,13 @@ async fn add_one(
     };
     let body =
         super::targets_bulk::WithChannels { target: payload, channels: None, relay_group_id: None };
-    let created =
-        targets::create(TeamAccess(access.clone()), State(state.clone()), Json(body)).await;
+    let created = targets::create(
+        crate::auth::middleware::Identity(who.clone()),
+        TeamAccess(access.clone()),
+        State(state.clone()),
+        Json(body),
+    )
+    .await;
     match created {
         Ok((_, Json(view))) => {
             existing.insert(address);
@@ -463,7 +469,7 @@ async fn add_one(
 
 /// `POST /api/discovery/inventory/bulk`
 pub async fn bulk(
-    _: AdminIdentity,
+    AdminIdentity(who): AdminIdentity,
     TeamAccess(access): TeamAccess,
     State(state): State<AppState>,
     Json(payload): Json<BulkPayload>,
@@ -491,7 +497,9 @@ pub async fn bulk(
             continue;
         };
         let result = match payload.action {
-            BulkAction::Add => add_one(&state, &access, device, &schedules, &mut existing).await,
+            BulkAction::Add => {
+                add_one(&state, &who, &access, device, &schedules, &mut existing).await
+            }
             BulkAction::Ignore => match store::mark_device_ignored(&state.pool, id).await? {
                 true => ItemResult::new(id, Outcome::Ignored),
                 false => ItemResult::new(id, Outcome::Error).with_message("Unknown device."),

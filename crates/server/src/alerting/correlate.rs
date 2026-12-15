@@ -325,6 +325,7 @@ pub fn holds(
 mod tests {
     use super::*;
     use crate::alerting::matcher::Condition;
+    use crate::alerting::model::TargetId;
 
     fn at(minutes: i64) -> DateTime<Utc> {
         DateTime::from_timestamp(1_700_000_000 + minutes * 60, 0).expect("valid timestamp")

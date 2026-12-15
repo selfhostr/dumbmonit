@@ -492,7 +492,7 @@ pub(super) fn option_text(value: &Value) -> Option<String> {
     }
 }
 
-pub(super) async fn add_device(state: &AppState, args: &Args) -> ToolResult {
+pub(super) async fn add_device(state: &AppState, token: &ApiToken, args: &Args) -> ToolResult {
     let name = args.str("name").ok_or_else(|| failed("\"name\" is required."))?;
     let kind = args.str("kind").ok_or_else(|| {
         failed("\"kind\" is required: call list_device_types to see the possible values.")
@@ -559,6 +559,7 @@ pub(super) async fn add_device(state: &AppState, args: &Args) -> ToolResult {
     })?;
 
     let (_, Json(view)) = targets::create(
+        crate::auth::middleware::Identity(Principal::Token(token.clone())),
         team_access(),
         State(state.clone()),
         Json(crate::api::targets_bulk::WithChannels {
