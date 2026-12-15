@@ -3,7 +3,7 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## 0.25.0 — 2026-12-15
 
 ### Added
 
@@ -35,6 +35,10 @@ All notable changes to this project are documented here. The format follows
 - **Website health and page-change monitors merged into the HTTP monitor**, which gains
   *Alert when the content changes* (watched area, ignored lines); migration 0670 converts
   existing `website` and `webchange` monitors and drops SEO checks, site crawls and diffs.
+- **The interface ships in six languages**: English, French, German, Spanish, Italian and
+  Portuguese.
+- **Cloud integrations are marked beta** in the add-monitor list and on the monitor page.
+- **MCP write tools are off by default.** An administrator turns them on in Settings, Modules.
 
 ### Removed
 
@@ -53,6 +57,16 @@ All notable changes to this project are documented here. The format follows
 - **SCIM provisioning, SAML sign-in, the multi-client (MSP) mode and the standby server**
   (`DUMBMONIT_HA_*`, `dumbmonit ha`). OIDC, LDAP, passkeys and TOTP stay; migration 0650 drops
   their data.
+
+### Security
+
+- Every outgoing HTTP client goes through the same network guard; only an administrator can let a
+  monitor reach private addresses (`allow_private_targets`).
+- A mobile device key writes no administration setting.
+- An agent approval is bound to the public key that asked for it, and an enrolment token is used
+  atomically.
+- The Windows deployment script only accepts allowed OUs, and `/data/secret.key` is created with
+  mode 0600.
 
 ## 0.24.0 — 2026-12-03
 
