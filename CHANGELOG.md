@@ -3,6 +3,17 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.25.1 — 2026-12-16
+
+### Security
+
+- Dependency updates for new RustSec advisories: `lettre` 0.11.26 (SMTP command and header
+  injection), `serde_json` 1.0.157, `ecdsa` 0.17.1 and `p521` 0.14.1.
+
+### Changed
+
+- The arm64 server image is cross-compiled with zig instead of being built under emulation.
+
 ## 0.25.0 — 2026-12-15
 
 ### Added

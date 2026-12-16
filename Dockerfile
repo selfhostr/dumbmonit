@@ -27,17 +27,24 @@ FROM scratch AS web-dist
 COPY --from=web /src/web/build /
 
 # ---------------------------------------------------------------------------
-# Compilation du serveur en binaire statique musl.
+# Compilation du serveur en binaire statique musl, en croisé avec zig : l'étape
+# tourne toujours sur la plateforme de construction, et l'image arm64 ne passe
+# pas par l'émulation (QEMU), des heures plus lente. Même chaîne que l'agent.
+# libsqlite3-sys compile SQLite depuis ses sources avec `zig cc`.
 # ---------------------------------------------------------------------------
-FROM rust:1-alpine@sha256:0cce0a5e0e8ba67b455257a3a02a1d99005f382748789d6464460028810f1627 AS builder
+FROM --platform=$BUILDPLATFORM ghcr.io/rust-cross/cargo-zigbuild:0.24.1@sha256:3abe26afb5537ea225c223c6790c1bf056271ef51ea52d2c4e343c569c8f129a AS builder
 
-# musl-dev et gcc sont requis par libsqlite3-sys, qui compile SQLite depuis
-# ses sources ; cela évite toute dépendance système dans l'image finale.
-# Ils sont déjà dans l'image de base, épinglée par empreinte : `apk add` ne les
-# met pas à jour, et le compilateur C ne dépend donc pas du jour de la
-# construction. Seul `make` vient de l'index Alpine du moment ; c'est un outil
-# de construction, il n'entre pas dans le binaire.
-RUN apk add --no-cache musl-dev gcc make
+ARG RUST_TOOLCHAIN=1.99.0
+ARG TARGETARCH
+RUN case "$TARGETARCH" in \
+      amd64) echo x86_64-unknown-linux-musl > /target ;; \
+      arm64) echo aarch64-unknown-linux-musl > /target ;; \
+      *) echo "unsupported platform: $TARGETARCH" >&2; exit 1 ;; \
+    esac \
+ && rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target "$(cat /target)" \
+ && rustup default "$RUST_TOOLCHAIN"
+
+ARG CARGO_BUILD_JOBS
 
 WORKDIR /build
 
@@ -81,7 +88,7 @@ RUN mkdir -p crates/proto/src crates/collectors/src crates/pack/src crates/serve
  && echo 'fn main() {}' > crates/cli/src/main.rs \
  && echo '' > crates/push-relay/src/lib.rs \
  && echo 'fn main() {}' > crates/push-relay/src/main.rs \
- && cargo build --release --locked -p dumbmonit \
+ && cargo zigbuild --release --locked -p dumbmonit --target "$(cat /target)" \
  && rm -rf crates/proto/src crates/collectors/src crates/pack/src crates/server/src \
       crates/api/src crates/dumbmonit/src \
       crates/core/src crates/alerting-model/src crates/alert-rules/src \
@@ -124,8 +131,8 @@ RUN touch crates/proto/src/lib.rs crates/collectors/src/lib.rs crates/pack/src/l
       crates/migrations/src/lib.rs \
       crates/web-assets/src/lib.rs \
       crates/dumbmonit/src/main.rs \
- && cargo build --release --locked -p dumbmonit \
- && strip target/release/dumbmonit
+ && cargo zigbuild --release --locked -p dumbmonit --target "$(cat /target)" \
+ && mkdir -p /out && cp "target/$(cat /target)/release/dumbmonit" /out/dumbmonit
 
 # Répertoires vides recopiés dans l'image finale avec le bon propriétaire : une
 # image `scratch` n'a ni `mkdir` ni `chown` (voir l'étape finale).
@@ -134,7 +141,7 @@ RUN mkdir -p /empty
 # Le serveur seul, pour comparer deux constructions (reproducible.yml) :
 #   docker buildx build --target server-dist --output type=local,dest=dist/server .
 FROM scratch AS server-dist
-COPY --from=builder /build/target/release/dumbmonit /dumbmonit
+COPY --from=builder /out/dumbmonit /dumbmonit
 
 # ---------------------------------------------------------------------------
 # Compilation croisée de l'agent, pour les quatre plateformes que le serveur sait
@@ -346,7 +353,7 @@ FROM scratch
 # intégrations en HTTPS. Monter un autre fichier à cet emplacement permet de faire
 # reconnaître une autorité de certification privée.
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
-COPY --from=builder /build/target/release/dumbmonit /dumbmonit
+COPY --from=builder /out/dumbmonit /dumbmonit
 # VictoriaMetrics embarqué ; `DUMBMONIT_VM_BINARY` permet d'en désigner un autre.
 COPY --from=victoriametrics /victoria-metrics-prod /victoria-metrics-prod
 # VictoriaLogs embarqué (optionnel, activé dans Réglages → Système) ;
