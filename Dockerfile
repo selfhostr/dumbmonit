@@ -149,7 +149,7 @@ COPY --from=builder /build/target/release/dumbmonit /dumbmonit
 # construits sur un exécuteur macOS et attachés à chaque version publiée
 # (.github/workflows/release.yml) ; le serveur explique où les prendre.
 # ---------------------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM ghcr.io/rust-cross/cargo-zigbuild:0.24.1@sha256:3abe26afb5537ea225c223c6790c1bf056271ef51ea52d2c4e343c569c8f129a AS agent
+FROM --platform=$BUILDPLATFORM ghcr.io/rust-cross/cargo-zigbuild:0.25.1@sha256:e98041d7748fa23021dc2ceabd710cf86548bdec7e934da7cc6c152f15566e69 AS agent
 
 # L'image embarque un rustc plus ancien que ce qu'exigent nos dépendances
 # (sysinfo demande 1.95) : la chaîne est donc installée explicitement, à une
