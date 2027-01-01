@@ -29,7 +29,7 @@ COPY --from=web /src/web/build /
 # ---------------------------------------------------------------------------
 # Compilation du serveur en binaire statique musl.
 # ---------------------------------------------------------------------------
-FROM rust:1-alpine@sha256:0cce0a5e0e8ba67b455257a3a02a1d99005f382748789d6464460028810f1627 AS builder
+FROM rust:1-alpine@sha256:8d4d01b8a90fa378730b35ca7a07c6dae02c95a3b4ca5e4905807206f26ae997 AS builder
 
 # musl-dev et gcc sont requis par libsqlite3-sys, qui compile SQLite depuis
 # ses sources ; cela évite toute dépendance système dans l'image finale.
